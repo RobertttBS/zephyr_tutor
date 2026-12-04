@@ -24,7 +24,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .section('把板子和晶片的描述拼成一個檔案', {
     goal: '板子的 <code>.dts</code>、晶片的 <code>.dtsi</code> 和它們引用的標頭檔，被展開成一個沒有 <code>#include</code> 的檔案 <code>zephyr.dts.pre</code>。',
     problem: '<b>Devicetree（DTS）</b>是一種描述硬體的文字格式：一棵由節點組成的樹，每個節點有屬性，例如「UART0 在位址 <code>0x4000c000</code>、用第 5 號中斷」。它不是程式，不會被執行，只被工具讀。' +
-      '同一顆晶片 LM3S6965 可以裝在很多塊板子上，所以晶片有哪些週邊寫在晶片自己的 <code>lm3s6965.dtsi</code>，板子只寫「我打開了哪些、接了什麼」。' +
+      '同一顆晶片 LM3S6965 可以裝在很多塊板子上，所以晶片有哪些週邊寫在晶片自己的 <code>lm3s6965.dtsi</code>（<code>.dtsi</code> 的 i 是 include，角色像 C 的 <code>.h</code>；板子的 <code>.dts</code> 像 <code>.c</code>），板子只寫「我打開了哪些、接了什麼」。' +
       '板子檔用 <code>#include</code> 引用晶片檔，晶片檔還用 <code>DT_FREQ_M(12)</code> 這種巨集。DTS 解析器不懂 <code>#include</code> 和巨集，所以猜得到：<b>先用 C 前處理器把所有東西展開成一個檔案</b>。' })
   .p('先看板子檔的開頭和它對 UART0 寫了什麼：')
   .code({
@@ -181,7 +181,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   // ── 4 ────────────────────────────────────────────────
   .section('把 reg 和 interrupts 拆成有名字的欄位', {
     goal: 'UART0 的 <code>reg</code> 被拆成「位址 <code>0x4000c000</code>、大小 <code>0x4c</code>」，<code>interrupts</code> 被拆成「<code>irq</code>=5、<code>priority</code>=3」。',
-    problem: '<code>reg = &lt;0x4000c000 0x4c&gt;</code> 在 dtlib 眼中是 8 個位元組。哪幾個是位址、哪幾個是大小，<b>不寫在 UART0 自己身上</b>：DTS 的規矩是由父節點的 <code>#address-cells</code> 和 <code>#size-cells</code> 說「位址用幾個 32 位元格子、大小用幾個」。' +
+    problem: '<code>reg = &lt;0x4000c000 0x4c&gt;</code> 在 dtlib 眼中是 8 個位元組。哪幾個是位址、哪幾個是大小，<b>不寫在 UART0 自己身上</b>：DTS 把一個 32 位元整數格子稱為一個 <b>cell</b>。DTS 的規矩是由父節點的 <code>#address-cells</code> 和 <code>#size-cells</code> 說「位址用幾個 cell、大小用幾個 cell」。' +
       '<code>interrupts = &lt;5 3&gt;</code> 也一樣：兩個數字各代表什麼，由中斷控制器的 binding 決定。所以 edtlib 要<b>往上找父節點、往旁邊找中斷控制器</b>，才能把數字切開。' })
   .code({
     file: EDT, fn: '    def _init_regs(self) -> None:', end: '            self.regs.append(Register(self, None, addr, size))',

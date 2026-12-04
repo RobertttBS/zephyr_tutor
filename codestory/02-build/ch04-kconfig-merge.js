@@ -123,9 +123,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .p(`手寫的片段（CMake 傳 <code>--handwritten-input-configs</code>）會打開 ${r('w-d', '<code>warn_assign_undef</code>')}：指派不存在的符號，kconfiglib 會在 <code>kconf.warnings</code> 裡加一條。` +
-     `<b><code>kconf.warnings</code> 不是空的，就 <code>err()</code> 中止</b>。` +
+     `<b><code>kconf.warnings</code> 不是空的，就 <code>err()</code> 中止</b>（只有用了 <code>FORCED_CONF_FILE</code> 時，「set more than once」這種警告例外，只印不中止）。另外，片段指派沒有提示文字的符號，<code>check_no_promptless_assign</code> 會直接 <code>err()</code> 中止。` +
      `「值沒設進去」則由 ${r('w-b', '<code>check_assigned_sym_values</code>')} 檢查，它用的是 <code>kconfig.py</code> 自己的 <code>warn()</code>，只印出來，原始碼註解說「暫時保持為警告」。`,
-     { cite: [KP, '        # different value than the one it was assigned. Keep that one as just a'] })
+     { cite: [[KP, '        # different value than the one it was assigned. Keep that one as just a'], [KP, 'warn_only = r"warning:.*set more than once."'], [KP, 'is assigned in a configuration file, but is not directly']] })
   .fig({
     type: 'table', id: 'warn',
     cols: ['實驗片段', 'kconfig.py 的輸出', '結果'],
@@ -188,13 +188,15 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     problem: '<code>autoconf.h</code> 只能影響「已經在編譯的 C 檔裡面」的內容。但「哪些 C 檔要編」是 CMake 決定的：<code>B1</code> 根本沒有 Ethernet 驅動的 <code>.o</code>。' +
       'CMake 不會讀 C 標頭檔，所以 <code>kconfig.cmake</code> 還要做一件事：<b>把 <code>.config</code> 讀回 CMake，變成一個個 CMake 變數</b>。' })
   .code({
-    file: EXT, fn: 'function(import_kconfig prefix kconfig_fragment)', end: '      set(CONF_VARIABLE_VALUE "n")',
+    file: EXT, fn: 'function(import_kconfig prefix kconfig_fragment)', end: '        unset("${CONF_VARIABLE_NAME}" PARENT_SCOPE)',
     from: '  while(dot_config_content)',
     skip: [['    # Match content to first newline', '    set(dot_config_content "${CMAKE_MATCH_2}")'],
-           ['      # Matched a normal value assignment, like: CONFIG_NET_BUF=y', '      # and we only match the first character. This is to align with Kconfiglib.']],
+           ['      # Matched a normal value assignment, like: CONFIG_NET_BUF=y', '      # and we only match the first character. This is to align with Kconfiglib.'],
+           ['    else()', '      if(DEFINED IMPORT_KCONFIG_TARGET)']],
     focus: {
       eq: { has: 'if("${line}" MATCHES "^(${prefix}[^=]+)=([ymn]|.+$)")', refs: ['i-y'] },
       ns: { has: 'elseif("${line}" MATCHES "^# (${prefix}[^ ]+) is not set")', refs: ['i-n'] },
+      un: { has: 'unset("${CONF_VARIABLE_NAME}" PARENT_SCOPE)', refs: ['i-n'] },
     },
   })
   .p(`<code>import_kconfig(CONFIG_ .config)</code> 一行一行讀：${r('i-y', '<code>CONFIG_X=值</code>')} 變成 CMake 變數 <code>CONFIG_X</code>；${r('i-n', '<code>is not set</code>')} 被當成 <code>n</code>，對應的變數被 <code>unset</code>。` +
@@ -218,7 +220,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { from: 'i-y', to: 'i-src', kind: 'call' },
       { from: 'i-n', to: 'i-skip', kind: 'drop' },
     ],
-    caption: '節點名稱省略了 CONFIG_ 前綴。<code>_ifdef</code> 成立的檔案加進建置，不成立的不編。同一份 .config 決定兩件事：CMake 編哪些檔（這一節），C 檔裡編哪些行（autoconf.h，第 6 回）。',
+    caption: '節點名稱省略了 CONFIG_ 前綴。<code>_ifdef</code> 成立的檔案加進建置，不成立的不編。<code>ETH_STELLARIS</code> 那條線只表示「查不到」：<code>.config</code> 裡沒有這一行；就算寫成 <code>is not set</code>，<code>import_kconfig</code> 也會把變數 <code>unset</code>，結果一樣。同一份 .config 決定兩件事：CMake 編哪些檔（這一節），C 檔裡編哪些行（autoconf.h，第 6 回）。',
   })
   .conclude('kconfig.cmake 用 import_kconfig 把 .config 讀成 CMake 變數；CONFIG_UART_STELLARIS=y 讓 zephyr_library_sources_ifdef 把 uart_stellaris.c 加進建置。',
     { proof: '<code>compile_commands.json</code> 有 <code>…/drivers/serial/uart_stellaris.c</code> 一筆，共 106 筆編譯單元；<code>grep eth_stellaris compile_commands.json</code> 沒有結果。<code>B1</code> 的 <code>.config</code> 沒有 <code>CONFIG_ETH_STELLARIS</code> 這一行：它在 <code>if ETH_DRIVER</code> 區塊裡，<code>ETH_DRIVER</code> 依賴 <code>NETWORKING</code>，而 <code>.config</code> 是 <code># CONFIG_NETWORKING is not set</code>',

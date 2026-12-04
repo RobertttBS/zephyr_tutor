@@ -89,7 +89,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 
   // ── 3 ────────────────────────────────────────────────
   .section('讓驅動不必寫死路徑也找得到節點', {
-    goal: '驅動用「第 0 個 ti,stellaris-uart」就能拿到 UART0，而且只會拿到 status 為 okay 的節點。',
+    goal: '驅動用「第 0 個 ti,stellaris-uart」就能拿到 UART0，而且只為 status 為 okay 的節點建裝置。',
     problem: '驅動 <code>uart_stellaris.c</code> 是給所有用這顆 UART 的板子共用的。它不可能寫死 <code>DT_N_S_soc_S_uart_4000c000</code>：別的板子的位址不同，路徑也不同。' +
       '驅動只知道自己是 <code>ti,stellaris-uart</code> 的驅動。所以需要一個<b>別名</b>：「第 n 個 <code>ti,stellaris-uart</code> 節點」→ 真正的節點識別字。' })
   .code({
@@ -114,21 +114,23 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       first: { has: 'for compat, nodes in self.compat2okay.items():', refs: ['a-in'] },
     },
   })
-  .p('<b>okay 的節點先排</b>，不是 okay 的接在後面。所以 instance 0、1、2 永遠是 okay 的那幾個。驅動最後用 <code>DT_INST_FOREACH_STATUS_OKAY</code> 走過所有 okay 的 instance，這個巨集展開後只剩 <code>gen_defines.py</code> 算好的清單 <code>fn(0) fn(1) fn(2)</code>。',
+  .p('<b>okay 的節點先排</b>，不是 okay 的接在後面。所以 okay 的節點永遠拿到最小的編號。disabled 的節點也有 instance 編號，只是排在最後。驅動最後用 <code>DT_INST_FOREACH_STATUS_OKAY</code> 走過所有 okay 的 instance，這個巨集展開後只剩 <code>gen_defines.py</code> 算好的清單 <code>fn(0) fn(1) fn(2)</code>，只列 okay 的編號。',
      { cite: [DTH, '#define DT_INST_FOREACH_STATUS_OKAY(fn) \\'] })
   .fig({
     type: 'table', id: 'alias',
     cols: ['別名巨集', '指向', 'uart0 被 overlay 關掉後'],
     rows: [
       { id: 'a-in', cells: ['<code>DT_N_INST_0_ti_stellaris_uart</code>', '<code>DT_N_S_soc_S_uart_4000c000</code>', '<b>改指</b> <code>…_uart_4000d000</code>（UART1）'], cls: 'hot' },
+      { id: 'a-in2', cells: ['<code>DT_N_INST_2_ti_stellaris_uart</code>', '<code>DT_N_S_soc_S_uart_4000e000</code>（UART2）', '<b>改指</b> <code>…_uart_4000c000</code>（被關掉的 UART0）'] },
       { id: 'a-lb', cells: ['<code>DT_N_NODELABEL_uart0</code>', '<code>DT_N_S_soc_S_uart_4000c000</code>', '不變'] },
       { id: 'a-al', cells: ['<code>DT_N_ALIAS_uart_0</code>', '<code>DT_N_S_soc_S_uart_4000c000</code>', '不變'] },
       { id: 'a-num', cells: ['<code>DT_FOREACH_OKAY_INST_ti_stellaris_uart(fn)</code>', '<code>fn(0) fn(1) fn(2)</code>', '<code>fn(0) fn(1)</code>'], cls: 'meta' },
     ],
-    caption: '第三欄是 scratchpad 實驗：加一個把 <code>&amp;uart0</code> 設成 <code>status = "disabled"</code> 的 overlay 重跑設定。instance 編號只數 okay 的節點，所以會位移；標籤和 alias 跟著節點走，不會位移。',
+    caption: '第三欄是 scratchpad 實驗：加一個把 <code>&amp;uart0</code> 設成 <code>status = "disabled"</code> 的 overlay 重跑設定。instance 編號依「okay 在前、disabled 在後」重排，所以會位移：UART0 被排到 2 號。<code>FOREACH</code> 只列 okay 的 0、1，驅動不會為 UART0 建裝置。標籤和 alias 跟著節點走，不會位移。',
   })
-  .conclude('gen_defines.py 為每個節點寫出 alias、標籤、instance 三種別名；instance 編號只數 okay 的節點，B1 的 DT_N_INST_0_ti_stellaris_uart 指向 UART0。',
-    { proof: '<code>devicetree_generated.h</code> 第 2459–2461 行三個別名都 <code>#define</code> 成 <code>DT_N_S_soc_S_uart_4000c000</code>；第 3425 行 <code>DT_FOREACH_OKAY_INST_ti_stellaris_uart(fn) fn(0) fn(1) fn(2)</code>。overlay 實驗：<code>DT_N_INST_0_ti_stellaris_uart DT_N_S_soc_S_uart_4000d000</code>、<code>NUM_OKAY 2</code>' })
+  .aside('實務原則：<code>DT_INST_*</code> 是給驅動用的，驅動要走過「所有同型號的裝置」。應用程式要指定某一個硬體時，應該用 <code>DT_NODELABEL</code>、<code>DT_ALIAS</code> 或 <code>DT_CHOSEN</code>。這三種別名跟著節點走，overlay 開關別的節點時不會位移。', { kind: 'note' })
+  .conclude('gen_defines.py 為每個節點寫出 alias、標籤、instance 三種別名；instance 編號讓 okay 的節點排在前面、disabled 的排在後面，B1 的 DT_N_INST_0_ti_stellaris_uart 指向 UART0。',
+    { proof: '<code>devicetree_generated.h</code> 第 2459–2461 行三個別名都 <code>#define</code> 成 <code>DT_N_S_soc_S_uart_4000c000</code>；第 3425 行 <code>DT_FOREACH_OKAY_INST_ti_stellaris_uart(fn) fn(0) fn(1) fn(2)</code>。overlay 實驗：<code>DT_N_INST_0_ti_stellaris_uart DT_N_S_soc_S_uart_4000d000</code>、<code>DT_N_INST_2_ti_stellaris_uart DT_N_S_soc_S_uart_4000c000</code>、<code>NUM_OKAY 2</code>' })
 
   // ── 4 ────────────────────────────────────────────────
   .section('把巨集一層一層拼回數字', {

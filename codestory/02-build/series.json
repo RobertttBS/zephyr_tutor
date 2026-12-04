@@ -118,7 +118,7 @@
       "slug": "west-to-cmake",
       "title": "把一條 west build 拆成設定和建置兩步",
       "goal": "讓一條 west build 變成「CMake 設定」和「cmake --build」兩條指令，並讓設定階段按固定順序載入 Zephyr 的模組。",
-      "done": "west 組出 -B build -GNinja -DBOARD=qemu_cortex_m3 -S hello_world 的 cmake 指令，再跑 cmake --build build；hello_world 的 find_package(Zephyr) 依序 include dts、kconfig 等模組；BOARD 存進 CMakeCache.txt。",
+      "done": "west 組出 -B build -GNinja -DBOARD=qemu_cortex_m3 -S hello_world 的 cmake 指令，再跑 cmake --build build；hello_world 的 find_package(Zephyr) 依序 include 20 個模組（包含 dts、kconfig）；BOARD 存進 CMakeCache.txt。",
       "status": "written",
       "minutes": 15,
       "conclusions": [
@@ -155,7 +155,7 @@
       "conclusions": [
         "gen_defines.py 把節點路徑的每一層接成 N_S_…，非法字元換成底線，UART0 的節點識別字是 DT_N_S_soc_S_uart_4000c000。",
         "write_regs 和 write_vanilla_props 依「節點識別字 + 位置」機械地命名；UART0 的位址是 _REG_IDX_0_VAL_ADDRESS = 1073790976，鮑率是 _P_current_speed = 115200。",
-        "gen_defines.py 為每個節點寫出 alias、標籤、instance 三種別名；instance 編號只數 okay 的節點，B1 的 DT_N_INST_0_ti_stellaris_uart 指向 UART0。",
+        "gen_defines.py 為每個節點寫出 alias、標籤、instance 三種別名；instance 編號讓 okay 的節點排在前面、disabled 的排在後面，B1 的 DT_N_INST_0_ti_stellaris_uart 指向 UART0。",
         "DT_INST_REG_ADDR(0) 經過 instance 別名找到 UART0 的節點識別字，再用 DT_CAT4 拼出 _REG_IDX_0_VAL_ADDRESS，最後只剩 1073790976U。",
         "DT_* 巨集在前處理階段就變成整數，UART0 的 config 是 flash 裡 0x22c0 的 8 個位元組 {0x4000c000, 12000000}；執行期不解析、不查表。"
       ]
@@ -181,9 +181,9 @@
       "slug": "kconfig-resolve",
       "title": "決定每一個 Kconfig 符號的值",
       "goal": "讓 5343 個 Kconfig 檔裡的每個符號，依 depends on、select、default 得到唯一的值。",
-      "done": "CONFIG_UART_STELLARIS 靠 default y 加上 DT_HAS_TI_STELLARIS_UART_ENABLED（讀 edt.pickle）變成 y；SERIAL_HAS_DRIVER 被它 select；SRAM_SIZE 的 64 來自 DTS；寫錯的片段只有指派到不存在的符號才中止。",
+      "done": "CONFIG_UART_STELLARIS 靠 default y 加上 DT_HAS_TI_STELLARIS_UART_ENABLED（讀 edt.pickle）變成 y；SERIAL_HAS_DRIVER 被它 select；SRAM_SIZE 的 64 來自 DTS；SERIAL_HAS_DRIVER 沒有提示文字，不能在片段裡直接指派。",
       "status": "written",
-      "minutes": 17,
+      "minutes": 18,
       "conclusions": [
         "kconfiglib 從 zephyr/Kconfig 出發，沿著 source、rsource、osource 讀進整棵樹；B1 一共解析 5343 個 Kconfig 檔，Kconfig.stellaris 在 if SERIAL 底下。",
         "UART_STELLARIS 沒有使用者值，kconfiglib 取第一個條件成立的 default；外層 if SERIAL 和 depends on 已 AND 進條件，兩者都是 y，所以結果是 y。",
@@ -198,7 +198,7 @@
       "goal": "讓每個 .c 在編譯時同時拿到 autoconf.h 和 devicetree_generated.h，把 UART0 的設定變成指令裡的常數。",
       "done": "每條編譯指令都帶 -imacros autoconf.h；CONFIG_UART_CONSOLE 決定 uart_console.c 要不要編；DT_CHOSEN(zephyr_console) 展開成 __device_dts_ord_18（0x2124），console_out 直接載入這個常數；printk 一個字元最後寫到 0x4000c000。",
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "zephyr/CMakeLists.txt 用 zephyr_compile_options 對 C、C++、組語都加上 -imacros autoconf.h；B1 的 106 條編譯指令全部帶著它。",
         "devicetree.h 第一個 include 就是 devicetree_generated.h，編譯指令的 -I …/include/generated 讓它找得到；device.h 又 include devicetree.h，所以每個驅動都拿得到 DT 巨集。",

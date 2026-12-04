@@ -108,7 +108,7 @@ st('pas.clr', '屬性 <code>status</code> 已經存在，<code>_get_prop</code> 
   lane: 1, short: '最後寫的贏', simple: '同一個屬性被寫兩次時，先清掉舊值再填新值，所以板子的說法蓋過了晶片的預設。',
   focus: ['node.st'], active: ['d-read'], hw: ['node.st'],
   ask: '晶片檔說 disabled，板子檔說 okay。誰贏？如果板子檔沒寫 status 呢？',
-  answer: '板子檔贏，因為它在 <code>.pre</code> 裡排在後面（第 214 行對第 110 行），<code>_parse_assignment</code> 先清空舊值。板子沒寫的話，晶片的 <code>"disabled"</code> 留著，這個 UART 不會產生 instance 巨集，驅動也不會為它建裝置。',
+  answer: '板子檔贏，因為它在 <code>.pre</code> 裡排在後面（第 214 行對第 110 行），<code>_parse_assignment</code> 先清空舊值。板子沒寫的話，晶片的 <code>"disabled"</code> 留著。這個 UART 仍有 instance 巨集，但排在 okay 的節點後面；<code>DT_INST_FOREACH_STATUS_OKAY</code> 不會列到它，驅動也不會為它建裝置。',
 });
 set({ dtlib: '', edtlib: '查 binding', 'yaml.cs': 'type: int', 'yaml.par': 'default "none"', 'node.cs': '115200（int）' });
 st('bind.hit', 'edtlib 用節點的 <code>compatible = "ti,stellaris-uart"</code> 去查「(compatible, bus) → binding」表。UART0 不在匯流排上，查 <code>(compat, None)</code>，找到 <code>ti,stellaris-uart.yaml</code>。binding 說 <code>current-speed</code> 是 <code>int</code>，沒寫的 <code>parity</code> 預設 <code>"none"</code>。', {
@@ -149,7 +149,7 @@ st('wid.inst', '驅動不知道路徑，只知道自己是 <code>ti,stellaris-ua
   lane: 2, short: '寫別名', simple: '再寫一個「這種 UART 的第 0 個」的別名，驅動用型號和編號就找得到節點。',
   focus: ['hdr.inst'], active: ['g-write'], hw: ['hdr.inst'],
   ask: '如果用 overlay 把 uart0 設成 disabled，DT_N_INST_0_ti_stellaris_uart 會指向誰？',
-  answer: '指向 UART1（<code>DT_N_S_soc_S_uart_4000d000</code>）。instance 只數 okay 的節點：關掉 uart0 後，okay 的只剩 uart1、uart2，編號重新從 0 開始。scratchpad 實驗量到 <code>NUM_OKAY</code> 從 3 變 2。',
+  answer: '指向 UART1（<code>DT_N_S_soc_S_uart_4000d000</code>）。instance 編號讓 okay 的節點排在前面：關掉 uart0 後，uart1、uart2 拿到 0、1，uart0 排到 2（<code>DT_N_INST_2_ti_stellaris_uart</code>）。scratchpad 實驗量到 <code>NUM_OKAY</code> 從 3 變 2，驅動只為 0、1 建裝置。',
 });
 
 // ── 編譯 ──────────────────────────────────────────────

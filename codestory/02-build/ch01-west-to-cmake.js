@@ -122,7 +122,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       ts: { has: 'target_sources(app PRIVATE src/main.c)', refs: ['c-ts'] },
     },
   })
-  .p(`整個應用程式只有三行。${r('c-fp', '<code>find_package(Zephyr …)</code>')} 找到 <code>zephyr/share/zephyr-package/cmake/ZephyrConfig.cmake</code> 並執行它；` +
+  .p(`整個應用程式只有 4 行指令。${r('c-fp', '<code>find_package(Zephyr …)</code>')} 找到 <code>zephyr/share/zephyr-package/cmake/ZephyrConfig.cmake</code> 並執行它；` +
      `${r('c-ts', '<code>target_sources(app …)</code>')} 把 <code>main.c</code> 加進一個叫 <code>app</code> 的 library，這個 library 是 Zephyr 在 <code>find_package</code> 裡建好的。` +
      `所以<b>順序不能倒</b>：<code>find_package</code> 必須在 <code>target_sources</code> 之前。ZephyrConfig.cmake 在確定 <code>ZEPHYR_BASE</code> 之後，載入 <code>zephyr_default</code>：`)
   .code({

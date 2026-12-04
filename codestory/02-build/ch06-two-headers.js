@@ -29,7 +29,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     },
   })
   .p(`<code>zephyr_compile_options</code> 把選項加到所有 Zephyr library 的編譯指令上。<code>$&lt;TARGET_PROPERTY:compiler,imacros&gt;</code> 是「這個編譯器的 imacros 選項怎麼寫」，GCC 就是 ${r('h-ac', '<code>-imacros</code>')}。` +
-     '<code>-imacros 檔案</code> 是 GCC 的選項：在處理原始碼之前，先處理這個檔案，<b>只保留它定義的巨集</b>，丟掉其他輸出。效果等於每個檔案第一行都寫了 <code>#include &lt;autoconf.h&gt;</code>，但不必真的寫。C、C++ 和組語各加一次，所以 <code>.S</code> 檔也看得到 <code>CONFIG_*</code>。')
+     '<code>-imacros 檔案</code> 是 GCC 的選項：在處理原始碼之前，先處理這個檔案，<b>只保留它定義的巨集</b>，丟掉其他輸出。效果等於每個檔案第一行都寫了 <code>#include &lt;autoconf.h&gt;</code>，但不必真的寫。第 2 回處理 DTS 用的 <code>-include</code> 會把整個檔案的內容放進來；<code>-imacros</code> 只留巨集定義，不輸出檔案的其他內容。C、C++ 和組語各加一次，所以 <code>.S</code> 檔也看得到 <code>CONFIG_*</code>。')
   .fig({
     type: 'memory', id: 'tu', title: '一個 .c 檔被編譯器看到的樣子（由上往下）',
     regions: [
@@ -99,7 +99,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 'c-dev', fn: '&__device_dts_ord_18', file: 'DEVICE_NAME_GET', depth: 3, cls: 'hot', note: '由 uart_stellaris.c 的 DEVICE_DT_INST_DEFINE 定義' },
     ],
   })
-  .p(`裝置物件的名字用的是第 2 回 edtlib 排的依賴序號：UART0 是 18 號，所以叫 ${r('c-dev', '<code>__device_dts_ord_18</code>')}。<code>uart_stellaris.c</code> 定義它時用同一套規則（第 3 回 <code>-E</code> 的結果裡就有 <code>struct device __device_dts_ord_18</code>），兩個檔案不必互相認識，連結器把名字對上。`,
+  .p(`裝置物件的名字用的是第 2 回 edtlib 排的依賴序號：UART0 是 18 號，所以叫 ${r('c-dev', '<code>__device_dts_ord_18</code>')}。<code>uart_stellaris.c</code> 定義它時用同一套規則（第 3 回 <code>-E</code> 的結果裡就有 <code>struct device __device_dts_ord_18</code>），兩個檔案不必互相認識，連結器把名字對上。<code>uart_console_dev</code> 宣告成 <code>static const struct device *const</code>，指標本身也是常數，所以編譯器直接把 <code>0x2124</code> 放進 <code>console_out</code> 的常數池，執行時不必讀一個指標變數。`,
      { cite: [ORD, '#define DT_DEP_ORD(node_id) DT_CAT(node_id, _ORD)'] })
   .aside('<code>Z_DEVICE_DT_DEV_ID</code> 只有在編可載入擴充（<code>LL_EXTENSION_BUILD</code>）且開了 <code>CONFIG_LLEXT_EXPORT_DEV_IDS_BY_HASH</code> 時才改用節點路徑的雜湊值。<code>B1</code> 兩者都沒有，用的是序號。',
      { kind: 'deep' })
@@ -128,6 +128,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 'e-u', cells: ['<code>1d92</code>', '<code>ldr r3, [r3, #0]</code>', '讀 <code>config-&gt;uart</code>', '<code>r3 = 0x4000c000</code>'] },
       { id: 'e-poll', cells: ['<code>1d94–1d98</code>', '<code>ldr</code> / <code>lsls</code> / <code>bpl</code>', '等傳送 FIFO 有空位（<code>poll_tx_ready</code>）', '—'], cls: 'dim' },
       { id: 'e-dr', cells: ['<code>1d9a</code>', '<code>str r1, [r3, #0]</code>', '把字元寫進 <code>dr</code>', '<code>r1 = 0x2a</code>（<code>\'*\'</code>）'], cls: 'hot' },
+      { id: 'e-ret', cells: ['<code>1d9c</code>', '<code>bx lr</code>', '返回呼叫者', '—'], cls: 'dim' },
     ],
     caption: '<code>poll_tx_ready</code> 被內聯進來了。整個函式沒有任何查表，所有位址都是從 flash 裡的常數一層一層讀出來的。',
   })
