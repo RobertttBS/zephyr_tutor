@@ -9,19 +9,20 @@
 
 ## 第一部：系統架構與編譯期魔法
 
-### Ch1 系統總覽與核心哲學 — `B1`
+### Ch1 系統總覽與核心哲學 — `B7`（`B1` 只當對照）
 - 問題：Zephyr 的核心物件為什麼在編譯期就決定好了？
 - 內容：
   - 單一平坦位址空間。
   - 預設靜態配置。
   - 跟 Linux `fork()`/`exec()` 的差別。
   - nano/microkernel 合併的歷史只放在前言，不寫成一回，因為現在的原始碼裡沒有對應的 code。
-- ⚠ 修正：原稿寫「零動態配置」，改成「預設靜態配置」，因為 `zephyr/kernel/kheap.c` 和 `zephyr/kernel/dynamic.c` 都存在。
+- ⚠ 修正：原稿寫「零動態配置」，改成「預設靜態配置」，因為 `zephyr/kernel/kheap.c` 和 `zephyr/kernel/dynamic.c` 都存在。另外，`B7` 開機時 libc 的 `malloc_prepare` 仍會把剩餘 RAM（`0x20001a18`–`0x20010000`）初始化成 `z_malloc_heap`，只是沒有人呼叫 `malloc`，所以 `malloc` 本體被連結器丟掉（`zephyr/lib/libc/common/source/stdlib/malloc.c`）。
+- ⚠ 修正 2：`B1`（hello_world）沒有任何 `K_SEM_DEFINE` 或 `K_THREAD_DEFINE`，`_static_thread_data_area` 大小是 0。所以 Ch1 改用 `B7`（`samples/synchronization`：2 個 `K_SEM_DEFINE`、1 個 `K_THREAD_DEFINE`、1 個 `k_thread_create`）。
 - 主角：`K_THREAD_DEFINE`、`K_SEM_DEFINE` 怎麼展開成 iterable section。
 - 檔案：
   - `zephyr/include/zephyr/kernel.h`
   - `zephyr/include/zephyr/sys/iterable_sections.h`
-  - `build/zephyr/zephyr.map`
+  - `build-sync/zephyr/zephyr.map`
 - CW 候選：一個 `K_SEM_DEFINE` 從巨集一路到 `.map` 裡的位址。
 
 ### Ch2 建置系統與組態引擎 — `B1`

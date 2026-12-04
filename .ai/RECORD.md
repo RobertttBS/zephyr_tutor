@@ -2,9 +2,9 @@
 
 ## Current state
 
-Status: Ch4 已完成（code-story 6 回 + code-walkthrough intro/overview/pendsv detail）。下一章是 Ch5。
+Status: Ch1 製作中（回目表 5 回已寫，`/goal 完成 ch01` 指示直接製作；第 1 回已完成）。Ch3、Ch4 已完成。
 Last meaningful update: 2026-12-04（Ch3 §1.3、§2.4 補齊 BASEPRI=0 為關閉遮罩與保留優先級 0 給 fault/SVC 並重建；`check.js` 5 頁 0 fail 0 warn）
-Current milestone: Ch5（確定性排程器）
+Current milestone: Ch1（系統總覽，`B7`）
 Current blocking issue: 無
 Last meaningful update (Ch4): 2026-12-04（Ch4 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough 3 頁 build ok）
 
