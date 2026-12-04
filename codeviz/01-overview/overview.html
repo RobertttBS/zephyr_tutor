@@ -1,0 +1,1037 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Walkthrough</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#6b7585; --line:#dfe3ea;
+  --accent:#2f6fdd; --accent-soft:#e3edff;
+  --good:#e8f5ec; --good-ink:#1d6b3a; --moved:#dbe8ff; --moved-ink:#1b4fae;
+  --need:#fff0cf; --need-ink:#8a5a00; --ff:#eceef2; --ff-ink:#8f98a6;
+  --bad:#fde3e3; --bad-ink:#b3261e; --pool:#efe4fb; --pool-ink:#6a2fb0;
+  --code-bg:#fbfbfd; --active:#fff3bf; --chg:#ffd43b;
+  --box:#fbfcfe; --box2:#f1f4f9;
+  --code-f:#e6efff; --code-s:#6f97de; --hw-f:#f1ebdd; --hw-s:#9a8556; --mem-f:#e4f4f2; --mem-s:#3a978f;
+  --reg-f:#ffffff; --reg-s:#7b8597; --bus-f:#eceff3; --ptr:#4a5566;
+  --k-call:#56606f; --k-mem:#0f7f86; --k-mmio:#2f6fdd; --k-cfg:#2e8540; --k-dma:#8a3ffc; --k-irq:#d9480f; --k-sig:#7a8494;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#4a3f12; --chg:#b8860b;
+  --box:#1f2530; --box2:#242b37;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --reg-f:#1b2029; --reg-s:#6c7890; --bus-f:#232831; --ptr:#a9b4c4;
+  --k-call:#a3adbd; --k-mem:#4fc3c9; --k-mmio:#6ea3ff; --k-cfg:#6fcf80; --k-dma:#b892ff; --k-irq:#ff8a5c; --k-sig:#8f99a8;
+}}
+:root[data-theme="dark"]{
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#4a3f12; --chg:#b8860b;
+  --box:#1f2530; --box2:#242b37;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --reg-f:#1b2029; --reg-s:#6c7890; --bus-f:#232831; --ptr:#a9b4c4;
+  --k-call:#a3adbd; --k-mem:#4fc3c9; --k-mmio:#6ea3ff; --k-cfg:#6fcf80; --k-dma:#b892ff; --k-irq:#ff8a5c; --k-sig:#8f99a8;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif;display:flex;flex-direction:column}
+code,.mono{font-family:Consolas,"Cascadia Mono",monospace}
+code{background:var(--accent-soft);border-radius:3px;padding:0 3px;font-size:.92em}
+header{padding:10px 16px 6px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{margin:0;font-size:18px;display:inline}
+header a.up{margin-right:10px;font-size:13px;color:var(--accent);text-decoration:none}
+.kindb{display:inline-block;font-size:11px;font-weight:600;border:1px solid var(--line);color:var(--mute);border-radius:3px;padding:0 6px;margin-left:8px;vertical-align:3px}
+.stamp{color:var(--mute);font-size:12px;margin-top:2px}
+.stamp b{color:var(--ink);font-weight:600}
+.warn{color:var(--need-ink)}
+details.stamp summary{cursor:pointer}
+.phases{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.phases button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:999px;padding:2px 10px;font:inherit;font-size:12px;cursor:pointer}
+.phases button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 16px}
+main.haspic{grid-template-columns:minmax(320px,40%) minmax(0,1fr)}
+main:not(.haspic) #right{display:none}
+main.nocode #codeWrap{display:none}
+/* left column: the explanation and the lane strip on top, the code fills the rest and keeps at least 40% */
+#left{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+#left>#say{flex:0 1 auto;min-height:0;overflow:auto}
+#left>#lanesWrap{flex-shrink:0}
+#left>#codeWrap{flex:1 1 0;min-height:40%}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:0;min-width:0}
+.panel h2{margin:0;padding:6px 10px;font-size:12px;font-weight:600;color:var(--mute);border-bottom:1px solid var(--line)}
+#codeWrap{display:flex;flex-direction:column}
+#code{flex:1;overflow:auto;background:var(--code-bg);font:12px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
+.ln{display:flex;white-space:pre;padding-right:12px}
+.ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln a:hover{color:var(--accent);text-decoration:underline}
+.ln.off{opacity:.35}
+.ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
+.gap{color:var(--mute);padding:2px 0 2px 62px;font-size:11px;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);margin:2px 0}
+#right{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0;overflow:auto}
+#right>*{flex-shrink:0}
+#say{padding:12px 14px;font-size:15px;border-left:4px solid var(--accent)}
+#say .ph{font-size:12px;color:var(--accent);font-weight:600;display:block;margin-bottom:2px}
+.bdg{display:inline-block;font-size:11px;font-weight:600;border-radius:3px;padding:0 6px;margin-left:8px;vertical-align:1px}
+.bdg.run{background:var(--good);color:var(--good-ink)} .bdg.model{background:var(--pool);color:var(--pool-ink)}
+.bdg.narr{background:var(--need);color:var(--need-ink)} .bdg.concept{background:var(--ff);color:var(--ink)}
+.bdg.lane{background:var(--accent-soft);color:var(--accent)}
+#say.ask{border-left-color:var(--need-ink);background:var(--need)}
+#say .hint{display:block;margin-top:6px;font-size:12px;color:var(--mute)}
+#say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:12px}
+#say details.qa{margin-top:8px;font-size:13px}
+#say details.qa summary{cursor:pointer;color:var(--need-ink)}
+#gist{margin:6px 0 2px;font-size:14px;color:var(--ink)}
+#gist b{color:var(--accent);font-size:12px;margin-right:6px}
+#say .simple{font-size:16px;font-weight:600;line-height:1.5;margin:2px 0 6px}
+#say .analogy{font-size:13px;margin:0 0 8px;padding:6px 10px;border-radius:6px;background:var(--ff)}
+#say .analogy b{font-size:11px;color:var(--mute);margin-right:6px}
+#say .analogy .lim{display:block;margin-top:2px;color:var(--mute)}
+#say .l2{border-top:1px dashed var(--line);padding-top:6px}
+#say details.more>summary,#say details.deep>summary{cursor:pointer;font-size:12px;color:var(--accent);margin-top:6px}
+#say details.deep>div{margin-top:4px;padding:6px 10px;border-left:3px solid var(--line);font-size:14px}
+#say .cite{margin-top:6px;font-size:12px;color:var(--mute);font-family:var(--mono,monospace)}
+.depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.depth button{border:0;border-radius:0;padding:3px 9px;font-size:12px;background:var(--panel);color:var(--mute)}
+.depth button.on{background:var(--accent);color:#fff}
+.ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
+.ans b.h{color:var(--good-ink);display:block;font-size:12px}
+#lanes{padding:8px 10px;display:flex}
+#laneNames{flex:0 0 auto}
+#laneStrip{flex:1;min-width:0;overflow-x:auto}
+#lanes svg{display:block}
+#lanes text{font:11px "Segoe UI","Microsoft JhengHei",sans-serif;fill:var(--mute)}
+#lanes .cur text{fill:var(--ink);font-weight:600}
+#diag{display:flex;flex-direction:column;gap:12px}
+.dwrap{overflow-x:auto;padding:8px 10px 4px}
+.dwrap svg{display:block;width:100%;min-width:600px;height:auto}
+.dlegend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 10px 8px;font-size:11px;color:var(--mute)}
+.dlegend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+svg.dg text{font-family:"Segoe UI","Microsoft JhengHei",sans-serif;fill:var(--ink)}
+svg.dg .bx rect.f{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg.dg .bx.d1 rect.f,svg.dg .bx.d3 rect.f{fill:var(--box2)}
+svg.dg .bx.focus rect.f{stroke:var(--accent);stroke-width:2.5;fill:var(--accent-soft)}
+svg.dg .bx text.lb{font-size:12px;font-weight:600}
+svg.dg .bx.par text.lb{fill:var(--mute)}
+svg.dg text.val{font:12px Consolas,"Cascadia Mono",monospace;fill:var(--accent)}
+svg.dg rect.vbg{fill:transparent}
+svg.dg rect.vbg.chg{animation:vfl .9s}
+@keyframes vfl{0%{fill:var(--chg)}100%{fill:transparent}}
+svg.dg path.seg{stroke:var(--line);stroke-width:1}
+svg.dg path.seg.home{fill:var(--box)} svg.dg path.seg.good{fill:var(--good)} svg.dg path.seg.moved{fill:var(--moved)}
+svg.dg path.seg.need{fill:var(--need)} svg.dg path.seg.ff{fill:var(--ff)} svg.dg path.seg.bad{fill:var(--bad)} svg.dg path.seg.pool{fill:var(--pool)}
+svg.dg path.seg.hw{stroke:var(--accent);stroke-width:2.5}
+svg.dg path.seg.hr{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:4 3}
+svg.dg path.seg.chg{animation:sfl .9s}
+@keyframes sfl{0%{stroke:var(--chg);stroke-width:6}100%{}}
+svg.dg text.st{font-size:11px;text-anchor:middle;fill:var(--ink)}
+svg.dg text.st.good{fill:var(--good-ink)} svg.dg text.st.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.st.need{fill:var(--need-ink)}
+svg.dg text.st.ff{fill:var(--ff-ink)} svg.dg text.st.bad{fill:var(--bad-ink)} svg.dg text.st.pool{fill:var(--pool-ink)}
+svg.dg text.si{font-size:9px;text-anchor:middle;fill:var(--mute)}
+svg.dg text.ptr{font-size:11px;font-weight:700;text-anchor:middle;fill:var(--accent)}
+svg.dg text.ptr.chg{animation:pfl .9s}
+@keyframes pfl{0%{fill:var(--k-irq)}100%{}}
+svg.dg line.tick{stroke:var(--accent);stroke-width:1.5}
+svg.dg circle.rf{fill:none;stroke:var(--accent);stroke-width:2.5}
+svg.dg text.rl{font-size:12px;font-weight:600;text-anchor:middle}
+svg.dg text.rp{font:11px Consolas,monospace;text-anchor:middle;fill:var(--mute)}
+svg.dg .lk{fill:none;stroke-linecap:round;stroke-linejoin:round}
+svg.dg .lk.idle{opacity:.38}
+svg.dg .lk.dim{opacity:.12}
+svg.dg .ghost{opacity:.32}
+svg.dg .k-call{stroke:var(--k-call)} svg.dg .k-mem{stroke:var(--k-mem)} svg.dg .k-mmio{stroke:var(--k-mmio)} svg.dg .k-cfg{stroke:var(--k-cfg)}
+svg.dg .k-dma{stroke:var(--k-dma)} svg.dg .k-irq{stroke:var(--k-irq)} svg.dg .k-sig{stroke:var(--k-sig)}
+svg.dg marker path{stroke:none}
+svg.dg .m-call{fill:var(--k-call)} svg.dg .m-mem{fill:var(--k-mem)} svg.dg .m-mmio{fill:var(--k-mmio)} svg.dg .m-cfg{fill:var(--k-cfg)}
+svg.dg .m-dma{fill:var(--k-dma)} svg.dg .m-irq{fill:var(--k-irq)} svg.dg .m-sig{fill:var(--k-sig)}
+svg.dg rect.llb{fill:var(--panel);stroke-width:1.2}
+svg.dg text.llt{font-size:11.5px;font-weight:600;text-anchor:middle}
+/* element kinds: shape + fill + icon say what a box IS */
+svg.dg .bx.bk-group rect.f{fill:none;stroke:var(--mute);stroke-width:1.3;stroke-dasharray:7 5}
+svg.dg .bx.bk-code rect.f{fill:var(--code-f);stroke:var(--code-s)}
+svg.dg .bx.bk-hw rect.f{fill:var(--hw-f);stroke:var(--hw-s);stroke-width:2}
+svg.dg .bx.bk-hw line.pin{stroke:var(--hw-s);stroke-width:2}
+svg.dg .bx.bk-mem rect.f{fill:var(--mem-f);stroke:var(--mem-s)}
+svg.dg .bx.bk-mem line.stripe{stroke:var(--mem-s);stroke-width:1;opacity:.22}
+svg.dg .bx.bk-regs rect.f,svg.dg .bx.bk-struct rect.f{fill:var(--reg-f);stroke:var(--reg-s)}
+svg.dg .bx.bk-bus rect.f{fill:var(--bus-f);stroke:none}
+svg.dg .bx.bk-bus line.rail{stroke:var(--mute);stroke-width:3}
+svg.dg .bx.focus.k-group rect.f{fill:none}
+svg.dg .bx.focus rect.f{stroke:var(--accent)!important;stroke-width:2.5!important}
+svg.dg .ico{fill:none;stroke-width:1.4}
+svg.dg .ico.bk-code{stroke:var(--code-s)} svg.dg .ico.bk-hw{stroke:var(--hw-s)} svg.dg .ico.bk-mem{stroke:var(--mem-s)}
+svg.dg .ico.bk-regs,svg.dg .ico.bk-struct{stroke:var(--reg-s)} svg.dg .ico.bk-bus{stroke:var(--mute)} svg.dg .ico.bk-group{stroke:var(--mute)}
+svg.dg text.ict{font:700 9px Consolas,monospace}
+svg.dg text.ict.bk-code{fill:var(--code-s)} svg.dg text.ict.bk-struct{fill:var(--reg-s)}
+svg.dg line.fsep{stroke:var(--line);stroke-width:1}
+svg.dg rect.fr{fill:transparent}
+svg.dg rect.fr.good{fill:var(--good)} svg.dg rect.fr.moved{fill:var(--moved)} svg.dg rect.fr.need{fill:var(--need)} svg.dg rect.fr.ff{fill:var(--ff)}
+svg.dg rect.fr.bad{fill:var(--bad)} svg.dg rect.fr.pool{fill:var(--pool)}
+svg.dg rect.fr.hw{stroke:var(--accent);stroke-width:2} svg.dg rect.fr.hr{stroke:var(--accent);stroke-width:2;stroke-dasharray:4 3}
+svg.dg rect.fr.focus{stroke:var(--accent);stroke-width:2.5}
+svg.dg rect.fr.chg{animation:vfl .9s}
+svg.dg text.fo{font:10.5px Consolas,monospace;fill:var(--mute)}
+svg.dg text.fn{font-size:11.5px}
+svg.dg text.fv{font:11.5px Consolas,monospace;fill:var(--accent)}
+svg.dg text.fgap{font-size:10.5px;fill:var(--mute);font-style:italic}
+/* ds panel: arrays, memory layouts, nodes and pointers */
+svg.dg rect.dc{fill:var(--panel);stroke:var(--reg-s);stroke-width:1.2}
+svg.dg rect.dc.home{fill:var(--panel)} svg.dg rect.dc.good{fill:var(--good)} svg.dg rect.dc.moved{fill:var(--moved)} svg.dg rect.dc.need{fill:var(--need)}
+svg.dg rect.dc.ff{fill:var(--ff)} svg.dg rect.dc.bad{fill:var(--bad)} svg.dg rect.dc.pool{fill:var(--pool)}
+svg.dg rect.dc.hw{stroke:var(--accent);stroke-width:2.5} svg.dg rect.dc.hr{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:4 3}
+svg.dg rect.dc.ghostc{fill:none;stroke-dasharray:3 3;opacity:.6}
+svg.dg rect.dc.chg{animation:sfl .9s}
+svg.dg text.ct{font:12px Consolas,monospace;text-anchor:middle;fill:var(--ink)}
+svg.dg text.ct.good{fill:var(--good-ink)} svg.dg text.ct.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.ct.need{fill:var(--need-ink)}
+svg.dg text.ct.ff{fill:var(--ff-ink)} svg.dg text.ct.bad{fill:var(--bad-ink)} svg.dg text.ct.pool{fill:var(--pool-ink)}
+svg.dg text.ci{font:10px Consolas,monospace;text-anchor:middle;fill:var(--mute)}
+svg.dg text.il{font-size:12px;font-weight:600;fill:var(--mute)}
+svg.dg rect.nd{fill:var(--reg-f);stroke:var(--reg-s);stroke-width:1.3}
+svg.dg rect.nd.good{fill:var(--good)} svg.dg rect.nd.moved{fill:var(--moved)} svg.dg rect.nd.need{fill:var(--need)} svg.dg rect.nd.ff{fill:var(--ff)}
+svg.dg rect.nd.bad{fill:var(--bad)} svg.dg rect.nd.pool{fill:var(--pool)}
+svg.dg rect.nd.hw,svg.dg rect.nd.focus{stroke:var(--accent);stroke-width:2.5} svg.dg rect.nd.hr{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:4 3}
+svg.dg rect.nd.nw{animation:sfl 1.2s}
+svg.dg rect.nh{fill:var(--box2)}
+svg.dg text.nt{font-size:11.5px;font-weight:600}
+svg.dg rect.grp{fill:none;stroke:var(--mem-s);stroke-width:1.3}
+svg.dg text.gl{font:italic 10.5px "Segoe UI","Microsoft JhengHei",sans-serif;fill:var(--mem-s)}
+svg.dg circle.dot{fill:var(--ptr)}
+svg.dg text.nul{font:11px Consolas,monospace;fill:var(--mute)}
+svg.dg path.pe{fill:none;stroke:var(--ptr);stroke-width:1.5}
+svg.dg path.pe.chg{stroke:var(--k-irq);stroke-width:2.6}
+svg.dg marker path.mp{fill:var(--ptr)} svg.dg marker path.mpc{fill:var(--k-irq)}
+svg.dg rect.vb{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2}
+svg.dg rect.vb.chg{animation:vfl .9s}
+svg.dg text.vn{font:600 11.5px Consolas,monospace;fill:var(--accent)}
+svg.dg rect.mrow{stroke:var(--mem-s);stroke-width:1.2;fill:var(--mem-f)}
+svg.dg rect.mrow.good{fill:var(--good)} svg.dg rect.mrow.moved{fill:var(--moved)} svg.dg rect.mrow.need{fill:var(--need)} svg.dg rect.mrow.ff{fill:var(--ff)}
+svg.dg rect.mrow.bad{fill:var(--bad)} svg.dg rect.mrow.pool{fill:var(--pool)}
+svg.dg rect.mrow.hw,svg.dg rect.mrow.focus{stroke:var(--accent);stroke-width:2.5} svg.dg rect.mrow.hr{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:4 3}
+svg.dg rect.mrow.chg{animation:sfl .9s}
+svg.dg path.zig{fill:none;stroke:var(--mem-s);stroke-width:1.2}
+svg.dg rect.ifoc{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4}
+#tablesBox>summary{cursor:pointer;padding:6px 10px;font-size:12px;font-weight:600;color:var(--mute)}
+#tablesBox[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+#tablesBox.plain>summary{display:none}
+#tablesBox.panel.plain{background:none;border:none}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}
+#tablesBox:not(.plain) #grid{padding:0 10px 10px}
+#grid .wide{grid-column:1/-1}
+.pad{padding:10px;overflow-x:auto}
+table.g{border-collapse:separate;border-spacing:3px;font:12px Consolas,monospace}
+table.g th{font-weight:600;color:var(--mute);font-size:11px;padding:0 4px;text-align:center;white-space:nowrap}
+table.g th.rl{text-align:right}
+table.g td{position:relative;min-width:44px;height:26px;padding:0 6px;text-align:center;border-radius:4px;border:2px solid transparent;transition:background .25s;white-space:nowrap}
+td.good{background:var(--good);color:var(--good-ink)}
+td.moved{background:var(--moved);color:var(--moved-ink);font-weight:700}
+td.need{background:var(--need);color:var(--need-ink)}
+td.ff{background:var(--ff);color:var(--ff-ink)}
+td.bad{background:var(--bad);color:var(--bad-ink)}
+td.pool{background:var(--pool);color:var(--pool-ink)}
+td.home{color:var(--mute)}
+td.hw{border-color:var(--accent)}
+td.hr{border-color:var(--accent);border-style:dashed}
+td.chg{animation:fl .7s}
+@keyframes fl{0%{box-shadow:0 0 0 4px var(--chg)}100%{box-shadow:0 0 0 0 transparent}}
+.tag{position:absolute;top:-7px;right:-4px;font:700 9px/1 "Segoe UI",sans-serif;padding:2px 4px;border-radius:3px;color:#fff;background:#d9480f}
+.zone{font:11px "Segoe UI","Microsoft JhengHei",sans-serif;color:var(--mute);padding-left:6px;white-space:nowrap;background:none!important;text-align:left!important}
+.legend{font-size:11px;color:var(--mute);margin-top:8px}
+.dleg2{padding:0 10px 8px;margin:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font:12px Consolas,monospace}
+.wide .kv{grid-template-columns:auto 1fr auto 1fr}
+.kv .k{color:var(--mute)} .kv .c{background:var(--active);border-radius:3px;padding:0 4px}
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
+footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
+footer button:hover{border-color:var(--accent)}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
+#count{font:12px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
+label.tg{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
+@media (max-width:900px){
+  main,main.haspic{grid-template-columns:minmax(0,1fr);overflow:auto}
+  #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
+  #code{max-height:260px} body{height:auto}
+  .wide .kv{grid-template-columns:auto 1fr}
+}
+@media (max-width:520px){
+  header,main,footer{padding-left:16px;padding-right:16px}
+  footer button{padding:5px 8px}
+  #bPlay{display:none}
+}
+/* diagrams keep a readable minimum width and scroll sideways; say so where they overflow */
+@media (max-width:640px){
+  #diag .panel>h2::after{content:'（圖可左右滑動）';font-weight:400;color:var(--mute);margin-left:4px}
+}
+</style>
+</head>
+<body>
+<header>
+  <span id="up"></span><h1 id="title"></h1><span class="kindb" id="kind"></span>
+  <details class="stamp" id="stamp"></details>
+  <div id="gist" hidden></div>
+  <div class="phases" id="phases"></div>
+</header>
+<main id="main">
+  <section id="left">
+    <div class="panel" id="say"></div>
+    <div class="panel" id="lanesWrap" hidden><h2>誰在做事（每一點 = 一步，可點擊跳轉）</h2><div id="lanes"><div id="laneNames"></div><div id="laneStrip"></div></div></div>
+    <section class="panel" id="codeWrap"><h2 id="codeTitle"></h2><div id="code"></div></section>
+  </section>
+  <section id="right">
+    <div id="diag"></div>
+    <details id="tablesBox" open><summary>資料表（數值細節，可收合）</summary><div id="grid"></div></details>
+  </section>
+</main>
+<footer>
+  <button id="bFirst" title="Home">⏮</button>
+  <button id="bPrev" title="←">◀ 上一步</button>
+  <button id="bNext" class="pri" title="→">下一步 ▶</button>
+  <button id="bPlay" title="Space">▶ 播放</button>
+  <input type="range" id="slider" min="0" value="0">
+  <span id="count"></span>
+  <span class="depth" id="depth" hidden title="淺：只看一句話　中：一句話＋機制　深：全部展開（按 D 切換）"><button data-d="1">淺</button><button data-d="2">中</button><button data-d="3">深</button></span>
+  <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
+</footer>
+<script>
+const D = {"v":3,"kind":"overview","title":"Ch1 總覽：一個 semaphore 從巨集到位址","lanes":["編譯期","連結期","開機","執行期"],"panels":[{"id":"map","type":"diagram","title":"一個 semaphore 經過的地方","legend":"方框上的值是 B7 實測。實線外框 = 這一步寫入。編譯期、連結期的虛線表示工具產生的輸出，不是 CPU 存取。","layout":{"boxes":[{"id":"src","kind":"code","label":"main.c：K_SEM_DEFINE","at":[0,0],"span":[3.4,1.1],"value":true},{"id":"cc","kind":"code","label":"編譯器 gcc","at":[0,1.8],"span":[3.4,1.1],"value":true},{"id":"ld","kind":"code","label":"連結器 ld","at":[0,3.9],"span":[3.4,1.1],"value":true},{"id":"copy","kind":"code","label":"arch_data_copy（開機）","at":[0,6],"span":[3.4,1.1],"value":true},{"id":"task","kind":"code","label":"thread_a：hello_loop","at":[0,8.1],"span":[3.4,1.1],"value":true},{"id":"obj","kind":"mem","label":"main.c.obj 的區段","at":[5,0],"span":[3.8,2.2],"fields":[{"id":"b","name":"._k_sem.static.thread_b_sem_","off":"#18"},{"id":"a","name":"._k_sem.static.thread_a_sem_","off":"#19"}]},{"id":"flash","kind":"mem","label":"flash（LMA）","at":[5,3.6],"span":[3.2,2.2],"fields":[{"id":"a","name":"thread_a_sem 初值","off":"2e44"},{"id":"b","name":"thread_b_sem 初值","off":"2e54"}]},{"id":"ram","kind":"mem","label":"RAM：k_sem_area（VMA）","at":[9,3.6],"span":[3,3],"fields":[{"id":"a","name":"thread_a_sem","off":"20000040"},{"id":"b","name":"thread_b_sem","off":"20000050"},{"id":"end","name":"_k_sem_list_end","off":"20000060"}]},{"id":"sem","kind":"struct","label":"struct k_sem thread_a_sem","at":[9,7.4],"span":[3,2.6],"fields":[{"id":"head","name":"wait_q.head","off":"+0"},{"id":"tail","name":"wait_q.tail","off":"+4"},{"id":"count","name":"count","off":"+8"},{"id":"limit","name":"limit","off":"+12"}]}],"links":[{"id":"c-read","from":"src","to":"cc","kind":"signal","label":"展開巨集"},{"id":"c-sec","from":"cc","to":"obj.a","kind":"signal","label":"section(...)"},{"id":"l-read","from":"ld","to":"obj","kind":"signal","label":"SORT_BY_NAME","route":"hv","off":0.2},{"id":"l-lma","from":"ld","to":"flash","kind":"signal","label":"AT > FLASH"},{"id":"d-r","from":"copy","to":"flash","kind":"mem-r","label":"讀初值","route":"hv","off":0.5,"offTo":0.9},{"id":"d-w","from":"flash","to":"ram","kind":"mem-w","label":"複製","off":0.6,"offTo":0.6},{"id":"t-take","from":"task","to":"sem.count","kind":"mem-w","label":"k_sem_take：count--"}]},"show":["src","cc","ld","copy","task","obj","flash","ram","sem","c-read","c-sec","l-read","l-lma","d-r","d-w","t-take","obj.b","obj.a","flash.a","flash.b","ram.a","ram.b","ram.end","sem.head","sem.tail","sem.count","sem.limit"]}],"fns":{"main":{"name":"samples/synchronization/src/main.c","file":"zephyr/samples/synchronization/src/main.c","abs":"/Users/robert/zephyrproject/zephyr/samples/synchronization/src/main.c","lines":{"69":"","70":"/* define semaphores */","71":"K_SEM_DEFINE(thread_a_sem, 1, 1);    /* starts off \"available\" */","72":"K_SEM_DEFINE(thread_b_sem, 0, 1);    /* starts off \"not available\" */","73":"","74":"/* thread_a is a dynamic thread that is spawned in main */","75":"void thread_a_entry_point(void *dummy1, void *dummy2, void *dummy3)","76":"{","77":"    ARG_UNUSED(dummy1);","78":"    ARG_UNUSED(dummy2);","79":"    ARG_UNUSED(dummy3);","80":"","81":"    /* invoke routine to ping-pong hello messages with thread_b */","82":"    hello_loop(__func__, &thread_a_sem, &thread_b_sem);","83":"}","84":"K_THREAD_STACK_DEFINE(thread_a_stack_area, STACKSIZE);","85":"static struct k_thread thread_a_data;","86":"","87":"/* thread_b is a static thread spawned immediately */","88":"void thread_b_entry_point(void *dummy1, void *dummy2, void *dummy3)","89":"{","90":"    ARG_UNUSED(dummy1);","91":"    ARG_UNUSED(dummy2);","92":"    ARG_UNUSED(dummy3);","93":"","94":"    /* invoke routine to ping-pong hello messages with thread_a */","95":"    hello_loop(__func__, &thread_b_sem, &thread_a_sem);","96":"}","97":"K_THREAD_DEFINE(thread_b, STACKSIZE,","98":"                thread_b_entry_point, NULL, NULL, NULL,","99":"                PRIORITY, 0, 0);","100":"extern const k_tid_t thread_b;"},"off":[]},"ksem":{"name":"Z_SEM_INITIALIZER / K_SEM_DEFINE","file":"zephyr/include/zephyr/kernel.h","abs":"/Users/robert/zephyrproject/zephyr/include/zephyr/kernel.h","lines":{"4036":"#define Z_SEM_INITIALIZER(obj, initial_count, count_limit) \\","4037":"    { \\","4038":"    .wait_q = Z_WAIT_Q_INIT(&(obj).wait_q), \\","4039":"    .count = (initial_count), \\","4040":"    .limit = (count_limit), \\","4041":"    Z_POLL_EVENT_OBJ_INIT(obj) \\","4042":"    }","4043":"/**","4044":" * INTERNAL_HIDDEN @endcond","4045":" */","4046":"","4047":"/**","4048":" * @brief Maximum limit value allowed for a semaphore.","4049":" *","4050":" * This is intended for use when a semaphore does not have","4051":" * an explicit maximum limit, and instead is just used for","4052":" * counting purposes.","4053":" *","4054":" */","4055":"#define K_SEM_MAX_LIMIT UINT_MAX","4056":"","4057":"/**","4058":" * @brief Initialize a semaphore.","4059":" *","4060":" * This routine initializes a semaphore object, prior to its first use.","4061":" *","4062":" * @param sem Address of the semaphore.","4063":" * @param initial_count Initial semaphore count.","4064":" * @param limit Maximum permitted semaphore count.","4065":" *","4066":" * @see K_SEM_MAX_LIMIT","4067":" *","4068":" * @retval 0 Semaphore created successfully","4069":" * @retval -EINVAL Invalid values","4070":" *","4071":" */","4072":"__syscall int k_sem_init(struct k_sem *sem, unsigned int initial_count,","4073":"              unsigned int limit);","4074":"","4075":"/**","4076":" * @brief Take a semaphore.","4077":" *","4078":" * This routine takes @a sem.","4079":" *","4080":" * @note @a timeout must be set to K_NO_WAIT if called from ISR.","4081":" *","4082":" * @isr_ok","4083":" *","4084":" * @param sem Address of the semaphore.","4085":" * @param timeout Waiting period to take the semaphore,","4086":" *                or one of the special values K_NO_WAIT and K_FOREVER.","4087":" *","4088":" * @retval 0 Semaphore taken.","4089":" * @retval -EBUSY Returned without waiting.","4090":" * @retval -EAGAIN Waiting period timed out,","4091":" *            or the semaphore was reset during the waiting period.","4092":" */","4093":"__syscall int k_sem_take(struct k_sem *sem, k_timeout_t timeout);","4094":"","4095":"/**","4096":" * @brief Give a semaphore.","4097":" *","4098":" * This routine gives @a sem, unless the semaphore is already at its maximum","4099":" * permitted count.","4100":" *","4101":" * @isr_ok","4102":" *","4103":" * @param sem Address of the semaphore.","4104":" */","4105":"__syscall void k_sem_give(struct k_sem *sem);","4106":"","4107":"/**","4108":" * @brief Resets a semaphore's count to zero.","4109":" *","4110":" * This routine sets the count of @a sem to zero.","4111":" * Any outstanding semaphore takes will be aborted","4112":" * with -EAGAIN.","4113":" *","4114":" * @note A reset does not wake semaphore poll waiters. They remain pending until the semaphore","4115":" *       becomes available or the poll operation times out.","4116":" *","4117":" * @param sem Address of the semaphore.","4118":" */","4119":"__syscall void k_sem_reset(struct k_sem *sem);","4120":"","4121":"/**","4122":" * @brief Get a semaphore's count.","4123":" *","4124":" * This routine returns the current count of @a sem.","4125":" *","4126":" * @param sem Address of the semaphore.","4127":" *","4128":" * @return Current semaphore count.","4129":" */","4130":"__syscall unsigned int k_sem_count_get(struct k_sem *sem);","4131":"","4132":"/**","4133":" * @internal","4134":" */","4135":"static inline unsigned int z_impl_k_sem_count_get(struct k_sem *sem)","4136":"{","4137":"    return sem->count;","4138":"}","4139":"","4140":"/**","4141":" * @brief Statically define and initialize a semaphore.","4142":" *","4143":" * The semaphore can be accessed outside the module where it is defined using:","4144":" *","4145":" * @code extern struct k_sem \u003cname>; @endcode","4146":" *","4147":" * @param name Name of the semaphore.","4148":" * @param initial_count Initial semaphore count.","4149":" * @param count_limit Maximum permitted semaphore count.","4150":" */","4151":"#define K_SEM_DEFINE(name, initial_count, count_limit)                                             \\","4152":"    STRUCT_SECTION_ITERABLE(k_sem, name) =                                                     \\","4153":"        Z_SEM_INITIALIZER(name, initial_count, count_limit);                               \\","4154":"    BUILD_ASSERT(((count_limit) != 0) &&                                                       \\","4155":"             (((initial_count) \u003c (count_limit)) || ((initial_count) == (count_limit))) &&  \\","4156":"             ((count_limit) \u003c= K_SEM_MAX_LIMIT));"},"off":[]},"tsi":{"name":"TYPE_SECTION_ITERABLE","file":"zephyr/include/zephyr/sys/iterable_sections.h","abs":"/Users/robert/zephyrproject/zephyr/include/zephyr/sys/iterable_sections.h","lines":{"50":"#define TYPE_SECTION_ITERABLE(type, varname, secname, section_postfix) \\","51":"    Z_DECL_ALIGN(type) varname \\","52":"    __in_section(_##secname, static, _CONCAT(section_postfix, _)) __used __noasan"},"off":[]},"gcc":{"name":"___in_section","file":"zephyr/include/zephyr/toolchain/gcc.h","abs":"/Users/robert/zephyrproject/zephyr/include/zephyr/toolchain/gcc.h","lines":{"219":"#define ___in_section(a, b, c) \\","220":"    __attribute__((section(\".\" Z_STRINGIFY(a)            \\","221":"                \".\" Z_STRINGIFY(b)            \\","222":"                \".\" Z_STRINGIFY(c))))","223":"#define __in_section(a, b, c) ___in_section(a, b, c)"},"off":[]},"lit":{"name":"Z_LINK_ITERABLE_GC_ALLOWED / ITERABLE_SECTION_RAM_GC_ALLOWED","file":"zephyr/include/zephyr/linker/iterable_sections.h","abs":"/Users/robert/zephyrproject/zephyr/include/zephyr/linker/iterable_sections.h","lines":{"35":"#define Z_LINK_ITERABLE_GC_ALLOWED(struct_type) \\","36":"    PLACE_SYMBOL_HERE(_CONCAT(_##struct_type, _list_start)); \\","37":"    *(SORT_BY_NAME(._##struct_type.static.*)); \\","38":"    PLACE_SYMBOL_HERE(_CONCAT(_##struct_type, _list_end));","39":"/* clang-format on */","40":"","41":"#define Z_LINK_ITERABLE_SUBALIGN CONFIG_LINKER_ITERABLE_SUBALIGN","42":"","43":"/**","44":" * @brief Define a read-only iterable section output.","45":" *","46":" * @details","47":" * Define an output section which will set up an iterable area","48":" * of equally-sized data structures. For use with STRUCT_SECTION_ITERABLE().","49":" * Input sections will be sorted by name, per ld's SORT_BY_NAME.","50":" *","51":" * This macro should be used for read-only data.","52":" *","53":" * Note that this keeps the symbols in the image even though","54":" * they are not being directly referenced. Use this when symbols","55":" * are indirectly referenced by iterating through the section.","56":" */","57":"#define ITERABLE_SECTION_ROM(struct_type, subalign) \\","58":"    SECTION_PROLOGUE(struct_type##_area, ,) \\","59":"    { \\","60":"        Z_LINK_ITERABLE(struct_type); \\","61":"    } GROUP_ROM_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)","62":"","63":"/**","64":" * @brief Define a read-only iterable section output, sorted numerically.","65":" *","66":" * This version of ITERABLE_SECTION_ROM() sorts the entries numerically, that","67":" * is, `SECNAME_10` will come after `SECNAME_2`. The number must be surrounded","68":" * by `_` separators and up to 5 numeric digits are handled (0-99999). The","69":" * trailing separator is added to the section postfix by","70":" * TYPE_SECTION_ITERABLE(), so only the leading `_` needs to be part of the","71":" * name.","72":" *","73":" * @see ITERABLE_SECTION_ROM()","74":" */","75":"#define ITERABLE_SECTION_ROM_NUMERIC(struct_type, subalign) \\","76":"    SECTION_PROLOGUE(struct_type##_area, EMPTY,) \\","77":"    { \\","78":"        Z_LINK_ITERABLE_NUMERIC(struct_type); \\","79":"    } GROUP_ROM_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)","80":"","81":"/**","82":" * @brief Define a garbage collectable read-only iterable section output.","83":" *","84":" * @details","85":" * Define an output section which will set up an iterable area","86":" * of equally-sized data structures. For use with STRUCT_SECTION_ITERABLE().","87":" * Input sections will be sorted by name, per ld's SORT_BY_NAME.","88":" *","89":" * This macro should be used for read-only data.","90":" *","91":" * Note that the symbols within the section can be garbage collected.","92":" */","93":"#define ITERABLE_SECTION_ROM_GC_ALLOWED(struct_type, subalign) \\","94":"    SECTION_PROLOGUE(struct_type##_area, ,) \\","95":"    { \\","96":"        Z_LINK_ITERABLE_GC_ALLOWED(struct_type); \\","97":"    } GROUP_LINK_IN(ROMABLE_REGION)","98":"","99":"/**","100":" * @brief Define a read-write iterable section output.","101":" *","102":" * @details","103":" * Define an output section which will set up an iterable area","104":" * of equally-sized data structures. For use with STRUCT_SECTION_ITERABLE().","105":" * Input sections will be sorted by name, per ld's SORT_BY_NAME.","106":" *","107":" * This macro should be used for read-write data that is modified at runtime.","108":" *","109":" * Note that this keeps the symbols in the image even though","110":" * they are not being directly referenced. Use this when symbols","111":" * are indirectly referenced by iterating through the section.","112":" */","113":"#define ITERABLE_SECTION_RAM(struct_type, subalign) \\","114":"    SECTION_DATA_PROLOGUE(struct_type##_area, ,) \\","115":"    { \\","116":"        Z_LINK_ITERABLE(struct_type); \\","117":"    } GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)","118":"","119":"/**","120":" * @brief Define a read-write iterable section output, sorted numerically.","121":" *","122":" * This version of ITERABLE_SECTION_RAM() sorts the entries numerically, that","123":" * is, `SECNAME_10` will come after `SECNAME_2`. The number must be surrounded","124":" * by `_` separators and up to 5 numeric digits are handled (0-99999). The","125":" * trailing separator is added to the section postfix by","126":" * TYPE_SECTION_ITERABLE(), so only the leading `_` needs to be part of the","127":" * name.","128":" *","129":" * @see ITERABLE_SECTION_RAM()","130":" */","131":"#define ITERABLE_SECTION_RAM_NUMERIC(struct_type, subalign) \\","132":"    SECTION_PROLOGUE(struct_type##_area, EMPTY,) \\","133":"    { \\","134":"        Z_LINK_ITERABLE_NUMERIC(struct_type); \\","135":"    } GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)","136":"","137":"/**","138":" * @brief Define a garbage collectable read-write iterable section output.","139":" *","140":" * @details","141":" * Define an output section which will set up an iterable area","142":" * of equally-sized data structures. For use with STRUCT_SECTION_ITERABLE().","143":" * Input sections will be sorted by name, per ld's SORT_BY_NAME.","144":" *","145":" * This macro should be used for read-write data that is modified at runtime.","146":" *","147":" * Note that the symbols within the section can be garbage collected.","148":" */","149":"#define ITERABLE_SECTION_RAM_GC_ALLOWED(struct_type, subalign) \\","150":"    SECTION_DATA_PROLOGUE(struct_type##_area, ,) \\","151":"    { \\","152":"        Z_LINK_ITERABLE_GC_ALLOWED(struct_type); \\","153":"    } GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)"},"off":[]},"xip":{"name":"arch_data_copy()","file":"zephyr/arch/common/xip.c","abs":"/Users/robert/zephyrproject/zephyr/arch/common/xip.c","lines":{"27":"void arch_data_copy(void)","28":"{","29":"    arch_early_memcpy(&__data_region_start, &__data_region_load_start,","30":"               __data_region_end - __data_region_start);","31":"#ifdef CONFIG_ARCH_HAS_RAMFUNC_SUPPORT","32":"    arch_early_memcpy(&__ramfunc_region_start, &__ramfunc_load_start,","33":"               __ramfunc_end - __ramfunc_region_start);","34":"#endif /* CONFIG_ARCH_HAS_RAMFUNC_SUPPORT */","35":"#ifdef CONFIG_ARCH_HAS_NOCACHE_MEMORY_SUPPORT","36":"#if CONFIG_NOCACHE_MEMORY","37":"    arch_early_memcpy(&_nocache_load_ram_start, &_nocache_load_rom_start,","38":"               (uintptr_t) &_nocache_load_ram_size);","39":"#endif /* CONFIG_NOCACHE_MEMORY */","40":"#endif /* CONFIG_ARCH_HAS_NOCACHE_MEMORY_SUPPORT */","41":"#if DT_NODE_HAS_STATUS_OKAY(DT_CHOSEN(zephyr_itcm))","42":"    arch_early_memcpy(&__itcm_start, &__itcm_load_start,","43":"               (uintptr_t) &__itcm_size);","44":"#endif","45":"#if DT_NODE_HAS_STATUS_OKAY(DT_CHOSEN(zephyr_dtcm))","46":"    arch_early_memcpy(&__dtcm_data_start, &__dtcm_data_load_start,","47":"               __dtcm_data_end - __dtcm_data_start);","48":"#endif","49":"#ifdef CONFIG_CODE_DATA_RELOCATION","50":"    extern void data_copy_xip_relocation(void);","51":"","52":"    data_copy_xip_relocation();","53":"#endif    /* CONFIG_CODE_DATA_RELOCATION */","54":"#ifdef CONFIG_USERSPACE","55":"#ifdef CONFIG_REQUIRES_STACK_CANARIES","56":"    /* stack canary checking is active for all C functions.","57":"     * __stack_chk_guard is some uninitialized value living in the","58":"     * app shared memory sections. Preserve it, and don't make any","59":"     * function calls to perform the memory copy. The true canary","60":"     * value gets set later in z_cstart().","61":"     */","62":"    uintptr_t guard_copy = __stack_chk_guard;","63":"    uint8_t *src = (uint8_t *)&_app_smem_rom_start;","64":"    uint8_t *dst = (uint8_t *)&_app_smem_start;","65":"    uint32_t count = _app_smem_end - _app_smem_start;","66":"","67":"    guard_copy = __stack_chk_guard;","68":"    while (count > 0) {","69":"        *(dst++) = *(src++);","70":"        count--;","71":"    }","72":"    __stack_chk_guard = guard_copy;","73":"#else","74":"    arch_early_memcpy(&_app_smem_start, &_app_smem_rom_start,","75":"               _app_smem_end - _app_smem_start);","76":"#endif /* CONFIG_REQUIRES_STACK_CANARIES */","77":"#endif /* CONFIG_USERSPACE */","78":"}"},"off":[50,51,52]},"sys":{"name":"k_sem_take()（產生的包裝）","file":"build-sync/zephyr/include/generated/zephyr/syscalls/kernel.h","abs":"/Users/robert/zephyrproject/build-sync/zephyr/include/generated/zephyr/syscalls/kernel.h","lines":{"1099":"static inline int k_sem_take(struct k_sem * sem, k_timeout_t timeout)","1100":"{","1101":"#ifdef CONFIG_USERSPACE","1102":"    if (z_syscall_trap()) {","1103":"        union { uintptr_t x; struct k_sem * val; } parm0 = { .val = sem };","1104":"        union { struct { uintptr_t lo, hi; } split; k_timeout_t val; } parm1 = { .val = timeout };","1105":"        return (int) arch_syscall_invoke3(parm0.x, parm1.split.lo, parm1.split.hi, K_SYSCALL_K_SEM_TAKE);","1106":"    }","1107":"#endif","1108":"    compiler_barrier();","1109":"    return z_impl_k_sem_take(sem, timeout);","1110":"}"},"off":[]},"take":{"name":"z_impl_k_sem_take()","file":"zephyr/kernel/sem.c","abs":"/Users/robert/zephyrproject/zephyr/kernel/sem.c","lines":{"149":"int z_impl_k_sem_take(struct k_sem *sem, k_timeout_t timeout)","150":"{","151":"    struct k_spinlock *lock = sem_spinlock_get(sem);","152":"    int ret;","153":"","154":"    __ASSERT(((arch_is_in_isr() == false) ||","155":"          K_TIMEOUT_EQ(timeout, K_NO_WAIT)), \"\");","156":"","157":"    k_spinlock_key_t key = k_spin_lock(lock);","158":"","159":"    SYS_PORT_TRACING_OBJ_FUNC_ENTER(k_sem, take, sem, timeout);","160":"","161":"    if (likely(sem->count > 0U)) {","162":"        sem->count--;","163":"        k_spin_unlock(lock, key);","164":"        ret = 0;","165":"        goto out;","166":"    }","167":"","168":"    if (K_TIMEOUT_EQ(timeout, K_NO_WAIT)) {","169":"        k_spin_unlock(lock, key);","170":"        ret = -EBUSY;","171":"        goto out;","172":"    }","173":"","174":"    SYS_PORT_TRACING_OBJ_FUNC_BLOCKING(k_sem, take, sem, timeout);","175":"","176":"    ret = z_pend_curr(lock, key, &sem->wait_q, timeout);","177":"","178":"out:","179":"    SYS_PORT_TRACING_OBJ_FUNC_EXIT(k_sem, take, sem, timeout, ret);","180":"","181":"    return ret;","182":"}"},"off":[]}},"steps":[{"ph":"① 編譯期：一行巨集變成帶標籤的資料","fn":"main","line":71,"text":"sample 在檔案最外層寫了一行 \u003ccode>K_SEM_DEFINE(thread_a_sem, 1, 1)\u003c/code>：一個名叫 \u003ccode>thread_a_sem\u003c/code>、一開始可以拿一次、最多也只能累積一次的 semaphore。\u003ccode>main.c\u003c/code> 裡沒有任何一行呼叫 \u003ccode>k_sem_init\u003c/code>。","lane":0,"exec":"narr","short":"寫下巨集","simple":"程式只寫了一行「我要一個計數為 1 的號誌」，沒有任何初始化的呼叫。","P":{"map":{"active":[],"focus":["src"],"values":{"src":"(thread_a_sem, 1, 1)","obj.b":"—","obj.a":"—","flash.a":"—","flash.b":"—","ram.a":"—","ram.b":"—","ram.end":"—","sem.head":"—","sem.tail":"—","sem.count":"—","sem.limit":"—"}}}},{"ph":"① 編譯期：一行巨集變成帶標籤的資料","fn":"ksem","line":4039,"text":"前處理器把巨集展開成一個\u003cb>帶初值的全域變數\u003c/b>：\u003ccode>Z_SEM_INITIALIZER\u003c/code> 填 \u003ccode>count = 1\u003c/code>、\u003ccode>limit = 1\u003c/code>，\u003ccode>wait_q\u003c/code> 的 head 和 tail 都指向自己，代表空的等待佇列。","lane":0,"exec":"narr","short":"填初值","simple":"巨集變成一個普通的全域變數，初值在寫程式時就已經知道，直接寫進去。","deep":"\u003ccode>B7\u003c/code> 的等待佇列是雙向串列，\u003ccode>Z_WAIT_Q_INIT\u003c/code> 展開成 \u003ccode>SYS_DLIST_STATIC_INIT(&amp;(wait_q)-&gt;waitq)\u003c/code>，head、tail 都填這個串列自己的位址。這個位址是連結期常數，所以能當初值。","cite":[{"file":"zephyr/include/zephyr/kernel_structs.h","abs":"/Users/robert/zephyrproject/zephyr/include/zephyr/kernel_structs.h","has":"#define Z_WAIT_Q_INIT(wait_q) { SYS_DLIST_STATIC_INIT(&(wait_q)->waitq) }","line":333,"approx":null}],"P":{"map":{"active":["c-read"],"focus":["sem"],"values":{"src":"(thread_a_sem, 1, 1)","cc":"展開中","obj.b":"—","obj.a":"—","flash.a":"—","flash.b":"—","ram.a":"—","ram.b":"—","ram.end":"—","sem.head":["&self","hw"],"sem.tail":["&self","hw"],"sem.count":["1","hw"],"sem.limit":["1","hw"]}}}},{"ph":"① 編譯期：一行巨集變成帶標籤的資料","fn":"ksem","line":4154,"text":"同一個巨集接著放一個 \u003ccode>BUILD_ASSERT\u003c/code>：上限不能是 0、初值不能大於上限、上限不能超過 \u003ccode>K_SEM_MAX_LIMIT\u003c/code>。(1, 1) 全部通過，所以這一行不產生任何程式碼。","lane":0,"exec":"narr","short":"編譯期檢查","simple":"因為沒有執行期的初始化函式來檢查參數，檢查改在編譯時做，寫錯就編不過。","deep":"實測：用 \u003ccode>main.c\u003c/code> 的編譯參數編一個 \u003ccode>K_SEM_DEFINE(bad_sem, 2, 1);\u003c/code>，gcc 回報 \u003ccode>static assertion failed\u003c/code>。\u003ccode>B7\u003c/code> 的 GCC 支援 C11，\u003ccode>BUILD_ASSERT\u003c/code> 是 \u003ccode>_Static_assert\u003c/code>。","cite":[{"file":"zephyr/include/zephyr/toolchain/gcc.h","abs":"/Users/robert/zephyrproject/zephyr/include/zephyr/toolchain/gcc.h","has":"#define BUILD_ASSERT(EXPR, MSG...) _Static_assert((EXPR), \"\" MSG)","line":87,"approx":null}],"P":{"map":{"active":[],"focus":["cc"],"values":{"src":"(thread_a_sem, 1, 1)","cc":"展開中","obj.b":"—","obj.a":"—","flash.a":"—","flash.b":"—","ram.a":"—","ram.b":"—","ram.end":"—","sem.head":"&self","sem.tail":"&self","sem.count":"1","sem.limit":"1"}}}},{"ph":"① 編譯期：一行巨集變成帶標籤的資料","fn":"tsi","line":52,"text":"\u003ccode>STRUCT_SECTION_ITERABLE(k_sem, thread_a_sem)\u003c/code> 最後變成 \u003ccode>__in_section(_k_sem, static, thread_a_sem_)\u003c/code>：叫編譯器不要把它放進一般的 \u003ccode>.data\u003c/code>，而是放進一個名字標明型別的區段。","lane":0,"exec":"narr","short":"貼標籤","simple":"編譯器把這份資料放進一個名字寫著「我是號誌」的格子，而不是跟其他變數混在一起。","P":{"map":{"active":["c-sec"],"focus":["obj.a"],"values":{"src":"(thread_a_sem, 1, 1)","cc":"section(...)","obj.b":"16 B","obj.a":["16 B","hw"],"flash.a":"—","flash.b":"—","ram.a":"—","ram.b":"—","ram.end":"—","sem.head":"&self","sem.tail":"&self","sem.count":"1","sem.limit":"1"}}}},{"ph":"① 編譯期：一行巨集變成帶標籤的資料","fn":"gcc","line":220,"text":"\u003ccode>___in_section\u003c/code> 把三段用點接起來，\u003ccode>main.c.obj\u003c/code> 裡因此多了區段 \u003ccode>._k_sem.static.thread_a_sem_\u003c/code>（16 B）。thread_b_sem 也有自己的一個，而且在 .o 檔裡排在前面（第 18 個，thread_a 是第 19 個）。","lane":0,"exec":"narr","short":".o 區段","simple":"編譯完，目的檔裡有兩個貼了號誌標籤的小格子，各 16 位元組。","deep":"\u003ccode>objdump -h app/libapp.a\u003c/code>：\u003ccode>18 ._k_sem.static.thread_b_sem_ 00000010\u003c/code>、\u003ccode>19 ._k_sem.static.thread_a_sem_ 00000010\u003c/code>，對齊 \u003ccode>2**2\u003c/code>。","P":{"map":{"active":[],"focus":["obj"],"values":{"src":"(thread_a_sem, 1, 1)","cc":"section(...)","obj.b":"16 B","obj.a":"16 B","flash.a":"—","flash.b":"—","ram.a":"—","ram.b":"—","ram.end":"—","sem.head":"&self","sem.tail":"&self","sem.count":"1","sem.limit":"1"}}}},{"ph":"② 連結期：排成陣列，給兩個位址","fn":"lit","line":37,"text":"linker script 的 \u003ccode>*(SORT_BY_NAME(._k_sem.static.*))\u003c/code> 抓出所有 .o 的 semaphore 區段，\u003cb>按名字排序\u003c/b>後頭尾相接放在一起，前後放 \u003ccode>_k_sem_list_start\u003c/code> 和 \u003ccode>_k_sem_list_end\u003c/code>。thread_a 因此排到 thread_b 前面。","lane":1,"exec":"narr","ask":"thread_b_sem 在 .o 檔裡排在 thread_a_sem 前面。連結後誰在前？","answer":"thread_a_sem 在前（\u003ccode>0x20000040\u003c/code>），因為規則是 \u003ccode>SORT_BY_NAME\u003c/code>：\u003ccode>thread_a_sem_\u003c/code> 的名字比 \u003ccode>thread_b_sem_\u003c/code> 小，跟 .o 裡的順序無關。","short":"排成陣列","simple":"連結器把散在各處、標籤相同的格子收在一起，按名字排好，頭尾各插一面旗子。","deep":"這一排沒有包 \u003ccode>KEEP\u003c/code>（巨集名字裡的 \u003ccode>GC_ALLOWED\u003c/code>），沒人引用的 semaphore 會被 \u003ccode>--gc-sections\u003c/code> 丟掉。\u003ccode>.map\u003c/code>：\u003ccode>k_sem_area 0x20000040 0x20\u003c/code>。","P":{"map":{"active":["l-read"],"focus":["ram"],"values":{"src":"(thread_a_sem, 1, 1)","cc":"section(...)","ld":"收集 ._k_sem.static.*","obj.b":"16 B","obj.a":"16 B","flash.a":"—","flash.b":"—","ram.a":["[0]","hw"],"ram.b":["[1]","hw"],"ram.end":["end","hw"],"sem.head":"&self","sem.tail":"&self","sem.count":"1","sem.limit":"1"}}}},{"ph":"② 連結期：排成陣列，給兩個位址","fn":"lit","line":153,"text":"\u003ccode>GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)\u003c/code> 在 \u003ccode>B7\u003c/code> 展開成 \u003ccode>&gt; RAM AT &gt; FLASH\u003c/code>：執行時的位址（VMA）在 RAM 的 \u003ccode>0x20000040\u003c/code>，初值的存放位址（LMA）在 flash 的 \u003ccode>0x2e44\u003c/code>。","lane":1,"exec":"narr","drill":{"page":"linker.html","short":"VMA / LMA","label":"連結器怎麼算出兩個位址","href":null},"short":"VMA / LMA","simple":"同一份資料拿到兩個位址：執行時用的在可以改寫的記憶體，初值則存在斷電不會消失的記憶體。","deep":"\u003ccode>B7\u003c/code> 有 \u003ccode>CONFIG_XIP=y\u003c/code>，所以走 \u003ccode>&gt; vregion AT &gt; lregion\u003c/code> 那一支。data 區 LMA 從 \u003ccode>0x2e04\u003c/code> 開始，\u003ccode>k_sem_area\u003c/code> 偏移 0x40，所以是 \u003ccode>0x2e44\u003c/code>。","cite":[{"file":"zephyr/include/zephyr/linker/linker-tool-gcc.h","abs":"/Users/robert/zephyrproject/zephyr/include/zephyr/linker/linker-tool-gcc.h","has":"#define GROUP_DATA_LINK_IN(vregion, lregion) > vregion AT > lregion","line":143,"approx":143}],"P":{"map":{"active":["l-lma"],"focus":["flash.a","ram.a"],"values":{"src":"(thread_a_sem, 1, 1)","cc":"section(...)","ld":"> RAM AT > FLASH","obj.b":"16 B","obj.a":"16 B","flash.a":["初值","hw"],"flash.b":["初值","hw"],"ram.a":["VMA","hw"],"ram.b":["VMA","hw"],"ram.end":"end","sem.head":"&self","sem.tail":"&self","sem.count":"1","sem.limit":"1"}}}},{"ph":"③ 開機：把初值搬進 RAM","fn":"xip","line":29,"text":"復位時，flash 的 \u003ccode>0x2e44\u003c/code> 已經是 \u003ccode>{0x20000040, 0x20000040, 1, 1}\u003c/code>，RAM 的 \u003ccode>0x20000040\u003c/code> 還是 0。\u003ccode>z_prep_c\u003c/code> 呼叫 \u003ccode>arch_data_copy\u003c/code>，把整段 data 區從 flash 複製到 RAM，\u003ccode>k_sem_area\u003c/code> 跟著被搬過去。","lane":2,"exec":"narr","short":"開機複製","simple":"開機時，一段通用的程式把所有初值從不會消失的記憶體整批搬到可以改寫的記憶體。","deep":"GDB 停在 \u003ccode>z_arm_reset\u003c/code>：\u003ccode>x/4wx 0x2e44\u003c/code> → \u003ccode>0x20000040 0x20000040 0x1 0x1\u003c/code>，\u003ccode>x/4wx 0x20000040\u003c/code> → \u003ccode>0 0 0 0\u003c/code>。這段複製不分 semaphore 或其他變數，Ch3 第 2 回有完整說明。","cite":[{"file":"zephyr/arch/arm/core/cortex_m/prep_c.c","abs":"/Users/robert/zephyrproject/zephyr/arch/arm/core/cortex_m/prep_c.c","has":"arch_data_copy();","line":207,"approx":null}],"P":{"map":{"active":["d-r","d-w"],"focus":["copy","flash.a","ram.a"],"values":{"src":"(thread_a_sem, 1, 1)","cc":"section(...)","copy":"執行中","obj.b":"16 B","obj.a":"16 B","flash.a":"有值","flash.b":"初值","ram.a":"VMA","ram.b":"VMA","ram.end":"end","sem.head":["20000040","hw"],"sem.tail":["20000040","hw"],"sem.count":["1","hw"],"sem.limit":["1","hw"]}}}},{"ph":"③ 開機：把初值搬進 RAM","fn":"main","line":82,"text":"開機完成、thread_a 開始跑之後，它把 \u003ccode>&amp;thread_a_sem\u003c/code>（就是 \u003ccode>0x20000040\u003c/code>）當作自己的 \u003ccode>my_sem\u003c/code> 傳給 \u003ccode>hello_loop\u003c/code>。這時 RAM 裡的 semaphore 和 flash 那份一模一樣。","lane":3,"exec":"narr","short":"拿到位址","simple":"執行緒手上只有一個編譯時就知道的位址，指向已經準備好的號誌。","deep":"GDB 停在 \u003ccode>main\u003c/code>：\u003ccode>p thread_a_sem\u003c/code> → head、tail 都是 \u003ccode>0x20000040\u003c/code>，\u003ccode>count = 1\u003c/code>、\u003ccode>limit = 1\u003c/code>。thread_a 進 \u003ccode>hello_loop\u003c/code> 時 \u003ccode>my_sem\u003c/code>=\u003ccode>0x20000040\u003c/code>、current=\u003ccode>0x20000100\u003c/code>。","P":{"map":{"active":[],"focus":["task","sem"],"values":{"src":"(thread_a_sem, 1, 1)","cc":"section(...)","obj.b":"16 B","obj.a":"16 B","flash.a":"有值","flash.b":"初值","ram.a":"VMA","ram.b":"VMA","ram.end":"end","sem.head":"20000040","sem.tail":"20000040","sem.count":"1","sem.limit":"1"}}}},{"ph":"④ 執行期：只使用，不配置","fn":"sys","line":1109,"text":"\u003ccode>hello_loop\u003c/code> 呼叫 \u003ccode>k_sem_take(my_sem, K_FOREVER)\u003c/code>。\u003ccode>B7\u003c/code> 沒有使用者模式，產生的包裝只剩 \u003ccode>return z_impl_k_sem_take(sem, timeout);\u003c/code>，編譯成一條 \u003ccode>bl\u003c/code>。","lane":3,"exec":"narr","short":"一次函式呼叫","simple":"執行緒呼叫核心服務，就跟呼叫一般函式一樣，沒有經過任何陷入。","deep":"objdump：\u003ccode>hello_loop\u003c/code> 在 \u003ccode>0x100\u003c/code> 是 \u003ccode>bl 106c &lt;z_impl_k_sem_take&gt;\u003c/code>，整個函式沒有 \u003ccode>svc\u003c/code>。","P":{"map":{"active":[],"focus":["task"],"values":{"src":"(thread_a_sem, 1, 1)","cc":"section(...)","task":"k_sem_take","obj.b":"16 B","obj.a":"16 B","flash.a":"有值","flash.b":"初值","ram.a":"VMA","ram.b":"VMA","ram.end":"end","sem.head":"20000040","sem.tail":"20000040","sem.count":"1","sem.limit":"1"}}}},{"ph":"④ 執行期：只使用，不配置","fn":"take","line":162,"text":"\u003ccode>count\u003c/code> 是 1，大於 0，所以 \u003ccode>z_impl_k_sem_take\u003c/code> 直接把它減成 0、回傳 0。整條路上，從巨集到這一步，\u003cb>沒有任何一站在配置記憶體\u003c/b>。","lane":3,"exec":"narr","ask":"如果 K_SEM_DEFINE 寫成 (thread_a_sem, 0, 1)，這一步會怎樣？","answer":"\u003ccode>count\u003c/code> 是 0，\u003ccode>if (likely(sem-&gt;count &gt; 0U))\u003c/code> 不成立；timeout 是 \u003ccode>K_FOREVER\u003c/code>，thread_a 會被放進 \u003ccode>wait_q\u003c/code> 等待（就是 \u003ccode>head\u003c/code>/\u003ccode>tail\u003c/code> 那兩格），直到 thread_b 呼叫 \u003ccode>k_sem_give\u003c/code>。","short":"count--","simple":"號誌還有一次可以拿，所以直接拿走；從頭到尾沒有任何地方要求新的記憶體。","deep":"GDB：\u003ccode>break z_impl_k_sem_take if sem == &amp;thread_a_sem\u003c/code>，進入時 \u003ccode>count = 0x1\u003c/code>、current=\u003ccode>0x20000100\u003c/code>（thread_a）；\u003ccode>finish\u003c/code> 回傳 \u003ccode>0\u003c/code>，\u003ccode>count = 0x0\u003c/code>。","P":{"map":{"active":["t-take"],"focus":["sem.count"],"values":{"src":"(thread_a_sem, 1, 1)","cc":"section(...)","task":"k_sem_take","obj.b":"16 B","obj.a":"16 B","flash.a":"有值","flash.b":"初值","ram.a":"VMA","ram.b":"VMA","ram.end":"end","sem.head":"20000040","sem.tail":"20000040","sem.count":["0","hw"],"sem.limit":"1"}}}}],"meta":{"branch":"?","commit":"?","dirty":[],"generated":"2026-12-04 21:34","variant":"B7：qemu_cortex_m3 / samples/synchronization，Zephyr 4.5.99（commit f6d6c71e94a），C 檔的 #if 依 build-sync/zephyr/.config 灰化","scale":"不是玩具規模：方框上的值是 objdump、.map、nm 和 GDB 在 B7 上讀到的真實值，只列每一步改變的那幾格。","gist":"一行巨集先被編譯成帶初值的資料並貼上類別標籤，連結器把同類資料排在一起、給它一個執行位址和一個存放位址，開機時把初值搬過去，執行緒之後只拿位址來用。","model":null,"notes":["數值來源：objdump -h app/libapp.a、build-sync/zephyr/zephyr.map、nm zephyr.elf；GDB 停在 z_arm_reset、main、z_impl_k_sem_take(&thread_a_sem)。","跟著的物件是 thread_a_sem（K_SEM_DEFINE(thread_a_sem, 1, 1)）。thread_b_sem 走同一條路，只在排序那一步出現。","不涵蓋：K_THREAD_DEFINE 與 z_init_static_threads（見 codestory 第 4 回）、拿不到時的等待路徑、使用者模式的 SVC 路徑。","文字詳解見 codestory/01-overview/ 第 1～5 回。"],"up":null,"files":["zephyr/samples/synchronization/src/main.c","zephyr/include/zephyr/kernel.h","zephyr/include/zephyr/sys/iterable_sections.h","zephyr/include/zephyr/toolchain/gcc.h","zephyr/include/zephyr/linker/iterable_sections.h","zephyr/arch/common/xip.c","build-sync/zephyr/include/generated/zephyr/syscalls/kernel.h","zephyr/kernel/sem.c"],"config":{"path":"/Users/robert/zephyrproject/build-sync/zephyr/.config","hash":"5898442fd283965c"},"count":{"run":0,"model":0,"narr":11,"concept":0}}};
+const S = D.steps, M = D.meta;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let cur = 0, timer = null, shownFn = null;
+const revealed = new Set();
+const EXEC = {
+  run: ['實跑', '這一步的狀態由移植版程式實際跑出來'],
+  model: ['規格模型', '狀態由 generator 依規格或硬體行為計算，不是原始碼的移植（依據見頁首）'],
+  narr: ['敘述', '這一步只有行號錨點經過驗證，狀態是敘述'],
+  concept: ['概念', '觀念介紹，這一步沒有對應的程式碼'],
+};
+const KINDN = { intro: '入門', overview: '總覽', detail: '細節' };
+
+document.title = D.title;
+$('title').textContent = D.title;
+$('kind').textContent = KINDN[D.kind || 'detail'];
+if (M.up) $('up').innerHTML = `<a class="up" href="${esc(M.up.href)}">← ${esc(M.up.label)}</a>`;
+const cnt = M.count || { run: S.filter(s => s.exec === 'run').length, narr: S.filter(s => s.exec !== 'run').length };
+$('stamp').innerHTML =
+  `<summary>${esc(M.branch)} @ ${esc(M.commit)} · ${Object.keys(EXEC).filter(k => cnt[k]).map(k => `${EXEC[k][0]} ${cnt[k]}`).join(' · ')} · <span class="warn">${esc(M.scale)}</span></summary>` +
+  (M.files.length ? `<b>${esc(M.files.join('、'))}</b>` : '') +
+  (M.dirty.length ? ` <span class="warn">（有未提交修改：${esc(M.dirty.join('; '))}）</span>` : '') +
+  `<br>產生於 ${esc(M.generated)}<br>變體：${esc(M.variant)}` +
+  (M.config ? `<br>Kconfig：${esc(M.config.path)}（sha1 ${esc(M.config.hash)}）` : '') +
+  (M.model ? `<br>規格模型依據：${esc(M.model)}` : '') +
+  M.notes.map(n => `<br>${esc(n)}`).join('');
+
+if (M.gist) { $('gist').hidden = false; $('gist').innerHTML = `<b>一句話</b>${M.gist}`; }
+const LAYERED = S.some(s => s.simple);
+let depth = Math.min(3, Math.max(1, +store.get('cw.depth') || 2));
+if (LAYERED) $('depth').hidden = false;
+function setDepth(d) { depth = d; store.set('cw.depth', String(d)); [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === d)); render(); }
+$('depth').onclick = e => { const b = e.target.closest('button'); if (b) setDepth(+b.dataset.d); };
+// layer 1 (simple + analogy) always; layer 2 (text) open from 中; layer 3 (deep) open at 深
+function layered(s) {
+  if (!s.simple) return s.text;
+  let h = `<div class="simple">${s.simple}</div>`;
+  if (s.analogy) h += `<div class="analogy"><b>類比</b>${s.analogy.text}<span class="lim">不像的地方：${s.analogy.limit}</span></div>`;
+  const cite = s.cite ? `<div class="cite">出處：${s.cite.map(c => `<span title="${esc(c.has)}">${esc(c.file)}:${c.line}</span>`).join('、')}</div>` : '';
+  const deep = s.deep ? `<details class="deep"${depth >= 3 ? ' open' : ''}><summary>深入</summary><div>${s.deep}${cite}</div></details>` : cite;
+  if (depth <= 1) return h + `<details class="more"><summary>多一點：真名與機制</summary><div class="l2">${s.text}${deep}</div></details>`;
+  return h + `<div class="l2">${s.text}</div>` + deep;
+}
+
+const phases = [...new Set(S.map(s => s.ph))];
+$('phases').innerHTML = phases.map((p, i) => `<button data-i="${i}">${esc(p)}</button>`).join('');
+$('phases').onclick = e => { const b = e.target.closest('button'); if (b) go(S.findIndex(s => s.ph === phases[+b.dataset.i])); };
+$('slider').max = S.length - 1;
+
+// ---------------- panels ----------------
+const DP = D.panels.filter(p => p.type === 'diagram' || p.type === 'ds'), TP = D.panels.filter(p => p.type !== 'diagram' && p.type !== 'ds');
+$('diag').innerHTML = DP.map(p => `<div class="panel"><h2>${esc(p.title || '')}</h2><div class="dwrap" id="p_${p.id}"></div><div class="dlegend" id="lg_${p.id}"></div>${p.legend ? `<div class="legend dleg2">${p.legend}</div>` : ''}</div>`).join('');
+$('grid').innerHTML = TP.map(p =>
+  `<div class="panel${p.wide ? ' wide' : ''}"><h2>${esc(p.title)}</h2><div class="pad"><div id="p_${p.id}"></div>${p.legend ? `<div class="legend">${p.legend}</div>` : ''}</div></div>`).join('');
+const tb = $('tablesBox');
+if (!TP.length) tb.hidden = true;
+else if (!DP.length) tb.classList.add('plain');
+else {
+  tb.classList.add('panel');
+  if (store.get('cw.tablesOpen') === '0') tb.open = false;
+  tb.addEventListener('toggle', () => store.set('cw.tablesOpen', tb.open ? '1' : '0'));
+}
+if (DP.length) $('main').classList.add('hasdiag');
+if (DP.length || TP.length) $('main').classList.add('haspic');
+
+function showCode(fn, line) {
+  const F = D.fns[fn], box = $('code');
+  if (shownFn !== fn) {
+    const off = new Set(F.off); let last = null, h = '';
+    for (const k of Object.keys(F.lines)) {
+      const n = +k;
+      if (last !== null && n !== last + 1) h += `<div class="gap">⋯ 略過 ${n - last - 1} 行</div>`;
+      h += `<div class="ln${off.has(n) ? ' off' : ''}" data-n="${n}"><a href="vscode://file/${encodeURI(F.abs)}:${n}" title="在 VS Code 開啟">${n}</a><span>${esc(F.lines[k])}</span></div>`;
+      last = n;
+    }
+    box.innerHTML = h; shownFn = fn;
+    $('codeTitle').textContent = `${F.name}  —  ${F.file}（灰色 = 這個設定下不會編譯）`;
+  }
+  box.querySelectorAll('.act').forEach(e => e.classList.remove('act'));
+  const el = box.querySelector(`[data-n="${line}"]`);
+  if (el) { el.classList.add('act'); box.scrollTop = el.offsetTop - box.offsetTop - box.clientHeight / 2 + 10; }
+}
+
+// cell = [text, cls, tag] ; cls may include 'hw' (written this step) / 'hr' (read this step)
+function renderGrid(p, d, pd, showHl) {
+  if (!d) { $('p_' + p.id).innerHTML = '<span class="legend">（這一步還沒用到）</span>'; return; }
+  let h = '<table class="g">';
+  if (d.cols) h += '<tr><th></th>' + d.cols.map(c => `<th>${esc(c)}</th>`).join('') + '</tr>';
+  d.rows.forEach((row, r) => {
+    h += `<tr><th class="rl">${esc(row.h || '')}</th>`;
+    row.c.forEach((cell, c) => {
+      if (!cell) { h += '<td class="home"></td>'; return; }
+      let [t, cls = '', tag] = cell;
+      if (!showHl) cls = cls.replace(/\bh[wr]\b/g, '');
+      const pc = pd && pd.rows[r] && pd.rows[r].c[c];
+      if (showHl && pd && (!pc || pc[0] !== t)) cls += ' chg';
+      h += `<td class="${cls}">${tag ? `<span class="tag">${esc(tag)}</span>` : ''}${esc(t)}</td>`;
+    });
+    if (row.z) h += `<td class="zone">${esc(row.z)}</td>`;
+    h += '</tr>';
+  });
+  $('p_' + p.id).innerHTML = h + '</table>';
+}
+function renderKv(p, d, pd, showHl) {
+  $('p_' + p.id).innerHTML = '<div class="kv">' + Object.entries(d || {}).map(([k, v]) => {
+    const ch = showHl && pd && pd[k] !== v;
+    return `<span class="k">${esc(k)}</span><span><span class="${ch ? 'c' : ''}">${esc(v)}</span></span>`;
+  }).join('') + '</div>';
+}
+
+// ---------------- diagram ----------------
+// Layout is a coarse grid (12 columns at the top level); children are placed in their parent's inner area,
+// in units of the parent's own span. The viewer computes every coordinate; generators never give pixels.
+const CW = 72, RH = 46, HEAD = 20, PADX = 6, PADB = 6, INSET = 3;
+const KIND = {
+  'call':   { g: 'call', t: '函式呼叫', w: 1.6, d: '' },
+  'mem-r':  { g: 'mem', t: 'CPU 讀 RAM', w: 2, d: '' },
+  'mem-w':  { g: 'mem', t: 'CPU 寫 RAM', w: 2, d: '' },
+  'mmio-r': { g: 'mmio', t: 'MMIO 讀', w: 3.4, d: '' },
+  'mmio-w': { g: 'mmio', t: 'MMIO 寫', w: 3.4, d: '' },
+  'cfg-r':  { g: 'cfg', t: 'config 讀', w: 2.6, d: '0.5 5' },
+  'cfg-w':  { g: 'cfg', t: 'config 寫', w: 2.6, d: '0.5 5' },
+  'dma-r':  { g: 'dma', t: 'DMA 讀', w: 2.6, d: '9 5' },
+  'dma-w':  { g: 'dma', t: 'DMA 寫', w: 2.6, d: '9 5' },
+  'irq':    { g: 'irq', t: '⚡ 中斷', w: 2.6, d: '12 4 2 4' },
+  'signal': { g: 'sig', t: '通知', w: 1.6, d: '4 4' },
+};
+const GROUPN = { call: '函式呼叫', mem: 'CPU 讀寫 RAM', mmio: 'MMIO 讀寫（CPU → 裝置暫存器）', cfg: 'config 讀寫', dma: 'DMA（裝置 → 主機 RAM）', irq: '中斷（MSI-X）', sig: '其他通知' };
+const tw = (s, fs) => { let w = 0; for (const ch of String(s)) w += /[⺀-￿]/.test(ch) ? fs : fs * 0.58; return w; };
+
+function geom(p) {
+  if (p._g) return p._g;
+  const vis = new Set(p.show), el = {}, kids = {};
+  for (const b of p.layout.boxes || []) el[b.id] = { t: 'box', e: b };
+  for (const r of p.layout.rings || []) el[r.id] = { t: 'ring', e: r };
+  for (const id in el) { const par = el[id].e.parent; if (par) (kids[par] = kids[par] || []).push(id); }
+  const R = {};
+  const place = (id, ox, oy, ux, uy, depth) => {
+    const { t, e } = el[id], span = e.span || [3, 3];
+    const x = ox + e.at[0] * ux, y = oy + e.at[1] * uy, w = span[0] * ux, h = span[1] * uy;
+    const r = { x: x + INSET, y: y + INSET, w: w - 2 * INSET, h: h - 2 * INSET, depth, t };
+    R[id] = r;
+    if (t === 'ring') {
+      r.cx = r.x + r.w / 2; r.cy = r.y + r.h / 2; r.R = Math.max(18, Math.min(r.w, r.h) / 2 - 15); r.r0 = r.R * 0.52;
+      r.bx = { x: r.cx - r.R - 2, y: r.cy - r.R - 2, w: 2 * r.R + 4, h: 2 * r.R + 4 };
+    } else r.bx = r;
+    r.par = !!(kids[id] && kids[id].length);
+    if (e.fields) {
+      const n = e.fields.reduce((a, f) => a + (f.gap != null ? 0.7 : 1), 0), rh = Math.max(13, Math.min(20, (r.h - HEAD - 4) / n));
+      let fy = r.y + HEAD; r.rows = [];
+      for (const f of e.fields) {
+        const fh = f.gap != null ? rh * 0.7 : rh;
+        r.rows.push({ f, y: fy, h: fh });
+        if (f.id) { const q = { x: r.x, y: fy, w: r.w, h: fh, depth: depth + 1, t: 'field' }; q.bx = q; R[id + '.' + f.id] = q; }
+        fy += fh;
+      }
+    }
+    if (kids[id]) {
+      const ix = r.x + PADX, iy = r.y + HEAD, iw = r.w - 2 * PADX, ih = r.h - HEAD - PADB;
+      for (const k of kids[id]) place(k, ix, iy, iw / span[0], ih / span[1], depth + 1);
+    }
+  };
+  for (const id in el) if (!el[id].e.parent) place(id, 0, 0, CW, RH, 0);
+  let H = 0; for (const id in R) H = Math.max(H, R[id].y + R[id].h);
+  // links: group by unordered endpoint pair so parallel links spread out
+  const links = (p.layout.links || []).filter(l => vis.has(l.id));
+  const pair = {}; links.forEach(l => { const k = [l.from, l.to].sort().join('|'); (pair[k] = pair[k] || []).push(l.id); });
+  const paths = {};
+  for (const l of links) {
+    const A = R[l.from].bx, B = R[l.to].bx, grp = pair[[l.from, l.to].sort().join('|')];
+    const f = l.off != null ? l.off : (grp.indexOf(l.id) + 1) / (grp.length + 1);
+    const hgap = A.x + A.w <= B.x || B.x + B.w <= A.x, vgap = A.y + A.h <= B.y || B.y + B.h <= A.y;
+    const right = B.x >= A.x + A.w, down = B.y >= A.y + A.h;
+    let pts;
+    if (hgap && !vgap) {
+      const lo = Math.max(A.y, B.y), hi = Math.min(A.y + A.h, B.y + B.h), y = lo + (hi - lo) * f;
+      pts = [[right ? A.x + A.w : A.x, y], [right ? B.x : B.x + B.w, y]];
+    } else if (vgap && !hgap) {
+      const lo = Math.max(A.x, B.x), hi = Math.min(A.x + A.w, B.x + B.w), x = lo + (hi - lo) * f;
+      pts = [[x, down ? A.y + A.h : A.y], [x, down ? B.y : B.y + B.h]];
+    } else if (hgap && vgap) {
+      const ft = l.offTo != null ? l.offTo : 0.5, fa = l.off != null ? l.off : 0.5;
+      if ((l.route || 'hv') === 'hv') {
+        const y = A.y + A.h * fa, x = B.x + B.w * ft;
+        pts = [[right ? A.x + A.w : A.x, y], [x, y], [x, down ? B.y : B.y + B.h]];
+      } else {
+        const x = A.x + A.w * fa, y = B.y + B.h * ft;
+        pts = [[x, down ? A.y + A.h : A.y], [x, y], [right ? B.x : B.x + B.w, y]];
+      }
+    } else pts = [[A.x + A.w / 2, A.y + A.h / 2], [B.x + B.w / 2, B.y + B.h / 2]];
+    // label point: middle of the longest segment
+    let best = 0, li = 0;
+    for (let i = 0; i + 1 < pts.length; i++) { const d = Math.abs(pts[i + 1][0] - pts[i][0]) + Math.abs(pts[i + 1][1] - pts[i][1]); if (d > best) { best = d; li = i; } }
+    // parallel links: stack their labels so both stay readable when both are active
+    const horiz = pts[li][1] === pts[li + 1][1], dk = (grp.indexOf(l.id) - (grp.length - 1) / 2) * 22;
+    paths[l.id] = { pts, lx: (pts[li][0] + pts[li + 1][0]) / 2 + (horiz ? 0 : dk * 4), ly: (pts[li][1] + pts[li + 1][1]) / 2 + (horiz ? dk : 0) };
+    H = Math.max(H, ...pts.map(q => q[1]));
+  }
+  const W = 12 * CW;
+  return (p._g = { el, R, vis, links, paths, W, H: H + 6 });
+}
+
+const arc = (cx, cy, r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+function seg(cx, cy, r0, r1, a0, a1) {
+  const large = a1 - a0 > Math.PI ? 1 : 0, p = arc(cx, cy, r1, a0), q = arc(cx, cy, r1, a1), s = arc(cx, cy, r0, a1), t = arc(cx, cy, r0, a0);
+  return `M${p}A${r1},${r1} 0 ${large} 1 ${q}L${s}A${r0},${r0} 0 ${large} 0 ${t}Z`;
+}
+
+// element kinds: what a box IS. Shape, fill and icon carry it, so the map reads before any label is read.
+const BOXK = {
+  code:   { rx: 12, t: '會執行的程式（driver、kernel、韌體）' },
+  hw:     { rx: 2,  t: '硬體引擎（控制器、DMA、狀態機）' },
+  mem:    { rx: 0,  t: '記憶體 / 位址空間' },
+  regs:   { rx: 0,  t: '暫存器（偏移 · 名稱 · 值）' },
+  struct: { rx: 5,  t: 'C struct（欄位 · 值）' },
+  bus:    { rx: 3,  t: '匯流排 / 連線' },
+  group:  { rx: 10, t: '實體邊界（一顆晶片、一台機器）' },
+};
+function icon(k, x, y) {   // 13×11 glyph whose baseline is y
+  const c = `ico bk-${k}`;
+  switch (k) {
+    case 'code': return `<text class="ict bk-code" x="${x}" y="${y}">&lt;/&gt;</text>`;
+    case 'struct': return `<text class="ict bk-struct" x="${x + 1}" y="${y}">{ }</text>`;
+    case 'hw': return `<path class="${c}" d="M${x + 3},${y - 9}h7v8h-7zM${x},${y - 7}h3M${x},${y - 3}h3M${x + 10},${y - 7}h3M${x + 10},${y - 3}h3"/>`;
+    case 'mem': return `<path class="${c}" d="M${x},${y - 10}h12v10h-12zM${x},${y - 6.7}h12M${x},${y - 3.3}h12"/>`;
+    case 'regs': return `<path class="${c}" d="M${x},${y - 10}h12v10h-12zM${x},${y - 5}h12M${x + 4},${y - 10}v10"/>`;
+    case 'bus': return `<path class="${c}" d="M${x},${y - 8}h13M${x},${y - 2}h13"/>`;
+    case 'group': return `<path class="${c}" stroke-dasharray="2 2" d="M${x},${y - 10}h12v10h-12z"/>`;
+  }
+  return '';
+}
+const ICW = k => (k === 'code' ? 22 : k ? 17 : 0);
+const vtext = v => (Array.isArray(v) ? v[0] : v);
+function drawBox(id, r, e, gh, vals, pv, foc, showHl) {
+  const k = e.kind || '', K = BOXK[k], head = r.par || !!e.fields, iw = ICW(k);
+  const dflt = gh ? null : typeof e.value === 'string' ? e.value : e.value ? '—' : null;
+  const v = !gh && id in vals ? vtext(vals[id]) : dflt;
+  const chg = pv && v != null && vtext(id in (pv.values || {}) ? pv.values[id] : dflt) !== v;
+  let h = `<g class="bx d${r.depth}${k ? ' bk-' + k : ''}${foc.has(id) ? ' focus' : ''}${head ? ' par' : ''}"><rect class="f" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${K ? K.rx : 6}"/>`;
+  if (k === 'hw') for (let x = r.x + 10; x < r.x + r.w - 6; x += 14) h += `<line class="pin" x1="${x}" y1="${r.y - 3}" x2="${x}" y2="${r.y}"/><line class="pin" x1="${x}" y1="${r.y + r.h}" x2="${x}" y2="${r.y + r.h + 3}"/>`;
+  if (k === 'bus') h += r.h >= r.w
+    ? `<line class="rail" x1="${r.x + 1.5}" y1="${r.y}" x2="${r.x + 1.5}" y2="${r.y + r.h}"/><line class="rail" x1="${r.x + r.w - 1.5}" y1="${r.y}" x2="${r.x + r.w - 1.5}" y2="${r.y + r.h}"/>`
+    : `<line class="rail" x1="${r.x}" y1="${r.y + 1.5}" x2="${r.x + r.w}" y2="${r.y + 1.5}"/><line class="rail" x1="${r.x}" y1="${r.y + r.h - 1.5}" x2="${r.x + r.w}" y2="${r.y + r.h - 1.5}"/>`;
+  if (k === 'mem' && !e.fields) for (let y = r.y + (head ? HEAD + 4 : 6); y < r.y + r.h - 3; y += 9) h += `<line class="stripe" x1="${r.x + 1}" y1="${y}" x2="${r.x + r.w - 1}" y2="${y}"/>`;
+  if (head) {
+    h += icon(k, r.x + 7, r.y + 15) + `<text class="lb" x="${r.x + 7 + iw}" y="${r.y + 15}">${esc(e.label)}</text>`;
+    if (v != null) { const vw = tw(v, 12) + 8; h += `<rect class="vbg${chg ? ' chg' : ''}" x="${r.x + r.w - 6 - vw}" y="${r.y + 3}" width="${vw}" height="16" rx="3"/><text class="val" text-anchor="end" x="${r.x + r.w - 10}" y="${r.y + 15}">${esc(v)}</text>`; }
+  } else {
+    const cx = r.x + r.w / 2, fs = Math.max(9, Math.min(12, (r.w - 10 - iw) / Math.max(1, tw(e.label, 1))));
+    const ly = v != null ? r.y + r.h / 2 - 3 : r.y + r.h / 2 + 4, x0 = cx - (tw(e.label, fs) + iw) / 2;
+    h += icon(k, x0, ly) + `<text class="lb" x="${x0 + iw}" y="${ly}" style="font-size:${fs.toFixed(1)}px">${esc(e.label)}</text>`;
+    if (v != null) { const vf = Math.max(8, Math.min(12, (r.w - 10) / Math.max(1, tw(v, 1)))), vw = Math.min(r.w - 4, tw(v, vf) + 8); h += `<rect class="vbg${chg ? ' chg' : ''}" x="${cx - vw / 2}" y="${ly + 3}" width="${vw}" height="16" rx="3"/><text class="val" text-anchor="middle" x="${cx}" y="${ly + 15}" style="font-size:${vf.toFixed(1)}px">${esc(v)}</text>`; }
+  }
+  if (r.rows) {
+    const ow = Math.max(0, ...e.fields.filter(f => f.off).map(f => tw(f.off, 10.5) + 8));
+    r.rows.forEach((row, i) => {
+      const f = row.f, ty = row.y + row.h / 2 + 4;
+      if (i) h += `<line class="fsep" x1="${r.x + 1}" y1="${row.y}" x2="${r.x + r.w - 1}" y2="${row.y}"${f.gap != null ? ' stroke-dasharray="3 3"' : ''}/>`;
+      if (f.gap != null) { h += `<text class="fgap" x="${r.x + 8}" y="${ty - 1}">⋯ ${esc(f.gap)}</text>`; return; }
+      const fid = id + '.' + f.id, fv = gh ? null : vals[fid];
+      let t = fv == null ? '' : String(vtext(fv)), cls = Array.isArray(fv) && fv[1] ? fv[1] : '';
+      if (!showHl) cls = cls.replace(/\bh[wr]\b/g, '');
+      const pvv = pv && pv.values && pv.values[fid], fchg = pv && String(pvv == null ? '' : vtext(pvv)) !== t;
+      h += `<rect class="fr ${cls}${foc.has(fid) ? ' focus' : ''}${fchg ? ' chg' : ''}" x="${r.x + 2}" y="${row.y + 1}" width="${r.w - 4}" height="${row.h - 2}" rx="2"/>`;
+      const fsz = Math.min(11.5, row.h - 4);
+      if (f.off) h += `<text class="fo" x="${r.x + 6}" y="${ty}" style="font-size:${Math.min(10.5, fsz)}px">${esc(f.off)}</text>`;
+      h += `<text class="fn" x="${r.x + 6 + ow}" y="${ty}" style="font-size:${fsz}px">${esc(f.name)}</text>`;
+      if (t) h += `<text class="fv" text-anchor="end" x="${r.x + r.w - 7}" y="${ty}" style="font-size:${fsz}px">${esc(t)}</text>`;
+    });
+  }
+  return h + '</g>';
+}
+
+function renderDiagram(p, d, pd, showHl) {
+  const G = geom(p), d0 = d || {}, pv = (showHl && pd) || null;
+  const act = new Set(d0.active || []), foc = new Set(d0.focus || []), vals = d0.values || {}, lab = d0.label || {}, rings = d0.rings || {};
+  let h = `<svg class="dg" viewBox="0 0 ${G.W} ${G.H}" style="max-width:${Math.round(G.W * 1.2)}px" role="img"><defs>`;
+  for (const g of Object.keys(GROUPN)) h += `<marker id="m_${p.id}_${g}" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m-${g}" d="M0,0.5L10,5L0,9.5z"/></marker>`;
+  h += '</defs>';
+  // boxes and rings, parents first; elements outside this panel's `show` are drawn as faint ghosts so the map keeps its shape
+  const ids = Object.keys(G.R).filter(id => G.R[id].t !== 'field').sort((a, b) => G.R[a].depth - G.R[b].depth);
+  for (const id of ids) {
+    const r = G.R[id], e = G.el[id].e, gh = !G.vis.has(id);
+    if (gh) h += '<g class="ghost">';
+    if (r.t === 'box') {
+      h += drawBox(id, r, e, gh, vals, pv, foc, showHl);
+    } else {
+      const rs = (!gh && rings[id]) || {}, prs = pv && pv.rings && pv.rings[id], n = e.size, cells = rs.cells || new Array(n).fill(null);
+      const step = 2 * Math.PI / n, gap = Math.min(0.04, step * 0.08);
+      for (let i = 0; i < n; i++) {
+        const c = cells[i]; let [t, cls = 'home'] = c || ['', 'home'];
+        if (!showHl) cls = cls.replace(/\bh[wr]\b/g, '');
+        const pc = prs && prs.cells && prs.cells[i];
+        const chg = prs && ((pc ? pc[0] : '') !== t);
+        const a0 = -Math.PI / 2 + i * step + gap, a1 = a0 + step - 2 * gap, am = (a0 + a1) / 2;
+        h += `<path class="seg ${cls}${chg ? ' chg' : ''}" d="${seg(r.cx, r.cy, r.r0, r.R, a0, a1)}"/>`;
+        const [tx, ty] = arc(r.cx, r.cy, (r.r0 + r.R) / 2 + 2, am), [ix, iy] = arc(r.cx, r.cy, r.r0 + 6, am);
+        if (t) h += `<text class="st ${cls.split(' ')[0]}" x="${tx}" y="${ty + 4}">${esc(t)}</text>`;
+        if (r.R - r.r0 > 26) h += `<text class="si" x="${ix}" y="${iy + 3}">${i}</text>`;
+      }
+      // pointers outside the ring
+      const at = {};
+      for (const [nm, v] of Object.entries(rs.ptrs || {})) (at[v] = at[v] || []).push(nm);
+      for (const [i, nms] of Object.entries(at)) {
+        const am = -Math.PI / 2 + (+i + 0.5) * step, [ax, ay] = arc(r.cx, r.cy, r.R + 1, am), [bx, by] = arc(r.cx, r.cy, r.R + 5, am), [px, py] = arc(r.cx, r.cy, r.R + 12, am);
+        const moved = prs && nms.some(nm => (prs.ptrs || {})[nm] !== +i);
+        h += `<line class="tick" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><text class="ptr${moved ? ' chg' : ''}" x="${px}" y="${py + 4}">${esc(nms.join(' '))}</text>`;
+      }
+      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
+      h += `<text class="rl" x="${r.cx}" y="${r.cy + (rs.phase != null ? -2 : 4)}">${esc(e.label)}</text>`;
+      if (rs.phase != null) {
+        const chg = prs && prs.phase !== rs.phase;
+        h += `<rect class="vbg${chg ? ' chg' : ''}" x="${r.cx - 26}" y="${r.cy + 3}" width="52" height="15" rx="3"/><text class="rp" x="${r.cx}" y="${r.cy + 14}">phase ${esc(rs.phase)}</text>`;
+      }
+    }
+    if (gh) h += '</g>';
+  }
+  // links: inactive first, active on top, labels last
+  const anyAct = act.size > 0, order = [...G.links].sort((a, b) => act.has(a.id) - act.has(b.id));
+  let labels = '';
+  for (const l of order) {
+    const K = KIND[l.kind], P = G.paths[l.id], on = act.has(l.id);
+    const cls = `lk k-${K.g} ${on ? 'on' : anyAct ? 'dim' : 'idle'}`;
+    h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
+    if (on) {
+      const extra = lab[l.id] != null ? lab[l.id] : l.label;
+      const t = K.t + (extra ? ' · ' + extra : ''), w = tw(t, 11.5) + 12;
+      labels += `<rect class="llb k-${K.g}" x="${P.lx - w / 2}" y="${P.ly - 10}" width="${w}" height="19" rx="9"/><text class="llt" x="${P.lx}" y="${P.ly + 4}">${esc(t)}</text>`;
+    }
+  }
+  $('p_' + p.id).innerHTML = h + labels + '</svg>';
+}
+function renderDiagramLegend(p) {
+  const G = geom(p), seen = [];
+  for (const l of G.links) { const g = KIND[l.kind].g; if (!seen.includes(g)) seen.push(g); }
+  const kinds = Object.keys(BOXK).filter(k => (p.layout.boxes || []).some(b => b.kind === k));
+  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="16" height="13" style="min-width:0">${icon(k, 1, 12)}</svg>${esc(BOXK[k].t)}</span>`).join('') +
+    (kinds.length ? '<span style="flex-basis:100%;height:0"></span>' : '') + seen.map(g => {
+    const k = Object.values(KIND).find(x => x.g === g);
+    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(GROUPN[g])}</span>`;
+  }).join('') + (seen.length ? '<span>箭頭 = 由誰發起</span>' : '');
+}
+DP.filter(p => p.type === 'diagram').forEach(renderDiagramLegend);
+
+// ---------------- ds panel: data-structure shapes ----------------
+// A snapshot is { items: [array | memory | nodes], focus }. Every item is laid out automatically, per step, from its
+// content; items flow left to right. Pointers start at the field that holds them (a dot) and end on what they point
+// to — on an embedded part of a struct (e.g. a list_head) when that is what the pointer really holds.
+const DSW = 864, NFH = 19, NTH = 21, NGH = 16, VARH = 22;
+const hexs = v => (v < 0 ? '-0x' + (-v).toString(16).toUpperCase() : '0x' + v.toString(16).toUpperCase());
+const bytes = n => (n >= 1024 * 1024 && n % (1024 * 1024) === 0 ? n / 1048576 + ' MiB' : n >= 1024 && n % 1024 === 0 ? n / 1024 + ' KiB' : n + ' B');
+const clsOf = (c, showHl) => (showHl ? c || '' : (c || '').replace(/\bh[wr]\b/g, '')).trim();
+const prevItem = (pd, id) => pd && (pd.items || []).find(x => x.id === id);
+let edgeMk = '';
+
+function dsArray(it, pit, foc, showHl) {
+  const n = it.cells.length, cw = Math.max(38, ...it.cells.map(c => (c ? tw(c[0], 12) + 14 : 0)));
+  const ptrs = it.ptrs || {}, pp = (pit && pit.ptrs) || {}, at = {};
+  for (const [nm, i] of Object.entries(ptrs)) (at[i] = at[i] || []).push(nm);
+  const lo = Math.min(0, ...Object.values(ptrs)), hi = Math.max(n - 1, ...Object.values(ptrs));
+  const ox = (-lo) * cw, ch = 30, iy = 12, cy = 16, hasP = Object.keys(ptrs).length;
+  const w = (hi - lo + 1) * cw + 2, hgt = cy + ch + (hasP ? 16 + 14 * Math.max(...Object.values(at).map(a => a.length)) : 2);
+  const draw = (X, Y) => {
+    let h = '';
+    const labels = Array.isArray(it.index) ? it.index : null;
+    for (let i = lo; i <= hi; i++) {
+      const x = X + ox + i * cw;
+      if (i < 0 || i >= n) { h += `<rect class="dc ghostc" x="${x + 1}" y="${Y + cy}" width="${cw - 2}" height="${ch}" rx="3"/>`; continue; }
+      const c = it.cells[i], [t, cl] = c || ['', 'home'], pc = pit && pit.cells && pit.cells[i];
+      const chg = pit && showHl && (pc ? pc[0] : '') !== (c ? t : '');
+      const k = clsOf(cl || 'home', showHl);
+      h += `<rect class="dc ${k}${chg ? ' chg' : ''}" x="${x + 1}" y="${Y + cy}" width="${cw - 2}" height="${ch}" rx="3"/>`;
+      if (t !== '') h += `<text class="ct ${k.split(' ')[0]}" x="${x + cw / 2}" y="${Y + cy + 19}">${esc(t)}</text>`;
+      if (it.index !== false) h += `<text class="ci" x="${x + cw / 2}" y="${Y + iy}">${esc(labels ? labels[i] ?? '' : i)}</text>`;
+    }
+    for (const [i, nms] of Object.entries(at)) {
+      const x = X + ox + (+i) * cw + cw / 2, y0 = Y + cy + ch;
+      nms.forEach((nm, j) => {
+        const moved = pit && showHl && pp[nm] !== +i, ty = y0 + 26 + j * 14;
+        if (j === 0) h += `<path class="pe${moved ? ' chg' : ''}" d="M${x},${ty - 11}V${y0 + 3}" marker-end="url(#${edgeMk}${moved ? 'c' : ''})"/>`;
+        h += `<text class="vn${moved ? ' chg' : ''}" text-anchor="middle" x="${x}" y="${ty}">${esc(nm)}</text>`;
+      });
+    }
+    if (foc.has(it.id)) h += `<rect class="ifoc" x="${X - 4}" y="${Y + cy - 4}" width="${w + 6}" height="${ch + 8}" rx="5"/>`;
+    return h;
+  };
+  return { w, h: hgt, draw };
+}
+
+function dsMemory(it, pit, foc, showHl) {
+  const rows = it.rows, sizes = rows.filter(r => r.size > 0).map(r => r.size), mn = Math.min(...sizes);
+  const base = it.base, addr = r => (base != null ? hexs(base + r.at) : '+' + hexs(r.at));
+  const aw = Math.max(...rows.filter(r => !('gap' in r)).map(r => tw(addr(r), 11))) + 10;
+  const bw = Math.max(170, ...rows.map(r => ('gap' in r ? tw(r.gap || '', 10.5) + 30 : tw(r.label || '', 12) + (r.val != null ? tw(String(r.val), 12) + 18 : 0) + (r.size ? tw(bytes(r.size), 10) + 18 : 0) + 20)));
+  let y = 0;
+  const geo = rows.map(r => {
+    const hh = 'gap' in r ? 30 : 22 + (r.size && sizes.length > 1 ? Math.min(26, Math.log2(r.size / mn) * 4) : 0);
+    const g = { r, y, h: hh }; y += hh; return g;
+  });
+  const ptrs = Object.entries(it.ptrs || {}), pp = (pit && pit.ptrs) || {};
+  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 11.5))) + 70 : 0;
+  const w = aw + bw + pw, hgt = y + 2;
+  const draw = (X, Y) => {
+    let h = '';
+    geo.forEach(({ r, y: ry, h: rh }, i) => {
+      const x = X + aw, yy = Y + ry;
+      if ('gap' in r) {
+        let z = `M${x},${yy + 2}`; for (let k = 0; k <= 10; k++) z += `L${x + (bw * k) / 10},${yy + 2 + (k % 2 ? 4 : 0)}`;
+        let z2 = `M${x},${yy + rh - 6}`; for (let k = 0; k <= 10; k++) z2 += `L${x + (bw * k) / 10},${yy + rh - 6 + (k % 2 ? 4 : 0)}`;
+        h += `<path class="zig" d="${z}"/><path class="zig" d="${z2}"/><text class="fgap" text-anchor="middle" x="${x + bw / 2}" y="${yy + rh / 2 + 4}">⋯ ${esc(r.gap || '')}</text>`;
+        return;
+      }
+      const prow = pit && (pit.rows || []).find(q => (r.id ? q.id === r.id : q.at === r.at) && !('gap' in q));
+      const chg = pit && showHl && (!prow || String(prow.val ?? '') !== String(r.val ?? '') || prow.label !== r.label);
+      const k = clsOf(r.cls, showHl);
+      h += `<rect class="mrow ${k}${r.id && foc.has(it.id + '/' + r.id) ? ' focus' : ''}${chg ? ' chg' : ''}" x="${x}" y="${yy}" width="${bw}" height="${rh}"/>`;
+      h += `<text class="fo" text-anchor="end" x="${x - 6}" y="${yy + 14}">${esc(addr(r))}</text>`;
+      h += `<text class="fn" x="${x + 8}" y="${yy + rh / 2 + 4}">${esc(r.label || '')}</text>`;
+      let rx = x + bw - 7;
+      if (r.size) { h += `<text class="fo" text-anchor="end" x="${rx}" y="${yy + rh / 2 + 4}">${esc(bytes(r.size))}</text>`; rx -= tw(bytes(r.size), 10.5) + 10; }
+      if (r.val != null) h += `<text class="fv" text-anchor="end" x="${rx}" y="${yy + rh / 2 + 4}">${esc(r.val)}</text>`;
+    });
+    // pointers into the layout: from a label on the right to the byte they hold
+    ptrs.forEach(([nm, a], j) => {
+      const moved = pit && showHl && pp[nm] !== a;
+      const lx = X + aw + bw + 52, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
+        geo.filter(g => !('gap' in g.r) && (base ?? 0) + g.r.at <= a).pop();
+      const ly = row ? Y + row.y + Math.min(row.h - 5, 6 + ((a - (base ?? 0) - row.r.at) / (row.r.size || 1)) * row.h) : Y + 10 + j * 22;
+      const vw = tw(nm, 11.5) + 12;
+      h += `<rect class="vb${moved ? ' chg' : ''}" x="${lx}" y="${ly - 11}" width="${vw}" height="${VARH - 2}" rx="4"/><text class="vn" x="${lx + 6}" y="${ly + 3}">${esc(nm)}</text>`;
+      if (row) h += `<path class="pe${moved ? ' chg' : ''}" d="M${lx},${ly}H${X + aw + bw + 3}" marker-end="url(#${edgeMk}${moved ? 'c' : ''})"/>`;
+      else h += `<text class="nul" x="${lx + vw + 6}" y="${ly + 3}">= NULL</text>`;
+    });
+    if (foc.has(it.id)) h += `<rect class="ifoc" x="${X + aw - 4}" y="${Y - 4}" width="${bw + 8}" height="${hgt + 6}" rx="5"/>`;
+    return h;
+  };
+  return { w, h: hgt, draw };
+}
+
+function dsNodes(it, pit, foc, showHl, legendFlags) {
+  const nodes = it.nodes, byId = {}, pn = {};
+  for (const n of (pit && pit.nodes) || []) pn[n.id] = n;
+  // node boxes: title, then fields; "g.x" fields are grouped under an embedded-struct header g
+  for (const n of nodes) {
+    const rows = [];
+    if (n.title) rows.push({ t: 'title' });
+    let g = null;
+    for (const f of n.fields || []) {
+      const d = f[0].indexOf('.'), fg = d > 0 ? f[0].slice(0, d) : null;
+      if (fg && fg !== g) rows.push({ t: 'g', g: fg });
+      g = fg;
+      rows.push({ t: 'f', f, g: fg, name: fg ? f[0].slice(d + 1) : f[0] });
+    }
+    const nameW = Math.max(0, ...rows.filter(r => r.t === 'f').map(r => tw(r.name, 11.5) + (r.g ? 10 : 0)));
+    const valW = Math.max(14, ...rows.filter(r => r.t === 'f' && !(r.f[1] && typeof r.f[1] === 'object')).map(r => tw(String(r.f[1] ?? ''), 11.5)));
+    const w = Math.max(70, n.title ? tw(n.title, 11.5) + 16 : 0, 10 + nameW + 14 + valW + 10, ...rows.filter(r => r.t === 'g').map(r => tw(r.g, 10.5) + 24));
+    let y = 0;
+    for (const r of rows) { r.y = y; r.h = r.t === 'title' ? NTH : r.t === 'g' ? NGH : NFH; y += r.h; }
+    const groups = {};
+    for (const r of rows) if (r.g) { const G = groups[r.g] || (groups[r.g] = { y0: Infinity, y1: 0 }); G.y0 = Math.min(G.y0, r.y); G.y1 = Math.max(G.y1, r.y + r.h); }
+    byId[n.id] = { n, rows, w, h: y + 3, groups, nameW };
+  }
+  const isRef = f => f[1] !== null && typeof f[1] === 'object';
+  const tgtNode = t => (t == null ? null : t.split('.')[0]);
+  const vars = Object.entries(it.vars || {});
+  // ---- placement ----
+  const start = (it.start && byId[it.start] ? it.start : null) || vars.map(([, t]) => tgtNode(t)).find(t => t && byId[t]) || (nodes[0] && nodes[0].id);
+  const pos = {}; let W = 0, Hn = 0;
+  const topY = vars.length ? VARH + 26 : 0;
+  if (it.layout === 'tree') {
+    const kidF = it.children ? new Set(it.children) : null, placed = new Set();
+    const kids = id => (byId[id].n.fields || []).filter(f => isRef(f) && (!kidF || kidF.has(f[0])) && f[1].ref).map(f => tgtNode(f[1].ref)).filter(k => byId[k]);
+    const levelH = [];
+    const size = (id, dep) => {
+      placed.add(id);
+      levelH[dep] = Math.max(levelH[dep] || 0, byId[id].h);
+      const ks = kids(id).filter(k => !placed.has(k)); byId[id].ks = ks;
+      const sw = ks.reduce((a, k) => a + size(k, dep + 1) + 22, -22);
+      return (byId[id].sw = Math.max(byId[id].w, sw));
+    };
+    const put = (id, x0, dep) => {
+      const B = byId[id], ys = topY + levelH.slice(0, dep).reduce((a, b) => a + b + 44, 0);
+      pos[id] = { x: x0 + (B.sw - B.w) / 2, y: ys };
+      let x = x0 + (B.sw - B.ks.reduce((a, k) => a + byId[k].sw + 22, -22)) / 2;
+      for (const k of B.ks) { put(k, x, dep + 1); x += byId[k].sw + 22; }
+    };
+    let x = 0;
+    for (const id of [start, ...nodes.map(n => n.id)]) if (id && !placed.has(id)) { size(id, 0); put(id, x, 0); x += byId[id].sw + 34; }
+  } else if (it.layout === 'graph') {
+    const layer = {}, q = [];
+    const roots = [...vars.map(([, t]) => tgtNode(t)), ...nodes.map(n => n.id)].filter(id => id && byId[id]);
+    for (const r of roots) {
+      if (r in layer) continue;
+      layer[r] = 0; q.push(r);
+      while (q.length) { const id = q.shift(); for (const f of byId[id].n.fields || []) if (isRef(f) && f[1].ref) { const t = tgtNode(f[1].ref); if (byId[t] && !(t in layer)) { layer[t] = layer[id] + 1; q.push(t); } } }
+    }
+    const cols = [];
+    for (const n of nodes) (cols[layer[n.id]] = cols[layer[n.id]] || []).push(n.id);
+    let x = 0;
+    for (const col of cols) {
+      if (!col) continue;
+      let y = topY; const cw = Math.max(...col.map(id => byId[id].w));
+      for (const id of col) { pos[id] = { x, y }; y += byId[id].h + 26; }
+      x += cw + 64;
+    }
+  } else { // list: follow the "next" field from where the first variable points, then everything not reached
+    const nextName = it.next || null;
+    const nextOf = id => { const fs = (byId[id].n.fields || []).filter(isRef); const f = nextName ? fs.find(f => f[0] === nextName) : fs.find(f => /(^|\.)next$/.test(f[0])) || fs[0]; return f && f[1].ref ? tgtNode(f[1].ref) : null; };
+    const order = [];
+    for (let id = start; id && byId[id] && !order.includes(id); id = nextOf(id)) order.push(id);
+    for (const n of nodes) if (!order.includes(n.id)) order.push(n.id);
+    let x = 0;
+    for (const id of order) { pos[id] = { x, y: topY }; x += byId[id].w + 58; }
+  }
+  for (const id in pos) { W = Math.max(W, pos[id].x + byId[id].w); Hn = Math.max(Hn, pos[id].y + byId[id].h); }
+  // ---- edges ----
+  const rectOf = t => {
+    const [nid, g] = t.split('.'), B = byId[nid], P = pos[nid];
+    if (g && B.groups[g]) return { x: P.x + 3, y: P.y + B.groups[g].y0, w: B.w - 6, h: B.groups[g].y1 - B.groups[g].y0, node: nid, g };
+    return { x: P.x, y: P.y, w: B.w, h: B.h, node: nid };
+  };
+  const edges = [];
+  for (const n of nodes) {
+    const B = byId[n.id], P = pos[n.id];
+    for (const r of B.rows) {
+      if (r.t !== 'f' || !isRef(r.f)) continue;
+      const pf = pn[n.id] && (pn[n.id].fields || []).find(f => f[0] === r.f[0]);
+      const chg = pit && showHl && (!pf || JSON.stringify(pf[1]) !== JSON.stringify(r.f[1]));
+      const sx = P.x + B.w - 12, sy = P.y + r.y + r.h / 2;
+      if (r.f[1].ref == null) { edges.push({ nul: true, sx, sy }); continue; }
+      if (r.f[1].ref.includes('.')) legendFlags.embed = true;
+      edges.push({ sx, sy, src: { x: P.x, y: P.y, w: B.w, h: B.h, id: n.id }, T: rectOf(r.f[1].ref), chg });
+    }
+  }
+  let lane = 0;
+  const back = edges.filter(e => !e.nul && !(e.T.node === e.src.id) && !(e.T.y >= e.src.y + e.src.h + 8) && !(e.T.x >= e.src.x + e.src.w - 2));
+  back.sort((a, b) => Math.abs(a.sx - a.T.x) - Math.abs(b.sx - b.T.x)).forEach(e => { e.lane = lane++; });
+  const laneY = k => Hn + 16 + k * 11;
+  const Htot = Hn + (lane ? 16 + lane * 11 : 4);
+  const path = e => {
+    const { sx, sy, src, T } = e;
+    if (T.node === src.id) { // points into its own node (an empty list_head points at itself)
+      const ex = T.x + T.w, ey = T.y + Math.min(9, T.h / 2) + (T.g ? 4 : 0);
+      return `M${sx},${sy}C${src.x + src.w + 34},${sy} ${ex + 34},${ey - 22} ${ex + 2},${ey}`;
+    }
+    if (T.y >= src.y + src.h + 8) { const ex = T.x + T.w / 2; return `M${sx},${sy}C${sx},${sy + 50} ${ex},${T.y - 46} ${ex},${T.y - 2}`; }
+    const ey = T.y + Math.min(10, T.h / 2);
+    if (T.x >= src.x + src.w - 2) { const ex = T.x - 2, m = (ex - sx) / 2; return `M${sx},${sy}C${sx + m},${sy} ${ex - m},${ey} ${ex},${ey}`; }
+    const ly = laneY(e.lane), tn = pos[T.node], tr = tn.x + byId[T.node].w, ex = T.x + T.w + 2, eyb = T.y + T.h - Math.min(7, T.h / 3), rx = src.x + src.w + 12, lx = tr + 13;
+    return `M${sx},${sy}H${rx - 6}Q${rx},${sy} ${rx},${sy + 6}V${ly - 6}Q${rx},${ly} ${rx - 6},${ly}H${lx + 6}Q${lx},${ly} ${lx},${ly - 6}V${eyb + 6}Q${lx},${eyb} ${lx - 6},${eyb}H${ex}`;
+  };
+  // variables: a box above what they point at
+  const vpos = [];
+  let vlast = -Infinity;
+  const vord = vars.map(([nm, t]) => {
+    const tn = tgtNode(t), vw = tw(nm, 11.5) + 22, emb = !!(t && t.includes('.') && pos[tn]);
+    return { nm, t, w: vw, emb, want: t && pos[tn] ? (emb ? rectOf(t).x - 18 - vw / 2 : pos[tn].x) : Infinity };
+  }).sort((a, b) => a.want - b.want);
+  for (const v of vord) {
+    let x = v.want === Infinity ? Math.max(W + 20, vlast + 8) : Math.max(v.want, vlast + 8, 0);
+    vlast = x + v.w; vpos.push({ ...v, x }); W = Math.max(W, x + v.w + (v.t ? 0 : 50));
+  }
+  const pv = (pit && pit.vars) || {};
+  const draw = (X, Y) => {
+    let h = '';
+    for (const n of nodes) {
+      const B = byId[n.id], P = pos[n.id], x = X + P.x, y = Y + P.y, isNew = pit && showHl && !pn[n.id];
+      h += `<rect class="nd ${clsOf(n.cls, showHl)}${foc.has(it.id + '/' + n.id) ? ' focus' : ''}${isNew ? ' nw' : ''}" x="${x}" y="${y}" width="${B.w}" height="${B.h}" rx="4"/>`;
+      for (const [g, G] of Object.entries(B.groups)) h += `<rect class="grp" x="${x + 3}" y="${y + G.y0}" width="${B.w - 6}" height="${G.y1 - G.y0 + 1}" rx="3"/>`;
+      for (const r of B.rows) {
+        const ty = y + r.y + r.h / 2 + 4;
+        if (r.t === 'title') { h += `<rect class="nh" x="${x + 1}" y="${y + 1}" width="${B.w - 2}" height="${NTH - 1}" rx="3"/><text class="nt" x="${x + 7}" y="${ty}">${esc(B.n.title)}</text>`; continue; }
+        if (r.t === 'g') { h += `<text class="gl" x="${x + 8}" y="${ty - 1}">${esc(r.g)}</text>`; continue; }
+        const pf = pn[n.id] && (pn[n.id].fields || []).find(f => f[0] === r.f[0]);
+        const chg = pit && showHl && pn[n.id] && (!pf || JSON.stringify(pf[1]) !== JSON.stringify(r.f[1]));
+        const k = clsOf(r.f[2], showHl);
+        if (k || chg) h += `<rect class="fr ${k}${chg ? ' chg' : ''}" x="${x + 4}" y="${y + r.y + 1}" width="${B.w - 8}" height="${r.h - 2}" rx="2"/>`;
+        h += `<text class="fn" x="${x + 7 + (r.g ? 10 : 0)}" y="${ty}">${esc(r.name)}</text>`;
+        if (isRef(r.f)) {
+          if (r.f[1].ref == null) h += `<text class="nul" text-anchor="end" x="${x + B.w - 7}" y="${ty}">∅</text>`;
+          else h += `<circle class="dot" cx="${x + B.w - 12}" cy="${y + r.y + r.h / 2}" r="3.2"/>`;
+        } else h += `<text class="fv" text-anchor="end" x="${x + B.w - 7}" y="${ty}">${esc(r.f[1] ?? '')}</text>`;
+      }
+    }
+    for (const e of edges) if (!e.nul) {
+      const p = path(e).replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (m, a, b) => `${+a + X},${+b + Y}`)
+        .replace(/([HV])(-?\d+(?:\.\d+)?)/g, (m, c, v) => c + (+v + (c === 'H' ? X : Y)));
+      h += `<path class="pe${e.chg ? ' chg' : ''}" d="${p}" marker-end="url(#${edgeMk}${e.chg ? 'c' : ''})"/>`;
+    }
+    for (const v of vpos) {
+      const chg = pit && showHl && pv[v.nm] !== v.t, x = X + v.x, y = Y;
+      h += `<rect class="vb${chg ? ' chg' : ''}" x="${x}" y="${y}" width="${v.w}" height="${VARH}" rx="4"/><text class="vn" x="${x + 7}" y="${y + 15}">${esc(v.nm)}</text>`;
+      if (v.t == null) { h += `<text class="nul" x="${x + v.w + 5}" y="${y + 15}">= NULL</text>`; legendFlags.nul = true; continue; }
+      const T = rectOf(v.t), sx = x + Math.min(12, v.w / 2);
+      let d;
+      if (v.emb) { const ey = Y + T.y + T.h / 2, ex = X + T.x - 2, cx = X + T.x - 18; d = `M${cx},${y + VARH}V${ey - 8}Q${cx},${ey} ${cx + 8},${ey}H${ex}`; }
+      else { const ex = Math.min(Math.max(sx, X + T.x + 10), X + T.x + T.w - 10), ey = Y + T.y; d = `M${sx},${y + VARH}C${sx},${y + VARH + 14} ${ex},${ey - 14} ${ex},${ey - 2}`; }
+      h += `<path class="pe${chg ? ' chg' : ''}" d="${d}" marker-end="url(#${edgeMk}${chg ? 'c' : ''})"/>`;
+    }
+    if (edges.some(e => e.nul)) legendFlags.nul = true;
+    if (foc.has(it.id)) h += `<rect class="ifoc" x="${X - 5}" y="${Y - 5}" width="${W + 10}" height="${Htot + 10}" rx="6"/>`;
+    return h;
+  };
+  return { w: W, h: Htot, draw };
+}
+
+function renderDs(p, d, pd, showHl) {
+  const box = $('p_' + p.id);
+  if (!d) { box.innerHTML = '<span class="legend">（這一步還沒用到）</span>'; $('lg_' + p.id).innerHTML = ''; return; }
+  edgeMk = 'mk_' + p.id;
+  const foc = new Set(d.focus || []), flags = {}, pdd = showHl ? pd : null;
+  const lays = d.items.map(it => {
+    const pit = prevItem(pdd, it.id);
+    const L = it.shape === 'array' ? dsArray(it, pit, foc, showHl) : it.shape === 'memory' ? dsMemory(it, pit, foc, showHl) : dsNodes(it, pit, foc, showHl, flags);
+    return { it, L };
+  });
+  // flow the items left to right, wrapping at the panel width
+  let x = 0, y = 0, rowH = 0, W = DSW; const at = [];
+  for (const { it, L } of lays) {
+    const lh = it.label ? 20 : 0, w = Math.max(L.w, it.label ? tw(it.label, 12) : 0) + 16;   // never let a title run into the next item
+    if (x > 0 && x + w > DSW) { x = 0; y += rowH + 22; rowH = 0; }
+    at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16); W = Math.max(W, x);
+  }
+  const H = y + rowH + 4;
+  let h = `<svg class="dg" viewBox="0 0 ${W} ${H}" style="max-width:${Math.round(W * 1.2)}px" role="img"><defs>` +
+    `<marker id="${edgeMk}" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mp" d="M0,0.5L10,5L0,9.5z"/></marker>` +
+    `<marker id="${edgeMk}c" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mpc" d="M0,0.5L10,5L0,9.5z"/></marker></defs>`;
+  lays.forEach(({ it, L }, i) => {
+    if (it.label) h += `<text class="il" x="${at[i].lx}" y="${at[i].ly}">${esc(it.label)}</text>`;
+    h += L.draw(at[i].x, at[i].y);
+  });
+  box.innerHTML = h + '</svg>';
+  const lg = ['<span>● → 指標（從存放它的欄位出發）</span>'];
+  if (flags.embed) lg.push('<span>箭頭停在 struct 中間的框 = 指向內嵌成員（例如 list_head），要用 container_of 才回到外層 struct</span>');
+  if (flags.nul) lg.push('<span>∅ / NULL = 空指標</span>');
+  lg.push('<span>紅色箭頭 / 閃動 = 這一步改變的</span>');
+  $('lg_' + p.id).innerHTML = d.items.some(it => it.shape === 'nodes' || it.ptrs) ? lg.join('') : '';
+}
+
+function renderLanes() {
+  if (!D.lanes) return;
+  $('lanesWrap').hidden = false;
+  const rh = 26, H = D.lanes.length * rh + 8, y = l => l * rh + rh / 2 + 4;
+  let hn = `<svg width="110" height="${H}">`;
+  D.lanes.forEach((name, l) => { hn += `<g class="${S[cur].lane === l ? 'cur' : ''}"><text x="0" y="${y(l) + 4}">${esc(name)}</text></g>`; });
+  $('laneNames').innerHTML = hn + '</svg>';
+  const nsv = $('laneNames').firstChild;
+  let nw = 110; try { nw = Math.min(220, Math.ceil(nsv.getBBox().width) + 8); } catch (e) {}
+  nsv.setAttribute('width', nw);
+  const avail = $('lanes').clientWidth - 20 - nw;
+  const n = S.length, lw = 6, cw = Math.max(14, Math.min(46, Math.floor(((avail > 100 ? avail : 760) - lw - 10) / n))), W = lw + n * cw + 10;
+  const x = i => lw + i * cw + cw / 2;
+  const cs = getComputedStyle(document.documentElement), ac = cs.getPropertyValue('--accent').trim(), ln = cs.getPropertyValue('--line').trim(), mu = cs.getPropertyValue('--mute').trim();
+  let h = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+  D.lanes.forEach((name, l) => { h += `<line x1="${lw}" y1="${y(l)}" x2="${W}" y2="${y(l)}" stroke="${ln}" stroke-width="1"/>`; });
+  const pts = (a, b) => S.slice(a, b + 1).map((s, i) => `${x(a + i)},${y(s.lane)}`).join(' ');
+  h += `<polyline points="${pts(0, cur)}" fill="none" stroke="${ac}" stroke-width="2"/>`;
+  if (cur < n - 1) h += `<polyline points="${pts(cur, n - 1)}" fill="none" stroke="${mu}" stroke-width="1" stroke-dasharray="3 3" opacity=".5"/>`;
+  S.forEach((s, i) => {
+    const on = i <= cur;
+    h += `<circle data-i="${i}" cx="${x(i)}" cy="${y(s.lane)}" r="${i === cur ? 7 : 4}" fill="${on ? ac : 'var(--panel)'}" stroke="${on ? ac : mu}" stroke-width="1.5" style="cursor:pointer"><title>${i + 1}. ${esc(s.short || s.ph)}</title></circle>`;
+  });
+  $('laneStrip').innerHTML = h + '</svg>';
+  $('laneStrip').scrollLeft = Math.max(0, x(cur) - $('laneStrip').clientWidth / 2);
+}
+let lanesT; addEventListener('resize', () => { clearTimeout(lanesT); lanesT = setTimeout(renderLanes, 100); });
+$('lanes').onclick = e => { const c = e.target.closest('circle'); if (c) go(+c.dataset.i); };
+
+const isPending = i => $('predict').checked && S[i].ask && !revealed.has(i) && i > 0;
+function render() {
+  const s = S[cur];
+  const pending = isPending(cur);
+  const st = pending ? S[cur - 1] : s, prev = pending ? null : S[cur - 1];
+  $('main').classList.toggle('nocode', !s.fn);
+  if (s.fn) showCode(s.fn, s.line);
+  const say = $('say');
+  say.className = 'panel' + (pending ? ' ask' : '');
+  say.scrollTop = 0;
+  const ex = EXEC[s.exec] || EXEC.narr;
+  const bdg = (D.lanes && s.lane != null ? `<span class="bdg lane">${esc(D.lanes[s.lane])}</span>` : '') +
+    `<span class="bdg ${esc(s.exec)}" title="${esc(ex[1])}">${ex[0]}</span>`;
+  let body;
+  if (pending) body = `先想一下：${esc(s.ask)}<span class="hint">按「下一步」或 → 揭曉</span>`;
+  else {
+    body = layered(s);
+    if (s.ask) body += $('predict').checked
+      ? `<div class="ans"><b class="h">解答：${esc(s.ask)}</b>${s.answer}</div>`
+      : `<details class="qa"><summary>想一想：${esc(s.ask)}</summary><div class="ans">${s.answer}</div></details>`;
+    const acts = [];
+    if (s.link) acts.push(`<a class="drill" href="${esc(s.link.href)}">${esc(s.link.label)} →</a>`);
+    if (s.drill) acts.push(s.drill.href ? `<a class="drill" href="${esc(s.drill.href)}">展開：${esc(s.drill.label)} →</a>`
+      : `<span class="pend" title="這一步有細節頁可以做，但還沒產生">可展開：請 agent 展開「${esc(s.drill.label)}」</span>`);
+    if (acts.length) body += `<div class="acts">${acts.join('')}</div>`;
+  }
+  say.innerHTML = `<span class="ph">${esc(s.ph)}${bdg}</span>` + body;
+  for (const p of D.panels) (p.type === 'kv' ? renderKv : p.type === 'diagram' ? renderDiagram : p.type === 'ds' ? renderDs : renderGrid)(p, st.P[p.id], prev && prev.P[p.id], !pending);
+  renderLanes();
+  $('slider').value = cur;
+  $('count').textContent = `${cur + 1} / ${S.length}`;
+  const pi = phases.indexOf(s.ph);
+  [...$('phases').children].forEach((b, i) => b.classList.toggle('on', i === pi));
+}
+function go(i) { cur = Math.max(0, Math.min(S.length - 1, i)); render(); try { history.replaceState(null, '', '#' + (cur + 1)); } catch (e) {} }
+function next() {
+  if (isPending(cur)) { revealed.add(cur); render(); return; }
+  if (cur === S.length - 1) stop(); else go(cur + 1);
+}
+function stop() { clearInterval(timer); timer = null; $('bPlay').textContent = '▶ 播放'; }
+function play() { if (timer) return stop(); $('bPlay').textContent = '⏸ 暫停'; timer = setInterval(next, 1600); }
+
+$('bFirst').onclick = () => go(0);
+$('bPrev').onclick = () => go(cur - 1);
+$('bNext').onclick = next;
+$('bPlay').onclick = play;
+$('slider').oninput = e => go(+e.target.value);
+$('predict').onchange = () => { revealed.clear(); render(); };
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
+  if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
+  else if (e.key === 'Home') go(0);
+  else if (e.key === 'End') go(S.length - 1);
+  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
+});
+[...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));
+go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>
