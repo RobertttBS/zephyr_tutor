@@ -134,7 +134,15 @@
       "title": "把板子的 DTS 疊成一棵有型別的樹",
       "goal": "讓 SoC 的 .dtsi 和板子的 .dts 疊成一棵樹，每個節點配上 binding，屬性都有型別。",
       "done": "C 前處理器把 lm3s6965.dtsi 併進來，dtlib 讓 &uart0 的 status 從 disabled 改成 okay，edtlib 用 compatible 找到 ti,stellaris-uart.yaml，reg 被切成 addr 0x4000c000、size 0x4c；結果存成 zephyr.dts 和 edt.pickle。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 19,
+      "conclusions": [
+        "C 前處理器把 qemu_cortex_m3.dts、lm3s6965.dtsi、armv7-m.dtsi 和 freq.h 展開成一個 266 行的 zephyr.dts.pre；UART0 在裡面出現兩次，第一次是 disabled。",
+        "dtlib 用 &uart0 找回晶片檔建好的節點，同名屬性清掉舊值再寫新值；UART0 最後只有一個 status = \"okay\"，排在屬性清單最後。",
+        "edtlib 用 compatible 找到 ti,stellaris-uart.yaml，只為 binding 宣告的屬性建型別化的值；current-speed 是 int 115200，沒寫的 parity 補成 \"none\"。",
+        "edtlib 依 /soc 的 #address-cells=1、#size-cells=1 把 reg 切成 addr=0x4000c000、size=0x4c，再依 NVIC binding 把 interrupts 命名成 irq=5、priority=3。",
+        "gen_edt.py 建好 EDT 之後寫出 zephyr.dts（附來源行號）和 edt.pickle；UART0 在依賴順序裡排第 18 號，後面的步驟都從 edt.pickle 讀這棵樹。"
+      ]
     },
     {
       "n": 3,

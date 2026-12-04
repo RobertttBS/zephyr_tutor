@@ -5,7 +5,7 @@
 Status: Ch1、Ch3、Ch4 已完成。Ch2 進行中（使用者以 /goal「完成 ch 02」指示，跳過 Ch5 先做 Ch2）。
 Last meaningful update: 2026-12-04（Ch3 §1.3、§2.4 補齊 BASEPRI=0 為關閉遮罩與保留優先級 0 給 fault/SVC 並重建；`check.js` 5 頁 0 fail 0 warn）
 Current milestone: Ch2（建置系統與組態引擎）
-Ch2 progress: 回目表 6 回（`codestory/02-build/series.json`）；第 1 回已完成。
+Ch2 progress: 回目表 6 回（`codestory/02-build/series.json`）；第 1–2 回已完成。
 Current blocking issue: 無
 Last meaningful update (Ch1): 2026-12-04（Ch1 完成：code-story 5 回 check.js 0 fail 0 warn；code-walkthrough intro/overview build ok）
 Last meaningful update (Ch4): 2026-12-04（Ch4 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough 3 頁 build ok）

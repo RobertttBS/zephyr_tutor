@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code story</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --ink2:#3a4352; --mute:#6b7585; --line:#dfe3ea;
+  --accent:#2f6fdd; --accent-soft:#e3edff;
+  --good:#e8f5ec; --good-ink:#1d6b3a; --moved:#dbe8ff; --moved-ink:#1b4fae;
+  --need:#fff0cf; --need-ink:#8a5a00; --ff:#eceef2; --ff-ink:#8f98a6;
+  --bad:#fde3e3; --bad-ink:#b3261e; --pool:#efe4fb; --pool-ink:#6a2fb0;
+  --code-bg:#fbfbfd; --active:#fff3bf; --chg:#e0a800; --lit:#ffd43b;
+  --code-f:#e6efff; --code-s:#6f97de; --hw-f:#f1ebdd; --hw-s:#9a8556; --mem-f:#e4f4f2; --mem-s:#3a978f;
+  --stack-f:#eef0f4; --stack-s:#8a93a3; --ptr:#4a5566;
+  --e-call:#56606f; --e-data:#2f6fdd; --e-drop:#b3261e; --e-pass:#1d6b3a; --e-redirect:#8a3ffc; --e-back:#8f98a6;
+  --tk-kw:#8a3ffc; --tk-str:#1d6b3a; --tk-com:#8f98a6; --tk-num:#b35c00; --tk-pp:#0f7f86; --tk-ty:#1b4fae;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --ink2:#c3cad6; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#3d3510; --chg:#d4a017; --lit:#b8860b;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --stack-f:#232831; --stack-s:#6f7a8a; --ptr:#a9b4c4;
+  --e-call:#a3adbd; --e-data:#6ea3ff; --e-drop:#ff9d97; --e-pass:#8fdba8; --e-redirect:#b892ff; --e-back:#6f7a8a;
+  --tk-kw:#c4a1ff; --tk-str:#8fdba8; --tk-com:#6f7a8a; --tk-num:#ffb86b; --tk-pp:#4fc3c9; --tk-ty:#9ec2ff;
+}}
+:root[data-theme="dark"]{
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --ink2:#c3cad6; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#3d3510; --chg:#d4a017; --lit:#b8860b;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --stack-f:#232831; --stack-s:#6f7a8a; --ptr:#a9b4c4;
+  --e-call:#a3adbd; --e-data:#6ea3ff; --e-drop:#ff9d97; --e-pass:#8fdba8; --e-redirect:#b892ff; --e-back:#6f7a8a;
+  --tk-kw:#c4a1ff; --tk-str:#8fdba8; --tk-com:#6f7a8a; --tk-num:#ffb86b; --tk-pp:#4fc3c9; --tk-ty:#9ec2ff;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.85 "Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+code,.mono{font-family:Consolas,"Cascadia Mono","SF Mono",monospace}
+p code,li code,.aside code,.conclude code,td code,.q code{background:var(--accent-soft);border-radius:4px;padding:1px 5px;font-size:.9em}
+a{color:var(--accent)}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}
+.top a{text-decoration:none}
+.top .sp{flex:1}
+.top button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:6px;padding:2px 10px;font:inherit;font-size:13px;cursor:pointer}
+.wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding:24px 16px 80px}
+nav.toc{position:sticky;top:64px;align-self:start;font-size:14px;line-height:1.5;max-height:calc(100vh - 90px);overflow:auto}
+nav.toc .h{color:var(--mute);font-size:12px;letter-spacing:.08em;margin-bottom:6px}
+nav.toc a{display:block;padding:5px 10px;border-left:2px solid var(--line);color:var(--ink2);text-decoration:none}
+nav.toc a.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+nav.toc details{display:none}
+article{min-width:0;max-width:860px}
+.hero .no{display:inline-block;font-size:13px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 12px;letter-spacing:.1em}
+.hero h1{font-size:32px;line-height:1.3;margin:12px 0 8px}
+.hero .q{font-size:18px;color:var(--ink2);margin:0}
+.hero .q b{color:var(--ink)}
+.hero .meta{color:var(--mute);font-size:13px;margin-top:6px}
+.recall{margin:24px 0 8px;padding:14px 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink2)}
+.recall .lb{font-weight:700;color:var(--mute);font-size:13px;margin-bottom:2px}
+section.sec{margin-top:48px;scroll-margin-top:64px}
+section.sec h2{font-size:24px;line-height:1.4;margin:0 0 4px;display:flex;gap:10px;align-items:baseline}
+section.sec h2 .k{color:var(--accent);font-size:16px;font-weight:700;flex:none}
+section.sec .lead{color:var(--mute);margin:0 0 8px}
+article p{margin:14px 0}
+b,strong{font-weight:700}
+.blk-walk{display:inline-block;margin:2px 0 10px;font-size:13px;text-decoration:none;border:1px solid var(--accent);border-radius:999px;padding:1px 10px}
+.cite{font-size:12px;color:var(--mute);margin:-8px 0 12px}
+.cite span{font-family:Consolas,monospace}
+/* code */
+.code{margin:18px 0;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);overflow:hidden}
+.code .hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px}
+.code .hd b{font-family:Consolas,monospace}
+.code .hd .f{color:var(--mute);font-family:Consolas,monospace}
+.code pre{margin:0;padding:8px 0;overflow-x:auto;font:13.5px/1.6 Consolas,"Cascadia Mono",monospace}
+.code .ln{display:flex;padding:0 14px 0 0;min-width:max-content;border-left:3px solid transparent}
+.code .ln .no{flex:none;width:52px;text-align:right;padding-right:14px;color:var(--ff-ink);user-select:none}
+.code .ln .tx{white-space:pre;flex:1}
+.code .ln.off{opacity:.38}
+.code .ln.fx{background:var(--active);border-left-color:var(--chg)}
+.code .ln .tag{flex:none;margin-left:18px;font:600 11px/1.6 "Segoe UI",sans-serif;color:var(--need-ink);background:var(--need);border-radius:4px;padding:0 6px;align-self:center}
+.code .gap{padding:2px 0 2px 66px;color:var(--mute);font:italic 12px "Segoe UI",sans-serif}
+.code .note{padding:7px 14px;border-top:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.tk-kw{color:var(--tk-kw)}.tk-str{color:var(--tk-str)}.tk-com{color:var(--tk-com);font-style:italic}.tk-num{color:var(--tk-num)}.tk-pp{color:var(--tk-pp)}.tk-ty{color:var(--tk-ty)}
+/* figures */
+figure.fig{margin:22px 0;padding:14px 16px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+figure.fig .ft{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+figure.fig .ft .t{font-weight:700;font-size:15px}
+figure.fig .tabs{display:flex;gap:6px;flex-wrap:wrap}
+figure.fig .tabs button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:999px;padding:1px 12px;font:inherit;font-size:13px;cursor:pointer}
+figure.fig .tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+figure.fig .stnote{font-size:13.5px;color:var(--ink2);margin:6px 0 0;min-height:1.2em}
+figure.fig figcaption{font-size:13.5px;color:var(--mute);margin-top:8px;line-height:1.6}
+figure.fig svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:"Segoe UI","Microsoft JhengHei",system-ui,sans-serif;fill:var(--ink)}
+svg .mono{font-family:Consolas,monospace}
+svg .m{fill:var(--mute)}
+svg [data-ref]{transition:opacity .15s}
+.c-head{fill:var(--stack-f);stroke:var(--stack-s)} .c-data{fill:var(--moved);stroke:var(--moved-ink)} .c-meta{fill:var(--pool);stroke:var(--pool-ink)}
+.c-free{fill:var(--ff);stroke:var(--ff-ink)} .c-tail{fill:var(--ff);stroke:var(--ff-ink)} .c-info{fill:var(--need);stroke:var(--need-ink)}
+.c-hot{fill:var(--active);stroke:var(--chg)} .c-ok{fill:var(--good);stroke:var(--good-ink)} .c-bad{fill:var(--bad);stroke:var(--bad-ink)} .c-dim{fill:var(--ff);stroke:var(--ff-ink);opacity:.6}
+.n-code{fill:var(--code-f);stroke:var(--code-s)} .n-hook{fill:var(--pool);stroke:var(--pool-ink);stroke-width:2.2} .n-hw{fill:var(--hw-f);stroke:var(--hw-s)}
+.n-mem{fill:var(--mem-f);stroke:var(--mem-s)} .n-stack{fill:var(--stack-f);stroke:var(--stack-s)} .n-ok{fill:var(--good);stroke:var(--good-ink)}
+.n-bad{fill:var(--bad);stroke:var(--bad-ink)} .n-note{fill:transparent;stroke:var(--mute);stroke-dasharray:4 3}
+svg .lit rect,svg rect.lit,svg .lit path.box{stroke:var(--chg)!important;stroke-width:3!important;filter:drop-shadow(0 0 4px var(--lit))}
+svg .lit text{font-weight:700}
+.hx .lit,.hx.lit{outline:3px solid var(--chg);outline-offset:-1px;background:var(--active)}
+.code .ln.lit{background:var(--lit);border-left-color:var(--chg)}
+span[data-ref],span[data-state]{border-bottom:2px dotted var(--chg);cursor:help}
+span[data-ref].lit{background:var(--active)}
+.fx-hint{font-size:12px;color:var(--mute);margin-left:auto}
+/* chain / struct / table */
+.chain{font-size:14px}
+.chain .it{display:flex;gap:10px;align-items:baseline;padding:4px 8px;border-radius:6px;position:relative}
+.chain .it .fn{font-family:Consolas,monospace;font-weight:600}
+.chain .it .fl{font-family:Consolas,monospace;font-size:12px;color:var(--mute)}
+.chain .it .nt{color:var(--ink2);font-size:13.5px}
+.chain .it.d1,.chain .it.d2,.chain .it.d3,.chain .it.d4,.chain .it.d5{border-left:2px solid var(--line);border-radius:0 6px 6px 0}
+.chain .it.cl-hot{background:var(--active)} .chain .it.cl-ok{background:var(--good)} .chain .it.cl-bad{background:var(--bad)} .chain .it.cl-dim{opacity:.55} .chain .it.cl-info{background:var(--need)}
+.structs{display:flex;gap:14px;flex-wrap:wrap}
+.struct{border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:240px;flex:1 1 280px;font-size:13.5px}
+.struct .sn{background:var(--code-f);padding:5px 10px;font-family:Consolas,monospace;font-weight:700;border-bottom:1px solid var(--line)}
+.struct .fr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:4px 10px;border-top:1px solid var(--line)}
+.struct .fr:first-of-type{border-top:0}
+.struct .fr .nm{font-family:Consolas,monospace;font-weight:600}
+.struct .fr .ty{font-family:Consolas,monospace;color:var(--mute);font-size:12px;text-align:right}
+.struct .fr .vl{grid-column:1/-1;font-family:Consolas,monospace;color:var(--moved-ink)}
+.struct .fr .no{grid-column:1/-1;color:var(--ink2);font-size:13px;line-height:1.5}
+.struct .fr.gap{color:var(--mute);font-style:italic;display:block}
+.struct .fr.cl-hot{background:var(--active)} .struct .fr.cl-ok{background:var(--good)} .struct .fr.cl-bad{background:var(--bad)} .struct .fr.cl-info{background:var(--need)} .struct .fr.cl-data{background:var(--moved)} .struct .fr.cl-meta{background:var(--pool)} .struct .fr.cl-dim{opacity:.55}
+.tbl{overflow-x:auto}
+.tbl table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.6}
+.tbl th{text-align:left;color:var(--mute);font-weight:600;border-bottom:2px solid var(--line);padding:6px 10px}
+.tbl td{border-bottom:1px solid var(--line);padding:6px 10px;vertical-align:top}
+.tbl tr.cl-ok td{background:var(--good)} .tbl tr.cl-bad td{background:var(--bad)} .tbl tr.cl-hot td{background:var(--active)} .tbl tr.cl-info td{background:var(--need)} .tbl tr.cl-data td{background:var(--moved)} .tbl tr.cl-meta td{background:var(--pool)} .tbl tr.cl-dim td{opacity:.55}
+/* asides and conclusions */
+.aside{margin:18px 0;padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.aside .lb{font-weight:700;font-size:14px;margin-bottom:2px}
+.aside.analogy{border-color:var(--pool-ink);background:var(--pool)} .aside.analogy .lb{color:var(--pool-ink)}
+.aside.note .lb{color:var(--accent)}
+.aside.warn{border-color:var(--need-ink);background:var(--need)} .aside.warn .lb{color:var(--need-ink)}
+.aside.think{border-style:dashed} .aside.think .lb{color:var(--good-ink)}
+.aside .lim{margin-top:6px;font-size:14px;color:var(--ink2)}
+.aside .lim b{color:var(--pool-ink)}
+.gp{margin:6px 0 14px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.gp p{margin:4px 0} .gp b.t{display:inline-block;min-width:4em;color:var(--accent)}
+.hero .gp{margin-top:12px;font-size:16px}
+details.aside.deep{border-style:dashed;background:transparent} details.aside.deep>summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--mute)}
+.conclude .proof{display:block;margin-top:6px;font-weight:400;font-size:15px;color:var(--ink2)}
+.verify{margin-top:48px;padding:16px 20px;border:2px solid var(--good-ink);background:var(--good);border-radius:12px}
+.verify h2{margin:0 0 6px;font-size:22px;color:var(--good-ink)}
+.conclude{margin:22px 0 6px;padding:14px 18px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;font-weight:700;font-size:17px;line-height:1.7}
+.conclude .lb{display:block;font-size:12px;letter-spacing:.1em;color:var(--accent);font-weight:700}
+.recap{margin-top:56px;padding:20px 22px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.recap h2{margin:0 0 6px;font-size:22px}
+.recap ol{margin:8px 0 0;padding-left:22px}
+.recap li{margin:6px 0}
+.recap li a{color:var(--ink);text-decoration:none;border-bottom:1px dotted var(--mute)}
+.nextup{margin-top:18px;padding:14px 18px;border:1px dashed var(--accent);border-radius:10px;color:var(--ink2)}
+.nextup .lb{font-weight:700;color:var(--accent);font-size:13px}
+.pn{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.pn a,.pn span{display:block;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-decoration:none;color:var(--ink);font-size:14px;line-height:1.5}
+.pn .r{text-align:right}
+.pn small{display:block;color:var(--mute)}
+.pn span{opacity:.55}
+.stamp{margin-top:32px;font-size:12px;color:var(--mute);line-height:1.7}
+.stamp b{color:var(--ink2)}
+.stamp .w{color:var(--need-ink)}
+/* index */
+.ix-hero h1{font-size:36px;margin:8px 0 6px;line-height:1.25}
+.ix-hero .sub{color:var(--mute);font-size:17px}
+.ix-hero .gist{margin-top:16px;font-size:18px;font-weight:600;padding:14px 18px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0}
+.chs{display:grid;gap:12px;margin-top:16px}
+.ch{display:block;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
+.ch .h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ch .h .no{font-weight:700;color:var(--accent);font-size:13px;flex:none}
+.ch .h .tt{font-weight:700;font-size:18px}
+.ch .h .st{margin-left:auto;font-size:12px;border-radius:999px;padding:0 10px;border:1px solid var(--line);color:var(--mute)}
+.ch .h .st.w{background:var(--good);color:var(--good-ink);border-color:transparent}
+.ch .q{color:var(--ink2);margin-top:2px}
+.ch .a{color:var(--mute);font-size:14px;margin-top:4px}
+.ch.plan{opacity:.72}
+.ch a.tt{color:var(--ink);text-decoration:none} .ch a.tt:hover{color:var(--accent)}
+.ch details.cl{margin-top:6px;font-size:14px;color:var(--ink2)} .ch details.cl summary{cursor:pointer;color:var(--accent)} .ch details.cl ol{margin:4px 0 0;padding-left:22px}
+svg g.go{cursor:pointer}
+@media (max-width:980px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-top:12px}
+  nav.toc{position:static;max-height:none;margin-bottom:8px}
+  nav.toc .h,nav.toc>a{display:none}
+  nav.toc details{display:block;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--panel)}
+  nav.toc details a{border-left:0;padding:4px 0}
+  .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
+  .pn{grid-template-columns:1fr}
+}
+@media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
+</style>
+</head>
+<body>
+<div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
+<div class="wrap" id="wrap"></div>
+<script>
+const D = {"v":1,"kind":"chapter","series":{"title":"Ch2：建置系統與組態引擎","subtitle":"west build 怎麼把 Kconfig 和 DTS 變成 autoconf.h 和 devicetree_generated.h？用 hello_world 的 UART0 從頭追到 zephyr.elf","count":6},"n":2,"title":"把板子的 DTS 疊成一棵有型別的樹","goal":"讓 SoC 的 .dtsi 和板子的 .dts 疊成一棵樹，每個節點配上 binding，屬性都有型別。","done":"C 前處理器把 lm3s6965.dtsi 併進來，dtlib 讓 &uart0 的 status 從 disabled 改成 okay，edtlib 用 compatible 找到 ti,stellaris-uart.yaml，reg 被切成 addr 0x4000c000、size 0x4c；結果存成 zephyr.dts 和 edt.pickle。","question":null,"recall":"上回說到，west 把命令列翻成一條 \u003ccode>cmake -B build -GNinja -DBOARD=qemu_cortex_m3 -S hello_world\u003c/code>；hello_world 的 \u003ccode>find_package(Zephyr)\u003c/code> 依一份固定清單 include 模組，\u003ccode>dts\u003c/code> 排在 \u003ccode>kconfig\u003c/code> 前面。這一回進入 \u003ccode>dts\u003c/code> 模組。它的輸入是板子的 \u003ccode>qemu_cortex_m3.dts\u003c/code>，輸出是兩個檔案：\u003ccode>zephyr.dts\u003c/code> 和 \u003ccode>edt.pickle\u003c/code>。","next":"現在 UART0 的一切都在 \u003ccode>edt.pickle\u003c/code> 裡，但那是 Python 物件，C 編譯器讀不懂。驅動 \u003ccode>uart_stellaris.c\u003c/code> 要的是一個能寫進 \u003ccode>static const\u003c/code> 初值的數字 \u003ccode>0x4000c000\u003c/code>。下一回，\u003ccode>gen_defines.py\u003c/code> 把這棵樹的每個值寫成 \u003ccode>#define\u003c/code>。","verify":"用 \u003ccode>.venv/bin/python\u003c/code>（\u003ccode>PYTHONPATH=zephyr/scripts/dts/python-devicetree/src\u003c/code>）載入 \u003ccode>build/zephyr/edt.pickle\u003c/code>，取 \u003ccode>/soc/uart@4000c000\u003c/code>：\u003col>\u003cli>\u003ccode>n.status\u003c/code> → \u003ccode>okay\u003c/code>：板子檔的 \u003ccode>&amp;uart0\u003c/code> 蓋過了晶片檔的 \u003ccode>disabled\u003c/code>。\u003c/li>\u003cli>\u003ccode>n.labels\u003c/code> → \u003ccode>['uart0']\u003c/code>；\u003ccode>n.compats\u003c/code> → \u003ccode>['ti,stellaris-uart']\u003c/code>；\u003ccode>n.binding_path\u003c/code> 結尾 \u003ccode>serial/ti,stellaris-uart.yaml\u003c/code>：節點找到了 binding。\u003c/li>\u003cli>\u003ccode>n.regs\u003c/code> → addr \u003ccode>0x4000c000\u003c/code>、size \u003ccode>0x4c\u003c/code>；\u003ccode>n.interrupts[0].data\u003c/code> → \u003ccode>{'irq': 5, 'priority': 3}\u003c/code>：數字已拆成有名字的欄位。\u003c/li>\u003cli>\u003ccode>n.props['current-speed']\u003c/code> → \u003ccode>int 115200\u003c/code>；\u003ccode>n.props['parity']\u003c/code> → \u003ccode>string none\u003c/code>：屬性有型別，缺的有預設值。\u003c/li>\u003cli>\u003ccode>n.dep_ordinal\u003c/code> → \u003ccode>18\u003c/code>；整棵樹 24 個節點：結果已存進 \u003ccode>edt.pickle\u003c/code>，不必重新解析就讀得到。\u003c/li>\u003c/ol>","verifyFig":null,"sections":[{"title":"把板子和晶片的描述拼成一個檔案","goal":"板子的 \u003ccode>.dts\u003c/code>、晶片的 \u003ccode>.dtsi\u003c/code> 和它們引用的標頭檔，被展開成一個沒有 \u003ccode>#include\u003c/code> 的檔案 \u003ccode>zephyr.dts.pre\u003c/code>。","problem":"\u003cb>Devicetree（DTS）\u003c/b>是一種描述硬體的文字格式：一棵由節點組成的樹，每個節點有屬性，例如「UART0 在位址 \u003ccode>0x4000c000\u003c/code>、用第 5 號中斷」。它不是程式，不會被執行，只被工具讀。同一顆晶片 LM3S6965 可以裝在很多塊板子上，所以晶片有哪些週邊寫在晶片自己的 \u003ccode>lm3s6965.dtsi\u003c/code>，板子只寫「我打開了哪些、接了什麼」。板子檔用 \u003ccode>#include\u003c/code> 引用晶片檔，晶片檔還用 \u003ccode>DT_FREQ_M(12)\u003c/code> 這種巨集。DTS 解析器不懂 \u003ccode>#include\u003c/code> 和巨集，所以猜得到：\u003cb>先用 C 前處理器把所有東西展開成一個檔案\u003c/b>。","lead":null,"blocks":[{"type":"p","html":"先看板子檔的開頭和它對 UART0 寫了什麼："},{"type":"code","file":"zephyr/boards/qemu/cortex_m3/qemu_cortex_m3.dts","abs":"/Users/robert/zephyrproject/zephyr/boards/qemu/cortex_m3/qemu_cortex_m3.dts","title":"/dts-v1/;","start":4,"end":34,"lines":[{"n":4,"t":"/dts-v1/;","off":false},{"n":5,"t":"","off":false},{"n":6,"t":"#include \u003cti/lm3s6965.dtsi>","off":false,"k":"inc","refs":["p-soc"],"state":null},{"n":7,"t":"","off":false},{"gap":18},{"n":26,"t":"    };","off":false},{"n":27,"t":"};","off":false},{"n":28,"t":"","off":false},{"n":29,"t":"&uart0 {","off":false,"k":"ref","refs":["p-brd"],"state":null},{"n":30,"t":"    current-speed = \u003c115200>;","off":false},{"n":31,"t":"    status = \"okay\";","off":false,"k":"ok","refs":["p-brd"],"state":null},{"n":32,"t":"};","off":false},{"n":33,"t":"","off":false},{"n":34,"t":"&uart1 {","off":false}],"focus":{"inc":6,"ref":29,"ok":31},"note":null},{"type":"p","html":"\u003cspan data-ref=\"p-soc\">\u003ccode>#include &lt;ti/lm3s6965.dtsi&gt;\u003c/code>\u003c/span> 把晶片檔整份拉進來。\u003cspan data-ref=\"p-brd\">\u003ccode>&amp;uart0 { … }\u003c/code>\u003c/span> 是說「找到標籤叫 \u003ccode>uart0\u003c/code> 的節點，補上這些屬性」，這個節點本身定義在晶片檔裡（下一節）。\u003ccode>dts.cmake\u003c/code> 在 \u003ccode>BOARD_DIRECTORIES\u003c/code> 裡找 \u003ccode>&lt;板子名稱&gt;.dts\u003c/code>，找到 \u003ccode>qemu_cortex_m3.dts\u003c/code>，交給下面這個函式展開：","cite":[{"file":"zephyr/cmake/modules/dts.cmake","abs":"/Users/robert/zephyrproject/zephyr/cmake/modules/dts.cmake","has":"set(DTS_SOURCE ${dir}/${shortened_board_string}.dts)","line":152,"approx":null}]},{"type":"code","file":"zephyr/cmake/modules/extensions.cmake","abs":"/Users/robert/zephyrproject/zephyr/cmake/modules/extensions.cmake","title":"function(zephyr_dt_preprocess)","start":5712,"end":5762,"lines":[{"n":5725,"t":"  set(include_opts)","off":false},{"n":5726,"t":"  foreach(dir ${DT_PREPROCESS_INCLUDE_DIRECTORIES})","off":false},{"n":5727,"t":"    list(APPEND include_opts -isystem ${dir})","off":false,"k":"isys","refs":["p-soc"],"state":null},{"n":5728,"t":"  endforeach()","off":false},{"n":5729,"t":"","off":false},{"n":5730,"t":"  set(source_opts)","off":false},{"n":5731,"t":"  foreach(file ${DT_PREPROCESS_SOURCE_FILES})","off":false},{"n":5732,"t":"    list(APPEND source_opts -include ${file})","off":false,"k":"incf","refs":["p-brd"],"state":null},{"n":5733,"t":"  endforeach()","off":false},{"n":5734,"t":"","off":false},{"gap":13},{"n":5748,"t":"  set(preprocess_cmd ${DT_PREPROCESS_CPP}","off":false},{"n":5749,"t":"    -x assembler-with-cpp","off":false,"k":"asm","refs":[],"state":null},{"n":5750,"t":"    -nostdinc","off":false},{"n":5751,"t":"    ${include_opts}","off":false},{"n":5752,"t":"    ${source_opts}","off":false},{"n":5753,"t":"    ${NOSYSDEF_CFLAG}","off":false},{"n":5754,"t":"    -D__DTS__","off":false,"k":"dts","refs":[],"state":null},{"n":5755,"t":"    ${DT_PREPROCESS_EXTRA_CPPFLAGS}","off":false},{"n":5756,"t":"    -E   # Stop after preprocessing","off":false,"k":"e","refs":["p-out"],"state":null},{"n":5757,"t":"    ${deps_opts}","off":false},{"n":5758,"t":"    -o ${DT_PREPROCESS_OUT_FILE}","off":false},{"n":5759,"t":"    ${ZEPHYR_BASE}/misc/empty_file.c","off":false},{"n":5760,"t":"    ${workdir_opts})","off":false},{"n":5761,"t":"","off":false},{"n":5762,"t":"  execute_process(COMMAND ${preprocess_cmd} RESULT_VARIABLE ret)","off":false}],"focus":{"isys":5727,"incf":5732,"asm":5749,"dts":5754,"e":5756},"note":null},{"type":"p","html":"\u003ccode>-E\u003c/code> 讓 GCC 只做前處理、不編譯。板子檔不是直接當輸入，而是用 \u003ccode>-include\u003c/code> 塞進一個空的 \u003ccode>empty_file.c\u003c/code>；\u003ccode>-isystem\u003c/code> 給出 17 個搜尋目錄（其中 \u003ccode>zephyr/dts/arm\u003c/code> 讓 \u003ccode>&lt;ti/lm3s6965.dtsi&gt;\u003c/code> 找得到）。\u003ccode>-x assembler-with-cpp\u003c/code> 叫 GCC 用組語的規則處理，它對 \u003ccode>#\u003c/code> 開頭的行比較寬容。結果寫到 \u003ccode>build/zephyr/zephyr.dts.pre\u003c/code>。"},{"type":"fig","fig":{"type":"memory","id":"pre","title":"build/zephyr/zephyr.dts.pre（266 行，由上往下）","regions":[{"id":"p-v7","label":"armv7-m.dtsi","sub":"soc · nvic · systick","w":4,"cls":"info"},{"id":"p-soc","label":"lm3s6965.dtsi","sub":"uart0 … status=\"disabled\"","w":9,"cls":"meta"},{"id":"p-root","label":"板子的 / { }","sub":"chosen · aliases","w":3,"cls":"data"},{"id":"p-brd","label":"&uart0 { }","sub":"status=\"okay\"","w":3,"cls":"hot"},{"id":"p-rest","label":"&uart1 … &gpio6","w":4,"cls":"dim"}],"ptrs":[{"id":"p-l110","label":"第 110 行 uart0:","at":"p-soc"},{"id":"p-l214","label":"第 214 行 &uart0","at":"p-brd"}],"spans":[{"id":"p-out","label":"一個檔案，沒有 #include","from":"p-v7","to":"p-rest","side":"bottom"}],"caption":"寬度只是示意。注意 UART0 出現兩次：先在晶片段被宣告成 disabled，後面才被板子段改成 okay。誰贏，下一節決定。"}},{"type":"aside","kind":"deep","html":"前處理器只展開巨集，不做算術：\u003ccode>lm3s6965.dtsi\u003c/code> 的 \u003ccode>timebase-frequency = &lt;DT_FREQ_M(12)&gt;\u003c/code> 在 \u003ccode>.pre\u003c/code> 第 58 行變成 \u003ccode>&lt;(((12) * 1000) * 1000)&gt;\u003c/code>。括號裡的乘法由 DTS 解析器 \u003ccode>dtlib\u003c/code> 的運算式求值函式算出 12000000。\u003cbr>\u003ccode>.pre\u003c/code> 檔裡保留了 \u003ccode># 1 \"…/lm3s6965.dtsi\" 1 3 4\u003c/code> 這種 linemarker，原始碼註解說是故意的：讓 \u003ccode>dtlib\u003c/code> 報錯時能指出原始的檔名和行號。下一節的 \u003ccode>zephyr.dts\u003c/code> 每行註解的來源也是靠它。","limit":null,"title":null},{"type":"conclude","html":"C 前處理器把 qemu_cortex_m3.dts、lm3s6965.dtsi、armv7-m.dtsi 和 freq.h 展開成一個 266 行的 zephyr.dts.pre；UART0 在裡面出現兩次，第一次是 disabled。","proof":"\u003ccode>grep -n \"uart0\" build/zephyr/zephyr.dts.pre\u003c/code> → \u003ccode>110:  uart0: uart@4000c000 {\u003c/code>、\u003ccode>214:&amp;uart0 {\u003c/code>；第 115 行 \u003ccode>status = \"disabled\";\u003c/code>、第 216 行 \u003ccode>status = \"okay\";\u003c/code>","cite":[{"file":"zephyr/dts/arm/ti/lm3s6965.dtsi","abs":"/Users/robert/zephyrproject/zephyr/dts/arm/ti/lm3s6965.dtsi","has":"uart0: uart@4000c000 {","line":62,"approx":null}]}]},{"title":"讓板子的設定蓋過晶片的預設","goal":"解析完之後，UART0 節點只有一個 \u003ccode>status\u003c/code>，值是 \u003ccode>\"okay\"\u003c/code>。","problem":"\u003ccode>.pre\u003c/code> 檔裡，\u003ccode>uart0\u003c/code> 節點先被定義一次（\u003ccode>status = \"disabled\"\u003c/code>），後面又被 \u003ccode>&amp;uart0\u003c/code> 補一次（\u003ccode>status = \"okay\"\u003c/code>）。解析器如果把它當成兩個節點，或同一個屬性存兩份，後面的工具就不知道聽誰的。規則必須是：\u003cb>\u003ccode>&amp;標籤\u003c/code> 找到已有的節點，同名屬性後寫的覆蓋先寫的\u003c/b>。","lead":null,"blocks":[{"type":"p","html":"解析器是 \u003ccode>dtlib.py\u003c/code>，它一個 token 一個 token 讀 \u003ccode>.pre\u003c/code> 檔。最上層的迴圈遇到 \u003ccode>&amp;uart0\u003c/code> 時："},{"type":"code","file":"zephyr/scripts/dts/python-devicetree/src/devicetree/dtlib.py","abs":"/Users/robert/zephyrproject/zephyr/scripts/dts/python-devicetree/src/devicetree/dtlib.py","title":"def _parse_dt(self):","start":1180,"end":1213,"lines":[{"n":1194,"t":"            elif tok.id in (_T.LABEL, _T.REF):","off":false},{"n":1195,"t":"                # '&foo { ... };' or 'label: &foo { ... };'. The C tools only","off":false},{"n":1196,"t":"                # support a single label here too.","off":false},{"n":1197,"t":"","off":false},{"gap":7},{"n":1205,"t":"","off":false},{"n":1206,"t":"                try:","off":false},{"n":1207,"t":"                    node = self._ref2node(tok.val)","off":false,"k":"ref","refs":["n-node"],"state":null},{"n":1208,"t":"                except DTError as e:","off":false},{"n":1209,"t":"                    self._parse_error(e)","off":false},{"n":1210,"t":"                self._parse_node(node)","off":false,"k":"pn","refs":["n-node"],"state":null},{"n":1211,"t":"","off":false},{"n":1212,"t":"                if label:","off":false},{"n":1213,"t":"                    _append_no_dup(node.labels, label)","off":false}],"focus":{"ref":1207,"pn":1210},"note":null},{"type":"p","html":"\u003ccode>_ref2node('uart0')\u003c/code> 走遍目前的樹，找出 \u003ccode>labels\u003c/code> 裡有 \u003ccode>uart0\u003c/code> 的節點，也就是晶片檔建好的 \u003cspan data-ref=\"n-node\">\u003ccode>/soc/uart@4000c000\u003c/code>\u003c/span>。然後用\u003cb>同一個\u003c/b> \u003ccode>_parse_node\u003c/code> 繼續讀大括號裡的內容，就像這些屬性本來就寫在那個節點裡一樣。讀到屬性時：","cite":[{"file":"zephyr/scripts/dts/python-devicetree/src/devicetree/dtlib.py","abs":"/Users/robert/zephyrproject/zephyr/scripts/dts/python-devicetree/src/devicetree/dtlib.py","has":"        for node in self.node_iter():","line":1865,"approx":1865}]},{"type":"code","file":"zephyr/scripts/dts/python-devicetree/src/devicetree/dtlib.py","abs":"/Users/robert/zephyrproject/zephyr/scripts/dts/python-devicetree/src/devicetree/dtlib.py","title":"def _get_prop(self, name: str) -> 'Property':","start":185,"end":194,"lines":[{"n":185,"t":"    def _get_prop(self, name: str) -> 'Property':","off":false},{"n":186,"t":"        # Returns the property named 'name' on the node, creating it if it","off":false},{"n":187,"t":"        # doesn't already exist. Move the entry to the end of the props","off":false},{"n":188,"t":"        # dictionary so the order is preserved in the output DTS file.","off":false},{"n":189,"t":"","off":false},{"n":190,"t":"        prop = self.props.pop(name, None)","off":false,"k":"pop","refs":["n-st"],"state":null},{"n":191,"t":"        if not prop:","off":false},{"n":192,"t":"            prop = Property(self, name)","off":false},{"n":193,"t":"        self.props[name] = prop","off":false,"k":"put","refs":["n-st"],"state":"props:after"},{"n":194,"t":"        return prop","off":false}],"focus":{"pop":190,"put":193},"note":null},{"type":"code","file":"zephyr/scripts/dts/python-devicetree/src/devicetree/dtlib.py","abs":"/Users/robert/zephyrproject/zephyr/scripts/dts/python-devicetree/src/devicetree/dtlib.py","title":"def _parse_assignment(self, prop):","start":1335,"end":1345,"lines":[{"n":1335,"t":"    def _parse_assignment(self, prop):","off":false},{"n":1336,"t":"        # Parses the right-hand side of property assignment","off":false},{"n":1337,"t":"        #","off":false},{"n":1338,"t":"        # prop:","off":false},{"n":1339,"t":"        #   'Property' instance being assigned","off":false},{"n":1340,"t":"","off":false},{"n":1341,"t":"        # Remove any old value, path/phandle references, and in-value labels,","off":false},{"n":1342,"t":"        # in case the property value is being overridden","off":false},{"n":1343,"t":"        prop.value = b\"\"","off":false,"k":"clr","refs":["n-st"],"state":"props:after"},{"n":1344,"t":"        prop._markers = []","off":false},{"n":1345,"t":"        prop._signed_cell_offsets = set()","off":false}],"focus":{"clr":1343},"note":null},{"type":"p","html":"\u003ccode>_get_prop\u003c/code> 拿出已存在的 \u003cspan data-ref=\"n-st\">\u003ccode>status\u003c/code>\u003c/span>，把它\u003cb>移到屬性清單最後面\u003c/b>；\u003ccode>_parse_assignment\u003c/code> 第一件事就是把舊值清成空的，再填新值 \u003ccode>\"okay\"\u003c/code>。所以同一個屬性永遠只有一份，最後寫的贏。\u003ccode>current-speed\u003c/code> 原本不存在，\u003ccode>_get_prop\u003c/code> 就新建一個放在最後。"},{"type":"fig","fig":{"type":"memory","id":"props","title":"uart0 節點的屬性清單（dtlib 的 node.props，依序）","states":[{"name":"before","note":"讀完晶片段（.pre 第 110–116 行）","regions":[{"id":"n-c","label":"compatible","w":3,"cls":"meta"},{"id":"n-r","label":"reg","w":2,"cls":"meta"},{"id":"n-k","label":"clocks","w":2,"cls":"meta"},{"id":"n-i","label":"interrupts","w":3,"cls":"meta"},{"id":"n-st","label":"status","sub":"\"disabled\"","w":3,"cls":"bad"}],"spans":[{"id":"n-node","label":"/soc/uart@4000c000","from":"n-c","to":"n-st","side":"bottom"}]},{"name":"after","note":"讀完 &uart0（.pre 第 214–217 行）：status 被移到最後並改值，current-speed 是新加的","regions":[{"id":"n-c","label":"compatible","w":3,"cls":"meta"},{"id":"n-r","label":"reg","w":2,"cls":"meta"},{"id":"n-k","label":"clocks","w":2,"cls":"meta"},{"id":"n-i","label":"interrupts","w":3,"cls":"meta"},{"id":"n-cs","label":"current-speed","sub":"115200","w":3,"cls":"data"},{"id":"n-st","label":"status","sub":"\"okay\"","w":3,"cls":"hot"}],"spans":[{"id":"n-node","label":"/soc/uart@4000c000","from":"n-c","to":"n-st","side":"bottom"}]}]}},{"type":"aside","kind":"deep","html":"「找到已有的節點」同樣適用於直接寫路徑的情況：板子檔裡寫 \u003ccode>/ { chosen { … }; };\u003c/code>，\u003ccode>_parse_node\u003c/code> 先用 \u003ccode>node.nodes.get(名字)\u003c/code> 看子節點是否已存在，存在就接著往裡面寫，所以晶片檔和板子檔的 \u003ccode>/\u003c/code> 是同一個根節點。\u003ccode>/delete-node/\u003c/code>、\u003ccode>/delete-property/\u003c/code> 是另外兩種覆蓋方式，\u003ccode>B1\u003c/code> 沒用到。","limit":null,"title":null},{"type":"conclude","html":"dtlib 用 &uart0 找回晶片檔建好的節點，同名屬性清掉舊值再寫新值；UART0 最後只有一個 status = \"okay\"，排在屬性清單最後。","proof":"\u003ccode>edt.get_node('/soc/uart@4000c000')._node.props\u003c/code> 的鍵依序是 \u003ccode>['compatible', 'reg', 'clocks', 'interrupts', 'current-speed', 'status']\u003c/code>；\u003ccode>zephyr.dts\u003c/code> 第 105 行 \u003ccode>status = \"okay\"; /* in zephyr/boards/qemu/cortex_m3/qemu_cortex_m3.dts:31 */\u003c/code>"}]},{"title":"替每個節點找到它的說明書","goal":"UART0 的每個屬性都有型別：\u003ccode>current-speed\u003c/code> 是整數、\u003ccode>reg\u003c/code> 是陣列，沒寫的 \u003ccode>parity\u003c/code> 有預設值 \u003ccode>\"none\"\u003c/code>。","problem":"dtlib 只看語法。對它來說 \u003ccode>current-speed = &lt;115200&gt;\u003c/code> 只是 4 個位元組，它不知道這是整數、是不是必填、有沒有預設值；寫錯成 \u003ccode>current-sped\u003c/code> 它也不會發現。這些規則屬於「這種裝置」，不屬於某一塊板子。Zephyr 把它們寫在 \u003cb>binding\u003c/b>：一個 YAML 檔，用 \u003ccode>compatible\u003c/code> 字串對應到裝置種類。所以需要第二層 \u003ccode>edtlib\u003c/code>：\u003cb>用每個節點的 \u003ccode>compatible\u003c/code> 去找 binding，照 binding 解讀屬性\u003c/b>。","lead":null,"blocks":[{"type":"p","html":"UART0 的 \u003ccode>compatible\u003c/code> 是 \u003ccode>\"ti,stellaris-uart\"\u003c/code>。對應的 binding 很短，大部分規則來自它 include 的 \u003ccode>uart-controller.yaml\u003c/code>："},{"type":"code","file":"zephyr/dts/bindings/serial/ti,stellaris-uart.yaml","abs":"/Users/robert/zephyrproject/zephyr/dts/bindings/serial/ti,stellaris-uart.yaml","title":"description: TI Stellaris UART","start":1,"end":11,"lines":[{"n":1,"t":"description: TI Stellaris UART","off":false},{"n":2,"t":"","off":false},{"n":3,"t":"compatible: \"ti,stellaris-uart\"","off":false,"k":"cp","refs":["b-y"],"state":null},{"n":4,"t":"","off":false},{"n":5,"t":"include: uart-controller.yaml","off":false,"k":"inc","refs":["b-cs","b-par"],"state":null},{"n":6,"t":"","off":false},{"n":7,"t":"properties:","off":false},{"n":8,"t":"  reg:","off":false,"k":"reg","refs":["b-reg"],"state":null},{"n":9,"t":"    required: true","off":false},{"n":10,"t":"","off":false},{"n":11,"t":"  interrupts:","off":false}],"focus":{"cp":3,"inc":5,"reg":8},"note":null},{"type":"code","file":"zephyr/dts/bindings/serial/uart-controller.yaml","abs":"/Users/robert/zephyrproject/zephyr/dts/bindings/serial/uart-controller.yaml","title":"properties:","start":7,"end":29,"lines":[{"n":7,"t":"properties:","off":false},{"n":8,"t":"  clock-frequency:","off":false},{"n":9,"t":"    type: int","off":false},{"n":10,"t":"    description: Clock frequency information for UART operation","off":false},{"n":11,"t":"  current-speed:","off":false},{"n":12,"t":"    type: int","off":false,"k":"cs","refs":["b-cs"],"state":null},{"n":13,"t":"    description: Initial baud rate setting for UART","off":false},{"n":14,"t":"  hw-flow-control:","off":false},{"n":15,"t":"    type: boolean","off":false},{"n":16,"t":"    description: Set to enable RTS/CTS flow control at boot time","off":false},{"n":17,"t":"  parity:","off":false},{"n":18,"t":"    type: string","off":false},{"gap":10},{"n":29,"t":"    default: \"none\"","off":false,"k":"par","refs":["b-par"],"state":null}],"focus":{"cs":12,"par":29},"note":null},{"type":"p","html":"\u003ccode>edtlib\u003c/code> 先掃過 \u003ccode>dts/bindings\u003c/code> 底下所有 YAML，建一張「(\u003ccode>compatible\u003c/code>, bus) → binding」的表。之後每個節點依 \u003ccode>compatible\u003c/code> 的順序去查表："},{"type":"code","file":"zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py","abs":"/Users/robert/zephyrproject/zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py","title":"def _init_binding(self) -> None:","start":1684,"end":1723,"lines":[{"n":1684,"t":"    def _init_binding(self) -> None:","off":false},{"n":1685,"t":"        # Initializes Node._binding. It holds data from the node's binding file,","off":false},{"n":1686,"t":"        # in the format returned by PyYAML (plain Python lists, dicts, etc.), or","off":false},{"n":1687,"t":"        # None if the node has no binding.","off":false},{"n":1688,"t":"","off":false},{"n":1689,"t":"        # This relies on the parent of the node having already been","off":false},{"n":1690,"t":"        # initialized, which is guaranteed by going through the nodes in","off":false},{"n":1691,"t":"        # node_iter() order.","off":false},{"n":1692,"t":"","off":false},{"n":1693,"t":"        if self.path in self.edt._infer_binding_for_paths:","off":false},{"n":1694,"t":"            self._binding_from_properties()","off":false},{"n":1695,"t":"            return","off":false},{"n":1696,"t":"","off":false},{"n":1697,"t":"        if self.compats:","off":false},{"n":1698,"t":"            on_buses = self.on_buses","off":false},{"n":1699,"t":"","off":false},{"n":1700,"t":"            for compat in self.compats:","off":false,"k":"loop","refs":["b-y"],"state":null},{"gap":6},{"n":1707,"t":"","off":false},{"gap":6},{"n":1714,"t":"                ]","off":false},{"n":1715,"t":"","off":false},{"n":1716,"t":"                for bus in on_buses:","off":false},{"n":1717,"t":"                    if (compat, bus) in self.edt._compat2binding:","off":false},{"n":1718,"t":"                        binding = self.edt._compat2binding[compat, bus]","off":false},{"n":1719,"t":"                        break","off":false},{"n":1720,"t":"","off":false},{"n":1721,"t":"                if not binding:","off":false},{"n":1722,"t":"                    if (compat, None) in self.edt._compat2binding:","off":false},{"n":1723,"t":"                        binding = self.edt._compat2binding[compat, None]","off":false,"k":"any","refs":["b-y"],"state":null}],"focus":{"loop":1700,"any":1723},"note":null},{"type":"p","html":"UART0 不在任何匯流排上，所以查 \u003ccode>(compat, None)\u003c/code>，找到 \u003cspan data-ref=\"b-y\">\u003ccode>ti,stellaris-uart.yaml\u003c/code>\u003c/span>。接著 \u003ccode>_init_props\u003c/code> \u003cb>只為 binding 列出的屬性\u003c/b>建 \u003ccode>Property\u003c/code>：\u003cspan data-ref=\"b-cs\">\u003ccode>current-speed\u003c/code>\u003c/span> 照 \u003ccode>type: int\u003c/code> 變成整數 115200；板子沒寫的 \u003cspan data-ref=\"b-par\">\u003ccode>parity\u003c/code>\u003c/span> 填 binding 的預設值 \u003ccode>\"none\"\u003c/code>；DTS 裡多寫了 binding 沒有的屬性，就報錯。","cite":[{"file":"zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py","abs":"/Users/robert/zephyrproject/zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py","has":"self._check_undeclared_props()","line":1880,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"bind","cols":["屬性","寫在哪","binding 規則（來源）","edt 裡的值"],"rows":[{"id":"b-y","cells":["\u003ccode>compatible\u003c/code>","lm3s6965.dtsi","查表的鑰匙 → ti,stellaris-uart.yaml","\u003ccode>string-array [\"ti,stellaris-uart\"]\u003c/code>"],"cls":"meta"},{"id":"b-reg","cells":["\u003ccode>reg\u003c/code>","lm3s6965.dtsi","required（ti,stellaris-uart.yaml）","\u003ccode>array [1073790976, 76]\u003c/code>"]},{"id":"b-cs","cells":["\u003ccode>current-speed\u003c/code>","qemu_cortex_m3.dts","\u003ccode>type: int\u003c/code>（uart-controller.yaml）","\u003ccode>int 115200\u003c/code>"],"cls":"hot"},{"id":"b-par","cells":["\u003ccode>parity\u003c/code>","（沒寫）","\u003ccode>default: \"none\"\u003c/code>（uart-controller.yaml）","\u003ccode>string \"none\"\u003c/code>"],"cls":"info"},{"id":"b-st","cells":["\u003ccode>status\u003c/code>","qemu_cortex_m3.dts","\u003ccode>type: string\u003c/code>（base.yaml）","\u003ccode>string \"okay\"\u003c/code>"]}],"caption":"同一個節點的值來自三個地方：晶片檔、板子檔、binding 的預設值。edtlib 把它們合成一份有型別的屬性表。"}},{"type":"aside","kind":"deep","html":"binding 的 include 是一條鏈：\u003ccode>ti,stellaris-uart.yaml\u003c/code> → \u003ccode>uart-controller.yaml\u003c/code> → \u003ccode>base.yaml\u003c/code>（\u003ccode>reg\u003c/code>、\u003ccode>interrupts\u003c/code>、\u003ccode>status\u003c/code> 這些共用屬性）→ \u003ccode>pm.yaml\u003c/code>。這條鏈上的檔案都會被寫進 \u003ccode>build/zephyr/dts_bindings_used.txt\u003c/code>，CMake 用它判斷 binding 改了要不要重跑設定。\u003cbr>為了加速，\u003ccode>_init_compat2binding\u003c/code> 會先用正規表示式看 YAML 的內容有沒有出現這棵樹用到的任何 \u003ccode>compatible\u003c/code>，沒有就連 YAML 都不解析。\u003ccode>B1\u003c/code> 的樹只用到 14 種 \u003ccode>compatible\u003c/code>。","limit":null,"title":null},{"type":"conclude","html":"edtlib 用 compatible 找到 ti,stellaris-uart.yaml，只為 binding 宣告的屬性建型別化的值；current-speed 是 int 115200，沒寫的 parity 補成 \"none\"。","proof":"用 \u003ccode>.venv/bin/python\u003c/code> 載入 \u003ccode>build/zephyr/edt.pickle\u003c/code>：\u003ccode>n.binding_path\u003c/code> → \u003ccode>…/dts/bindings/serial/ti,stellaris-uart.yaml\u003c/code>；\u003ccode>n.props['current-speed']\u003c/code> → \u003ccode>('int', 115200)\u003c/code>；\u003ccode>n.props['parity']\u003c/code> → \u003ccode>('string', 'none')\u003c/code>"}]},{"title":"把 reg 和 interrupts 拆成有名字的欄位","goal":"UART0 的 \u003ccode>reg\u003c/code> 被拆成「位址 \u003ccode>0x4000c000\u003c/code>、大小 \u003ccode>0x4c\u003c/code>」，\u003ccode>interrupts\u003c/code> 被拆成「\u003ccode>irq\u003c/code>=5、\u003ccode>priority\u003c/code>=3」。","problem":"\u003ccode>reg = &lt;0x4000c000 0x4c&gt;\u003c/code> 在 dtlib 眼中是 8 個位元組。哪幾個是位址、哪幾個是大小，\u003cb>不寫在 UART0 自己身上\u003c/b>：DTS 的規矩是由父節點的 \u003ccode>#address-cells\u003c/code> 和 \u003ccode>#size-cells\u003c/code> 說「位址用幾個 32 位元格子、大小用幾個」。\u003ccode>interrupts = &lt;5 3&gt;\u003c/code> 也一樣：兩個數字各代表什麼，由中斷控制器的 binding 決定。所以 edtlib 要\u003cb>往上找父節點、往旁邊找中斷控制器\u003c/b>，才能把數字切開。","lead":null,"blocks":[{"type":"code","file":"zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py","abs":"/Users/robert/zephyrproject/zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py","title":"def _init_regs(self) -> None:","start":2233,"end":2264,"lines":[{"n":2233,"t":"    def _init_regs(self) -> None:","off":false},{"n":2234,"t":"        # Initializes self.regs","off":false},{"n":2235,"t":"","off":false},{"n":2236,"t":"        node = self._node","off":false},{"n":2237,"t":"","off":false},{"n":2238,"t":"        self.regs = []","off":false},{"n":2239,"t":"","off":false},{"n":2240,"t":"        if \"reg\" not in node.props:","off":false},{"n":2241,"t":"            return","off":false},{"n":2242,"t":"","off":false},{"n":2243,"t":"        address_cells = _address_cells(node)","off":false,"k":"ac","refs":["r-soc"],"state":null},{"n":2244,"t":"        size_cells = _size_cells(node)","off":false,"k":"sc","refs":["r-soc"],"state":null},{"n":2245,"t":"","off":false},{"n":2246,"t":"        for raw_reg in _slice(node, \"reg\", 4*(address_cells + size_cells),","off":false,"k":"sl","refs":["r-a","r-s"],"state":null},{"n":2247,"t":"                              f\"4*(\u003c#address-cells> (= {address_cells}) + \"","off":false},{"n":2248,"t":"                              f\"\u003c#size-cells> (= {size_cells}))\"):","off":false},{"n":2249,"t":"            if address_cells == 0:","off":false},{"n":2250,"t":"                addr = None","off":false},{"n":2251,"t":"            else:","off":false},{"n":2252,"t":"                addr = _translate(to_num(raw_reg[:4*address_cells]), node)","off":false,"k":"ad","refs":["r-a"],"state":null},{"n":2253,"t":"            if size_cells == 0:","off":false},{"n":2254,"t":"                size = None","off":false},{"n":2255,"t":"            else:","off":false},{"n":2256,"t":"                size = to_num(raw_reg[4*address_cells:])","off":false,"k":"sz","refs":["r-s"],"state":null},{"gap":5},{"n":2262,"t":"","off":false},{"n":2263,"t":"            # We'll fix up the name when we're done.","off":false},{"n":2264,"t":"            self.regs.append(Register(self, None, addr, size))","off":false}],"focus":{"ac":2243,"sc":2244,"sl":2246,"ad":2252,"sz":2256},"note":null},{"type":"p","html":"\u003ccode>_address_cells(node)\u003c/code> 讀的是\u003cb>父節點\u003c/b>的 \u003ccode>#address-cells\u003c/code>。UART0 的父節點是 \u003cspan data-ref=\"r-soc\">\u003ccode>/soc\u003c/code>\u003c/span>，它的兩個值都是 1，寫在 \u003ccode>armv7-m.dtsi\u003c/code>："},{"type":"code","file":"zephyr/dts/arm/armv7-m.dtsi","abs":"/Users/robert/zephyrproject/zephyr/dts/arm/armv7-m.dtsi","title":"soc","start":6,"end":11,"lines":[{"n":6,"t":"    soc {","off":false},{"n":7,"t":"        compatible = \"simple-bus\";","off":false},{"n":8,"t":"        ranges;","off":false},{"n":9,"t":"        #address-cells = \u003c1>;","off":false,"k":"ac","refs":["r-soc"],"state":null},{"n":10,"t":"        #size-cells = \u003c1>;","off":false,"k":"sc","refs":["r-soc"],"state":null},{"n":11,"t":"        interrupt-parent = \u003c&nvic>;","off":false,"k":"ip","refs":["r-irq"],"state":null}],"focus":{"ac":9,"sc":10,"ip":11},"note":null},{"type":"p","html":"所以每 4×(1+1)=8 個位元組切一段：前 4 個是 \u003cspan data-ref=\"r-a\">位址\u003c/span>，後 4 個是 \u003cspan data-ref=\"r-s\">大小\u003c/span>。\u003ccode>_translate\u003c/code> 再看父節點的 \u003ccode>ranges\u003c/code>，\u003ccode>/soc\u003c/code> 寫的是空的 \u003ccode>ranges;\u003c/code>，代表位址原樣對應，\u003ccode>0x4000c000\u003c/code> 不變。中斷也一樣：\u003ccode>/soc\u003c/code> 的 \u003ccode>interrupt-parent\u003c/code> 指向 NVIC，NVIC 的 binding 用 \u003ccode>interrupt-cells\u003c/code> 把兩格命名為 \u003cspan data-ref=\"r-irq\">\u003ccode>irq\u003c/code> 和 \u003ccode>priority\u003c/code>\u003c/span>。","cite":[{"file":"zephyr/dts/bindings/interrupt-controller/arm,v7m-nvic.yaml","abs":"/Users/robert/zephyrproject/zephyr/dts/bindings/interrupt-controller/arm,v7m-nvic.yaml","has":"interrupt-cells:","line":19,"approx":null}]},{"type":"fig","fig":{"type":"memory","id":"reg","title":"UART0 的 reg 和 interrupts 原始位元組（big-endian 格子）","regions":[{"id":"r-a","label":"0x4000c000","sub":"addr","w":4,"cls":"data"},{"id":"r-s","label":"0x0000004c","sub":"size","w":4,"cls":"meta"},{"id":"r-gap","label":"","w":1,"cls":"free"},{"id":"r-irq","label":"5 | 3","sub":"irq | priority","w":4,"cls":"hot"}],"spans":[{"id":"r-soc","label":"/soc：#address-cells=1、#size-cells=1 → 8 B 一段","from":"r-a","to":"r-s","side":"bottom"}],"caption":"切法完全由父節點和中斷控制器決定。同一個 \u003ccode>&lt;0x4000c000 0x4c&gt;\u003c/code> 放在 \u003ccode>#address-cells=2\u003c/code>、\u003ccode>#size-cells=0\u003c/code> 的父節點下，就會被解讀成一個 64 位元位址、沒有大小。"}},{"type":"conclude","html":"edtlib 依 /soc 的 #address-cells=1、#size-cells=1 把 reg 切成 addr=0x4000c000、size=0x4c，再依 NVIC binding 把 interrupts 命名成 irq=5、priority=3。","proof":"同一個 pickle：\u003ccode>[(hex(r.addr), hex(r.size)) for r in n.regs]\u003c/code> → \u003ccode>[('0x4000c000', '0x4c')]\u003c/code>；\u003ccode>n.interrupts[0].data\u003c/code> → \u003ccode>{'irq': 5, 'priority': 3}\u003c/code>，controller 是 \u003ccode>/soc/interrupt-controller@e000e100\u003c/code>"}]},{"title":"把整棵樹存起來給後面的步驟用","goal":"解析好的樹存成兩個檔案：給人看的 \u003ccode>zephyr.dts\u003c/code>，和給程式讀的 \u003ccode>edt.pickle\u003c/code>。","problem":"後面至少有三個步驟要用這棵樹：產生 C 巨集（第 3 回）、算 Kconfig 的預設值（第 5 回）、讓 CMake 的 \u003ccode>dt_*\u003c/code> 函式查屬性。它們都是另外啟動的 Python 或 CMake 程序。每個程序重新解析一次 DTS 和幾十個 YAML，既慢又可能不一致。所以要\u003cb>解析一次，把結果整個存到檔案\u003c/b>，其他程序直接載入。","lead":null,"blocks":[{"type":"code","file":"zephyr/scripts/dts/gen_edt.py","abs":"/Users/robert/zephyrproject/zephyr/scripts/dts/gen_edt.py","title":"def main():","start":35,"end":64,"lines":[{"n":35,"t":"def main():","off":false},{"n":36,"t":"    args = parse_args()","off":false},{"n":37,"t":"","off":false},{"n":38,"t":"    edtlib_logger.setup_edtlib_logging()","off":false},{"n":39,"t":"","off":false},{"gap":3},{"n":43,"t":"","off":false},{"n":44,"t":"    try:","off":false},{"n":45,"t":"        edt = edtlib.EDT(","off":false,"k":"edt","refs":["o-edt"],"state":null},{"n":46,"t":"            args.dts,","off":false},{"n":47,"t":"            args.bindings_dirs,","off":false},{"gap":8},{"n":56,"t":"        )","off":false},{"n":57,"t":"    except edtlib.EDTError as e:","off":false},{"n":58,"t":"        sys.exit(f\"devicetree error: {e}\")","off":false},{"n":59,"t":"","off":false},{"n":60,"t":"    # Save merged DTS source, as a debugging aid","off":false},{"n":61,"t":"    with open(args.dts_out, \"w\", encoding=\"utf-8\") as f:","off":false},{"n":62,"t":"        print(edt.dts_source, file=f)","off":false,"k":"dts","refs":["o-dts"],"state":null},{"n":63,"t":"","off":false},{"n":64,"t":"    write_pickled_edt(edt, args.edt_pickle_out)","off":false,"k":"pk","refs":["o-pk"],"state":null}],"focus":{"edt":45,"dts":62,"pk":64},"note":null},{"type":"p","html":"\u003cspan data-ref=\"o-edt\">\u003ccode>edtlib.EDT(…)\u003c/code>\u003c/span> 一口氣做完前兩節和這一節之前的所有事：dtlib 解析、binding 配對、屬性型別、\u003ccode>reg\u003c/code> 和中斷，再加上一張依賴圖（子節點依賴父節點、用 phandle 引用別人的依賴被引用者），依它替每個節點排一個序號 \u003ccode>dep_ordinal\u003c/code>。然後 \u003cspan data-ref=\"o-dts\">\u003ccode>zephyr.dts\u003c/code>\u003c/span> 寫出合併後的樹，每個屬性後面附上「來自哪個檔案第幾行」；\u003cspan data-ref=\"o-pk\">\u003ccode>edt.pickle\u003c/code>\u003c/span> 用 Python 的 \u003ccode>pickle\u003c/code> 把整個 EDT 物件存起來。","cite":[{"file":"zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py","abs":"/Users/robert/zephyrproject/zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py","has":"            # A Node always depends on its parent.","line":2812,"approx":null}]},{"type":"fig","fig":{"type":"flow","id":"out","nodes":[{"id":"o-pre","label":"zephyr.dts.pre","sub":"266 行 · 4980 B","kind":"mem","col":1,"row":1},{"id":"o-edt","label":"edtlib.EDT","sub":"dtlib + binding","kind":"code","col":2,"row":1},{"id":"o-dts","label":"zephyr.dts","sub":"給人看 · 12712 B","kind":"mem","col":3,"row":1},{"id":"o-pk","label":"edt.pickle","sub":"給程式讀 · 711005 B","kind":"mem","col":3,"row":2},{"id":"o-gd","label":"gen_defines.py","sub":"第 3 回","kind":"code","col":2,"row":3},{"id":"o-kc","label":"kconfigfunctions.py","sub":"第 5 回","kind":"code","col":3,"row":3}],"edges":[{"from":"o-pre","to":"o-edt","kind":"data"},{"from":"o-edt","to":"o-dts","kind":"data"},{"from":"o-edt","to":"o-pk","kind":"data","route":"vh"},{"from":"o-pk","to":"o-gd","kind":"data","route":"vh"},{"from":"o-pk","to":"o-kc","kind":"data"}],"caption":"zephyr.dts 只是除錯用的副本（原始碼註解：as a debugging aid）；後面的步驟都讀 edt.pickle。"}},{"type":"aside","kind":"deep","html":"\u003ccode>dts.cmake\u003c/code> 先寫到 \u003ccode>zephyr.dts.new\u003c/code>、\u003ccode>edt.pickle.new\u003c/code>，再用 \u003ccode>file(COPY_FILE … ONLY_IF_DIFFERENT)\u003c/code> 覆蓋正式檔。內容沒變時檔案的修改時間也不變，依賴它的建置步驟就不會重跑。第 1 回重跑 \u003ccode>--cmake-only\u003c/code> 之後 4 個產物 shasum 都沒變，原因之一就是這個。","limit":null,"title":null},{"type":"conclude","html":"gen_edt.py 建好 EDT 之後寫出 zephyr.dts（附來源行號）和 edt.pickle；UART0 在依賴順序裡排第 18 號，後面的步驟都從 edt.pickle 讀這棵樹。","proof":"設定階段 log：\u003ccode>-- Generated zephyr.dts: …/build/zephyr/zephyr.dts\u003c/code>、\u003ccode>-- Generated pickled edt: …/build/zephyr/edt.pickle\u003c/code>；pickle 裡 \u003ccode>len(edt.nodes)\u003c/code> → 24、\u003ccode>n.dep_ordinal\u003c/code> → 18","cite":[{"file":"zephyr/cmake/modules/dts.cmake","abs":"/Users/robert/zephyrproject/zephyr/cmake/modules/dts.cmake","has":"file(COPY_FILE ${EDT_PICKLE}.new ${EDT_PICKLE} ONLY_IF_DIFFERENT)","line":341,"approx":null}]}]}],"minutes":19,"prev":{"n":1,"title":"把一條 west build 拆成設定和建置兩步","href":"01-west-to-cmake.html","ready":true},"nextCh":{"n":3,"title":"把樹上的每個值變成 C 巨集","href":"03-dt-macros.html","ready":false},"toc":[{"n":1,"title":"把一條 west build 拆成設定和建置兩步","href":"01-west-to-cmake.html"},{"n":2,"title":"把板子的 DTS 疊成一棵有型別的樹","href":"02-devicetree-merge.html"},{"n":3,"title":"把樹上的每個值變成 C 巨集","href":"03-dt-macros.html"},{"n":4,"title":"把設定片段合併成一份 .config","href":"04-kconfig-merge.html"},{"n":5,"title":"決定每一個 Kconfig 符號的值","href":"05-kconfig-resolve.html"},{"n":6,"title":"讓每個 .c 同時看見兩份產物（大完結）","href":"06-two-headers.html"}],"meta":{"branch":"?","commit":"?","dirty":[],"generated":"2026-12-04 22:17","config":{"path":"/Users/robert/zephyrproject/build/zephyr/.config","hash":"5198a606db03266f"},"files":["zephyr/boards/qemu/cortex_m3/qemu_cortex_m3.dts","zephyr/cmake/modules/extensions.cmake","zephyr/scripts/dts/python-devicetree/src/devicetree/dtlib.py","zephyr/dts/bindings/serial/ti,stellaris-uart.yaml","zephyr/dts/bindings/serial/uart-controller.yaml","zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py","zephyr/dts/arm/armv7-m.dtsi","zephyr/scripts/dts/gen_edt.py"],"variant":"Zephyr 4.5.99 (commit f6d6c71e94a) · B1 (qemu_cortex_m3 / samples/hello_world)","root":"/Users/robert/zephyrproject"}};
+/*__END__*/
+(function () {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const NUM = ['零','一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十'];
+const cn = n => NUM[n] || String(n);
+const SVGNS = 'http://www.w3.org/2000/svg';
+const tw = (s, size) => [...String(s)].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? size : size * 0.58), 0);
+const ref = id => (id ? ` data-ref="${esc(id)}"` : '');
+
+// theme
+const root = document.documentElement;
+try { const t = localStorage.getItem('cs-theme'); if (t) root.dataset.theme = t; } catch (e) {}
+$('#theme').onclick = () => {
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('cs-theme', root.dataset.theme); } catch (e) {}
+};
+
+// ---------- C-ish syntax highlighting (per line, with block-comment state) ----------
+const KW = new Set('if else switch case default for while do break continue return goto struct union enum typedef static inline const volatile extern sizeof fallthrough unsigned signed void register __always_inline likely unlikely'.split(' '));
+const TY = /^(u8|u16|u32|u64|s8|s16|s32|s64|__u8|__u16|__u32|__u64|__be16|__be32|__le16|__le32|int|char|bool|long|short|size_t|ssize_t|uint\d+_t|int\d+_t|float|double)$/;
+function hl(line, st) {
+  let out = '', i = 0;
+  const push = (cls, s) => { out += cls ? `<span class="tk-${cls}">${esc(s)}</span>` : esc(s); };
+  if (!st.com && /^\s*#/.test(line)) { const m = line.match(/^(\s*#\s*\w+)(.*)$/); if (m) { push('pp', m[1]); line = m[2]; } }
+  while (i < line.length) {
+    if (st.com) { const e = line.indexOf('*/', i); if (e < 0) { push('com', line.slice(i)); return out; } push('com', line.slice(i, e + 2)); i = e + 2; st.com = false; continue; }
+    const r = line.slice(i);
+    let m;
+    if (r.startsWith('//')) { push('com', r); break; }
+    if (r.startsWith('/*')) { st.com = true; push('com', '/*'); i += 2; continue; }
+    if ((m = r.match(/^"(\\.|[^"\\])*"?/)) || (m = r.match(/^'(\\.|[^'\\])*'?/))) { push('str', m[0]); i += m[0].length; continue; }
+    if ((m = r.match(/^(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\b/))) { push('num', m[0]); i += m[0].length; continue; }
+    if ((m = r.match(/^[A-Za-z_]\w*/))) { const w = m[0]; push(KW.has(w) ? 'kw' : TY.test(w) ? 'ty' : null, w); i += w.length; continue; }
+    push(null, line[i]); i++;
+  }
+  return out;
+}
+
+// ---------- figures ----------
+function el(tag, attrs, parent) { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; }
+function svgText(parent, x, y, s, o = {}) { const t = el('text', { x, y, 'text-anchor': o.anchor || 'middle', 'font-size': o.size || 13, 'font-weight': o.bold ? 700 : null, class: o.cls || null, 'dominant-baseline': 'middle' }, parent); t.textContent = s; return t; }
+function marker(svg, id, color) {
+  let defs = svg.querySelector('defs') || el('defs', {}, svg);
+  if (defs.querySelector('#' + id)) return;
+  const m = el('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0,0 L10,5 L0,10 z', style: `fill:${color}` }, m);
+}
+let UID = 0;
+
+function drawMemory(f, host, stateName) {
+  const states = f.states || [{ name: '', regions: f.regions, ptrs: f.ptrs, spans: f.spans, note: f.note }];
+  const st = states.find(s => s.name === stateName) || states[0];
+  const W = 820, barH = 58;
+  const total = st.regions.reduce((n, r) => n + r.w, 0);
+  // proportional widths with a floor wide enough for a short label, then rescale to the full width
+  const minW = Math.min(110, W / st.regions.length - 4);
+  let ws = st.regions.map(r => Math.max(minW, (r.w / total) * W));
+  const k = W / ws.reduce((a, b) => a + b, 0); ws = ws.map(w => w * k);
+  const xs = []; ws.reduce((x, w, i) => (xs[i] = x, x + w), 0);
+  let ptrs = (st.ptrs || []).map(p => { const [rid, edge] = p.at.split(':'); const i = st.regions.findIndex(r => r.id === rid); return { ...p, x: xs[i] + (edge === 'end' ? ws[i] : 0), side: p.side || 'top' }; });
+  // pointers at the same address share one label: "data_meta = data"
+  const merged = [];
+  for (const p of ptrs) { const q = merged.find(m => Math.abs(m.x - p.x) < 0.5 && m.side === p.side); if (q) { q.label += ' = ' + p.label; q.id += ' ' + p.id; } else merged.push({ ...p }); }
+  ptrs = merged;
+  // stack labels so they do not overlap
+  const levels = { top: [], bottom: [] };
+  for (const p of ptrs.sort((a, b) => a.x - b.x)) {
+    const w = tw(p.label, 13) + 14, L = levels[p.side];
+    p.lx = Math.min(Math.max(p.x, w / 2 - 14), W + 14 - w / 2);
+    let lv = 0; while (L[lv] != null && L[lv] > p.lx - w / 2 - 4) lv++;
+    L[lv] = p.lx + w / 2; p.lv = lv; p.w = w;
+  }
+  // spans: a bracket under (or over) a run of regions, e.g. "headroom 256 B" from the first to the last region it covers
+  const spans = (st.spans || []).map(s => { const a = st.regions.findIndex(r => r.id === s.from), b = st.regions.findIndex(r => r.id === s.to); return { ...s, x1: xs[a] + 2, x2: xs[b] + ws[b] - 2, side: s.side || 'bottom' }; });
+  const spanH = side => (spans.some(s => s.side === side) ? 34 : 0);
+  const topH = levels.top.length * 26 + (levels.top.length ? 18 : 6) + spanH('top'), botH = levels.bottom.length * 26 + (levels.bottom.length ? 18 : 6) + spanH('bottom');
+  const H = topH + barH + botH + 4;
+  const svg = el('svg', { viewBox: `-14 0 ${W + 28} ${H}`, role: 'img' });
+  marker(svg, 'pa' + (++UID), 'var(--ptr)'); const mid = 'pa' + UID;
+  const y0 = topH;
+  st.regions.forEach((r, i) => {
+    const g = el('g', { 'data-ref': r.id }, svg);
+    el('rect', { x: xs[i] + 1, y: y0, width: ws[i] - 2, height: barH, rx: 4, class: 'c-' + (r.cls || 'data').split(' ')[0], 'stroke-width': 1.4 }, g);
+    // shrink the font before truncating; a truncated label keeps its full text as a tooltip
+    const room = ws[i] - 10, size = s => (tw(s, 13) <= room ? 13 : tw(s, 11.5) <= room ? 11.5 : 10.5);
+    const fit = (s, z) => { let t = String(s); while (t.length > 1 && tw(t, z) > room) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
+    const zl = size(r.label), zs = r.sub ? Math.min(11, size(r.sub)) : 11;
+    svgText(g, xs[i] + ws[i] / 2, y0 + (r.sub ? barH / 2 - 10 : barH / 2), fit(r.label, zl), { bold: true, size: zl });
+    if (r.sub) svgText(g, xs[i] + ws[i] / 2, y0 + barH / 2 + 11, fit(r.sub, zs), { size: zs, cls: 'm' });
+    el('title', {}, g).textContent = r.label + (r.sub ? ' · ' + r.sub : '');
+  });
+  for (const s of spans) {
+    const g = el('g', { 'data-ref': s.id }, svg), dn = s.side === 'bottom';
+    const by = dn ? y0 + barH + 8 : y0 - 8, tick = dn ? -5 : 5;
+    el('path', { d: `M${s.x1},${by + tick} L${s.x1},${by} L${s.x2},${by} L${s.x2},${by + tick}`, style: 'fill:none;stroke:var(--mute);stroke-width:1.4' }, g);
+    svgText(g, (s.x1 + s.x2) / 2, by + (dn ? 13 : -13), s.label, { size: 12.5, cls: 'm' });
+  }
+  for (const p of ptrs) {
+    const g = el('g', { 'data-ref': p.id }, svg);
+    const ly = p.side === 'top' ? topH - spanH('top') - 16 - p.lv * 26 : y0 + barH + spanH('bottom') + 16 + p.lv * 26;
+    const ey = p.side === 'top' ? y0 - 1 : y0 + barH + 1;
+    const sy = ly + (p.side === 'top' ? 10 : -10);
+    el('path', { d: p.lx === p.x ? `M${p.x},${sy} L${p.x},${ey}` : `M${p.lx},${sy} L${p.lx},${(sy + ey) / 2} L${p.x},${(sy + ey) / 2} L${p.x},${ey}`, style: 'stroke:var(--ptr);stroke-width:1.5;fill:none', 'marker-end': `url(#${mid})` }, g);
+    el('rect', { x: p.lx - p.w / 2, y: ly - 10, width: p.w, height: 20, rx: 10, style: 'fill:var(--panel);stroke:var(--ptr);stroke-width:1' }, g);
+    svgText(g, p.lx, ly + 1, p.label, { size: 12.5, cls: 'mono' });
+  }
+  host.replaceChildren(svg);
+  return st;
+}
+
+function drawFlow(f, host, ctx) {
+  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
+  const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
+  // a node is as wide as its label needs (up to its column span), centred in its cell
+  const pos = {};
+  for (const n of nodes) {
+    const cell = (n.span || 1) * colW, want = Math.max(nw, tw(n.label, 13.5) + 26, n.sub ? tw(n.sub, 11.5) + 20 : 0);
+    const w = n.span > 1 ? cell - (colW - nw) : Math.min(cell - 10, want);
+    pos[n.id] = { x: padX + n.col * colW + (cell - w) / 2, y: 12 + n.row * rowH, w, h: nh };
+  }
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  const COL = { call: 'var(--e-call)', data: 'var(--e-data)', drop: 'var(--e-drop)', pass: 'var(--e-pass)', redirect: 'var(--e-redirect)', back: 'var(--e-back)' };
+  for (const [k, c] of Object.entries(COL)) marker(svg, `fa-${k}-${UID + 1}`, c);
+  const mu = ++UID;
+  const edgeLayer = el('g', {}, svg), nodeLayer = el('g', {}, svg), labLayer = el('g', {}, svg);
+  const center = p => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 });
+  const clip = (p, q) => { // point on p's border toward q
+    const c = center(p), dx = q.x - c.x, dy = q.y - c.y; if (!dx && !dy) return c;
+    const s = Math.min(Math.abs((p.w / 2 + 3) / (dx || 1e-9)), Math.abs((p.h / 2 + 3) / (dy || 1e-9)));
+    return { x: c.x + dx * s, y: c.y + dy * s };
+  };
+  for (const e of f.edges || []) {
+    const A = pos[e.from], B = pos[e.to], kind = e.kind || 'call';
+    let d, lx, ly;
+    if (e.route === 'hv' || e.route === 'vh') {
+      const a = center(A), b = center(B);
+      const corner = e.route === 'hv' ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+      const s = clip(A, corner), t = clip(B, corner);
+      d = `M${s.x},${s.y} L${corner.x},${corner.y} L${t.x},${t.y}`; lx = corner.x; ly = corner.y;
+    } else {
+      const s = clip(A, center(B)), t = clip(B, center(A));
+      d = `M${s.x},${s.y} L${t.x},${t.y}`; lx = (s.x + t.x) / 2; ly = (s.y + t.y) / 2;
+    }
+    const g = el('g', { 'data-ref': e.id || null }, edgeLayer);
+    el('path', { d, style: `fill:none;stroke:${COL[kind]};stroke-width:${kind === 'call' ? 1.5 : 2.2}`, 'stroke-dasharray': e.dashed || kind === 'back' ? '5 4' : null, 'marker-end': `url(#fa-${kind}-${mu})` }, g);
+    if (e.label) {
+      const lg = el('g', { 'data-ref': e.id || null }, labLayer);
+      const w = tw(e.label, 12) + 12;
+      el('rect', { x: lx - w / 2, y: ly - 10, width: w, height: 20, rx: 4, style: 'fill:var(--panel);opacity:.92' }, lg);
+      svgText(lg, lx, ly + 1, e.label, { size: 12, cls: kind === 'call' ? 'm' : null }).setAttribute('style', kind === 'call' ? '' : `fill:${COL[kind]};font-weight:600`);
+    }
+  }
+  for (const n of nodes) {
+    const p = pos[n.id], href = n.href || (n.ch != null && ctx && ctx.chHref ? ctx.chHref(n.ch) : null);
+    const g = el('g', { 'data-ref': n.id, class: href ? 'go' : null, style: n.dim ? 'opacity:.4' : null }, nodeLayer);
+    if (href) g.addEventListener('click', () => { location.href = href; });
+    const kind = n.kind || 'code';
+    el('rect', { x: p.x, y: p.y, width: p.w, height: p.h, rx: kind === 'hook' ? 12 : kind === 'hw' ? 2 : 7, class: 'n-' + kind, 'stroke-width': kind === 'hook' ? 2.2 : 1.4 }, g);
+    if (kind === 'hook') { el('rect', { x: p.x + p.w - 44, y: p.y - 9, width: 40, height: 17, rx: 8, style: 'fill:var(--pool-ink)' }, g); svgText(g, p.x + p.w - 24, p.y, 'eBPF', { size: 10.5, bold: true }).setAttribute('style', 'fill:var(--panel)'); }
+    const fit = (s, size) => { let t = String(s); while (t.length > 1 && tw(t, size) > p.w - 12) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
+    svgText(g, p.x + p.w / 2, p.y + (n.sub ? p.h / 2 - 9 : p.h / 2), fit(n.label, 13.5), { bold: true, size: 13.5, cls: /[_()]/.test(n.label) ? 'mono' : null });
+    if (n.sub) svgText(g, p.x + p.w / 2, p.y + p.h / 2 + 11, fit(n.sub, 11.5), { size: 11.5, cls: 'm' });
+    el('title', {}, g).textContent = n.label + (n.sub ? '\n' + n.sub : '');
+  }
+  host.replaceChildren(svg);
+}
+
+function drawQueue(f, host) {
+  const n = f.slots.length, W = 820, sw = Math.min(96, (W - 40) / n), x0 = (W - sw * n) / 2, y0 = f.ring ? 34 : 12, sh = 46;
+  const H = y0 + sh + 26 + ((f.ptrs || []).length ? 34 : 0);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
+  marker(svg, 'qa' + (++UID), 'var(--ptr)'); const mid = 'qa' + UID;
+  f.slots.forEach((s, i) => {
+    const g = el('g', { 'data-ref': s.id }, svg);
+    el('rect', { x: x0 + i * sw + 1, y: y0, width: sw - 2, height: sh, rx: 3, class: 'c-' + (s.cls || 'free'), 'stroke-width': 1.3 }, g);
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh / 2, s.label, { size: 12.5, bold: !!s.cls && s.cls !== 'free' });
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh + 11, String(s.idx ?? i), { size: 10.5, cls: 'm mono' });
+  });
+  if (f.ring) el('path', { d: `M${x0 + sw * n - sw / 2},${y0} C${x0 + sw * n},${y0 - 30} ${x0},${y0 - 30} ${x0 + sw / 2},${y0 - 2}`, style: 'fill:none;stroke:var(--e-back);stroke-dasharray:5 4;stroke-width:1.4', 'marker-end': `url(#${mid})` }, svg);
+  const used = {};
+  for (const p of f.ptrs || []) {
+    const lv = used[p.at] = (used[p.at] || 0) + 1, x = x0 + p.at * sw + sw / 2, y = y0 + sh + 22 + (lv - 1) * 0;
+    const g = el('g', { 'data-ref': p.id }, svg), w = tw(p.label, 12) + 12, ox = (lv - 1) * (w / 2 + 4);
+    el('path', { d: `M${x + ox},${y + 6} L${x},${y0 + sh + 18}`, style: 'stroke:var(--ptr);stroke-width:1.4;fill:none', 'marker-end': `url(#${mid})` }, g);
+    el('rect', { x: x + ox - w / 2, y: y + 6, width: w, height: 19, rx: 9, style: 'fill:var(--panel);stroke:var(--ptr)' }, g);
+    svgText(g, x + ox, y + 16, p.label, { size: 12, cls: 'mono' });
+  }
+  host.replaceChildren(svg);
+}
+
+function htmlFig(f) {
+  if (f.type === 'chain') {
+    return `<div class="chain hx">${f.items.map(it => `<div class="it d${it.depth || 0}${it.cls ? ' cl-' + it.cls : ''}" style="margin-left:${(it.depth || 0) * 22}px"${ref(it.id)}><span class="fn">${esc(it.fn)}</span>${it.file ? `<span class="fl">${esc(it.file)}</span>` : ''}${it.note ? `<span class="nt">${it.note}</span>` : ''}</div>`).join('')}</div>`;
+  }
+  if (f.type === 'struct') {
+    const list = f.structs || [{ name: f.name, fields: f.fields }];
+    return `<div class="structs hx">${list.map(s => `<div class="struct"><div class="sn">${esc(s.name)}</div>${s.fields.map(x => x.gap != null ? `<div class="fr gap">⋯ ${esc(x.gap || '')}</div>` : `<div class="fr${x.cls ? ' cl-' + x.cls : ''}"${ref(x.id)}><span class="nm">${esc(x.name)}</span><span class="ty">${esc(x.type || '')}</span>${x.val != null ? `<span class="vl">${esc(x.val)}</span>` : ''}${x.note ? `<span class="no">${x.note}</span>` : ''}</div>`).join('')}</div>`).join('')}</div>`;
+  }
+  if (f.type === 'table') {
+    return `<div class="tbl hx"><table><thead><tr>${f.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${f.rows.map(r => `<tr${r.cls ? ` class="cl-${r.cls}"` : ''}${ref(r.id)}>${r.cells.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  return '';
+}
+
+const FIGS = {}; // id -> {f, host, sel}
+function figure(f, ctx) {
+  const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
+  const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  const host = $('.body', box);
+  const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
+  rec.show = name => {
+    const st = drawMemory(f, host, name);
+    const n = $('.stnote', box); if (n) n.innerHTML = st.note || '';
+    $$('.tabs button', box).forEach(b => b.classList.toggle('on', b.dataset.st === name));
+    relight();
+  };
+  if (f.type === 'memory') { rec.show(rec.sel); $$('.tabs button', box).forEach(b => b.onclick = () => { rec.sel = b.dataset.st; rec.show(rec.sel); }); }
+  else if (f.type === 'flow') drawFlow(f, host, ctx);
+  else if (f.type === 'queue') drawQueue(f, host);
+  else if (f.type === 'svg') host.innerHTML = f.svg;
+  else host.innerHTML = htmlFig(f);
+  return box;
+}
+
+// hover linking: anything with data-ref lights every element in the same section sharing an id; data-state previews a state
+let LIT = null;
+function relight() { if (LIT) light(LIT.scope, LIT.ids, true); }
+function light(scope, ids, on) {
+  $$('[data-ref]', scope).forEach(e => { if (e.matches('figure.fig')) return; const mine = e.dataset.ref.split(/\s+/); e.classList.toggle('lit', on && mine.some(x => ids.includes(x))); });
+}
+document.addEventListener('mouseover', ev => {
+  const t = ev.target.closest('[data-ref],[data-state]'); if (!t || t.matches('figure.fig')) return;
+  const scope = t.closest('section') || document;
+  if (t.dataset.state) { const [fid, name] = t.dataset.state.split(':'); const R = FIGS[fid]; if (R && R.show) { R.preview = true; R.show(name); } }
+  if (t.dataset.ref) { LIT = { scope, ids: t.dataset.ref.split(/\s+/) }; light(scope, LIT.ids, true); }
+});
+document.addEventListener('mouseout', ev => {
+  const t = ev.target.closest('[data-ref],[data-state]'); if (!t || t.matches('figure.fig')) return;
+  if (ev.relatedTarget && t.contains(ev.relatedTarget)) return;
+  if (t.dataset.state) { const R = FIGS[t.dataset.state.split(':')[0]]; if (R && R.preview) { R.preview = false; R.show(R.sel); } }
+  if (t.dataset.ref) { light(t.closest('section') || document, [], false); LIT = null; }
+});
+// touch: tap toggles the same thing
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('.code .ln[data-ref],.code .ln[data-state],span[data-ref],span[data-state]'); if (!t) return;
+  const scope = t.closest('section') || document;
+  if (t.dataset.state) { const [fid, name] = t.dataset.state.split(':'); const R = FIGS[fid]; if (R) { R.sel = name; R.show(name); } }
+  if (t.dataset.ref) { LIT = { scope, ids: t.dataset.ref.split(/\s+/) }; light(scope, LIT.ids, true); }
+});
+
+function codeBlock(b) {
+  const div = document.createElement('div'); div.className = 'code';
+  const st = { com: false };
+  const rows = b.lines.map(l => {
+    if (l.gap) return `<div class="gap">⋯ 略過 ${l.gap} 行</div>`;
+    const h = hl(l.t, st);
+    const attrs = (l.refs && l.refs.length ? ` data-ref="${esc(l.refs.join(' '))}"` : '') + (l.state ? ` data-state="${esc(l.state)}"` : '');
+    return `<div class="ln${l.k ? ' fx' : ''}${l.off ? ' off' : ''}"${attrs}${l.off ? ' title="這段 #if 在所說明的組態下不會編進去"' : ''}><span class="no">${l.n}</span><span class="tx">${h || ' '}</span>${l.k ? `<span class="tag">${esc(l.k)}</span>` : ''}</div>`;
+  }).join('');
+  const first = b.lines.find(l => l.n);
+  div.innerHTML = `<div class="hd"><b>${esc(b.title)}</b><span class="f">${esc(b.file)}:${first ? first.n : b.start}</span></div><pre>${rows}</pre>${b.note ? `<div class="note">${b.note}</div>` : ''}`;
+  return div;
+}
+const citeHtml = c => (c && c.length ? `<div class="cite">出處：${c.map(x => `<span title="${esc(x.has)}">${esc(x.file)}:${x.line}</span>`).join('、')}</div>` : '');
+const walkHtml = w => (w ? `<a class="blk-walk" href="${esc(w.href)}">→ ${esc(w.label || '一步一步看')}</a>` : '');
+
+function chapter() {
+  document.title = `第${cn(D.n)}回 ${D.title} · ${D.series.title}`;
+  $('#crumb').innerHTML = `<a href="index.html">${esc(D.series.title)}</a> · 第${cn(D.n)}回 / 共 ${D.series.count} 回`;
+  const wrap = $('#wrap');
+  const toc = document.createElement('nav'); toc.className = 'toc';
+  const items = D.sections.map((s, i) => `<a href="#s${i + 1}" data-s="${i + 1}">${i + 1}. ${esc(s.title)}</a>`).join('') + (D.verify ? `<a href="#verify" data-s="verify">驗收</a>` : '') + `<a href="#recap" data-s="recap">本回小結</a>`;
+  toc.innerHTML = `<div class="h">第${cn(D.n)}回</div>${items}<details><summary>本回目錄</summary>${items}</details>`;
+  const art = document.createElement('article');
+  art.innerHTML = `<div class="hero"><span class="no">第${cn(D.n)}回</span><h1>${esc(D.title)}</h1>${D.goal ? `<div class="gp"><p><b class="t">總目標</b>${D.goal}</p>${D.done ? `<p><b class="t">完成後</b>${D.done}</p>` : ''}</div>` : `<p class="q">這一回要回答：<b>${D.question}</b></p>`}<div class="meta">約 ${D.minutes} 分鐘 · ${D.sections.length} 個小節</div></div>${D.recall ? `<div class="recall"><div class="lb">上回說到</div>${D.recall}</div>` : ''}`;
+  D.sections.forEach((s, i) => {
+    const sec = document.createElement('section'); sec.className = 'sec'; sec.id = 's' + (i + 1);
+    sec.innerHTML = `<h2><span class="k">${D.n}.${i + 1}</span><span>${esc(s.title)}</span></h2>${s.lead ? `<p class="lead">${s.lead}</p>` : ''}${s.goal ? `<div class="gp"><p><b class="t">目標</b>${s.goal}</p>${s.problem ? `<p><b class="t">問題</b>${s.problem}</p>` : ''}</div>` : ''}`;
+    for (const b of s.blocks) {
+      if (b.type === 'p') { const p = document.createElement('div'); p.innerHTML = `<p>${b.html}</p>${citeHtml(b.cite)}${walkHtml(b.walk)}`; sec.append(...p.childNodes); }
+      else if (b.type === 'code') { sec.appendChild(codeBlock(b)); if (b.walk) sec.insertAdjacentHTML('beforeend', walkHtml(b.walk)); }
+      else if (b.type === 'fig') { sec.appendChild(figure(b.fig)); if (b.walk) sec.insertAdjacentHTML('beforeend', walkHtml(b.walk)); }
+      else if (b.type === 'aside' && b.kind === 'deep') sec.insertAdjacentHTML('beforeend', `<details class="aside deep"><summary>${esc(b.title || '進階（可跳過）')}</summary>${b.html}</details>`);
+      else if (b.type === 'aside') {
+        const L = { analogy: '打個比方', note: '小提醒', warn: '注意', think: '想一想' }[b.kind];
+        sec.insertAdjacentHTML('beforeend', `<div class="aside ${b.kind}"><div class="lb">${esc(b.title || L)}</div>${b.html}${b.limit ? `<div class="lim"><b>比喻到這裡為止：</b>${b.limit}</div>` : ''}</div>`);
+      } else if (b.type === 'conclude') sec.insertAdjacentHTML('beforeend', `<div class="conclude"><span class="lb">結果</span>${b.html}${b.proof ? `<span class="proof">實測：${b.proof}</span>` : ''}</div>${citeHtml(b.cite)}`);
+    }
+    art.appendChild(sec);
+  });
+  if (D.verify) {
+    const v = document.createElement('section'); v.className = 'verify'; v.id = 'verify';
+    v.innerHTML = `<h2>驗收</h2>${D.verify}`;
+    if (D.verifyFig) v.appendChild(figure(D.verifyFig));
+    art.appendChild(v);
+  }
+  const concl = D.sections.map((s, i) => `<li><a href="#s${i + 1}">${s.blocks.find(b => b.type === 'conclude').html}</a></li>`).join('');
+  const pn = (l, dir) => !l ? '<span style="visibility:hidden"></span>' : l.ready ? `<a class="${dir}" href="${esc(l.href)}"><small>${dir === 'r' ? '下一回 →' : '← 上一回'}</small>第${cn(l.n)}回 ${esc(l.title)}</a>` : `<span class="${dir}"><small>${dir === 'r' ? '下一回（還沒寫）' : '上一回（還沒寫）'}</small>第${cn(l.n)}回 ${esc(l.title)}</span>`;
+  const m = D.meta || {};
+  art.insertAdjacentHTML('beforeend', `<div class="recap" id="recap"><h2>本回小結</h2><ol>${concl}</ol>${D.next ? `<div class="nextup"><div class="lb">下回預告</div>${D.next}</div>` : ''}</div>
+    <div class="pn">${pn(D.prev, 'l')}${pn(D.nextCh, 'r')}</div>
+    <div class="stamp">原始碼：<b>${esc(m.root || '')}</b> · ${esc(m.branch || '?')} @ <b>${esc(m.commit || '?')}</b> · 產生於 ${esc(m.generated || '')}${m.variant ? `<br>組態：${esc(m.variant)}` : ''}${m.config ? `<br>.config：${esc(m.config.path)}` : ''}${m.dirty && m.dirty.length ? `<br><span class="w">產生時這些檔案有未提交的修改：${esc(m.dirty.join('、'))}</span>` : ''}<br>程式碼片段在產生時從原始檔讀出並核對過；之後原始碼改了，執行 check.js 會指出哪一段過期。</div>`);
+  wrap.append(toc, art);
+  // TOC follows the reader
+  const links = $$('nav.toc > a');
+  const obs = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }, { rootMargin: '-20% 0px -70% 0px' });
+  $$('section.sec, #verify, #recap').forEach(s => obs.observe(s));
+}
+
+function index() {
+  document.title = D.series.title;
+  $('#crumb').textContent = D.series.title;
+  $('#home').style.display = 'none';
+  const wrap = $('#wrap'); wrap.style.gridTemplateColumns = 'minmax(0,1fr)';
+  const art = document.createElement('article'); art.style.maxWidth = '900px'; art.style.margin = '0 auto';
+  art.innerHTML = `<div class="ix-hero"><h1>${esc(D.series.title)}</h1>${D.series.subtitle ? `<div class="sub">${esc(D.series.subtitle)}</div>` : ''}${D.gist ? `<div class="gist">${D.gist}</div>` : ''}</div>${D.intro ? `<div>${D.intro}</div>` : ''}`;
+  const byN = Object.fromEntries(D.chapters.map(c => [c.n, c]));
+  if (D.map) {
+    const sec = document.createElement('section'); sec.className = 'sec'; sec.style.marginTop = '28px';
+    sec.innerHTML = '<h2><span>全書地圖</span></h2><p class="lead">點圖上的方塊可以直接跳到那一回；灰掉的是還沒寫的回。</p>';
+    const m = JSON.parse(JSON.stringify(D.map));
+    m.hint = false;
+    for (const n of m.nodes || []) if (n.ch != null && byN[n.ch] && !byN[n.ch].ready) n.dim = true;
+    sec.appendChild(figure(m, { chHref: n => (byN[n] && byN[n].ready ? byN[n].href : null) }));
+    art.appendChild(sec);
+  }
+  const list = D.chapters.map(c => {
+    const head = `<div class="h"><span class="no">第${cn(c.n)}回</span>${c.ready ? `<a class="tt" href="${esc(c.href)}">${esc(c.title)}</a>` : `<span class="tt">${esc(c.title)}</span>`}<span class="st${c.ready ? ' w' : ''}">${c.ready ? `已寫 · 約 ${c.minutes || '?'} 分鐘` : '規劃中'}</span></div><div class="q">${c.goal || c.question}</div>${c.done || c.answer ? `<div class="a">${esc(c.done || c.answer)}</div>` : ''}`;
+    const cl = c.ready && c.conclusions && c.conclusions.length ? `<details class="cl"><summary>各節結果（${c.conclusions.length}）</summary><ol>${c.conclusions.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : '';
+    return `<div class="ch${c.ready ? '' : ' plan'}">${head}${cl}</div>`;
+  }).join('');
+  art.insertAdjacentHTML('beforeend', `<section class="sec" style="margin-top:28px"><h2><span>目錄</span></h2><div class="chs">${list}</div></section><div class="stamp">${D.variant ? `組態：${esc(D.variant)}<br>` : ''}目錄產生於 ${esc(D.generated)}</div>`);
+  wrap.appendChild(art);
+}
+
+if (!D) { document.getElementById('wrap').textContent = 'no data'; return; }
+D.kind === 'index' ? index() : chapter();
+// ?main hides every 「進階（可跳過）」 aside: the main line must still read complete without them
+if (new URLSearchParams(location.search).has('main')) $$('.aside.deep').forEach(e => e.remove());
+// ?only=s3,recap shows just those parts (for sharing or screenshots of one section)
+const only = new URLSearchParams(location.search).get('only');
+if (only) { const keep = only.split(','); $$('section.sec, #recap, #verify, .hero, .recall, .pn, .stamp, nav.toc').forEach(e => { if (!keep.includes(e.id)) e.style.display = 'none'; }); $('#wrap').style.gridTemplateColumns = 'minmax(0,1fr)'; }
+// the page is rendered by script, so jump to #s3-style links ourselves
+else if (location.hash) { const t = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (t) { root.style.scrollBehavior = 'auto'; t.scrollIntoView(); root.style.scrollBehavior = ''; } }
+})();
+</script>
+</body>
+</html>
