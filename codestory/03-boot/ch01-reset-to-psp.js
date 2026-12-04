@@ -201,14 +201,31 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .conclude('PSP 指到 z_interrupt_stacks 頂端，CONTROL.SPSEL=1，C 程式改用 PSP；MSP 空出來，之後可以改指向中斷堆疊。',
     { proof: '停在 <code>z_prep_c</code>：<code>psp 0x20000b58</code>、<code>control 0x2</code>、<code>msp 0x20001058</code>' })
 
-  .verify('<p>在 QEMU 用 GDB 停在 <code>z_prep_c</code> 第一行，執行 <code>info registers pc msp psp control basepri</code>：</p>' +
-    '<p><code>pc 0x1d30 &lt;z_prep_c&gt;</code>、<code>msp 0x20001058</code>、<code>psp 0x20000b58</code>、<code>control 0x2</code>、<code>basepri 0x20</code></p>' +
-    '<p>對照本回的完成狀態：</p>' +
-    '<p>① <code>msp 0x20001058</code>：MSP 仍在 <code>z_main_stack</code> 頂端。' +
-    '② <code>basepri 0x20</code>：一般中斷被擋住。' +
-    '③ <code>psp 0x20000b58</code> 加上 <code>control 0x2</code>：C 程式用 PSP，在 <code>z_interrupt_stacks</code> 頂端往下長。' +
-    '④ <code>pc 0x1d30</code>：CPU 停在 <code>z_prep_c</code> 第一行。<b>CPU 已能安全執行 C。</b></p>' +
-    '<p>對照復位後第一條指令的讀值（<code>psp 0x0</code>、<code>control 0x0</code>、<code>basepri 0x0</code>），變的正好是第 3、4 節改的三個暫存器。</p>')
+  .verify('<p>在 QEMU 用 GDB 停兩次，每次執行 <code>info registers pc msp psp control basepri</code>：① 復位後第一條指令，② <code>z_prep_c</code> 第一行。</p>' +
+    '<p>用 ② 的值對照本回的完成狀態：</p>' +
+    `<p>${r('r2-msp', '<code>msp 0x20001058</code>')}：MSP 仍在 <code>z_main_stack</code> 頂端。` +
+    `${r('r2-bp', '<code>basepri 0x20</code>')}：一般中斷被擋住。` +
+    `${r('r2-psp r2-ctl', '<code>psp 0x20000b58</code> 加上 <code>control 0x2</code>')}：C 程式用 PSP，在 <code>z_interrupt_stacks</code> 頂端往下長。` +
+    `${r('r2-pc', '<code>pc 0x1d30</code>')}：CPU 停在 <code>z_prep_c</code> 第一行。<b>CPU 已能安全執行 C。</b></p>` +
+    '<p>從 ① 到 ②，變的正好是第 3、4 節改的三個暫存器（PSP、CONTROL、BASEPRI）；MSP 沒有動。</p>', {
+    fig: {
+      type: 'struct', id: 'regs', title: 'GDB 讀到的暫存器（B1，QEMU）',
+      structs: [
+        { name: '① 復位後第一條指令', fields: [
+          { id: 'r1-pc', name: 'pc', val: '0x6cc', note: 'z_arm_reset' },
+          { id: 'r1-msp', name: 'msp', val: '0x20001058', note: 'z_main_stack 頂端', cls: 'meta' },
+          { id: 'r1-psp', name: 'psp', val: '0x0', cls: 'dim' },
+          { id: 'r1-ctl', name: 'control', val: '0x0', note: '用 MSP' },
+          { id: 'r1-bp', name: 'basepri', val: '0x0', note: '不遮蔽' } ] },
+        { name: '② 進入 z_prep_c', fields: [
+          { id: 'r2-pc', name: 'pc', val: '0x1d30', note: 'z_prep_c' },
+          { id: 'r2-msp', name: 'msp', val: '0x20001058', note: '沒變', cls: 'meta' },
+          { id: 'r2-psp', name: 'psp', val: '0x20000b58', note: 'z_interrupt_stacks 頂端', cls: 'hot' },
+          { id: 'r2-ctl', name: 'control', val: '0x2', note: 'SPSEL=1，用 PSP', cls: 'hot' },
+          { id: 'r2-bp', name: 'basepri', val: '0x20', note: '擋住一般中斷', cls: 'hot' } ] },
+      ],
+      caption: '標成重點色的三格，就是本回程式改掉的暫存器。',
+    } })
 
   .next('現在 CPU 已經在 PSP 上跳進 <code>z_prep_c()</code>，但 C 語言需要的 <code>.bss</code> 全是垃圾、<code>.data</code> 還在 Flash 裡，' +
         'MSP 也還留在 <code>z_main_stack</code> 上。下一回看 <code>z_prep_c</code> 和 <code>arch_kernel_init</code> 怎麼把這些補齊，並把 MSP 交給中斷堆疊。')
