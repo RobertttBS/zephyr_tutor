@@ -166,7 +166,15 @@
       "title": "把設定片段合併成一份 .config",
       "goal": "讓板子的 defconfig 和應用的 prj.conf 合併成一份完整的 .config 和 autoconf.h。",
       "done": "kconfig.cmake 依序列出 qemu_cortex_m3_defconfig、prj.conf，kconfig.py 先 load 第一個、再用 replace=False 合併其餘，後面的值蓋掉前面的；B1 的 .config 有 284 個設定值、422 個 is not set，autoconf.h 有 284 個 #define。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 14,
+      "conclusions": [
+        "kconfig.cmake 依固定順序把板子 defconfig、應用程式 prj.conf、額外片段和命令列設定排成 merge_config_files；B1 的清單是 qemu_cortex_m3_defconfig、prj.conf。",
+        "kconfig.py 先用 replace=True 載入第一份片段，其餘用 replace=False 疊加，同一個符號後設的值生效；多加 a.conf 後 MAIN_STACK_SIZE 從 1024 變成 2048。",
+        "指派到不存在的符號會進 kconf.warnings，kconfig.py 印出後以 Aborting due to Kconfig warnings 中止；值被依賴關掉只印警告，設定照樣完成。",
+        "kconfig.py 寫出 .config（每個有值的符號一行，n 寫成 is not set）和 autoconf.h（只寫非 n 的符號）；B1 是 284 個值、422 個 n、284 個 #define。",
+        "kconfig.cmake 用 import_kconfig 把 .config 讀成 CMake 變數；CONFIG_UART_STELLARIS=y 讓 zephyr_library_sources_ifdef 把 uart_stellaris.c 加進建置。"
+      ]
     },
     {
       "n": 5,

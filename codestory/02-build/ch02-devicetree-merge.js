@@ -196,7 +196,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   })
   .p(`<code>_address_cells(node)</code> 讀的是<b>父節點</b>的 <code>#address-cells</code>。UART0 的父節點是 ${r('r-soc', '<code>/soc</code>')}，它的兩個值都是 1，寫在 <code>armv7-m.dtsi</code>：`)
   .code({
-    file: V7M, fn: '	soc {', end: '		interrupt-parent = <&nvic>;',
+    file: V7M, fn: 'soc {', end: 'interrupt-parent = <&nvic>;',
     focus: {
       ac: { has: '#address-cells = <1>;', near: 9, refs: ['r-soc'] },
       sc: { has: '#size-cells = <1>;', refs: ['r-soc'] },
