@@ -183,7 +183,9 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      '因為這是在為接下來的兩件事鋪路：第一，後面驅動初始化打開某個 IRQ 的 ISER 時，系統還在開機鎖中斷期間，如果優先級仍停在 0，該中斷會立刻衝進來；' +
      '第二，系統跑起來之後，Zephyr 在 Cortex-M3 用 <code>__set_BASEPRI_MAX(_EXC_IRQ_DEFAULT_PRIO)</code> 實作 <code>irq_lock()</code>，所有 IRQ 必須先降到 0x20 以上，核心保護臨界區時才鎖得住。',
      { cite: ['zephyr/include/zephyr/arch/arm/asm_inline_gcc.h', '__set_BASEPRI_MAX(_EXC_IRQ_DEFAULT_PRIO);'] })
-  .aside('上一回的 BASEPRI 和這一回的 NVIC 設定是同一套鎖的兩半：只架門檻（BASEPRI=0x20）不降優先級，鎖中斷就不成立。', { kind: 'think', title: '想一想' })
+  .aside('為什麼不直接把門檻設成 <code>BASEPRI=0</code>？因為 Cortex-M 硬體規定 <code>BASEPRI=0</code> 是「關閉遮罩（全部放行）」——Zephyr 解鎖中斷時就是把 0 寫回 BASEPRI；最小能設的非零門檻就是 <code>0x20</code>。' +
+     '同時 Zephyr 也刻意把優先級 0 留給 fault 與 SVC，所以解法是把所有一般 IRQ 降到 <code>0x20</code>，而不是去擋優先級 0。' +
+     '上一回的 BASEPRI 和這一回的 NVIC 設定是同一套鎖的兩半：只架門檻不降優先級，鎖中斷就不成立。', { kind: 'think', title: '想一想' })
   .conclude('z_arm_interrupt_init 把 43 個 IRQ 的優先級從復位值 0 改成 1（暫存器值 0x20），讓 BASEPRI=0x20 真的能擋住它們。',
     { proof: '<code>x/8bx 0xE000E400</code>：<code>z_prep_c</code> 剛進來時全是 <code>0x00</code>，<code>z_cstart</code> 剛進來時全是 <code>0x20</code>' })
 

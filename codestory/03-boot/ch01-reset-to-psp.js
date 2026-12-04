@@ -126,7 +126,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .p(`${r('t-v6', 'ARMv6-M / ARMv8-M Baseline')} 沒有 BASEPRI 暫存器，只能用 <code>cpsid i</code> 把 PRIMASK 設成 1，擋掉所有可設定優先級的中斷。` +
      `${r('t-v7', 'ARMv7-M / ARMv8-M Mainline')} 走另一條路：把 <code>_EXC_IRQ_DEFAULT_PRIO</code> 寫進 <b>BASEPRI</b>。` +
      '<code>B1</code> 是 Cortex-M3，<code>.config</code> 裡是 <code>CONFIG_ARMV7_M_ARMV8_M_MAINLINE=y</code>，所以走 BASEPRI。')
-  .p('BASEPRI 的意思是「優先級數值大於或等於這個值的例外，全部擋住」。B1 寫進去的值是 <b>0x20</b>，所以一般中斷都進不來。' +
+  .p('BASEPRI 的意思是「寫入非零值時，優先級數值大於或等於這個值的例外全部擋住」（寫 0 代表關閉遮罩、全部放行）。B1 寫進去的值是 <b>0x20</b>（最小的非零門檻），所以一般中斷都進不來。' +
      '可設定優先級的 fault 放在優先級 0，不受影響。',
      { cite: [[EXC, 'assign the highest interrupt priority level (level 0) to processor faults'],
               [EXC, '#define _EXC_IRQ_DEFAULT_PRIO Z_EXC_PRIO(_IRQ_PRIO_OFFSET)'],
