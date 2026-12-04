@@ -5,7 +5,7 @@
 Status: Ch3 已完成（code-story 5 回 + code-walkthrough intro/overview）。下一章是 Ch4。
 Last meaningful update: 2026-12-04（Ch3 全 5 回改為「目標→問題→做法→結果」小節結構；HTML 已在 Mac 重建，`check.js` 0 fail 0 warn）
 Current milestone: Ch4（執行緒模型與上下文切換）
-Current blocking issue: 無
+Current blocking issue: code-story skill 的 `story-lib.js` 在 2026-12-04 17:42 更新，規則變嚴。Ch3 的 `build.js` 在第 1 回中止（「進階」aside 必須用 `kind: 'deep'`），`check.js` 99 fail（每節缺 `section(title, {goal, problem})` 與 `conclude(html, {proof})`）。Ch3 HTML 無法重建。
 
 ## Active goals
 
@@ -152,8 +152,13 @@ Verification: 未驗證
 
 ## Open TODOs
 
-- TODO: 製作 Ch4（執行緒模型與上下文切換，`B1`）。
+- TODO: 把 Ch3 五回的 .js 改成新版 code-story API（`section(title, {goal, problem})`、`conclude(html, {proof})`、「進階」aside 用 `kind: 'deep'`），然後重建 HTML。
   Priority: 1
+  Next action: 讀 `~/.claude/skills/code-story/references/api.md` 的新 API，先改 `ch01-reset-to-psp.js`，跑 `build.js` 與 `check.js`。
+  Note: `series.json` 的 intro 已加入 `B1` 定義（2026-12-04），要等重建後才會出現在 `index.html`。
+
+- TODO: 製作 Ch4（執行緒模型與上下文切換，`B1`）。
+  Priority: 2
   Next action: 依 `OUTLINE.md` Ch4 寫 `codestory/04-thread/series.json` 回目表，給使用者確認後停下。
 - TODO: Ch3 第 1 回「進階」aside 的 cite 被拿掉，視需要補回；並目視檢查 Ch3 重建後的排版。
   Priority: 2
@@ -178,7 +183,7 @@ Verification: 未驗證
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: Ch4 回目表。Ch3 已完成。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
+Current priority: 先把 Ch3 的 .js 改成新版 code-story API 並重建 HTML（見 Open TODOs 第 1 項），再做 Ch4 回目表。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 Next action: 寫 Ch4 回目表 `codestory/04-thread/series.json`，給使用者確認。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。
 

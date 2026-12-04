@@ -2,7 +2,7 @@
   "title": "Ch3：系統啟動與初始化流水線",
   "subtitle": "從 Cortex-M3 的 Reset Vector 到 hello_world 的 main()，一行一行看 Zephyr 怎麼把裸機喚醒成 RTOS",
   "gist": "從硬體讀取向量表開始，Zephyr 依序切換堆疊、建立 C 執行環境、把 MSP 交給中斷、按 linker 排好的分級表初始化驅動與子系統，最後建立並切換到 main 執行緒呼叫 main()。",
-  "intro": "<p>本系列追蹤 <code>B1</code>（<code>qemu_cortex_m3</code> / <code>samples/hello_world</code>）的真實開機路徑。選這個範例是因為它沒有多餘的板級外設干擾，卻完整涵蓋 Cortex-M3 復位、XIP 資料搬移、init 分級表（<code>SYS_INIT</code> 與裝置定義共 8 個實際項目）以及多工啟動，每一步都能在 QEMU + GDB 中實際驗證。</p>",
+  "intro": "<p>本系列追蹤 <code>B1</code>（<code>qemu_cortex_m3</code> / <code>samples/hello_world</code>）的真實開機路徑。<code>B1</code> 是本教材的 build 代號，不是 Zephyr 官方術語：它指用 <code>qemu_cortex_m3</code> 編譯 <code>hello_world</code>、不加額外設定的那一份映像檔。文中寫「<code>B1</code> 的某某值」，就是在這份 build 上用 QEMU + GDB 量到的結果；換成別的 board 或 sample，結果可以不同。選這個範例是因為它沒有多餘的板級外設干擾，卻完整涵蓋 Cortex-M3 復位、XIP 資料搬移、init 分級表（<code>SYS_INIT</code> 與裝置定義共 8 個實際項目）以及多工啟動，每一步都能在 QEMU + GDB 中實際驗證。</p>",
   "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B1 (qemu_cortex_m3 / samples/hello_world)",
   "map": {
     "type": "flow",
