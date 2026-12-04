@@ -39,7 +39,7 @@ Current blocking issue: 無
 - Fact: 遠端 repo 是 public 的 `https://github.com/RobertttBS/zephyr_tutor`，`origin/main` 追蹤 `main`。commit 用 gmail 作者 email，使用者已確認可以公開（其他 public repo 也用同一個 email）。
   Scope: 所有 commit 與 push
   Evidence: 2026-12-04 執行 `gh repo create --public --push` 成功。
-- Fact: GitHub Pages 已開啟，來源是 `main` 根目錄（legacy Jekyll build）。網址 `https://robertttbs.github.io/zephyr_tutor/`，例如 `codestory/03-boot/index.html`。用途：在 iPad 用 Safari 閱讀。每次 push `main` 都會重新發佈。頁內 `vscode://` 連結在 iPad 上無作用。
+- Fact: GitHub Pages 已開啟，來源是 `main` 根目錄（legacy Jekyll build）。網址 `https://robertttbs.github.io/zephyr_tutor/`，例如 `codestory/03-boot/index.html`。用途：在 iPad 用 Safari 閱讀。每次 push `main` 都會重新發佈。頁內 `vscode://` 連結在 iPad 上無作用。`README.md` 列出各章連結，Jekyll 把它轉成網站首頁；repo About 欄的 homepage 也設成這個網址。
   Scope: 所有章節的閱讀方式
   Evidence: 2026-12-04 使用者同意後執行 `gh api -X POST .../pages`；build 狀態 `built`；3 頁 HTTP 200；`index.html` 線上與本機 shasum 相同。
 
