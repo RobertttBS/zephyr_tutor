@@ -2,10 +2,10 @@
 
 ## Current state
 
-Status: 已寫出 Ch3 回目表（`codestory/03-boot/series.json`），等待使用者確認。
+Status: Ch3 第 1 回已完成（build 0 fail、check 0 warn、5 節截圖已檢查）。正在寫第 2 回。
 Last meaningful update: 2026-12-04
 Current milestone: Ch3（開機流程）試做章
-Current blocking issue: 等待使用者確認 Ch3 回目表
+Current blocking issue: 無
 
 ## Active goals
 
@@ -27,6 +27,12 @@ Current blocking issue: 等待使用者確認 Ch3 回目表
 - Fact: 原稿有 4 處跟原始碼不符（Ch3 的 section 名稱、Ch4 的 thread 狀態與 `USE_SWITCH`、Ch5 的預設排程器、Ch9 的 heap 不是 buddy），還有 1 處說法太絕對（Ch1 的零動態配置）。
   Scope: OUTLINE
   Evidence: `OUTLINE.md` 中標 ⚠ 的項目，每一項都附了原始碼行號。
+- Fact: GDB 啟動方式已驗證：背景執行 `west build -d build -t debugserver`，再用 `arm-zephyr-eabi-gdb -batch -x <script> build/zephyr/zephyr.elf`，script 內 `target remote :1234`。結束用 `pkill -f 'qemu-system-arm.*zephyrproject/build/'`。
+  Scope: 所有用 QEMU 的章節
+  Evidence: 2026-12-04 實際執行，停在 `z_arm_reset`、`z_prep_c`、`arch_switch_to_main_thread`、`main`。
+- Fact: `B1` 開機堆疊位址：`z_interrupt_stacks`=0x20000358（2048 B）、`z_idle_stacks`=0x20000b58（256 B）、`z_main_stack`=0x20000c58（1024 B）。復位時 MSP=0x20001058；進 `z_prep_c` 時 PSP=0x20000b58、CONTROL=2、BASEPRI=0x20；`arch_kernel_init` 後 MSP=0x20000b58；VTOR=0。
+  Scope: Ch3
+  Evidence: 2026-12-04 GDB 讀值。
 - Fact: 在 Zephyr 裡，lm3s6965 沒有宣告 MPU，mps2 有宣告（`zephyr/soc/arm/mps2/Kconfig:11`）。所以 userspace 的 build 用 `mps2/an385`。
   Scope: Ch10
   Evidence: 用 grep 查 `CPU_HAS_ARM_MPU`。
@@ -64,6 +70,19 @@ Reason: 自動做出重要的部分，同時限制成本。
 Impact: 「開始製作」可以一路做下去。超過上限的 detail 頁列進 `Open TODOs`。
 Verification: 使用者決定。
 
+### 2026-12-04: Ch3 回目表修正（第 1 案）
+
+Status: Accepted
+Context: 對照 `B1` 原始碼審查回目表草稿，發現 4 回的答案與原始碼不符，且沒有任何一回涵蓋 `arch_kernel_init()`（`zephyr/kernel/init.c:534`）。
+Decision: `arch_kernel_init` 併入第 2 回（slug 改為 `prep-c-and-arch-init`），維持 5 回。各回答案的修正：
+- 第 1 回：向量表初始 MSP 是 `z_main_stack` 頂端（`vector_table.S:40`）；`B1` 用 `BASEPRI` 鎖中斷，不是 `cpsid i`；切 PSP 是為了之後把 MSP 改指 `z_interrupt_stacks`（`reset.S:210-212`）。
+- 第 3 回：8 個項目中 3 個來自 `DEVICE_DT_DEFINE`（`uart_stellaris.c`），不全是 `SYS_INIT`；排序在連結期（`SORT_BY_NAME`），執行期走訪 `levels[]`。
+- 第 4 回：跳進 `z_thread_entry` 而不是直接進 `bg_thread_main`（`thread.c:647-656`）；只有 main 進 ready queue，idle 不進；開機期間已有 `_thread_dummy`。
+- 第 5 回：`APPLICATION` 唯一項目是 `boot_banner.c`；`B1` 的靜態執行緒清單為空。
+Reason: 每項說法都要來自原始碼（`SPEC.md` §4）。第 2 回原本篇幅短，併入後可以馬上收第 1 回的 MSP 伏筆。
+Impact: 寫第 2 回時必須涵蓋 `z_cstart` 開頭到 `arch_kernel_init` 為止（含空的 `EARLY`）。
+Verification: 已用 `build.js` 建置 `codestory/03-boot`，0 fail、0 warn。
+
 ### 2026-12-04: Ch3 試做
 
 Status: Accepted
@@ -96,12 +115,9 @@ Verification: 未驗證
 
 ## Open TODOs
 
-- TODO: 等待使用者確認 Ch3 回目表後，依序製作 Ch3 第 1～5 回。
+- TODO: 依序製作 Ch3 第 2～5 回（第 1 回已完成）。
   Priority: 1
-  Next action: 使用者確認 `codestory/03-boot/series.json` 後，開始寫 `ch01-reset-to-psp.js` 並驗證 GDB 啟動方式。
-- TODO: 驗證 GDB 的啟動方式（`-t debugserver` 加上 `target remote :1234`）。
-  Priority: 2
-  Next action: 用 `B1` 實際跑一次。
+  Next action: 寫 `ch02-prep-c-and-arch-init.js`。VTOR=0 已用 GDB 驗證。
 - TODO: 確認 `B5`（PM）和 `B6`（tracing、coredump）的 board 和 sample 組合。
   Priority: 3
   Next action: 寫到 Ch12 和 Ch15 時再查。
@@ -119,6 +135,6 @@ Verification: 未驗證
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 等待使用者確認 Ch3 回目表（`codestory/03-boot/series.json`）。
+Current priority: 製作 Ch3 第 2 回。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-Next action: 使用者確認 Ch3 回目表後，驗證 GDB 啟動方式並開始寫 Ch3 第 1 回 `ch01-reset-to-psp.js`。
+Next action: 寫 Ch3 第 2 回 `ch02-prep-c-and-arch-init.js`。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。

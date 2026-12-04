@@ -77,7 +77,7 @@ project({ root: '/Users/robert/zephyrproject',
 - 如果某個說法依據的程式碼沒有出現在 code block 裡，必須加上 `cite`。
 - 如果某個說法可以在 QEMU 上用 GDB 檢查，正文或 `aside` 必須附上實際跑過的指令和輸出摘要。GDB 的位置和啟動方式：
   - GDB：`~/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb`
-  - 啟動：`west build -d <目錄> -t debugserver`，再用 `target remote :1234` 連線（未驗證）。
+  - 啟動：`west build -d <目錄> -t debugserver`，再用 `target remote :1234` 連線（2026-12-04 已驗證）。
 - 一般說法跟原始碼不同時，以原始碼為準，並在文中說明差異。OUTLINE 裡標 ⚠ 的項目就是這種情況。
 - 不寫設計意圖的推測。原始碼註解或 commit message 有說明的才寫，並加上 `cite`。
 
