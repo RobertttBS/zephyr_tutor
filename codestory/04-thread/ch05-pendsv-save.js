@@ -94,7 +94,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: 'objdump 把兩個 offset 顯示成立即數：current 在 _kernel 的 offset 8，callee_saved 在 k_thread 的 offset 48（0x30）。',
   })
-  .aside('灰掉的 <code>CONFIG_INSTRUMENT_THREAD_SWITCHING</code>、<code>CONFIG_SLOW_FLASH_DATA</code>、<code>CONFIG_ARM_STORE_EXC_RETURN</code> 在 <code>B1</code> 都沒開。開了 <code>ARM_STORE_EXC_RETURN</code> 時，這裡會多一條 <code>strb lr, ...</code>，把 EXC_RETURN 的低位元組存進執行緒。', { kind: 'deep' })
+  .aside('組語檔的 <code>#if</code> 不會被灰掉，要自己對 <code>.config</code>：這段裡的 <code>CONFIG_INSTRUMENT_THREAD_SWITCHING</code>、<code>CONFIG_SLOW_FLASH_DATA</code>、<code>CONFIG_ARM_STORE_EXC_RETURN</code> 在 <code>B1</code> 都沒開。開了 <code>ARM_STORE_EXC_RETURN</code> 時，這裡會多一條 <code>strb lr, ...</code>，把 EXC_RETURN 的低位元組存進執行緒。', { kind: 'deep' })
   .conclude('PendSV 從 _kernel.cpus[0].current 取得被換下的執行緒，再加上 offset 48，得到它的 callee_saved 位址。',
     { proof: 'objdump：<code>0x80a ldr r2, [r1, #8]</code>、<code>0x80c mov.w r0, #48</code>、<code>0x810 add r0, r2</code>；停在 <code>z_arm_pendsv</code> 時 <code>p/x _kernel.cpus[0].current</code> → <code>0x200000d0</code>' })
 
@@ -114,7 +114,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   })
   .p(`<code>mrs ip, PSP</code>：<code>mrs</code> 是「讀特殊暫存器」，把 ${r('s-psp', 'PSP')} 的值讀進 ip（就是 r12）。PendSV 在 MSP 上跑，PSP 不會被它改到，所以讀到的正好是 main 推完 frame 之後的位置。`)
   .p(`<code>stmia r0, {r4-r11, ip}</code>：<code>stmia</code> 是「從 r0 指的位址開始，一次存多個暫存器，位址遞增」。9 個暫存器依序寫進 ${r('s-r', '<code>v1</code>…<code>v8</code>')} 和 <code>psp</code>，正好是第 1 回看過的 <code>struct _callee_saved</code> 的順序。`)
-  .p('<code>B1</code> 是 ARMv7-M（Cortex-M3），走中間的 <code>CONFIG_ARMV7_M_ARMV8_M_MAINLINE</code> 分支，只有這一條指令。上面灰掉的 ARMv6-M 分支要拆成好幾條，因為那個架構的 <code>stmia</code> 只能存 r0–r7。',
+  .p('<code>B1</code> 是 ARMv7-M（Cortex-M3），走中間的 <code>CONFIG_ARMV7_M_ARMV8_M_MAINLINE</code> 分支，只有這一條指令。上面的 ARMv6-M 分支（<code>B1</code> 不會編譯）要拆成好幾條：先存 r4–r7，再把 r8–r12 搬到 r3–r7 才能存。',
      { cite: [SWH, '/* Store current r4-r7 */'] })
   .fig({
     type: 'struct', id: 'cs', name: 'z_main_thread.callee_saved（GDB：stmia 執行後）',

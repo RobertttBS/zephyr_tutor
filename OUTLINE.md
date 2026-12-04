@@ -65,6 +65,8 @@
   - Cortex-M 的 PendSV 與 SVC。
 - ⚠ 修正 1：thread 狀態是 bitmask，定義在 `zephyr/include/zephyr/kernel_structs.h:55-76`，包括 `DUMMY`、`PENDING`、`SLEEPING`、`DEAD`、`SUSPENDED`、`ABORTING`、`SUSPENDING`、`QUEUED`。沒有 Ready 這個 flag。
 - ⚠ 修正 2：Cortex-M 也支援 `USE_SWITCH`（`zephyr/arch/arm/core/cortex_m/Kconfig:231`）。`B1` 沒有開啟它，所以走 `swap_helper.S` 的 PendSV 路徑。`arm-m-switch.c` 只當作對照。
+- ⚠ 修正 3：`B1` 沒有 MPU stack guard。lm3s6965 沒有 select `CPU_HAS_ARM_MPU`，`MPU_STACK_GUARD` 在 `zephyr/arch/arm/core/mpu/Kconfig` 的 `if ARM_MPU` 內，無法開啟；`STACK_SENTINEL`、`THREAD_STACK_INFO` 也沒開，main 堆疊底部緊貼 idle 堆疊頂端。
+- ⚠ 修正 4：`B1` 的 SVC 只用在 `k_panic`/`k_oops`（`svc 2`，`zephyr/arch/arm/core/cortex_m/svc.S`），不用來換人，也不用來啟動第一個執行緒。
 - 檔案：
   - `zephyr/include/zephyr/kernel/thread.h`
   - `zephyr/kernel/thread.c`
