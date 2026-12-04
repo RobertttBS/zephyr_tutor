@@ -2,10 +2,11 @@
 
 ## Current state
 
-Status: Ch3 已完成（code-story 5 回 + code-walkthrough intro/overview）。下一章是 Ch4。
+Status: Ch4 code-story 進行中：回目表 6 回已寫（`codestory/04-thread/series.json`），第 1 回已完成。
 Last meaningful update: 2026-12-04（Ch3 依外部審閱修正：第 4 回補 z_tls_current、第 1 回補 cite、驗收改清單；`check.js` 5 頁 0 fail 0 warn）
 Current milestone: Ch4（執行緒模型與上下文切換）
 Current blocking issue: 無
+Last meaningful update (Ch4): 2026-12-04（第 1 回 build 5 節約 15 分鐘，check.js 0 fail 0 warn）
 
 ## Active goals
 
@@ -107,6 +108,20 @@ Reason: Ch3 的路徑短，可以用 `B1` 在 QEMU 上跑，也可以用 GDB 檢
 Impact: 其他章等 Ch3 完成之後才開始。
 Verification: 未驗證
 
+### 2026-12-04: Ch4 回目表（6 回）
+
+Status: Accepted（使用者以 /goal 指示「先寫回目表，然後直接開始製作」，所以回目表未另外等確認）
+Decision: 6 回：1 struct k_thread、2 thread_state、3 堆疊、4 z_swap→arch_swap 請求 PendSV、5 PendSV 存、6 PendSV 載（大完結）。例子用 `B1` 唯一一次切換：main 返回 → `k_thread_abort(_current)` → `z_thread_halt` → `z_swap_irqlock` → PendSV → idle。限制：main 存下的暫存器不會再被載回；idle 載回的是 `arch_new_thread` 偽造的 frame。
+Evidence（2026-12-04 GDB，`B1`）:
+- `sizeof(struct k_thread)`=128；base 0–47、callee_saved 48（36 B）、tls 100、arch 120（basepri）/124（swap_return_value）。`z_main_thread`=0x200000d0、`z_idle_threads`=0x20000050。
+- 停在 main：main state=0x80、idle state=0x0、idle prio=15、idle callee_saved 全 0 且 psp=0x20000c28；idle 初始 frame：r0=0x1e0b、r1=&_kernel、pc=0x15c、xpsr=0x01000000。`z_idle_stacks`=0x20000b58（256）、`z_main_stack`=0x20000c58（1024），相鄰。
+- `z_thread_halt` 進入時 main state=0x80、BASEPRI=0x20；arch_swap 寫 ICSR 前（0xfc6）main state=0x08、cache=idle、arch.basepri=0、swap_return_value=-11、ICSR=0x800。
+- `z_arm_pendsv` 進入：lr=0xfffffffd、PSP=0x20000ff8（呼叫前 0x20001018）、硬體 frame r0..xpsr = 0,0x10000000,0,0x2000021c,0x20001088,0x12c9,0xfce,0x41000000；ICSR=0x80e。stmia 後 main callee_saved: v2=0x200000d0、v6=0x8、psp=0x20000ff8。
+- `bx lr` 時：current=idle、PSP=0x20000c28、z_arm_tls_ptr=0x20000c4c、BASEPRI=0。之後 `z_thread_entry(idle)`：r0=0x1e0b、PSP=0x20000c48、CONTROL=2；main state=0x08。
+- objdump：`z_thread_halt` 內聯 `svc 2`（k_panic）；`B1` 沒有 USERSPACE、IRQ_OFFLOAD，所以 SVC 只用在 panic/oops。
+- `B1` 沒有 MPU_STACK_GUARD、STACK_SENTINEL、THREAD_STACK_INFO、INIT_STACKS，`MPU_GUARD_ALIGN_AND_SIZE`=0。
+Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb（暫存，需要時重寫）。
+
 ## Recent completed work
 
 - Date: 2026-12-04
@@ -154,7 +169,7 @@ Verification: 未驗證
 
 - TODO: 製作 Ch4（執行緒模型與上下文切換，`B1`）。
   Priority: 1
-  Next action: 依 `OUTLINE.md` Ch4 寫 `codestory/04-thread/series.json` 回目表，給使用者確認後停下。
+  Next action: 寫第 2 回 `thread-state`（之後第 3–6 回），再做 CW 候選「z_swap + PendSV」的 intro/overview/detail 頁。
 - TODO: Ch3 overview 上兩個待展開的 detail 頁：「init_entry 陣列的走訪」（`init-levels.html`）、「兩塊堆疊的角色交換」（`stack-swap.html`）。
   Priority: 3
   Next action: 使用者要求時才做（Ch3 的 CW 候選沒有標 detail 頁）。
@@ -175,7 +190,7 @@ Verification: 未驗證
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: Ch4 回目表。Ch3 已完成，且已符合新版 code-story API。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
+Current priority: Ch4 第 2 回起。回目表 6 回見 `codestory/04-thread/series.json`；GDB 實測值見 Architecture and decisions「Ch4 回目表」。Ch3 已完成，且已符合新版 code-story API。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 Next action: 寫 Ch4 回目表 `codestory/04-thread/series.json`，給使用者確認。新版 code-story 要求每回有 `goal`/`done`（不是 `question`/`answer`），每節 `section(title, {goal, problem})`、`conclude(html, {proof})`，每回 `verify()`。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。
 
