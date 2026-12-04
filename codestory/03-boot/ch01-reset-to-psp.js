@@ -34,6 +34,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     },
     title: 'vector_table.S：向量表的開頭',
   })
+  .p('先看 <code>.word</code>：它是組譯器指令，不是 CPU 指令，不會被執行。意思是「在這個位置放一個 32 位元（4 bytes）的值」，' +
+     '像 <code>z_arm_reset</code> 這種符號會由組譯器和 linker 換成真實位址。所以向量表只是一張<b>位址表</b>，不是程式。')
   .p('一行一行看：')
   .p(`第一，${r('v-msp', '<code>.word z_main_stack + CONFIG_MAIN_STACK_SIZE</code>')} 是第 0 格。` +
      '<code>z_main_stack</code> 是 <code>kernel/init.c</code> 定義的一塊陣列，加上它的大小就是<b>這塊陣列的頂端</b>。' +
