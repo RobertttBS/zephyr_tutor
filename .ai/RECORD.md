@@ -6,7 +6,7 @@ Status: Ch4 已完成（code-story 6 回 + code-walkthrough intro/overview/pends
 Last meaningful update: 2026-12-04（Ch3 §1.3、§2.4 補齊 BASEPRI=0 為關閉遮罩與保留優先級 0 給 fault/SVC 並重建；`check.js` 5 頁 0 fail 0 warn）
 Current milestone: Ch5（確定性排程器）
 Current blocking issue: 無
-Last meaningful update (Ch4): 2026-12-04（第 1 回 build 5 節約 15 分鐘，check.js 0 fail 0 warn）
+Last meaningful update (Ch4): 2026-12-04（Ch4 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough 3 頁 build ok）
 
 ## Active goals
 
@@ -204,7 +204,7 @@ Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb�
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
 Current priority: Ch5 回目表。Ch4 已完成（回目表見 `codestory/04-thread/series.json`；GDB 實測值見 Architecture and decisions「Ch4 回目表」）。Ch3 已完成，且已符合新版 code-story API。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-Next action: 寫 Ch4 回目表 `codestory/04-thread/series.json`，給使用者確認。新版 code-story 要求每回有 `goal`/`done`（不是 `question`/`answer`），每節 `section(title, {goal, problem})`、`conclude(html, {proof})`，每回 `verify()`。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。
+Next action: 寫 Ch5 回目表 `codestory/05-sched/series.json`，給使用者確認。沿用 Ch4 的作法：先用 GDB 一次量完需要的值，再逐回寫；組語檔 `#if` 不會灰掉；cite/focus 子字串不要含 tab。
 
 
 ### 2026-12-04: Ch3 小節改為目標導向結構
