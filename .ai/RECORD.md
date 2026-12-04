@@ -2,10 +2,10 @@
 
 ## Current state
 
-Status: 規劃完成，還沒開始製作教材。
+Status: 已寫出 Ch3 回目表（`codestory/03-boot/series.json`），等待使用者確認。
 Last meaningful update: 2026-12-04
 Current milestone: Ch3（開機流程）試做章
-Current blocking issue: 無
+Current blocking issue: 等待使用者確認 Ch3 回目表
 
 ## Active goals
 
@@ -96,9 +96,9 @@ Verification: 未驗證
 
 ## Open TODOs
 
-- TODO: 寫 Ch3 的 `series.json` 回目表，並請使用者確認。
+- TODO: 等待使用者確認 Ch3 回目表後，依序製作 Ch3 第 1～5 回。
   Priority: 1
-  Next action: 讀 `zephyr/arch/arm/core/cortex_m/reset.S`、`zephyr/arch/arm/core/cortex_m/prep_c.c`、`zephyr/kernel/init.c`。
+  Next action: 使用者確認 `codestory/03-boot/series.json` 後，開始寫 `ch01-reset-to-psp.js` 並驗證 GDB 啟動方式。
 - TODO: 驗證 GDB 的啟動方式（`-t debugserver` 加上 `target remote :1234`）。
   Priority: 2
   Next action: 用 `B1` 實際跑一次。
@@ -118,7 +118,7 @@ Verification: 未驗證
 
 ## Handoff summary
 
-Read first: `CLAUDE.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: Ch3 回目表。
+Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
+Current priority: 等待使用者確認 Ch3 回目表（`codestory/03-boot/series.json`）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-Next action: 讀 Ch3 的 3 個檔案，然後寫出回目表草稿。
+Next action: 使用者確認 Ch3 回目表後，驗證 GDB 啟動方式並開始寫 Ch3 第 1 回 `ch01-reset-to-psp.js`。
