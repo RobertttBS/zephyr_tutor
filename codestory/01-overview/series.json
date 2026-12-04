@@ -98,7 +98,13 @@
       "title": "在編譯期造出一個 semaphore",
       "goal": "讓一行 K_SEM_DEFINE 在編譯完成時，就產生一個初值已經填好的 struct k_sem。",
       "done": "K_SEM_DEFINE(thread_a_sem, 1, 1) 展開成一個帶初值的全域變數，放在 ._k_sem.static.thread_a_sem_ 區段；初值 {0x20000040, 0x20000040, 1, 1} 已寫在 flash 裡；錯誤的初值編譯不過。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 13,
+      "conclusions": [
+        "K_SEM_DEFINE 宣告一個帶初值的全域 struct k_sem；thread_a_sem 的四個 word 在燒進 flash 的映像裡就已經是 {0x20000040, 0x20000040, 1, 1}。",
+        "K_SEM_DEFINE 用 BUILD_ASSERT 在編譯期檢查三個條件；寫成 K_SEM_DEFINE(bad_sem, 2, 1) 會直接編譯失敗。",
+        "K_SEM_DEFINE 最後把 thread_a_sem 放進 main.c.obj 裡一個專屬的 16 B 區段 ._k_sem.static.thread_a_sem_，thread_b_sem 也各有一個。"
+      ]
     },
     {
       "n": 3,
