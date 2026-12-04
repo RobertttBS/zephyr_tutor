@@ -2,7 +2,7 @@
 
 ## Current state
 
-Status: Ch4 code-story 進行中：回目表 6 回已寫（`codestory/04-thread/series.json`），第 1–4 回已完成。
+Status: Ch4 code-story 進行中：回目表 6 回已寫（`codestory/04-thread/series.json`），第 1–5 回已完成。
 Last meaningful update: 2026-12-04（Ch3 §1.3、§2.4 補齊 BASEPRI=0 為關閉遮罩與保留優先級 0 給 fault/SVC 並重建；`check.js` 5 頁 0 fail 0 warn）
 Current milestone: Ch4（執行緒模型與上下文切換）
 Current blocking issue: 無
@@ -172,7 +172,7 @@ Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb�
 
 - TODO: 製作 Ch4（執行緒模型與上下文切換，`B1`）。
   Priority: 1
-  Next action: 寫第 5 回 `pendsv-save`，然後第 6 回，再做 CW 候選「z_swap + PendSV」的 intro/overview/detail 頁。
+  Next action: 寫第 6 回 `pendsv-restore`，再做 CW 候選「z_swap + PendSV」的 intro/overview/detail 頁。
 - TODO: Ch3 overview 上兩個待展開的 detail 頁：「init_entry 陣列的走訪」（`init-levels.html`）、「兩塊堆疊的角色交換」（`stack-swap.html`）。
   Priority: 3
   Next action: 使用者要求時才做（Ch3 的 CW 候選沒有標 detail 頁）。

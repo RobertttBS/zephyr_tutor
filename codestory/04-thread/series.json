@@ -162,7 +162,14 @@
       "title": "把舊執行緒的暫存器存起來",
       "goal": "讓被換下的執行緒，每一個暫存器都有地方存。",
       "done": "硬體把 r0–r3、r12、lr、pc、xPSR 推進 main 的堆疊（PSP 從 0x20001018 降到 0x20000ff8），PendSV 用一條 stmia 把 r4–r11 和 PSP 存進 z_main_thread.callee_saved。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 11,
+      "conclusions": [
+        "進入 PendSV 時，硬體已把 main 的 r0–r3、r12、lr、pc、xPSR 共 32 B 推進 main 的堆疊，PSP 從 0x20001018 降到 0x20000ff8。",
+        "PendSV 從 _kernel.cpus[0].current 取得被換下的執行緒，再加上 offset 48，得到它的 callee_saved 位址。",
+        "一條 stmia 把 r4–r11 和 PSP 寫進 z_main_thread.callee_saved；psp 欄位是 0x20000ff8，指向硬體 frame。",
+        "main 的狀態分成三處：r4–r11 和 PSP 在 callee_saved，r0–r3、r12、lr、pc、xPSR 在 PSP 指向的堆疊 frame，中斷遮罩和回傳值在 arch。"
+      ]
     },
     {
       "n": 6,
