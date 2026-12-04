@@ -2,9 +2,10 @@
 
 ## Current state
 
-Status: Ch1、Ch3、Ch4 已完成。下一章是 Ch5（Ch2 尚未開始）。
+Status: Ch1、Ch3、Ch4 已完成。Ch2 進行中（使用者以 /goal「完成 ch 02」指示，跳過 Ch5 先做 Ch2）。
 Last meaningful update: 2026-12-04（Ch3 §1.3、§2.4 補齊 BASEPRI=0 為關閉遮罩與保留優先級 0 給 fault/SVC 並重建；`check.js` 5 頁 0 fail 0 warn）
-Current milestone: Ch5（確定性排程器）
+Current milestone: Ch2（建置系統與組態引擎）
+Ch2 progress: 回目表 6 回（`codestory/02-build/series.json`）；第 1 回已完成。
 Current blocking issue: 無
 Last meaningful update (Ch1): 2026-12-04（Ch1 完成：code-story 5 回 check.js 0 fail 0 warn；code-walkthrough intro/overview build ok）
 Last meaningful update (Ch4): 2026-12-04（Ch4 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough 3 頁 build ok）
@@ -142,6 +143,12 @@ Decision: 新增 `B7`（`build-sync`，`qemu_cortex_m3` + `samples/synchronizati
 Reason: 例子必須讓主要說法在原始碼上成立（code-story style「Prefer an example whose code makes the main claim literally true」）。
 Impact: OUTLINE ⚠ 修正 1 補充 libc `malloc_prepare` 仍會準備 heap。CW 頁只做 intro + overview（Ch1 沒標 detail），overview 留 1 個 pending drill `linker.html`（VMA/LMA）。codeviz 的編譯期、連結期連線用 `signal` kind，因為沒有「工具產生輸出」的 kind。
 Verification: `build.js codestory/01-overview` 5 頁 0 fail 0 warn；`code-walkthrough build.js codeviz/01-overview` ok。
+
+### 2026-12-04: Ch2 回目表（6 回）與 /goal 直接製作
+
+Status: Accepted（使用者以 /goal「完成 ch 02」指示一路做完，回目表未另外等確認，同 Ch4 前例）
+Decision: 6 回，順序跟 CMake 實際執行順序（DTS 先於 Kconfig，與 OUTLINE 列的順序相反）：1 west→cmake 與模組清單、2 DTS 疊成樹（dtlib/edtlib）、3 gen_defines 與 DT_* 巨集、4 Kconfig 片段合併、5 Kconfig 符號解析（含 DTS→Kconfig）、6 兩份產物進入編譯（大完結）。主角 UART0。
+Evidence（2026-12-04）: dry-run `west -v build -n -p always …` 印出 pristine/cmake/cmake --build 三條指令；`--cmake-only` 重跑後 4 個產物 shasum 不變；scratchpad 實驗（`west build --cmake-only -d <scratch>`，非 build ID）：fresh 設定的 `.config`、`devicetree_generated.h` 與 B1 相同；a.conf `MAIN_STACK_SIZE=2048` 覆蓋成功（trace=assign a.conf:1）；b.conf `SERIAL=n` 只出 warning（UART_CONSOLE assigned y got n）不中止；d.conf 未定義符號 → `error: Aborting due to Kconfig warnings`；c.overlay 關 uart0 → `DT_N_INST_0_ti_stellaris_uart` 改指 uart1、NUM_OKAY=3→2。`uart_stellaris_dev_cfg_0`@0x22c0 = {0x4000c000, 0x00b71b00}；`uart_stellaris_dev_data_0`=0x1c200；`console_out` 載入常數 0x2124（`__device_dts_ord_18`）。
 
 ## Recent completed work
 
