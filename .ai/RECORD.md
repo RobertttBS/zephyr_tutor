@@ -194,3 +194,4 @@ Impact: 其他章節沿用此結構。Ch3 的 .js 在雲端分支改好，2026-1
 Status: Accepted（使用者要求「改並重建」）
 Decision: code-story skill 在 17:42 更新後，Ch3 無法 build。改法：`series.json` 每回的 `question`/`answer` 換成 `goal`/`done`；每節的 lead 與「這一節的目標／問題」段落移進 `section(title, {goal, problem})`；每個 `conclude` 加 `proof`（實測值）；「進階」aside 改 `kind: 'deep'`；每回加 `verify()`。第 1 回原本的第 5 節「驗收」改成 `verify()`，暫存器對照表因 `verify()` 只收 HTML 而拿掉。標題改名：Ch3-2 §1「列出 C 環境還缺的東西」、Ch3-5 §4「執行使用者的主程式並交給 idle」、Ch3-5 §5「把整條開機路徑串起來」。
 Impact: proof 用到的新實測（2026-12-04 GDB）：`sizeof(struct init_entry)`=8；在 `z_cstart` 時 NVIC `0xE000E400` 前 8 位元組全是 `0x20`；`.bss` 788 B 全為 0；`z_thread_entry` 第一行 `r0`=`0xd05`、current=`0x200000d0`。`check.js` 0 fail 0 warn。排版只抽查第 1、2 回，沒有逐頁目視。
+Update 2026-12-04: code-story 的 `verify()` 改成可帶圖（`verify(html, {fig})`）。第 1 回的暫存器對照表已放回驗收，只保留 ① 復位後、② 進入 `z_prep_c` 兩欄。原本的第 ③ 欄（`arch_kernel_init` 之後）是第 2 回的結果，不放進第 1 回。數值沿用 commit `559e07c` 的 GDB 實測。`check.js` 0 fail 0 warn，驗收框已截圖目視。
