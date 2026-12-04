@@ -37,8 +37,8 @@
       },
       {
         "id": "dth",
-        "label": "devicetree_generated.h",
-        "sub": "DT_* 巨集",
+        "label": "DT 巨集標頭",
+        "sub": "devicetree_generated.h",
         "kind": "mem",
         "col": 3,
         "row": 2,
@@ -64,8 +64,8 @@
       },
       {
         "id": "cc",
-        "label": "gcc -imacros / #include",
-        "sub": "編進 zephyr.elf",
+        "label": "gcc 編譯",
+        "sub": "-imacros · -I → zephyr.elf",
         "kind": "ok",
         "col": 1,
         "row": 3,
@@ -149,7 +149,7 @@
       "slug": "dt-macros",
       "title": "把樹上的每個值變成 C 巨集",
       "goal": "讓 C 程式在編譯期就能用巨集拿到 UART0 的位址、中斷號和鮑率。",
-      "done": "gen_defines.py 把 /soc/uart@4000c000 命名成 DT_N_S_soc_S_uart_4000c000，寫出 157 個巨集；驅動的 DT_INST_REG_ADDR(0) 展開成 1073790976；uart_stellaris_dev_cfg_0 在 flash 裡就是 {0x4000c000, 12000000}，執行期不查任何表。",
+      "done": "gen_defines.py 把 /soc/uart@4000c000 命名成 DT_N_S_soc_S_uart_4000c000，寫出 157 行以它開頭的巨集；驅動的 DT_INST_REG_ADDR(0) 展開成 1073790976；uart_stellaris_dev_cfg_0 在 flash 裡就是 {0x4000c000, 12000000}，執行期不查任何表。",
       "status": "written",
       "minutes": 16,
       "conclusions": [
@@ -197,7 +197,15 @@
       "title": "讓每個 .c 同時看見兩份產物（大完結）",
       "goal": "讓每個 .c 在編譯時同時拿到 autoconf.h 和 devicetree_generated.h，把 UART0 的設定變成指令裡的常數。",
       "done": "每條編譯指令都帶 -imacros autoconf.h；CONFIG_UART_CONSOLE 決定 uart_console.c 要不要編；DT_CHOSEN(zephyr_console) 展開成 __device_dts_ord_18（0x2124），console_out 直接載入這個常數；printk 一個字元最後寫到 0x4000c000。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 14,
+      "conclusions": [
+        "zephyr/CMakeLists.txt 用 zephyr_compile_options 對 C、C++、組語都加上 -imacros autoconf.h；B1 的 106 條編譯指令全部帶著它。",
+        "devicetree.h 第一個 include 就是 devicetree_generated.h，編譯指令的 -I …/include/generated 讓它找得到；device.h 又 include devicetree.h，所以每個驅動都拿得到 DT 巨集。",
+        "CONFIG_UART_CONSOLE 讓 uart_console.c 被編，DT_CHOSEN(zephyr_console) 經 DEVICE_DT_GET 變成 &__device_dts_ord_18；console_out 裡這個位址是一個寫死的常數 0x2124。",
+        "printk 的第一個字元經 console_out → uart_poll_out → uart_stellaris_poll_out，dev 是 0x2124，config 是 0x22c0，最後 str r1, [r3] 把 0x2a 寫進 0x4000c000。",
+        "Zephyr 的建置在 CMake 設定階段把硬體描述和功能選擇都算成常數：DTS 先變成 edt.pickle，再分流成 DT 巨集和 Kconfig 的依賴；最後 hello_world 的輸出走的每一步都是編譯期決定好的。"
+      ]
     }
   ]
 }
