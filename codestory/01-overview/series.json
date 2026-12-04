@@ -126,7 +126,15 @@
       "title": "在編譯期定義一個執行緒，讓它開機後自己開始跑",
       "goal": "讓 K_THREAD_DEFINE 定義的執行緒，不必任何人呼叫建立函式，開機後就進入 ready queue。",
       "done": "K_THREAD_DEFINE 造出堆疊、struct k_thread 和一筆 flash 裡的 _static_thread_data；z_init_static_threads 走訪清單，把 thread_b 的 thread_state 從 0x0 改成 0x4 再改成 0x80（QUEUED）；thread_a 由 main 在執行期建立，但記憶體一樣是靜態的。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 16,
+      "conclusions": [
+        "K_THREAD_DEFINE 造出三樣東西：RAM 裡的堆疊和 struct k_thread，以及 flash 裡一筆 48 B 的 _static_thread_data。",
+        "thread_b 的建立參數是 flash 0x27a0 的一筆 48 B 常數，被 KEEP 保留在 _static_thread_data_area 這張只有頭尾符號的清單裡。",
+        "z_init_static_threads 走訪清單，對 thread_b 呼叫 z_setup_new_thread，它的狀態從 0x00 變成 0x04（SLEEPING），init_data 指回 0x27a0。",
+        "第二個迴圈在排程器鎖住時呼叫 thread_schedule_new；thread_b 延遲 0，被 k_wakeup 放進 ready queue，main() 開始時它已是 0x80（QUEUED）。",
+        "thread_a 在執行期建立，但它的 struct k_thread 和堆疊是 sample 自己宣告的全域變數；建好後是 0x04，k_thread_start 之後變成 0x80。"
+      ]
     },
     {
       "n": 5,
