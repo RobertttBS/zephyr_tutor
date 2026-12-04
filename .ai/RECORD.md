@@ -2,9 +2,9 @@
 
 ## Current state
 
-Status: Ch4 code-story 6 回已完成（`codestory/04-thread/`，check.js 6 頁 0 fail 0 warn）；code-walkthrough 進行中。
+Status: Ch4 已完成（code-story 6 回 + code-walkthrough intro/overview/pendsv detail）。下一章是 Ch5。
 Last meaningful update: 2026-12-04（Ch3 §1.3、§2.4 補齊 BASEPRI=0 為關閉遮罩與保留優先級 0 給 fault/SVC 並重建；`check.js` 5 頁 0 fail 0 warn）
-Current milestone: Ch4（執行緒模型與上下文切換）
+Current milestone: Ch5（確定性排程器）
 Current blocking issue: 無
 Last meaningful update (Ch4): 2026-12-04（第 1 回 build 5 節約 15 分鐘，check.js 0 fail 0 warn）
 
@@ -129,6 +129,11 @@ Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb�
 ## Recent completed work
 
 - Date: 2026-12-04
+  Outcome: Ch4 完成。code-story `codestory/04-thread/`（6 回：struct k_thread、thread_state、堆疊、arch_swap、PendSV 存、PendSV 載＋全景）；code-walkthrough `codeviz/04-thread/`（intro 9 步 concept、overview 15 步 narr、pendsv.html detail 20 步：run 18、model 2）。OUTLINE Ch4 補 ⚠ 3（無 MPU guard）、⚠ 4（SVC 只用於 panic/oops）。
+  Verification: SPEC §5：回目表（使用者以 /goal 指示直接製作）；code-story build 0 fail、check.js 6 頁 0 fail 0 warn；每回 headless Chrome 截圖並修正截斷標籤（ch01 圖、ch03 §5、ch05 §1/§4、ch06 §6、目錄地圖）；GDB 實跑 4 次（g1–g4）；code-walkthrough build ok、check 3 頁 ok、無 ladder 警告。detail 頁的移植程式結束時與 GDB 實測比對 9 項（main.callee_saved v2/v6/psp、current、z_arm_tls_ptr、z_thread_entry 的 PSP/r0/r1/pc），全部一致。
+  Correction: 進入 PendSV 時硬體已清掉 PENDSVSET（GDB 入口 ICSR=0x80e），PendSV 裡寫 PENDSVCLR 是取消「之後又被掛上的舊請求」；detail 頁已照此描述。
+
+- Date: 2026-12-04
   Outcome: 執行 `git init`。寫好 `OUTLINE.md`、`SPEC.md`、`CLAUDE.md`。安裝 continuity ledger。
   Verification: OUTLINE 和 SPEC 引用的 74 個路徑，在 `~/zephyrproject` 底下全部存在（已用腳本逐一檢查）。
 
@@ -171,9 +176,12 @@ Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb�
 
 ## Open TODOs
 
-- TODO: 製作 Ch4（執行緒模型與上下文切換，`B1`）。
+- TODO: 製作 Ch5（確定性排程器，`B1`）。
   Priority: 1
-  Next action: 做 CW 候選「z_swap + PendSV」：`codeviz/04-thread/` 的 intro、overview、detail 頁，再做 CW 候選「z_swap + PendSV」的 intro/overview/detail 頁。
+  Next action: 依 `OUTLINE.md` Ch5 寫 `codestory/05-sched/series.json` 回目表，給使用者確認後停下。
+- TODO: Ch4 overview 上沒有展開的 drill：全部 10 個 drill 都落在 `pendsv.html`，沒有待展開項目。可再做的 detail（使用者要求時）：被中斷搶的換人（`z_arm_exc_exit` → PendSV），`B1` 的 hello_world 不會發生，需要另一個 sample。
+  Priority: 3
+  Next action: 使用者要求時才做。
 - TODO: Ch3 overview 上兩個待展開的 detail 頁：「init_entry 陣列的走訪」（`init-levels.html`）、「兩塊堆疊的角色交換」（`stack-swap.html`）。
   Priority: 3
   Next action: 使用者要求時才做（Ch3 的 CW 候選沒有標 detail 頁）。
@@ -194,7 +202,7 @@ Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb�
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: Ch4 第 2 回起。回目表 6 回見 `codestory/04-thread/series.json`；GDB 實測值見 Architecture and decisions「Ch4 回目表」。Ch3 已完成，且已符合新版 code-story API。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
+Current priority: Ch5 回目表。Ch4 已完成（回目表見 `codestory/04-thread/series.json`；GDB 實測值見 Architecture and decisions「Ch4 回目表」）。Ch3 已完成，且已符合新版 code-story API。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 Next action: 寫 Ch4 回目表 `codestory/04-thread/series.json`，給使用者確認。新版 code-story 要求每回有 `goal`/`done`（不是 `question`/`answer`），每節 `section(title, {goal, problem})`、`conclude(html, {proof})`，每回 `verify()`。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。
 

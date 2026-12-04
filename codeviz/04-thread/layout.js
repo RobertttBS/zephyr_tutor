@@ -1,0 +1,43 @@
+// Ch4 換人（main → idle）共用地圖：左 = 核心全域變數與 CPU，中 = 程式，右 = 兩個執行緒的 k_thread 與堆疊。
+module.exports = {
+  boxes: [
+    { id: 'kern', kind: 'struct', label: '核心全域變數', at: [0, 0], span: [3.4, 2.1],
+      fields: [['', 'ready_q.cache', 'cache'], ['', 'cpus[0].current', 'cur'], ['', 'z_arm_tls_ptr', 'tls']] },
+    { id: 'cpu', kind: 'hw', label: 'Cortex-M3 核心', at: [0, 3.0], span: [3.4, 5.6] },
+    { id: 'scb', kind: 'regs', label: 'SCB（MMIO）', parent: 'cpu', at: [0, 0.1], span: [3.4, 1.2],
+      fields: [['0xED04', 'ICSR', 'ICSR']] },
+    { id: 'core', kind: 'regs', label: 'CPU 暫存器', parent: 'cpu', at: [0, 1.5], span: [3.4, 4.0],
+      fields: [['', 'BASEPRI', 'BASEPRI'], ['', 'PSP', 'PSP'], ['', 'r4–r11', 'r411'], ['', 'r0–r3', 'r03'],
+               ['', 'r12 / lr', 'lr'], ['', 'pc', 'pc']] },
+
+    { id: 'halt', kind: 'code', label: 'z_thread_halt', at: [4.0, 0], span: [2.6, 1.2], value: true },
+    { id: 'swap', kind: 'code', label: 'arch_swap', at: [4.0, 1.6], span: [2.6, 1.0], value: true },
+    { id: 'pendsv', kind: 'code', label: 'z_arm_pendsv', at: [4.0, 3.6], span: [2.6, 3.0], value: true },
+    { id: 'entry', kind: 'code', label: 'z_thread_entry', at: [4.0, 7.0], span: [2.6, 1.1], value: true },
+
+    { id: 'mth', kind: 'struct', label: 'z_main_thread', at: [7.2, 0], span: [2.5, 2.85],
+      fields: [['+16', 'thread_state', 'st'], ['+48', 'r4–r11', 'cs'], ['+80', 'psp', 'psp'], ['+120', 'basepri', 'bp'], ['+124', 'swap_ret', 'ret']] },
+    { id: 'mstk', kind: 'mem', label: 'main 堆疊', at: [10.0, 0], span: [2.0, 2.1],
+      fields: [['ff8', 'frame', 'frame'], ['1018', '用過的', 'used'], ['1048', 'TLS', 'tls']] },
+    { id: 'ith', kind: 'struct', label: 'idle 執行緒', at: [7.2, 4.0], span: [2.5, 3.0],
+      fields: [['+16', 'thread_state', 'st'], ['+48', 'r4–r11', 'cs'], ['+80', 'psp', 'psp'], ['+100', 'tls', 'tls'], ['+120', 'basepri', 'bp']] },
+    { id: 'istk', kind: 'mem', label: 'idle 堆疊', at: [10.0, 8.9], span: [2.0, 1.6],
+      fields: [['c28', 'frame', 'frame'], ['c48', 'TLS', 'tls']] },
+  ],
+  links: [
+    { id: 'h-state', from: 'halt', to: 'mth.st', kind: 'mem-w', label: 'DEAD' },
+    { id: 'h-cache', from: 'halt', to: 'kern.cache', kind: 'mem-w', label: 'cache = idle' },
+    { id: 'h-swap', from: 'halt', to: 'swap', kind: 'call' },
+    { id: 's-arch', from: 'swap', to: 'mth.bp', kind: 'mem-w', label: 'key · -EAGAIN' },
+    { id: 's-icsr', from: 'swap', to: 'scb.ICSR', kind: 'mmio-w', label: 'PENDSVSET' },
+    { id: 's-bp', from: 'swap', to: 'core.BASEPRI', kind: 'cfg-w', label: 'BASEPRI = 0' },
+    { id: 'hw-push', from: 'cpu', to: 'mstk', kind: 'mem-w', label: '硬體推 8 格', route: 'hv', off: 0.03, offTo: 0.5 },
+    { id: 'p-save', from: 'pendsv', to: 'mth.cs', kind: 'mem-w', label: 'stmia', route: 'hv', off: 0.15 },
+    { id: 'p-kern', from: 'pendsv', to: 'kern.cur', kind: 'mem-w', label: 'current = cache', route: 'hv', off: 0.2 },
+    { id: 'p-icsr', from: 'pendsv', to: 'scb.ICSR', kind: 'mmio-w', label: 'PENDSVCLR', off: 0.1 },
+    { id: 'p-load', from: 'pendsv', to: 'ith.cs', kind: 'mem-r', label: 'ldmia · tls · basepri' },
+    { id: 'p-core', from: 'pendsv', to: 'core.PSP', kind: 'cfg-w', label: 'msr PSP' },
+    { id: 'hw-pop', from: 'cpu', to: 'istk', kind: 'mem-r', label: '硬體彈 8 格', route: 'hv', off: 0.97, offTo: 0.5 },
+    { id: 'p-entry', from: 'pendsv', to: 'entry', kind: 'call', label: 'bx lr' },
+  ],
+};
