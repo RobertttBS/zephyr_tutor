@@ -36,8 +36,9 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
           '接下來 <code>z_cstart</code> 要初始化驅動，但核心沒有任何註冊表。')
 
   // ── 1 ────────────────────────────────────────────────
-  .section('讓初始化函式能被核心找到', { lead: 'SYS_INIT 只是定義一個放在特殊 section 的常數' })
-  .p('<b>本回的總目標：</b>讓分散在各檔案的初始化函式，在開機時依等級和優先級依序被呼叫。<br><b>這一節的目標：</b>知道一個初始化函式怎麼讓核心找到它。<br><b>問題：</b>不想在 main 裡手動呼叫每個 init，也不想維護一個中央陣列。')
+  .section('讓初始化函式能被核心找到', {
+    goal: '知道一個初始化函式怎麼讓核心找到它。',
+    problem: '不想在 main 裡手動呼叫每個 init，也不想維護一個中央陣列。' })
   .p('假設你寫了一個 <code>my_init()</code>，希望開機時被呼叫。在很多系統裡，你要把它加進某個陣列，或在 main 裡手動呼叫。' +
      'Zephyr 的做法是在檔案最後寫一行 <code>SYS_INIT(my_init, PRE_KERNEL_1, 50)</code>。我們看這行展開成什麼：')
   .code({
@@ -74,11 +75,13 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   })
   .aside('很多文章寫這個 section 叫 <code>.init_*</code>。<code>B1</code> 這個版本的名字是 <code>.z_init_&lt;level&gt;_P_&lt;prio&gt;_SUB_&lt;sub&gt;_</code>，以原始碼為準。',
      { kind: 'warn', title: '跟一般資料不同' })
-  .conclude('結果：SYS_INIT 只是定義一個 8 B 的 const init_entry，並把等級與優先級拼進它的 section 名字；沒有任何註冊動作。')
+  .conclude('SYS_INIT 只是定義一個 8 B 的 const init_entry，並把等級與優先級拼進它的 section 名字；沒有任何註冊動作。',
+    { proof: '<code>p sizeof(struct init_entry)</code> → <code>8</code>；<code>zephyr.map</code> 裡每個 init 項目都是一個 <code>.z_init_*</code> section' })
 
   // ── 2 ────────────────────────────────────────────────
-  .section('讓驅動裝置也能被初始化', { lead: '是，只是欄位反過來填' })
-  .p('<b>這一節的目標：</b>確認驅動裝置用同一套機制登記。<br><b>問題：</b>SYS_INIT 只涵蓋單純函式，裝置有自己的資料結構，要看它怎麼接上同一個機制。')
+  .section('讓驅動裝置也能被初始化', {
+    goal: '確認驅動裝置用同一套機制登記。',
+    problem: 'SYS_INIT 只涵蓋單純函式，裝置有自己的資料結構，要看它怎麼接上同一個機制。' })
   .p('<code>B1</code> 的 UART 驅動沒有寫 <code>SYS_INIT</code>，而是用 <code>DEVICE_DT_INST_DEFINE</code> 宣告裝置。這個巨集最後會展開到這裡：')
   .code({
     file: DH, fn: '#define Z_DEVICE_INIT_ENTRY_DEFINE(node_id, dev_id, level, prio)',
@@ -112,11 +115,13 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   })
   .aside('<code>B1</code> 開了 <code>UART_STELLARIS_PORT_0/1/2</code> 三個埠，所以有三個 UART 實例。' +
      '查法：在 <code>build/zephyr/zephyr.map</code> 搜尋 <code>.z_init_</code>，每一行就是一個 init_entry。', { kind: 'note', title: '小提醒' })
-  .conclude('結果：裝置也產生 init_entry，但 init_fn 為 NULL、dev 指向裝置，sub_prio 用 devicetree 相依序號，讓被依賴的裝置排在前面。')
+  .conclude('裝置也產生 init_entry，但 init_fn 為 NULL、dev 指向裝置，sub_prio 用 devicetree 相依序號，讓被依賴的裝置排在前面。',
+    { proof: '<code>zephyr.map</code> 有 <code>.z_init_PRE_KERNEL_1_P_50_SUB_00018_</code>、<code>_00019_</code>、<code>_00022_</code> 三個裝置項目；<code>x/16wx &amp;__init_start</code> 前三組都是 init_fn=0、dev≠0' })
 
   // ── 3 ────────────────────────────────────────────────
-  .section('把所有項目排成一列', { lead: 'linker 在連結期按名字排序' })
-  .p('<b>這一節的目標：</b>讓所有 init_entry 在記憶體裡排成一個依等級與優先級排序的連續陣列。<br><b>問題：</b>每個 .c 檔各自產生 init_entry，散在不同的 .o 檔裡，需要有人收集並排序。')
+  .section('把所有項目排成一列', {
+    goal: '讓所有 init_entry 在記憶體裡排成一個依等級與優先級排序的連續陣列。',
+    problem: '每個 .c 檔各自產生 init_entry，散在不同的 .o 檔裡，需要有人收集並排序。' })
   .p('現在每個 .c 檔都產生了自己的 init_entry，各自在不同的 .o 檔裡。把它們收集起來排好的是 linker。看 linker script：')
   .code({
     file: LDR, fn: 'PLACE_SYMBOL_HERE(__init_start);',
@@ -155,11 +160,13 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
      '<code>20ac __init_EARLY_start</code>、<code>20ac __init_PRE_KERNEL_1_start</code>、<code>20d4 __init_PRE_KERNEL_2_start</code>、' +
      '<code>20dc __init_POST_KERNEL_start</code>、<code>20e4 __init_APPLICATION_start</code>、<code>20ec __init_end</code>。' +
      '<br>GDB：<code>p (int)(&amp;__init_end - &amp;__init_start)</code> → 64（位元組），正好 8 個項目。', { kind: 'note', title: '實測' })
-  .conclude('結果：linker 用 SORT 按 section 名字把 init_entry 排成一個連續陣列，並在每個等級開頭放 __init_&lt;level&gt;_start 符號；順序在連結期就決定了。')
+  .conclude('linker 用 SORT 按 section 名字把 init_entry 排成一個連續陣列，並在每個等級開頭放 __init_&lt;level&gt;_start 符號；順序在連結期就決定了。',
+    { proof: '<code>nm -n</code>：<code>__init_PRE_KERNEL_1_start</code>=<code>0x20ac</code>、<code>__init_PRE_KERNEL_2_start</code>=<code>0x20d4</code>、<code>__init_end</code>=<code>0x20ec</code>；<code>p (int)(&amp;__init_end - &amp;__init_start)</code> → 64，正好 8 個項目' })
 
   // ── 4 ────────────────────────────────────────────────
-  .section('依序執行每一級的項目', { lead: 'z_sys_init_run_level：兩個指標之間的 for 迴圈' })
-  .p('<b>這一節的目標：</b>讓核心在開機時依等級逐一呼叫這些項目。<br><b>問題：</b>陣列排好了，現在要有人照順序走過它。')
+  .section('依序執行每一級的項目', {
+    goal: '讓核心在開機時依等級逐一呼叫這些項目。',
+    problem: '陣列排好了，現在要有人照順序走過它。' })
   .p('排序已經在連結期做完，執行期要做的事就很簡單了：')
   .code({
     file: INIT, fn: 'static void z_sys_init_run_level(enum init_level level)',
@@ -192,11 +199,13 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
      '<br><code>0x20bc: 0x00000000 0x000020ec 0x00000901 0x00000000</code>' +
      '<br>每兩個字是一個 <code>{init_fn, dev}</code>。前三組 init_fn 是 0、dev 是裝置位址（例如 <code>0x2124</code> 是 <code>__device_dts_ord_18</code>）；第四組 init_fn 是 <code>0x901</code>、dev 是 0。',
      { kind: 'note', title: 'GDB 實測' })
-  .conclude('結果：z_sys_init_run_level 只在 levels[level] 與 levels[level+1] 兩個邊界指標之間走一個 for 迴圈，依 entry->dev 決定呼叫 do_device_init 或 init_fn，回傳值不影響開機。')
+  .conclude('z_sys_init_run_level 只在 levels[level] 與 levels[level+1] 兩個邊界指標之間走一個 for 迴圈，依 entry->dev 決定呼叫 do_device_init 或 init_fn，回傳值不影響開機。',
+    { proof: '<code>x/16wx &amp;__init_start</code>：前三組 <code>{0, 0x2124…}</code> 是裝置，第四組 <code>{0x901, 0}</code> 是函式，與 dev 判斷的兩條路一致' })
 
   // ── 5 ────────────────────────────────────────────────
-  .section('驗證 B1 實際的執行順序', { lead: '同一個優先級裡，名字排序還會再分一次先後' })
-  .p('<b>這一節的目標：</b>對照理論，確認 B1 實際跑了哪些項目、順序為何。<br><b>問題：</b>前面講的是機制，要用 GDB 驗證它在 B1 上真的這樣運作。')
+  .section('驗證 B1 實際的執行順序', {
+    goal: '對照理論，確認 B1 實際跑了哪些項目、順序為何。',
+    problem: '前面講的是機制，要用 GDB 驗證它在 B1 上真的這樣運作。' })
   .p('回到 <code>z_cstart</code>，看 PRE_KERNEL 兩級前後做了什麼：')
   .code({
     file: INIT, fn: 'FUNC_NORETURN void z_cstart(void)',
@@ -235,8 +244,10 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .aside('第 5 列的 <code>uart_console_init</code> 在 PRE_KERNEL_1，是因為 <code>B1</code> 開了 <code>CONFIG_EARLY_CONSOLE=y</code>；沒開時它在 POST_KERNEL。' +
      '它的優先級 60 大於 50，所以一定排在 UART 裝置之後。註解寫明：UART console 在 UART 裝置之後初始化。',
      { kind: 'note', title: '小提醒' })
-  .conclude('結果：B1 在 z_cstart 裡依序跑 3 個 UART 裝置、SoC 的 UART 時脈、console、SysTick 共 6 個項目；同優先級時，名字排序讓裝置項目排在 SYS_INIT 前面。')
+  .conclude('B1 在 z_cstart 裡依序跑 3 個 UART 裝置、SoC 的 UART 時脈、console、SysTick 共 6 個項目；同優先級時，名字排序讓裝置項目排在 SYS_INIT 前面。',
+    { proof: '<code>zephyr.map</code> 裡 PRE_KERNEL 的 section 依序是 <code>P_50_SUB_00018_</code>、<code>_00019_</code>、<code>_00022_</code>、<code>P_50_SUB_0_</code>、<code>P_60_SUB_0_</code>、<code>PRE_KERNEL_2_P_0_SUB_0_</code>，共 6 項' })
 
+  .verify('<p>在 QEMU 用 GDB 停在 <code>z_cstart</code>，讀 <code>x/16wx &amp;__init_start</code>，再對照 <code>zephyr.map</code> 的 <code>.z_init_*</code> section 順序：</p><p>① 陣列從 <code>0x20ac</code> 到 <code>0x20ec</code>，共 64 B，正好 8 個 <code>init_entry</code>。② PRE_KERNEL_1 有 5 項（3 個 UART 裝置、UART 時脈、console），PRE_KERNEL_2 有 1 項（SysTick），合計 6 項。③ 另外 2 項（POST_KERNEL 的 malloc_prepare、APPLICATION 的 boot_banner）排在後面，等第 5 回才執行。</p><p><b>沒有任何註冊程式碼，linker 排好的陣列就決定了執行順序。</b></p>')
   .next('驅動都初始化好了，但核心到現在還只有一個假的 <code>_thread_dummy</code>，沒有任何能排程的執行緒。' +
         '下一回看 <code>z_cstart</code> 最後一行：它怎麼造出 main 和 idle 兩個執行緒，並第一次切進多工世界。')
   .emit();

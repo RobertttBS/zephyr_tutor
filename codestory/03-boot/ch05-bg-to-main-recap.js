@@ -16,8 +16,9 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
           '從這裡開始，CPU 跑的是一個真正的執行緒。')
 
   // ── 1 ────────────────────────────────────────────────
-  .section('跑完 POST_KERNEL 初始化', { lead: 'bg_thread_main 的前半段：POST_KERNEL' })
-  .p('<b>本回的總目標：</b>跑完剩下的初始化、執行 main()，並回顧整條開機路徑。<br><b>這一節的目標：</b>在 main 執行緒裡跑完 POST_KERNEL 等級。<br><b>問題：</b>有些初始化要等核心完整（可排程、可用核心服務）才能做。')
+  .section('跑完 POST_KERNEL 初始化', {
+    goal: '在 main 執行緒裡跑完 POST_KERNEL 等級。',
+    problem: '有些初始化要等核心完整（可排程、可用核心服務）才能做。' })
   .p('<code>bg_thread_main</code> 的註解說：它跑完剩下的初始化，然後呼叫應用程式的 <code>main()</code>。先看前半段：')
   .code({
     file: INIT, fn: 'static void bg_thread_main(void *unused1, void *unused2, void *unused3)',
@@ -49,11 +50,13 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
      '而且它們<b>在中斷堆疊上執行</b>；POST_KERNEL 給需要核心服務的裝置用，在核心 main 執行緒的 context 裡執行。' +
      '「在中斷堆疊上執行」正是第 1、2 回 GDB 看到的：PSP 指在 <code>z_interrupt_stacks</code> 裡。',
      { cite: [['zephyr/doc/kernel/drivers/index.rst', 'interrupt stack.', 453], ['zephyr/doc/kernel/drivers/index.rst', 'Init functions at this level run in context of the kernel main task.']] })
-  .conclude('結果：bg_thread_main 先設定 z_sys_post_kernel、跑 post-init hooks（B1 為空），再跑 POST_KERNEL 等級；B1 在這一級只有 malloc_prepare。')
+  .conclude('bg_thread_main 先設定 z_sys_post_kernel、跑 post-init hooks（B1 為空），再跑 POST_KERNEL 等級；B1 在這一級只有 malloc_prepare。',
+    { proof: '<code>z_sys_post_kernel</code> 在 <code>bg_thread_main</code> 開頭是 false，在 <code>main</code> 是 true；<code>zephyr.map</code> 的 POST_KERNEL 只有 <code>.z_init_POST_KERNEL_P_35_SUB_0_</code>' })
 
   // ── 2 ────────────────────────────────────────────────
-  .section('準備 malloc 要用的 heap', { lead: 'malloc_prepare：把用剩的 RAM 全部給 heap' })
-  .p('<b>這一節的目標：</b>讓 malloc 有一塊可用的記憶體。<br><b>問題：</b>B1 沒有預先配置固定大小的 heap，要決定這塊記憶體從哪裡來。')
+  .section('準備 malloc 要用的 heap', {
+    goal: '讓 malloc 有一塊可用的記憶體。',
+    problem: 'B1 沒有預先配置固定大小的 heap，要決定這塊記憶體從哪裡來。' })
   .p('<code>B1</code> 的 <code>CONFIG_COMMON_LIBC_MALLOC_ARENA_SIZE=-1</code>，意思是不預先配置固定大小的陣列，而是把 RAM 裡沒用到的部分當成 heap。' +
      '在這個設定下，heap 的起點是 linker 符號 <code>_end</code>（已用 RAM 的結尾）往上對齊：',
      { cite: [[MAL, '#   define USED_RAM_END_ADDR   POINTER_TO_UINT(&_end)'], [MAL, 'ROUND_UP(USED_RAM_END_ADDR, HEAP_ALIGN)']] })
@@ -84,11 +87,13 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .aside('在 <code>bg_thread_main</code> 讀 <code>p/x z_malloc_heap_end</code> → <code>0x0</code>；在 <code>main</code> 再讀 → <code>0x20010000</code>，' +
      '<code>p/x z_malloc_heap.heap</code> → <code>0x20001058</code>。<code>0x20001058</code> 正好是第 1 回向量表第 0 格的值，也就是 <code>z_main_stack</code> 的頂端。',
      { kind: 'note', title: 'GDB 實測' })
-  .conclude('結果：malloc_prepare 把 _end（B1 是 0x20001058）到 SRAM 結尾 0x20010000 之間約 60 KB 初始化成 sys_heap，給 malloc 使用。')
+  .conclude('malloc_prepare 把 _end（B1 是 0x20001058）到 SRAM 結尾 0x20010000 之間約 60 KB 初始化成 sys_heap，給 malloc 使用。',
+    { proof: '在 <code>main</code> 讀 <code>p/x z_malloc_heap_end</code> → <code>0x20010000</code>、<code>p/x z_malloc_heap.heap</code> → <code>0x20001058</code>（在 <code>bg_thread_main</code> 時 heap_end 是 <code>0x0</code>）' })
 
   // ── 3 ────────────────────────────────────────────────
-  .section('跑 APPLICATION 等級', { lead: 'APPLICATION 等級唯一的項目' })
-  .p('<b>這一節的目標：</b>跑完最後一個初始化等級，並確認 hello_world 前印出的 banner 從哪來。<br><b>問題：</b>使用者的 main() 之前，還有最後一級要跑。')
+  .section('跑 APPLICATION 等級', {
+    goal: '跑完最後一個初始化等級，並確認 hello_world 前印出的 banner 從哪來。',
+    problem: '使用者的 main() 之前，還有最後一級要跑。' })
   .p('跑完 POST_KERNEL，<code>bg_thread_main</code> 接著跑 APPLICATION 等級，然後啟動靜態執行緒：')
   .code({
     file: INIT, fn: 'static void bg_thread_main(void *unused1, void *unused2, void *unused3)',
@@ -120,11 +125,13 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'a-st', cells: ['靜態執行緒', '無', '區段為空（0x2298–0x2298）'], cls: 'dim' },
     ],
   })
-  .conclude('結果：APPLICATION 等級在 B1 只有 boot_banner，它是一個普通的 SYS_INIT 項目，用 printk 印出開機 banner；B1 沒有靜態執行緒要啟動。')
+  .conclude('APPLICATION 等級在 B1 只有 boot_banner，它是一個普通的 SYS_INIT 項目，用 printk 印出開機 banner；B1 沒有靜態執行緒要啟動。',
+    { proof: '序列埠印出 <code>*** Booting Zephyr OS build v4.5.0-5778-gf6d6c71e94a3 ***</code>；靜態執行緒區段為空（<code>0x2298–0x2298</code>）' })
 
   // ── 4 ────────────────────────────────────────────────
-  .section('呼叫 main() 並處理它的返回', { lead: 'main 執行緒結束，idle 接手' })
-  .p('<b>這一節的目標：</b>執行使用者的 main()，並看它返回之後 CPU 去哪。<br><b>問題：</b>main() 只是函式，它返回後 main 執行緒也跟著結束，總要有人接手。')
+  .section('執行使用者的主程式並交給 idle', {
+    goal: '執行使用者的 main()，並看它返回之後 CPU 去哪。',
+    problem: 'main() 只是函式，它返回後 main 執行緒也跟著結束，總要有人接手。' })
   .p('終於到了使用者的程式。hello_world 的 <code>main</code> 只有一行：')
   .code({
     file: MAIN, fn: 'int main(void)',
@@ -162,11 +169,13 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .aside('在 <code>main</code> 設斷點，停下後再設 <code>b z_arm_pendsv</code> 繼續執行：第一次停在 <code>z_arm_pendsv</code> 時，' +
      '<code>_kernel.cpus[0].current</code> 還是 <code>0x200000d0</code>（main），而 <code>z_main_thread.base.thread_state</code> 已經是 <code>0x8</code>（DEAD）。' +
      '也就是說，<b>PendSV 第一次觸發，就是 main 結束後切到 idle 的那一次</b>。PendSV 內部怎麼恢復暫存器，是 Ch4 的主題。', { kind: 'note', title: 'GDB 實測' })
-  .conclude('結果：main() 返回後，bg_thread_main 拿掉 main 執行緒的 K_ESSENTIAL 並返回，z_thread_entry 把它 abort；ready queue 變空，next_up 選中 idle，CPU 交給 idle 執行緒。')
+  .conclude('main() 返回後，bg_thread_main 拿掉 main 執行緒的 K_ESSENTIAL 並返回，z_thread_entry 把它 abort；ready queue 變空，next_up 選中 idle，CPU 交給 idle 執行緒。',
+    { proof: '第一次停在 <code>z_arm_pendsv</code> 時，<code>z_main_thread.base.thread_state</code> 已經是 <code>0x8</code>（DEAD），current 還是 main，接著切到 idle' })
 
   // ── 5 ────────────────────────────────────────────────
-  .section('回顧：整條開機路徑', { lead: '五回的內容放在一張圖裡' })
-  .p('<b>這一節的目標：</b>把五回的目標串成一張圖，確認每一步為什麼存在。<br><b>問題：</b>前面逐點看過，現在要看全貌。')
+  .section('把整條開機路徑串起來', {
+    goal: '把五回的目標串成一張圖，確認每一步為什麼存在。',
+    problem: '前面逐點看過，現在要看全貌。' })
   .p('我們把五回走過的路排在一起。每個方框都是你在原始碼裡找得到的函式，每個數字都是 GDB 在 <code>B1</code> 上讀到的。')
   .fig({
     type: 'flow', id: 'all', title: 'B1 開機全景（時間由上往下）',
@@ -211,5 +220,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   })
   .p('最後回頭看系列一開始的問題：「從 Reset Vector 到 <code>main()</code> 依序執行了哪些步驟？」在 <code>B1</code> 上，答案是上面那張圖到 <code>main()</code> 為止的 9 個方框。' +
      '你加一個驅動或一個 <code>SYS_INIT</code>，<b>改變的是第 3 回那個陣列多了一格</b>；呼叫它的 <code>z_sys_init_run_level</code> 和前後的核心路徑都不用改。')
-  .conclude('結果：B1 的開機路徑是：向量表 → z_arm_reset → z_prep_c → z_cstart（EARLY、arch_kernel_init、PRE_KERNEL_1/2）→ 建立 main 與 idle → 直接切進 main 執行緒 → POST_KERNEL、APPLICATION → main()，main 返回後由 idle 接手。')
+  .conclude('B1 的開機路徑是：向量表 → z_arm_reset → z_prep_c → z_cstart（EARLY、arch_kernel_init、PRE_KERNEL_1/2）→ 建立 main 與 idle → 直接切進 main 執行緒 → POST_KERNEL、APPLICATION → main()，main 返回後由 idle 接手。',
+    { proof: '<code>west build -d build -t run</code> 依序印出 banner 與 <code>Hello World! qemu_cortex_m3/ti_lm3s6965</code>；各方框的數值都是前四回與本回 GDB 讀到的' })
+  .verify('<p>在 <code>~/zephyrproject</code> 執行 <code>west build -d build -t run</code>，序列埠依序印出：</p><p><code>*** Booting Zephyr OS build v4.5.0-5778-gf6d6c71e94a3 ***</code><br><code>Hello World! qemu_cortex_m3/ti_lm3s6965</code></p><p>對照本回的完成狀態：① banner 出現，表示 APPLICATION 等級跑完。② Hello World 出現，表示 <code>main()</code> 執行了。③ 用 GDB 在 <code>z_arm_pendsv</code> 第一次停下時，<code>z_main_thread.base.thread_state</code> 是 <code>0x8</code>（DEAD），之後 CPU 交給 idle。</p><p><b>開機流程從復位走到了 <code>main()</code>，並由 idle 接手。</b></p>')
   .emit();

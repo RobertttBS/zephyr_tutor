@@ -20,13 +20,13 @@ const ramRegions = (hot) => [
 P.chapter({ series: __dirname + '/series.json', n: 1 })
 
   // ── 1 ────────────────────────────────────────────────
-  .section('讓 CPU 找到第一條指令', { lead: '目標：上電後，CPU 知道從哪裡開始跑' })
-  .p('<b>本回的總目標：</b>讓 CPU 能安全地執行第一行 C 程式。要做到這件事，我們從頭依序解決 5 個小問題，每一節解決一個。')
-  .p('<b>這一節的目標：</b>讓 CPU 找到第一條指令，並且有一個堆疊可以用。')
-  .p('<b>問題：</b>剛上電時，沒有任何軟體在跑，暫存器也都是空的。CPU 怎麼知道「第一條指令在哪」「堆疊在哪」？' +
+  .section('讓 CPU 找到第一條指令', {
+    goal: '上電後，CPU 找到第一條指令，並且有一個堆疊可以用。',
+    problem: '剛上電時，沒有任何軟體在跑，暫存器也都是空的。CPU 怎麼知道「第一條指令在哪」「堆疊在哪」？' +
      '硬體不可能猜，所以 ARM 規定一個約定：CPU 復位後，固定去<b>位址 0</b> 讀兩個 32 位元的字。' +
      '第一個字放進 <b>MSP（主堆疊指標）</b>，第二個字當成第一條指令的位址。' +
-     '所以我們要做的，就是在位址 0 準備好這兩個字。Zephyr 用向量表檔案來做這件事：')
+     '所以我們要做的，就是在位址 0 準備好這兩個字。' })
+  .p('本回分 4 步走，每一節解決一個小問題。第一步，Zephyr 用向量表檔案準備位址 0 的兩個字：')
   .code({
     file: VT,
     fn: 'SECTION_SUBSEC_FUNC(exc_vector_table,_vector_table_section,_vector_table)',
@@ -62,14 +62,16 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
      '<br><code>info registers pc msp</code> → <code>pc 0x6cc &lt;z_arm_reset&gt;</code>、<code>msp 0x20001058</code>' +
      '<br><code>p/x &amp;z_main_stack</code> → <code>0x20000c58</code>，加 1024 正好是 <code>0x20001058</code>。',
      { kind: 'note', title: 'GDB 實測' })
-  .conclude('結果：硬體從向量表第 0 格載入 MSP（指向 z_main_stack 頂端），從第 1 格取得 z_arm_reset 的位址並開始執行。目標達成。')
+  .conclude('硬體從向量表第 0 格載入 MSP（指向 z_main_stack 頂端），從第 1 格取得 z_arm_reset 的位址並開始執行。',
+    { proof: '<code>x/2wx 0</code> → <code>0x20001058 0x000006cd</code>；<code>info registers pc msp</code> → <code>pc 0x6cc</code>、<code>msp 0x20001058</code>' })
 
   // ── 2 ────────────────────────────────────────────────
-  .section('確保堆疊是我們指定的', { lead: '目標：不管 CPU 是怎麼被啟動的，MSP 都指向 z_main_stack' })
-  .p('<b>這一節的目標：</b>讓 MSP 一定指向我們指定的 <code>z_main_stack</code>。')
-  .p('<b>問題：</b>上一節的向量表已經把 MSP 設好了，為什麼還要再設？因為不是每次啟動都經過向量表。' +
+  .section('確保堆疊是我們指定的', {
+    goal: '不管 CPU 是怎麼被啟動的，MSP 都指向 <code>z_main_stack</code> 頂端。',
+    problem: '上一節的向量表已經把 MSP 設好了，為什麼還要再設？因為不是每次啟動都經過向量表。' +
      'bootloader 或 debugger 可能直接跳到 <code>z_arm_reset</code>，這時 MSP 是舊值；省電喚醒也一樣。' +
-     '所以 <code>z_arm_reset</code> 的第一件事，就是不靠硬體，自己再設一次。程式只有兩行：')
+     '所以 <code>z_arm_reset</code> 的第一件事，就是不靠硬體，自己再設一次。' })
+  .p('程式只有兩行：')
   .code({
     file: RS,
     fn: 'SECTION_SUBSEC_FUNC(TEXT,_reset_section,z_arm_reset)',
@@ -97,14 +99,16 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .aside('打開 <code>reset.S</code> 會看到一大堆 <code>#if</code>。B1 的 <code>.config</code> 沒開 <code>INIT_ARCH_HW_AT_BOOT</code>、<code>SOC_EARLY_RESET_HOOK</code>、<code>PM_S2RAM</code>，這些區塊不會被編譯，所以你只要看上面兩行。' +
      '原始碼註解列出需要重設 MSP 的三種情況：<code>PM_S2RAM</code>、<code>INIT_ARCH_HW_AT_BOOT</code>、<code>INIT_STACKS</code>。' +
      '另外 <code>z_arm_reset</code> 有別名 <code>__start</code>，因為有些 bootloader 會找這兩個符號直接跳進來。',
-     { kind: 'note', title: '進階（可跳過）' })
-  .conclude('結果：MSP 一定指向 z_main_stack 頂端，不論 CPU 是從向量表還是被別的程式跳進來。目標達成。')
+     { kind: 'deep' })
+  .conclude('MSP 一定指向 z_main_stack 頂端，不論 CPU 是從向量表還是被別的程式跳進來。',
+    { proof: '執行完 <code>msr msp, r0</code> 後 <code>p/x $msp</code> → <code>0x20001058</code>（與向量表第 0 格相同）' })
 
   // ── 3 ────────────────────────────────────────────────
-  .section('開機期間擋住中斷', { lead: '目標：核心準備好之前，不讓一般中斷進來' })
-  .p('<b>這一節的目標：</b>開機期間不被一般中斷打斷。')
-  .p('<b>問題：</b>此刻中斷處理需要的東西（堆疊、排程器、驅動）都還沒建好。如果這時進來一個中斷，系統會當掉。' +
-     '所以要先「關門」，等核心準備好再開。很多資料說用 <code>cpsid i</code>，但 <code>reset.S</code> 依架構分兩條路：')
+  .section('開機期間擋住中斷', {
+    goal: '核心準備好之前，一般中斷進不來。',
+    problem: '此刻中斷處理需要的東西（堆疊、排程器、驅動）都還沒建好。如果這時進來一個中斷，系統會當掉。' +
+     '所以要先「關門」，等核心準備好再開。' })
+  .p('很多資料說用 <code>cpsid i</code>，但 <code>reset.S</code> 依架構分兩條路：')
   .code({
     file: RS,
     fn: 'SECTION_SUBSEC_FUNC(TEXT,_reset_section,z_arm_reset)',
@@ -133,17 +137,19 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   })
   .aside('0x20 是怎麼來的？<code>_EXC_IRQ_DEFAULT_PRIO</code> = <code>Z_EXC_PRIO(_IRQ_PRIO_OFFSET)</code>。B1 的 <code>_IRQ_PRIO_OFFSET</code> = 1，' +
      'lm3s6965 的 NVIC 只有 3 個優先級位元，所以 <code>1 &lt;&lt; (8-3)</code> = 0x20。',
-     { kind: 'note', title: '進階（可跳過）' })
+     { kind: 'deep' })
   .aside('停在 <code>z_prep_c</code> 時讀暫存器：<code>info registers basepri</code> → <code>basepri 0x20</code>。' +
      '剛復位時讀到的是 <code>0x0</code>，表示沒有遮蔽。', { kind: 'note', title: 'GDB 實測' })
-  .conclude('結果：B1 是 ARMv7-M，BASEPRI=0x20 擋住一般中斷（不是用 cpsid i）；優先級 0 的 fault 仍然可以進來。目標達成。')
+  .conclude('B1 是 ARMv7-M，BASEPRI=0x20 擋住一般中斷（不是用 cpsid i）；優先級 0 的 fault 仍然可以進來。',
+    { proof: '停在 <code>z_prep_c</code>：<code>info registers basepri</code> → <code>0x20</code>（復位時是 <code>0x0</code>）' })
 
   // ── 4 ────────────────────────────────────────────────
-  .section('把 MSP 空出來給中斷用', { lead: '目標：讓 C 程式改用 PSP' })
-  .p('<b>這一節的目標：</b>讓開機的 C 程式改用 PSP 當堆疊，把 MSP 空出來。')
-  .p('<b>問題：</b>Cortex-M 有兩個堆疊指標：<b>MSP</b> 和 <b>PSP</b>。例外發生時，硬體<b>一律用 MSP</b>。' +
+  .section('把 MSP 空出來給中斷用', {
+    goal: '開機的 C 程式改用 PSP 當堆疊，MSP 空出來。',
+    problem: 'Cortex-M 有兩個堆疊指標：<b>MSP</b> 和 <b>PSP</b>。例外發生時，硬體<b>一律用 MSP</b>。' +
      'Zephyr 之後要讓 MSP 專門指向中斷堆疊，但 C 程式現在正在用 MSP，沒辦法改它。' +
-     '所以要先讓 C 程式改用 PSP，這由 <code>CONTROL</code> 暫存器的 SPSEL 位元決定。<code>reset.S</code> 在跳進 C 之前這樣做：', { cite: [RS, '* We want to use the process stack pointer (PSP) instead of the MSP, since the'] })
+     '所以要先讓 C 程式改用 PSP，這由 <code>CONTROL</code> 暫存器的 SPSEL 位元決定。' })
+  .p('<code>reset.S</code> 在跳進 C 之前這樣做：', { cite: [RS, '* We want to use the process stack pointer (PSP) instead of the MSP, since the'] })
   .code({
     file: RS,
     fn: 'SECTION_SUBSEC_FUNC(TEXT,_reset_section,z_arm_reset)',
@@ -192,42 +198,17 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
      { kind: 'note', title: 'GDB 實測' })
   .aside('PSP 現在指著 <code>z_interrupt_stacks</code> 的頂端，MSP 指著 <code>z_main_stack</code> 的頂端。' +
      '到了 main 執行緒開始跑時，這兩個指標各自會指到哪裡？先猜猜看，下一回和第 4 回會揭曉。', { kind: 'think', title: '想一想' })
-  .conclude('結果：PSP 指到 z_interrupt_stacks 頂端，CONTROL.SPSEL=1，C 程式改用 PSP；MSP 空出來，之後可以改指向中斷堆疊。目標達成。')
+  .conclude('PSP 指到 z_interrupt_stacks 頂端，CONTROL.SPSEL=1，C 程式改用 PSP；MSP 空出來，之後可以改指向中斷堆疊。',
+    { proof: '停在 <code>z_prep_c</code>：<code>psp 0x20000b58</code>、<code>control 0x2</code>、<code>msp 0x20001058</code>' })
 
-  // ── 5 ────────────────────────────────────────────────
-  .section('驗收：跳進 z_prep_c 時的 CPU 狀態', { lead: '目標：確認前四節的目標都達成了' })
-  .p('<b>這一節的目標：</b>用 GDB 驗收本回，確認 CPU 已經準備好執行 C。')
-  .p('<b>做法：</b>前面四節對 CPU 暫存器做了不少事。我們用 GDB 在三個時間點各讀一次，排在一起看。' +
-     '讀法都一樣：停下來，再執行 <code>info registers pc msp psp control basepri</code>。')
-  .fig({
-    type: 'struct', id: 'regs', title: 'GDB 讀到的暫存器（B1，QEMU）',
-    structs: [
-      { name: '① 復位後第一條指令', fields: [
-        { id: 'r1-pc', name: 'pc', val: '0x6cc', note: 'z_arm_reset' },
-        { id: 'r1-msp', name: 'msp', val: '0x20001058', note: 'z_main_stack 頂端', cls: 'meta' },
-        { id: 'r1-psp', name: 'psp', val: '0x0', cls: 'dim' },
-        { id: 'r1-ctl', name: 'control', val: '0x0', note: '用 MSP' },
-        { id: 'r1-bp', name: 'basepri', val: '0x0', note: '不遮蔽' } ] },
-      { name: '② 進入 z_prep_c', fields: [
-        { id: 'r2-pc', name: 'pc', val: '0x1d30', note: 'z_prep_c' },
-        { id: 'r2-msp', name: 'msp', val: '0x20001058', note: '沒變', cls: 'meta' },
-        { id: 'r2-psp', name: 'psp', val: '0x20000b58', note: 'z_interrupt_stacks 頂端', cls: 'hot' },
-        { id: 'r2-ctl', name: 'control', val: '0x2', note: 'SPSEL=1，用 PSP', cls: 'hot' },
-        { id: 'r2-bp', name: 'basepri', val: '0x20', note: '擋住一般中斷', cls: 'hot' } ] },
-      { name: '③ arch_kernel_init 之後', fields: [
-        { id: 'r3-msp', name: 'msp', val: '0x20000b58', note: '改指中斷堆疊頂端', cls: 'hot' },
-        { id: 'r3-psp', name: 'psp', val: '0x20000b30', note: 'C 程式用掉 40 B' } ] },
-    ],
-    caption: '第 ③ 欄是下一回的結果，先放在這裡對照：MSP 從 z_main_stack 搬到了 z_interrupt_stacks。',
-  })
-  .p(`從 ① 到 ②，${r('r2-psp', 'PSP')}、${r('r2-ctl', 'CONTROL')}、${r('r2-bp', 'BASEPRI')} 三個值都變了，正好對應前面三節的程式。` +
-     `${r('r2-msp', 'MSP')} 沒有動：它還指著 <code>z_main_stack</code> 頂端，因為 C 程式已經不用它了。`)
-  .p(`第 ③ 欄先劇透一點：下一回的 <code>arch_kernel_init</code> 會把 ${r('r3-msp', 'MSP')} 改成 <code>0x20000b58</code>。` +
-     `注意這個值跟 ② 的 PSP 一樣，兩個指標指著同一塊記憶體的頂端，而 ${r('r3-psp', 'PSP')} 已經往下用了一點。` +
-     '這就是本回第 4 節說的「一物兩用」：開機期間，中斷堆疊同時是 C 程式的堆疊。')
-  .aside('為什麼一物兩用不會出事？因為 BASEPRI=0x20 擋住了一般中斷，沒有中斷會進來使用 MSP。' +
-     '這個條件是 <code>kernel/init.c</code> 的註解寫明的前提：中斷要等切到 main 執行緒才打開。', { kind: 'warn', title: '注意' })
-  .conclude('跳進 z_prep_c 時，CPU 用 PSP 在 z_interrupt_stacks 上執行、BASEPRI=0x20 擋住一般中斷，MSP 仍停在 z_main_stack 頂端。')
+  .verify('<p>在 QEMU 用 GDB 停在 <code>z_prep_c</code> 第一行，執行 <code>info registers pc msp psp control basepri</code>：</p>' +
+    '<p><code>pc 0x1d30 &lt;z_prep_c&gt;</code>、<code>msp 0x20001058</code>、<code>psp 0x20000b58</code>、<code>control 0x2</code>、<code>basepri 0x20</code></p>' +
+    '<p>對照本回的完成狀態：</p>' +
+    '<p>① <code>msp 0x20001058</code>：MSP 仍在 <code>z_main_stack</code> 頂端。' +
+    '② <code>basepri 0x20</code>：一般中斷被擋住。' +
+    '③ <code>psp 0x20000b58</code> 加上 <code>control 0x2</code>：C 程式用 PSP，在 <code>z_interrupt_stacks</code> 頂端往下長。' +
+    '④ <code>pc 0x1d30</code>：CPU 停在 <code>z_prep_c</code> 第一行。<b>CPU 已能安全執行 C。</b></p>' +
+    '<p>對照復位後第一條指令的讀值（<code>psp 0x0</code>、<code>control 0x0</code>、<code>basepri 0x0</code>），變的正好是第 3、4 節改的三個暫存器。</p>')
 
   .next('現在 CPU 已經在 PSP 上跳進 <code>z_prep_c()</code>，但 C 語言需要的 <code>.bss</code> 全是垃圾、<code>.data</code> 還在 Flash 裡，' +
         'MSP 也還留在 <code>z_main_stack</code> 上。下一回看 <code>z_prep_c</code> 和 <code>arch_kernel_init</code> 怎麼把這些補齊，並把 MSP 交給中斷堆疊。')

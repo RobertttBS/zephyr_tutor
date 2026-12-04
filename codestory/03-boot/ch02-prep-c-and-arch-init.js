@@ -31,8 +31,9 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
           '此刻 C 程式已經在跑，但全域變數還沒準備好，MSP 也還留在 <code>z_main_stack</code> 上。')
 
   // ── 1 ────────────────────────────────────────────────
-  .section('鳥瞰：z_prep_c 要補齊什麼', { lead: '一個不會返回的函式，六行做完' })
-  .p('<b>本回的總目標：</b>把「能跑 C」補成「C 的執行環境完整」，並把 MSP 交給中斷堆疊。每一節解決一個缺口。<br><b>這一節的目標：</b>先看 <code>z_prep_c</code> 的全貌，知道它要補哪幾樣東西。<br><b>問題：</b>上一回我們只是讓 CPU 站在一個堆疊上，C 語言需要的其他前提（向量表、全域變數、中斷優先級）都還沒有。')
+  .section('列出 C 環境還缺的東西', {
+    goal: '先看 <code>z_prep_c</code> 的全貌，知道它要補哪幾樣東西。',
+    problem: '上一回我們只是讓 CPU 站在一個堆疊上，C 語言需要的其他前提（向量表、全域變數、中斷優先級）都還沒有。' })
   .p('<code>z_prep_c</code> 這個名字的意思就是「準備 C」。它的註解只有一句：準備並執行 C 程式碼。我們先看它整個長什麼樣：')
   .code({
     file: PC,
@@ -65,11 +66,13 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      '它們一路往下走，<b>不會再回到 reset.S</b>。')
   .aside('<code>soc_prep_hook</code> 在 <code>platform/hooks.h</code> 裡：Kconfig 沒開時定義成 <code>do { } while (0)</code>。' +
      '<code>B1</code> 的 <code>.config</code> 裡搜不到 <code>SOC_PREP_HOOK</code>，所以它不產生任何指令。', { kind: 'note', title: '小提醒' })
-  .conclude('結果：z_prep_c 在 B1 依序做四件事：設定 VTOR、清零 .bss、複製 .data、設定 NVIC 優先級，然後呼叫不返回的 z_cstart。')
+  .conclude('z_prep_c 在 B1 依序做四件事：設定 VTOR、清零 .bss、複製 .data、設定 NVIC 優先級，然後呼叫不返回的 z_cstart。',
+    { proof: '停在 <code>z_cstart</code> 第一行：VTOR=<code>0x0</code>、<code>.bss</code> 788 B 全為 0、<code>.data</code> 與 Flash <code>0x2888</code> 相同、NVIC 前 8 個 IRQ 都是 <code>0x20</code>（各數值見後面四節）' })
 
   // ── 2 ────────────────────────────────────────────────
-  .section('讓例外能找到向量表', { lead: 'relocate_vector_table 在 B1 走的是有 VTOR 的版本' })
-  .p('<b>這一節的目標：</b>讓 CPU 之後發生例外時，一定去我們指定的向量表找入口。<br><b>問題：</b>復位時硬體固定讀位址 0，但之後的例外是讀 VTOR 指向的位置。VTOR 要由軟體明確設定。')
+  .section('讓例外能找到向量表', {
+    goal: '讓 CPU 之後發生例外時，一定去我們指定的向量表找入口。',
+    problem: '復位時硬體固定讀位址 0，但之後的例外是讀 VTOR 指向的位置。VTOR 要由軟體明確設定。' })
   .p('上一回說硬體復位時從位址 0 讀向量表。但之後發生例外時，CPU 是到 <b>VTOR（向量表偏移暫存器）</b>指的位置去找。' +
      '<code>relocate_vector_table</code> 有兩個版本，<code>B1</code> 有 <code>CONFIG_CPU_CORTEX_M_HAS_VTOR=y</code>，所以用第一個：')
   .code({
@@ -98,11 +101,13 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .aside('<code>p/x &amp;_vector_start</code> → <code>0x0</code>。' +
      '停在 <code>z_prep_c</code> 和 <code>z_cstart</code> 各讀一次 <code>p/x *(unsigned int*)0xE000ED08</code>，兩次都是 <code>0x0</code>。',
      { kind: 'note', title: 'GDB 實測' })
-  .conclude('結果：relocate_vector_table 把 _vector_start 寫進 SCB->VTOR；B1 的向量表本來就在 0，所以 VTOR 前後都是 0。')
+  .conclude('relocate_vector_table 把 _vector_start 寫進 SCB->VTOR；B1 的向量表本來就在 0，所以 VTOR 前後都是 0。',
+    { proof: '停在 <code>z_prep_c</code> 和 <code>z_cstart</code> 各讀 <code>p/x *(unsigned int*)0xE000ED08</code> → 兩次都是 <code>0x0</code>，等於 <code>&amp;_vector_start</code>' })
 
   // ── 3 ────────────────────────────────────────────────
-  .section('讓全域變數有正確的初始值', { lead: 'bss 清零，data 從 Flash 搬進 RAM' })
-  .p('<b>這一節的目標：</b>讓 C 的全域變數一開始就是 C 語言保證的值。<br><b>問題：</b>RAM 上電後是垃圾，沒有人會自動清零或填初始值，所以要在進入 C 之前手動做。')
+  .section('讓全域變數有正確的初始值', {
+    goal: '讓 C 的全域變數一開始就是 C 語言保證的值。',
+    problem: 'RAM 上電後是垃圾，沒有人會自動清零或填初始值，所以要在進入 C 之前手動做。' })
   .p('C 語言保證兩件事：沒有初始值的全域變數一開始是 0，有初始值的全域變數一開始就是那個值。' +
      '但 RAM 斷電就沒了，沒有人會自動做這兩件事。<code>B1</code> 是 XIP（程式直接在 Flash 上執行），' +
      '所以初始值只能先存在 Flash，開機時再搬到 RAM。這就是下面兩個函式的工作：')
@@ -142,11 +147,13 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      '<code>&amp;__data_region_load_start</code> → <code>0x2888</code>，<code>&amp;__bss_start</code> → <code>0x20000040</code>，<code>&amp;__bss_end</code> → <code>0x20000354</code>。' +
      '<br>在 <code>z_prep_c</code> 讀 <code>x/4wx &amp;__data_region_start</code> → 全 0；在 <code>z_cstart</code> 再讀 → <code>0xffffffff 0xffffffff 0x00001ce5 0x00000000</code>，與 <code>x/4wx 0x2888</code> 相同。',
      { kind: 'note', title: 'GDB 實測' })
-  .conclude('結果：arch_bss_zero 把 .bss 填 0，arch_data_copy 把 .data 的初始值從 Flash 0x2888 複製到 RAM 0x20000000，C 的全域變數從此才有正確的值。')
+  .conclude('arch_bss_zero 把 .bss 填 0，arch_data_copy 把 .data 的初始值從 Flash 0x2888 複製到 RAM 0x20000000，C 的全域變數從此才有正確的值。',
+    { proof: '在 <code>z_cstart</code> 讀 <code>x/4wx &amp;__data_region_start</code> → <code>0xffffffff 0xffffffff 0x00001ce5 0x00000000</code>，與 <code>x/4wx 0x2888</code> 相同；<code>.bss</code> 的 788 B 逐字檢查，非 0 的字數是 0' })
 
   // ── 4 ────────────────────────────────────────────────
-  .section('讓 BASEPRI 真的鎖得住中斷', { lead: '不改的話，BASEPRI 會鎖不住中斷' })
-  .p('<b>這一節的目標：</b>讓上一回的 BASEPRI=0x20 真的擋得住所有 IRQ。<br><b>問題：</b>NVIC 復位後所有 IRQ 優先級是 0，數值小於 0x20，BASEPRI 擋不住它們。')
+  .section('讓 BASEPRI 真的鎖得住中斷', {
+    goal: '讓上一回的 BASEPRI=0x20 真的擋得住所有 IRQ。',
+    problem: 'NVIC 復位後所有 IRQ 優先級是 0，數值小於 0x20，BASEPRI 擋不住它們。' })
   .p('上一回我們用 BASEPRI=0x20 擋中斷。但這招有個前提：IRQ 的優先級數值要大於或等於 0x20。' +
      'NVIC 復位後，每個 IRQ 的優先級都是 0。<code>z_arm_interrupt_init</code> 就是來處理這件事的：')
   .code({
@@ -173,11 +180,13 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .aside('這也是為什麼上一回的 BASEPRI 和這一回的 NVIC 設定要一起看：只做其中一半，鎖中斷就不成立。' +
      '另外，此時沒有任何 IRQ 被 enable：在 <code>z_cstart</code> 和 <code>arch_switch_to_main_thread</code> 各讀一次 ' +
      '<code>x/2wx 0xE000E100</code>（ISER），兩次都是 <code>0x00000000 0x00000000</code>。', { kind: 'think', title: '想一想' })
-  .conclude('結果：z_arm_interrupt_init 把 43 個 IRQ 的優先級從復位值 0 改成 1（暫存器值 0x20），讓 BASEPRI=0x20 真的能擋住它們。')
+  .conclude('z_arm_interrupt_init 把 43 個 IRQ 的優先級從復位值 0 改成 1（暫存器值 0x20），讓 BASEPRI=0x20 真的能擋住它們。',
+    { proof: '<code>x/8bx 0xE000E400</code>：<code>z_prep_c</code> 剛進來時全是 <code>0x00</code>，<code>z_cstart</code> 剛進來時全是 <code>0x20</code>' })
 
   // ── 5 ────────────────────────────────────────────────
-  .section('把 MSP 交給中斷堆疊', { lead: '空的 EARLY，然後是 arch_kernel_init' })
-  .p('<b>這一節的目標：</b>讓中斷有專屬的堆疊（MSP 指向 z_interrupt_stacks）。<br><b>問題：</b>上一回把 C 程式搬到 PSP，就是為了空出 MSP。現在要真的把 MSP 設好。')
+  .section('把 MSP 交給中斷堆疊', {
+    goal: '讓中斷有專屬的堆疊（MSP 指向 z_interrupt_stacks）。',
+    problem: '上一回把 C 程式搬到 PSP，就是為了空出 MSP。現在要真的把 MSP 設好。' })
   .p('現在進入 <code>kernel/init.c</code>，這裡的程式與架構無關。<code>z_cstart</code> 的開頭只有兩件事跟本回有關：')
   .code({
     file: INIT, fn: 'FUNC_NORETURN void z_cstart(void)',
@@ -228,11 +237,13 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .aside('在 <code>z_cstart</code> 第一行：<code>info registers msp psp</code> → <code>msp 0x20001058</code>、<code>psp 0x20000b50</code>。' +
      '<br>在 <code>arch_kernel_init</code> 設定一個斷點再 <code>finish</code>：<code>msp 0x20000b58</code>、<code>psp 0x20000b30</code>。',
      { kind: 'note', title: 'GDB 實測' })
-  .conclude('結果：z_cstart 先跑空的 EARLY 等級，再由 arch_kernel_init 把 MSP 設成 z_interrupt_stacks 頂端，中斷從此有了自己的堆疊。')
+  .conclude('z_cstart 先跑空的 EARLY 等級，再由 arch_kernel_init 把 MSP 設成 z_interrupt_stacks 頂端，中斷從此有了自己的堆疊。',
+    { proof: '<code>z_cstart</code> 第一行 <code>msp 0x20001058</code>；<code>arch_kernel_init</code> 返回後 <code>msp 0x20000b58</code>（<code>z_interrupt_stacks</code> 頂端）' })
 
   // ── 6 ────────────────────────────────────────────────
-  .section('設好例外的優先級與開關', { lead: 'PendSV 最低、fault 最高、打開三種 fault' })
-  .p('<b>這一節的目標：</b>設定例外的優先級，並打開 fault 偵測。<br><b>問題：</b>MSP 好了，但各種系統例外（PendSV、SVC、fault）的優先級和開關還是復位值，之後的執行緒切換與錯誤處理都依賴它們。')
+  .section('設好例外的優先級與開關', {
+    goal: '設定例外的優先級，並打開 fault 偵測。',
+    problem: 'MSP 好了，但各種系統例外（PendSV、SVC、fault）的優先級和開關還是復位值，之後的執行緒切換與錯誤處理都依賴它們。' })
   .p('MSP 之後，<code>arch_kernel_init</code> 還呼叫了 <code>z_arm_exc_setup</code> 和 <code>z_arm_fault_init</code>。先看第一個的前半段：')
   .code({
     file: EXH, fn: 'static ALWAYS_INLINE void z_arm_exc_setup(void)',
@@ -270,8 +281,10 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      { cite: ['zephyr/drivers/timer/cortex_m_systick.c', 'NVIC_SetPriority(SysTick_IRQn, SYSTICK_IRQ_PRIO);', 574] })
   .aside('PendSV 是 Zephyr 在 Cortex-M 上切換執行緒的地方（<code>B1</code> 沒開 <code>USE_SWITCH</code>）。' +
      '它被設成最低優先級；它和其他中斷的先後關係，細節在 Ch4。', { kind: 'note', title: '小提醒' })
-  .conclude('結果：arch_kernel_init 接著把 PendSV 設成最低優先級、SVC 與三種 fault 設成 0，並打開 MemManage、BusFault、UsageFault 與除零陷阱。')
+  .conclude('arch_kernel_init 接著把 PendSV 設成最低優先級、SVC 與三種 fault 設成 0，並打開 MemManage、BusFault、UsageFault 與除零陷阱。',
+    { proof: '切到 main 之前：SHPR3 <code>0x20e00000</code>、SHCSR <code>0x00070000</code>、CCR <code>0x00000210</code>（<code>z_cstart</code> 剛進來時分別是 0、0、<code>0x200</code>）' })
 
+  .verify('<p>在 QEMU 用 GDB 依序停在 <code>z_cstart</code> 和 <code>arch_switch_to_main_thread</code>，對照本回的完成狀態：</p><p>① VTOR：<code>p/x *(unsigned int*)0xE000ED08</code> → <code>0x0</code>，就是向量表的位址。② <code>.bss</code>：788 B 逐字檢查，非 0 的字數是 0。③ <code>.data</code>：<code>x/4wx 0x20000000</code> 與 Flash <code>0x2888</code> 的 4 個字相同。④ NVIC：<code>x/8bx 0xE000E400</code> → 全是 <code>0x20</code>。⑤ MSP：<code>arch_kernel_init</code> 返回後是 <code>0x20000b58</code>，<code>z_interrupt_stacks</code> 頂端。⑥ SHPR3 <code>0x20e00000</code>（PendSV 最低）、SHCSR <code>0x00070000</code>（三種 fault 打開）。</p><p><b>C 程式和中斷處理都有了能用的執行環境。</b></p>')
   .next('現在 CPU 有了正確的全域變數、VTOR、NVIC 優先級，MSP 也交給了中斷堆疊。<code>z_cstart</code> 接下來要初始化驅動：' +
         '<code>B1</code> 在 PRE_KERNEL_1 和 PRE_KERNEL_2 有 6 個項目。但它們是誰登記的？核心連一張註冊表都沒有，' +
         '怎麼知道該呼叫誰、按什麼順序？下一回揭曉。')

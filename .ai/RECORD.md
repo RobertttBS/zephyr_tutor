@@ -3,9 +3,9 @@
 ## Current state
 
 Status: Ch3 已完成（code-story 5 回 + code-walkthrough intro/overview）。下一章是 Ch4。
-Last meaningful update: 2026-12-04（Ch3 全 5 回改為「目標→問題→做法→結果」小節結構；HTML 已在 Mac 重建，`check.js` 0 fail 0 warn）
+Last meaningful update: 2026-12-04（Ch3 五回改成新版 code-story goal-first API 並重建；`check.js` 5 頁 0 fail 0 warn；intro 加入 `B1` 定義）
 Current milestone: Ch4（執行緒模型與上下文切換）
-Current blocking issue: code-story skill 的 `story-lib.js` 在 2026-12-04 17:42 更新，規則變嚴。Ch3 的 `build.js` 在第 1 回中止（「進階」aside 必須用 `kind: 'deep'`），`check.js` 99 fail（每節缺 `section(title, {goal, problem})` 與 `conclude(html, {proof})`）。Ch3 HTML 無法重建。
+Current blocking issue: 無
 
 ## Active goals
 
@@ -27,7 +27,7 @@ Current blocking issue: code-story skill 的 `story-lib.js` 在 2026-12-04 17:42
 - Fact: 原稿有 4 處跟原始碼不符（Ch3 的 section 名稱、Ch4 的 thread 狀態與 `USE_SWITCH`、Ch5 的預設排程器、Ch9 的 heap 不是 buddy），還有 1 處說法太絕對（Ch1 的零動態配置）。
   Scope: OUTLINE
   Evidence: `OUTLINE.md` 中標 ⚠ 的項目，每一項都附了原始碼行號。
-- Fact: GDB 啟動方式已驗證：背景執行 `west build -d build -t debugserver`，再用 `arm-zephyr-eabi-gdb -batch -x <script> build/zephyr/zephyr.elf`，script 內 `target remote :1234`。結束用 `pkill -f 'qemu-system-arm.*zephyrproject/build/'`。
+- Fact: GDB 啟動方式已驗證：背景執行 `west build -d build -t debugserver`，再用 `~/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb -batch -x <script> build/zephyr/zephyr.elf`，script 內 `target remote :1234`。結束用 `pkill -f 'qemu-system-arm.*zephyrproject/build/'`。
   Scope: 所有用 QEMU 的章節
   Evidence: 2026-12-04 實際執行，停在 `z_arm_reset`、`z_prep_c`、`arch_switch_to_main_thread`、`main`。
 - Fact: `B1` 開機堆疊位址：`z_interrupt_stacks`=0x20000358（2048 B）、`z_idle_stacks`=0x20000b58（256 B）、`z_main_stack`=0x20000c58（1024 B）。復位時 MSP=0x20001058；進 `z_prep_c` 時 PSP=0x20000b58、CONTROL=2、BASEPRI=0x20；`arch_kernel_init` 後 MSP=0x20000b58；VTOR=0。
@@ -152,13 +152,8 @@ Verification: 未驗證
 
 ## Open TODOs
 
-- TODO: 把 Ch3 五回的 .js 改成新版 code-story API（`section(title, {goal, problem})`、`conclude(html, {proof})`、「進階」aside 用 `kind: 'deep'`），然後重建 HTML。
-  Priority: 1
-  Next action: 讀 `~/.claude/skills/code-story/references/api.md` 的新 API，先改 `ch01-reset-to-psp.js`，跑 `build.js` 與 `check.js`。
-  Note: `series.json` 的 intro 已加入 `B1` 定義（2026-12-04），要等重建後才會出現在 `index.html`。
-
 - TODO: 製作 Ch4（執行緒模型與上下文切換，`B1`）。
-  Priority: 2
+  Priority: 1
   Next action: 依 `OUTLINE.md` Ch4 寫 `codestory/04-thread/series.json` 回目表，給使用者確認後停下。
 - TODO: Ch3 第 1 回「進階」aside 的 cite 被拿掉，視需要補回；並目視檢查 Ch3 重建後的排版。
   Priority: 2
@@ -183,9 +178,9 @@ Verification: 未驗證
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 先把 Ch3 的 .js 改成新版 code-story API 並重建 HTML（見 Open TODOs 第 1 項），再做 Ch4 回目表。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
+Current priority: Ch4 回目表。Ch3 已完成，且已符合新版 code-story API。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-Next action: 寫 Ch4 回目表 `codestory/04-thread/series.json`，給使用者確認。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。
+Next action: 寫 Ch4 回目表 `codestory/04-thread/series.json`，給使用者確認。新版 code-story 要求每回有 `goal`/`done`（不是 `question`/`answer`），每節 `section(title, {goal, problem})`、`conclude(html, {proof})`，每回 `verify()`。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。
 
 
 ### 2026-12-04: Ch3 小節改為目標導向結構
@@ -193,3 +188,9 @@ Next action: 寫 Ch4 回目表 `codestory/04-thread/series.json`，給使用者�
 Status: Accepted（使用者要求）
 Decision: 每一小節開頭寫「目標」和「問題」，再貼程式，結尾「結果」。細節（B1 沒開的 #if、別名、數值推導）移進標為「進階（可跳過」的 aside。
 Impact: 其他章節沿用此結構。Ch3 的 .js 在雲端分支改好，2026-12-04 merge 進 main 後在 Mac 重建 HTML，`check.js` 0 fail 0 warn。排版未目視檢查。
+
+### 2026-12-04: Ch3 改成新版 code-story goal-first API
+
+Status: Accepted（使用者要求「改並重建」）
+Decision: code-story skill 在 17:42 更新後，Ch3 無法 build。改法：`series.json` 每回的 `question`/`answer` 換成 `goal`/`done`；每節的 lead 與「這一節的目標／問題」段落移進 `section(title, {goal, problem})`；每個 `conclude` 加 `proof`（實測值）；「進階」aside 改 `kind: 'deep'`；每回加 `verify()`。第 1 回原本的第 5 節「驗收」改成 `verify()`，暫存器對照表因 `verify()` 只收 HTML 而拿掉。標題改名：Ch3-2 §1「列出 C 環境還缺的東西」、Ch3-5 §4「執行使用者的主程式並交給 idle」、Ch3-5 §5「把整條開機路徑串起來」。
+Impact: proof 用到的新實測（2026-12-04 GDB）：`sizeof(struct init_entry)`=8；在 `z_cstart` 時 NVIC `0xE000E400` 前 8 位元組全是 `0x20`；`.bss` 788 B 全為 0；`z_thread_entry` 第一行 `r0`=`0xd05`、current=`0x200000d0`。`check.js` 0 fail 0 warn。排版只抽查第 1、2 回，沒有逐頁目視。

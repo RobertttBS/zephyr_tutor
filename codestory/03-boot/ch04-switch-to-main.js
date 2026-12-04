@@ -25,8 +25,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
           '驅動已經可以用了，但 CPU 上還沒有任何可以排程的執行緒。')
 
   // ── 1 ────────────────────────────────────────────────
-  .section('給核心一個暫時的「目前執行緒」', { lead: '一個不會被排程的替身：_thread_dummy' })
-  .p('<b>本回的總目標：</b>建立 main 執行緒，並把 CPU 從開機程式切過去。<br><b>這一節的目標：</b>讓核心在還沒有真執行緒時，也有一個「目前執行緒」可參考。<br><b>問題：</b>核心程式假設一定有 _current，開機到這裡卻還沒有任何執行緒。')
+  .section('給核心一個暫時的「目前執行緒」', {
+    goal: '讓核心在還沒有真執行緒時，也有一個「目前執行緒」可參考。',
+    problem: '核心程式假設一定有 _current，開機到這裡卻還沒有任何執行緒。' })
   .p('核心的很多程式都假設「一定有一個目前執行緒」，例如建立新執行緒時，要從目前執行緒繼承一些設定。' +
      '但開機到這裡，還沒有任何執行緒。<code>z_cstart</code> 在 <code>arch_kernel_init</code> 之後，用一個替身來填這個位置：')
   .code({
@@ -55,11 +56,13 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .aside('在 <code>z_cstart</code> 第一行讀 <code>p/x _kernel.cpus[0].current</code> → <code>0x0</code>；' +
      '在 <code>prepare_multithreading</code> 第一行再讀 → <code>0x20000150</code>，<code>p &amp;_thread_dummy</code> 也是 <code>0x20000150</code>。' +
      '<code>p/x _thread_dummy.base.thread_state</code> → <code>0x1</code>。', { kind: 'note', title: 'GDB 實測' })
-  .conclude('結果：開機期間的 _current 是 _thread_dummy：一個狀態為 _THREAD_DUMMY、永遠不算 ready 的替身，讓核心程式有「目前執行緒」可以參考。')
+  .conclude('開機期間的 _current 是 _thread_dummy：一個狀態為 _THREAD_DUMMY、永遠不算 ready 的替身，讓核心程式有「目前執行緒」可以參考。',
+    { proof: '<code>z_cstart</code> 第一行 <code>p/x _kernel.cpus[0].current</code> → <code>0x0</code>；<code>prepare_multithreading</code> 第一行 → <code>0x20000150</code>（<code>&amp;_thread_dummy</code>），<code>thread_state</code>=<code>0x1</code>' })
 
   // ── 2 ────────────────────────────────────────────────
-  .section('建立 main 執行緒', { lead: 'prepare_multithreading 的前半段' })
-  .p('<b>這一節的目標：</b>建立 main 執行緒並放進 ready queue。<br><b>問題：</b>要有一個可以被排程的執行緒，才能把 CPU 交出去。')
+  .section('建立 main 執行緒', {
+    goal: '建立 main 執行緒並放進 ready queue。',
+    problem: '要有一個可以被排程的執行緒，才能把 CPU 交出去。' })
   .p('<code>z_cstart</code> 最後一行是 <code>switch_to_main_thread(prepare_multithreading())</code>。先看裡面那個：')
   .code({
     file: INIT, fn: 'static char *prepare_multithreading(void)',
@@ -95,11 +98,13 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   })
   .aside('還記得第 1 回最後的「想一想」嗎？最早的 MSP 指著 <code>z_main_stack</code> 頂端。第 2 回把 MSP 移走之後，這塊記憶體就空出來，現在交給 main 執行緒。' +
      '<code>.config</code> 沒開 <code>INIT_STACKS</code>，所以 <code>z_setup_new_thread</code> 不會先把它填成 0xaa。', { kind: 'think', title: '想一想' })
-  .conclude('結果：prepare_multithreading 用 z_main_stack 建立 z_main_thread（入口 bg_thread_main、優先級 0），清掉 SLEEPING 後放進 ready queue，並預先把 ready_q.cache 指向它。')
+  .conclude('prepare_multithreading 用 z_main_stack 建立 z_main_thread（入口 bg_thread_main、優先級 0），清掉 SLEEPING 後放進 ready queue，並預先把 ready_q.cache 指向它。',
+    { proof: '<code>p/x z_main_thread.base.thread_state</code> → <code>0x80</code>（QUEUED）；<code>_kernel.ready_q.cache</code> → <code>0x200000d0</code>（<code>&amp;z_main_thread</code>）' })
 
   // ── 3 ────────────────────────────────────────────────
-  .section('讓新執行緒有地方「開始」', { lead: 'arch_new_thread 偽造一個例外返回用的 frame' })
-  .p('<b>這一節的目標：</b>讓一個從沒跑過的執行緒，第一次被切進來時知道從哪裡開始。<br><b>問題：</b>Cortex-M 切換靠例外返回，新執行緒沒有被中斷過，所以要在它的堆疊上偽造一個 frame。')
+  .section('讓新執行緒有地方「開始」', {
+    goal: '讓一個從沒跑過的執行緒，第一次被切進來時知道從哪裡開始。',
+    problem: 'Cortex-M 切換靠例外返回，新執行緒沒有被中斷過，所以要在它的堆疊上偽造一個 frame。' })
   .p('一個從沒跑過的執行緒，第一次被切進來時要從哪裡開始？Cortex-M 的做法是在它的堆疊上<b>預先放一個例外 frame</b>，' +
      '假裝它曾經被中斷過。<code>z_setup_new_thread</code> 會呼叫 <code>arch_new_thread</code> 做這件事：')
   .code({
@@ -149,11 +154,13 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p('<code>stack_ptr</code> 為什麼是 <code>0x20001048</code> 而不是頂端 <code>0x20001058</code>？<code>reserve_stack_headroom</code> 在開了 <code>THREAD_LOCAL_STORAGE</code> 時，先在最頂端保留 TLS 區域。' +
      '<code>B1</code> 的 <code>.config</code> 有 <code>CONFIG_THREAD_LOCAL_STORAGE=y</code>，GDB 看到保留了 16 位元組。',
      { cite: [TH, 'delta += arch_tls_stack_setup(new_thread, stack_ptr);'] })
-  .conclude('結果：arch_new_thread 在 stack_ptr 下方偽造 32 B 的例外 frame：pc 是 z_thread_entry、r0 是真正的入口，並把 frame 位址記在 callee_saved.psp，讓 PendSV 之後能把它「恢復」成第一次執行。')
+  .conclude('arch_new_thread 在 stack_ptr 下方偽造 32 B 的例外 frame：pc 是 z_thread_entry、r0 是真正的入口，並把 frame 位址記在 callee_saved.psp，讓 PendSV 之後能把它「恢復」成第一次執行。',
+    { proof: '<code>x/8wx 0x20001028</code> → r0=<code>0x00000d05</code>（<code>bg_thread_main</code>）、pc=<code>0x0000015c</code>（<code>z_thread_entry</code>）、xPSR=<code>0x01000000</code>' })
 
   // ── 4 ────────────────────────────────────────────────
-  .section('建立兜底的 idle 執行緒', { lead: 'z_init_cpu 和 next_up 的兜底' })
-  .p('<b>這一節的目標：</b>確保任何時候排程器都有東西可以選。<br><b>問題：</b>所有執行緒都在等時，CPU 不能沒事做，需要一個永遠可跑的 idle。')
+  .section('建立兜底的 idle 執行緒', {
+    goal: '確保任何時候排程器都有東西可以選。',
+    problem: '所有執行緒都在等時，CPU 不能沒事做，需要一個永遠可跑的 idle。' })
   .p('<code>prepare_multithreading</code> 的最後一步是 <code>z_init_cpu(0)</code>，它第一行就呼叫 <code>init_idle_thread</code>：')
   .code({
     file: INIT, fn: 'static void init_idle_thread(int i)',
@@ -186,11 +193,13 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
      '<code>p/x z_idle_threads[0].base.prio</code> → <code>0xf</code>；<code>p/x _kernel.ready_q.runq.bitmask</code> → <code>{0x10000}</code>（在 <code>prepare_multithreading</code> 開頭是 <code>{0x0}</code>）。' +
      '<br>idle 的 iframe：<code>x/8wx 0x20000c28</code> → r0=<code>0x1e0b</code>（<code>idle</code>）、r1=<code>0x2000021c</code>（<code>&amp;_kernel.cpus[0]</code>）、pc=<code>0x15c</code>。',
      { kind: 'note', title: 'GDB 實測' })
-  .conclude('結果：idle 和 main 一樣被建立並清掉 SLEEPING，但不進 ready queue；它記在 cpus[0].idle_thread，ready queue 空時由 next_up 兜底選中。')
+  .conclude('idle 和 main 一樣被建立並清掉 SLEEPING，但不進 ready queue；它記在 cpus[0].idle_thread，ready queue 空時由 next_up 兜底選中。',
+    { proof: '<code>p/x z_idle_threads[0].base.thread_state</code> → <code>0x0</code>；<code>ready_q.runq.bitmask</code> → <code>{0x10000}</code>，只有 main 的優先級那一位' })
 
   // ── 5 ────────────────────────────────────────────────
-  .section('真正切進 main 執行緒', { lead: 'arch_switch_to_main_thread：不走 PendSV 的直接切換' })
-  .p('<b>這一節的目標：</b>把 CPU 從開機程式切到 main 執行緒，並打開中斷。<br><b>問題：</b>一般切換要經 PendSV 並保存舊上下文，但開機程式永遠不會回來，不需要保存。')
+  .section('真正切進 main 執行緒', {
+    goal: '把 CPU 從開機程式切到 main 執行緒，並打開中斷。',
+    problem: '一般切換要經 PendSV 並保存舊上下文，但開機程式永遠不會回來，不需要保存。' })
   .p('一般的執行緒切換要經過 PendSV。但第一次切換很特別：開機程式不需要被保存，因為它永遠不會再回來。' +
      '<code>B1</code> 開了 <code>ARCH_HAS_CUSTOM_SWAP_TO_MAIN</code>，所以 <code>switch_to_main_thread</code> 呼叫架構自己的版本：')
   .code({
@@ -240,11 +249,13 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
      '<code>psp 0x20001048</code>、<code>msp 0x20000b58</code>、<code>basepri 0x0</code>、<code>primask 0x0</code>、<code>control 0x2</code>；' +
      '<code>p/x _kernel.cpus[0].current</code> → <code>0x200000d0</code>（<code>z_main_thread</code>）；<code>$r0</code> → <code>0xd05</code>（<code>bg_thread_main</code>）。' +
      '<br>在 <code>arch_switch_to_main_thread</code> 開頭，current 還是 <code>0x20000150</code>（dummy）。', { kind: 'note', title: 'GDB 實測' })
-  .conclude('結果：arch_switch_to_main_thread 把 _current 換成 main、PSP 直接設成 main 的 stack_ptr、BASEPRI 歸 0 打開中斷，再用 bx 跳進 z_thread_entry(bg_thread_main)，開機程式從此不再存在。')
+  .conclude('arch_switch_to_main_thread 把 _current 換成 main、PSP 直接設成 main 的 stack_ptr、BASEPRI 歸 0 打開中斷，再用 bx 跳進 z_thread_entry(bg_thread_main)，開機程式從此不再存在。',
+    { proof: '停在 <code>z_thread_entry</code> 第一行：<code>psp 0x20001048</code>、<code>basepri 0x0</code>、<code>control 0x2</code>，<code>_kernel.cpus[0].current</code> → <code>0x200000d0</code>（main）' })
 
   // ── 6 ────────────────────────────────────────────────
-  .section('讓所有執行緒共用同一個入口', { lead: '所有執行緒共用的入口包裝' })
-  .p('<b>這一節的目標：</b>搞懂切過去之後第一個跑的函式是什麼、為什麼。<br><b>問題：</b>執行緒的函式返回後該去哪？需要一層統一的包裝來處理。')
+  .section('讓所有執行緒共用同一個入口', {
+    goal: '搞懂切過去之後第一個跑的函式是什麼、為什麼。',
+    problem: '執行緒的函式返回後該去哪？需要一層統一的包裝來處理。' })
   .p('無論是 main、idle，還是你用 <code>k_thread_create</code> 建立的執行緒，第一個執行的函式都是 <code>z_thread_entry</code>：')
   .code({
     file: ENT, fn: 'FUNC_NORETURN void z_thread_entry(k_thread_entry_t entry,',
@@ -271,8 +282,10 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p('<code>bg_thread_main</code> 最後呼叫 <code>main()</code>。<code>main()</code> 返回後，<code>bg_thread_main</code> 先把 main 執行緒的 <code>K_ESSENTIAL</code> 拿掉，再返回 <code>z_thread_entry</code>，' +
      '然後 main 執行緒被 abort。排程器在執行緒 abort 自己時會檢查：如果它還是 essential，就呼叫 <code>k_panic()</code>。',
      { cite: [[INIT, 'z_thread_essential_clear(&z_main_thread);'], [SCH, 'if (z_is_thread_essential(thread)) {']] })
-  .conclude('結果：z_thread_entry 是所有執行緒共用的入口：呼叫真正的函式，函式返回就 abort 自己；main 執行緒也是經由它進入 bg_thread_main。')
+  .conclude('z_thread_entry 是所有執行緒共用的入口：呼叫真正的函式，函式返回就 abort 自己；main 執行緒也是經由它進入 bg_thread_main。',
+    { proof: '停在 <code>z_thread_entry</code> 第一行：<code>pc 0x15c</code>、<code>r0 0xd05</code>（<code>entry=bg_thread_main</code>）' })
 
+  .verify('<p>在 QEMU 用 GDB 停在 <code>z_thread_entry</code> 第一行，執行 <code>info registers psp msp basepri control</code> 並讀核心狀態：</p><p><code>psp 0x20001048</code>、<code>msp 0x20000b58</code>、<code>basepri 0x0</code>、<code>control 0x2</code>；<code>p/x _kernel.cpus[0].current</code> → <code>0x200000d0</code>；<code>$r0</code> → <code>0xd05</code>。</p><p>對照本回的完成狀態：① current 是 <code>z_main_thread</code>。② PSP 在 <code>z_main_stack</code>（<code>0x20000c58</code>–<code>0x20001058</code>）裡。③ BASEPRI 是 0，中斷已打開。④ 即將執行的入口是 <code>bg_thread_main</code>。⑤ idle 已建立：<code>z_idle_threads[0].base.thread_state</code> → <code>0x0</code>。</p><p><b>CPU 已經在第一個真正的執行緒上。</b></p>')
   .next('CPU 終於在 main 執行緒上，中斷也打開了。但 <code>bg_thread_main</code> 還不能馬上呼叫 <code>main()</code>：' +
         'POST_KERNEL 和 APPLICATION 兩級還沒跑，開機 banner 也還沒印。下一回走完這最後一段，並把整條開機路徑從頭到尾串一次。')
   .emit();
