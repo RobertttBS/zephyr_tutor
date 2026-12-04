@@ -3,7 +3,7 @@
 ## Current state
 
 Status: Ch3 已完成（code-story 5 回 + code-walkthrough intro/overview）。下一章是 Ch4。
-Last meaningful update: 2026-12-04（Ch3 全 5 回改為「目標→問題→做法→結果」小節結構；HTML 尚未重建）
+Last meaningful update: 2026-12-04（Ch3 全 5 回改為「目標→問題→做法→結果」小節結構；HTML 已在 Mac 重建，`check.js` 0 fail 0 warn）
 Current milestone: Ch4（執行緒模型與上下文切換）
 Current blocking issue: 無
 
@@ -155,6 +155,9 @@ Verification: 未驗證
 - TODO: 製作 Ch4（執行緒模型與上下文切換，`B1`）。
   Priority: 1
   Next action: 依 `OUTLINE.md` Ch4 寫 `codestory/04-thread/series.json` 回目表，給使用者確認後停下。
+- TODO: Ch3 第 1 回「進階」aside 的 cite 被拿掉，視需要補回；並目視檢查 Ch3 重建後的排版。
+  Priority: 2
+  Next action: 開 `codestory/03-boot/01-reset-to-psp.html` 檢查。
 - TODO: Ch3 overview 上兩個待展開的 detail 頁：「init_entry 陣列的走訪」（`init-levels.html`）、「兩塊堆疊的角色交換」（`stack-swap.html`）。
   Priority: 3
   Next action: 使用者要求時才做（Ch3 的 CW 候選沒有標 detail 頁）。
@@ -184,5 +187,4 @@ Next action: 寫 Ch4 回目表 `codestory/04-thread/series.json`，給使用者�
 
 Status: Accepted（使用者要求）
 Decision: 每一小節開頭寫「目標」和「問題」，再貼程式，結尾「結果」。細節（B1 沒開的 #if、別名、數值推導）移進標為「進階（可跳過」的 aside。
-Impact: 其他章節沿用此結構。Ch3 的 .js 已改，但雲端環境無 build 工具，需在 Mac 上跑 `build.js` 與 `check.js` 重建 HTML。
-TODO: 在 Mac 重建 Ch3、檢查排版；第 1 回「進階」aside 的 cite 被拿掉，視需要補回。
+Impact: 其他章節沿用此結構。Ch3 的 .js 在雲端分支改好，2026-12-04 merge 進 main 後在 Mac 重建 HTML，`check.js` 0 fail 0 warn。排版未目視檢查。
