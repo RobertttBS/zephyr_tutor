@@ -2,10 +2,11 @@
 
 ## Current state
 
-Status: Ch1 製作中（回目表 5 回已寫，`/goal 完成 ch01` 指示直接製作；第 1–5 回 code-story 已完成，接著做 code-walkthrough）。Ch3、Ch4 已完成。
+Status: Ch1、Ch3、Ch4 已完成。下一章是 Ch5（Ch2 尚未開始）。
 Last meaningful update: 2026-12-04（Ch3 §1.3、§2.4 補齊 BASEPRI=0 為關閉遮罩與保留優先級 0 給 fault/SVC 並重建；`check.js` 5 頁 0 fail 0 warn）
-Current milestone: Ch1（系統總覽，`B7`）
+Current milestone: Ch5（確定性排程器）
 Current blocking issue: 無
+Last meaningful update (Ch1): 2026-12-04（Ch1 完成：code-story 5 回 check.js 0 fail 0 warn；code-walkthrough intro/overview build ok）
 Last meaningful update (Ch4): 2026-12-04（Ch4 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough 3 頁 build ok）
 
 ## Active goals
@@ -43,6 +44,13 @@ Last meaningful update (Ch4): 2026-12-04（Ch4 完成：code-story 6 回 check.j
 - Fact: GitHub Pages 已開啟，來源是 `main` 根目錄（legacy Jekyll build）。網址 `https://robertttbs.github.io/zephyr_tutor/`，例如 `codestory/03-boot/index.html`。用途：在 iPad 用 Safari 閱讀。每次 push `main` 都會重新發佈。頁內 `vscode://` 連結在 iPad 上無作用。`README.md` 列出各章連結，Jekyll 把它轉成網站首頁；repo About 欄的 homepage 也設成這個網址。
   Scope: 所有章節的閱讀方式
   Evidence: 2026-12-04 使用者同意後執行 `gh api -X POST .../pages`；build 狀態 `built`；3 頁 HTTP 200；`index.html` 線上與本機 shasum 相同。
+
+- Fact: `B7`（`~/zephyrproject/build-sync`，`qemu_cortex_m3`，`samples/synchronization`）可以 build，QEMU 上 thread_a、thread_b 輪流印出 `Hello World from cpu 0 on qemu_cortex_m3!`。
+  Scope: Ch1
+  Evidence: 2026-12-04 執行 `west build -p always … -d build-sync` 和 `-t run`。
+- Fact: `B7` 實測值：`thread_a_sem`=0x20000040、`thread_b_sem`=0x20000050（`k_sem_area` 0x20 B，LMA 0x2e44）；`_k_thread_obj_thread_b`=0x20000060、`thread_a_data`=0x20000100、`z_idle_threads`=0x200001b0、`z_main_thread`=0x20000250、`_kernel`=0x200003dc；堆疊 thread_b 0x20000518、thread_a 0x20000918、interrupt 0x20000d18（2048）、idle 0x20001518（256）、main 0x20001618（1024）；`_end`=0x20001a18（RAM 6680 B）。`sizeof(struct k_thread)`=160（`THREAD_NAME=y`）、`struct k_sem`=16、`_static_thread_data`=48（@0x27a0）。thread_b 狀態 0x0→0x4（`z_setup_new_thread`）→0x80（`k_wakeup`）；thread_a 建立後 0x4、`k_thread_start` 後 0x80。`z_malloc_heap.heap`=0x20001a18、`z_malloc_heap_end`=0x20010000，`malloc` 被 GC；`k_malloc`、`k_heap_alloc`、`k_thread_stack_alloc` 不在 nm；`-DK_HEAP_MEM_POOL_SIZE=0`。thread_a 第一次 `k_sem_take`：count 1→0、回傳 0。
+  Scope: Ch1
+  Evidence: 2026-12-04 GDB（腳本在 scratchpad 的 g1/g2/g3.gdb，暫存）、`nm -S -n`、`objdump -h`、`.map`。
 
 ## Architecture and decisions
 
@@ -126,7 +134,20 @@ Evidence（2026-12-04 GDB，`B1`）:
 - check.js 注意：cite/focus 子字串含 tab 時 emit 通過但 check.js 判 FAIL；改用不含 tab 的子字串加行號。
 Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb（暫存，需要時重寫）。
 
+### 2026-12-04: Ch1 改用新 build `B7`，回目表 5 回
+
+Status: Accepted（使用者以 `/goal 完成 ch01` 指示完成整章，所以回目表未另外等確認；沿用 Ch4 先例）
+Context: OUTLINE 指定 Ch1 用 `B1`，但 hello_world 沒有任何 `K_SEM_DEFINE`、`K_THREAD_DEFINE`（`_static_thread_data_area` 大小 0）。
+Decision: 新增 `B7`（`build-sync`，`qemu_cortex_m3` + `samples/synchronization`），加進 `SPEC.md` §2；OUTLINE Ch1 標 ⚠ 修正 2。`B1` 只當空清單對照。回目表：1 一個映像、2 K_SEM_DEFINE、3 iterable section、4 K_THREAD_DEFINE、5 預設靜態配置（大完結）。
+Reason: 例子必須讓主要說法在原始碼上成立（code-story style「Prefer an example whose code makes the main claim literally true」）。
+Impact: OUTLINE ⚠ 修正 1 補充 libc `malloc_prepare` 仍會準備 heap。CW 頁只做 intro + overview（Ch1 沒標 detail），overview 留 1 個 pending drill `linker.html`（VMA/LMA）。codeviz 的編譯期、連結期連線用 `signal` kind，因為沒有「工具產生輸出」的 kind。
+Verification: `build.js codestory/01-overview` 5 頁 0 fail 0 warn；`code-walkthrough build.js codeviz/01-overview` ok。
+
 ## Recent completed work
+
+- Date: 2026-12-04
+  Outcome: Ch1 完成。code-story 5 回（`codestory/01-overview/`，約 10–16 分鐘/回）；code-walkthrough `codeviz/01-overview/` intro（8 步 concept）+ overview（11 步 narr）。README 加 Ch1 列。
+  Verification: `check.js` 5 頁 0 fail 0 warn；每回至少 2 節 headless Chrome 截圖目視（修了截斷標籤：ch01 記憶體圖與流程圖、ch04 流程圖、ch05 大完結流程圖；codeviz RAM/flash 欄位值重疊）。所有 proof 值為本 session GDB/nm/objdump 實測。`?main` 只抽查第 5 回 §2（讀得通），其他頁未逐頁目視。
 
 - Date: 2026-12-04
   Outcome: Ch4 依審閱意見修正。ch06 §1 與 series.json 的 PENDSVCLR 說法改成與 pendsv.html 一致；ch02 驗收第 3 項拆成 z_init_cpu（idle 仍 0x0）與 init_idle_thread（0x4→0x0）兩項；ch04 §5「第 2 節」筆誤；ch01 proof 改 0xfffffff5；pendsv.html 每步更新 pc（0x80a–0x848）。補充：ch02 §2 加 DUMMY/ABORTING/SUSPENDING 表；ch04 §4 拆 ICSR 三個值；ch06 §3 加「為何可在 ldmia 前放寬 BASEPRI」（推論，已標明）；ch01 §1 加 preempt ≥ 0x0080；ch01 §3 caller-saved 補 lr；ch06 §6 銜接「第 5 回三處＋thread_state＝四處」。
@@ -181,6 +202,12 @@ Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb�
 
 ## Open TODOs
 
+- TODO: Ch1 overview 上待展開的 detail：「連結器怎麼算出兩個位址」（`linker.html`，VMA/LMA）。
+  Priority: 3
+  Next action: 使用者要求時才做（Ch1 的 CW 候選沒有標 detail 頁）。
+- TODO: 製作 Ch2（建置系統與組態引擎，`B1`）。
+  Priority: 2
+  Next action: Ch5 之後；先確認 code-story 能否引用 `build/` 產生的檔案（Ch1 已實際引用 `build-sync/zephyr/linker.cmd` 與產生的 syscalls/kernel.h，`check.js` 通過，可視為已確認）。
 - TODO: 製作 Ch5（確定性排程器，`B1`）。
   Priority: 1
   Next action: 依 `OUTLINE.md` Ch5 寫 `codestory/05-sched/series.json` 回目表，給使用者確認後停下。
@@ -196,9 +223,6 @@ Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb�
 - TODO: 確認 Ch10 的 `k_object` 查找方式（gperf 或 rbtree）。
   Priority: 3
   Next action: 讀 `zephyr/kernel/userspace/userspace.c`。
-- TODO: 確認 code-story 能不能引用 `build/` 底下產生的檔案（Ch2 需要）。
-  Priority: 3
-  Next action: 讀 `~/.claude/skills/code-story/references/api.md`。
 
 ## Resolved debug summaries
 
@@ -207,7 +231,7 @@ Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb�
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: Ch5 回目表。Ch4 已完成（回目表見 `codestory/04-thread/series.json`；GDB 實測值見 Architecture and decisions「Ch4 回目表」）。Ch3 已完成，且已符合新版 code-story API。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
+Current priority: Ch5 回目表。Ch1 已完成（`B7`，見 Durable facts 與決策「Ch1 改用新 build `B7`」）。Ch4 已完成（回目表見 `codestory/04-thread/series.json`；GDB 實測值見 Architecture and decisions「Ch4 回目表」）。Ch3 已完成，且已符合新版 code-story API。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 Next action: 寫 Ch5 回目表 `codestory/05-sched/series.json`，給使用者確認。沿用 Ch4 的作法：先用 GDB 一次量完需要的值，再逐回寫；組語檔 `#if` 不會灰掉；cite/focus 子字串不要含 tab。
 
