@@ -3,7 +3,7 @@
 ## Current state
 
 Status: Ch3 已完成（code-story 5 回 + code-walkthrough intro/overview）。下一章是 Ch4。
-Last meaningful update: 2026-12-04（Ch3 審查修正 9 項）
+Last meaningful update: 2026-12-04（Ch3 全 5 回改為「目標→問題→做法→結果」小節結構；HTML 尚未重建）
 Current milestone: Ch4（執行緒模型與上下文切換）
 Current blocking issue: 無
 
@@ -178,3 +178,11 @@ Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
 Current priority: Ch4 回目表。Ch3 已完成。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 Next action: 寫 Ch4 回目表 `codestory/04-thread/series.json`，給使用者確認。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。
+
+
+### 2026-12-04: Ch3 小節改為目標導向結構
+
+Status: Accepted（使用者要求）
+Decision: 每一小節開頭寫「目標」和「問題」，再貼程式，結尾「結果」。細節（B1 沒開的 #if、別名、數值推導）移進標為「進階（可跳過」的 aside。
+Impact: 其他章節沿用此結構。Ch3 的 .js 已改，但雲端環境無 build 工具，需在 Mac 上跑 `build.js` 與 `check.js` 重建 HTML。
+TODO: 在 Mac 重建 Ch3、檢查排版；第 1 回「進階」aside 的 cite 被拿掉，視需要補回。
