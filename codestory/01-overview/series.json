@@ -142,7 +142,15 @@
       "title": "確認整個系統預設不需要動態配置（大完結）",
       "goal": "證明 B7 的每一個核心物件在連結期就有位址，並找出動態配置的程式在哪裡、為什麼沒有被用到。",
       "done": "B7 的執行緒、堆疊和 semaphore 全部在 .map 裡有固定位址；dynamic.c 沒有編進來、k_malloc 不存在；libc 的 z_malloc_heap 開機時被準備好，但 malloc 沒有被連結；整條路徑從巨集到 .map 串起來。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 14,
+      "conclusions": [
+        "B7 的 5 個執行緒結構（含 _thread_dummy）、5 塊堆疊、2 個 semaphore 和 _kernel 全部在連結期就有位址，映像用到的 RAM 結束在 _end = 0x20001a18。",
+        "三個動態配置的檔案都存在，但 B7 沒有開 DYNAMIC_THREAD、系統 heap 大小是 0、k_heap 沒人用，所以映像裡沒有任何核心的動態配置函式。",
+        "B7 在 POST_KERNEL 階段把 _end 到 SRAM 結尾的 58856 B（0xe5e8） 初始化成 libc 的 z_malloc_heap，但 malloc 沒有被連結，核心物件也沒有一個來自這塊 heap。",
+        "Zephyr 沒有 fork/exec 的對應物：程式在編譯時就和核心連在一起，新執行緒只是填好一個已經有位址的 struct k_thread，所以不需要執行期配置。",
+        "thread_a_sem 和 thread_b 從巨集到可用，只經過編譯、連結和開機三個階段；執行期的 hello_loop 只使用物件，不配置物件。"
+      ]
     }
   ]
 }

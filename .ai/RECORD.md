@@ -2,7 +2,7 @@
 
 ## Current state
 
-Status: Ch1 製作中（回目表 5 回已寫，`/goal 完成 ch01` 指示直接製作；第 1–4 回已完成）。Ch3、Ch4 已完成。
+Status: Ch1 製作中（回目表 5 回已寫，`/goal 完成 ch01` 指示直接製作；第 1–5 回 code-story 已完成，接著做 code-walkthrough）。Ch3、Ch4 已完成。
 Last meaningful update: 2026-12-04（Ch3 §1.3、§2.4 補齊 BASEPRI=0 為關閉遮罩與保留優先級 0 給 fault/SVC 並重建；`check.js` 5 頁 0 fail 0 warn）
 Current milestone: Ch1（系統總覽，`B7`）
 Current blocking issue: 無
