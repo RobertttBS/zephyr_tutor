@@ -85,9 +85,9 @@
       "goal": "讓應用程式呼叫核心服務，就像呼叫一個普通函式。",
       "done": "B7 的 main.c 和核心被連結進同一個 zephyr.elf；k_sem_take 編譯成一條 bl z_impl_k_sem_take；兩個執行緒用同一個位址 0x20000040 存取 thread_a_sem。",
       "status": "written",
-      "minutes": 10,
+      "minutes": 11,
       "conclusions": [
-        "main.c 被編成 app/libapp.a，和 libkernel.a 等函式庫一起連結成唯一的 zephyr.elf。",
+        "main.c 被編成 app/libapp.a，和 libkernel.a 在內的所有 Zephyr 靜態函式庫一起連結成唯一的 zephyr.elf。",
         "B7 沒有使用者模式，k_sem_take 的包裝被展開成一條 bl z_impl_k_sem_take，和呼叫 printk 沒有差別。",
         "B7 只有一個位址空間：thread_a 和 thread_b 用同一個 0x20000040 存取 thread_a_sem，各自的 SP 則在自己的堆疊裡。"
       ]
@@ -113,7 +113,7 @@
       "goal": "讓散在各個 .o 檔的同類核心物件，在記憶體裡排成一個有起點和終點的陣列。",
       "done": "連結器把 ._k_sem.static.* 依名字排序，放在 0x20000040–0x20000060（2 個、各 16 B），初值放在 flash 0x2e44，開機時複製到 RAM；程式用 _k_sem_list_start 和 _k_sem_list_end 就能走訪。",
       "status": "written",
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "連結器把兩個 ._k_sem.static.* 按名字排成一排：thread_a_sem 在 0x20000040、thread_b_sem 在 0x20000050，_k_sem_list_start 和 _k_sem_list_end 夾在兩頭。",
         "k_sem_area 的 VMA 在 RAM 0x20000040、LMA 在 flash 0x2e44；開機時 arch_data_copy 把它連同整段 data 區一起從 flash 複製到 RAM。",
@@ -127,7 +127,7 @@
       "goal": "讓 K_THREAD_DEFINE 定義的執行緒，不必任何人呼叫建立函式，開機後就進入 ready queue。",
       "done": "K_THREAD_DEFINE 造出堆疊、struct k_thread 和一筆 flash 裡的 _static_thread_data；z_init_static_threads 走訪清單，把 thread_b 的 thread_state 從 0x0 改成 0x4 再改成 0x80（QUEUED）；thread_a 由 main 在執行期建立，但記憶體一樣是靜態的。",
       "status": "written",
-      "minutes": 16,
+      "minutes": 17,
       "conclusions": [
         "K_THREAD_DEFINE 造出三樣東西：RAM 裡的堆疊和 struct k_thread，以及 flash 裡一筆 48 B 的 _static_thread_data。",
         "thread_b 的建立參數是 flash 0x27a0 的一筆 48 B 常數，被 KEEP 保留在 _static_thread_data_area 這張只有頭尾符號的清單裡。",

@@ -39,7 +39,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     focus: { line: { has: 'k_sem_area : ALIGN_WITH_INPUT', refs: ['l-start', 'l-a', 'l-b', 'l-end'] } },
     note: '這一行很長，結尾是 <code>_k_sem_list_end = .;; } &gt; RAM AT &gt; FLASH</code>，第 2 節會用到。',
   })
-  .p(`<code>k_sem_area</code> 是這塊輸出區段的名字。排序依的是區段名：<code>thread_a_sem_</code> 比 <code>thread_b_sem_</code> 小，所以 ${r('l-a', 'thread_a_sem')} 排在前、${r('l-b', 'thread_b_sem')} 排在後，跟它們在 .o 檔裡的順序無關。`)
+  .p(`<code>k_sem_area</code> 是這塊輸出區段的名字。排序依的是區段名：<code>thread_a_sem_</code> 比 <code>thread_b_sem_</code> 小，所以 ${r('l-a', 'thread_a_sem')} 排在前、${r('l-b', 'thread_b_sem')} 排在後，跟它們在 .o 檔裡的順序無關。` +
+     '這很重要：<code>main.c</code> 裡 <code>thread_a_sem</code> 寫在前面，但 GCC 寫出 <code>main.c.obj</code> 時把 <code>thread_b_sem_</code> 排在前面。原始碼的先後靠不住，所以要靠 <code>SORT_BY_NAME</code> 定下順序。')
   .fig({
     type: 'memory', id: 'arr', title: 'k_sem_area（B7，RAM）',
     states: [
@@ -141,7 +142,9 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ],
     caption: '走兩步就碰到 end。迴圈不需要知道元素個數，個數是 (end − start) / sizeof 算出來的。',
   })
-  .p('<code>B7</code> 裡有沒有人真的走訪 <code>k_sem</code> 這一排？沒有：<code>zephyr/kernel/</code>、<code>zephyr/include/</code>、<code>zephyr/subsys/</code> 裡都找不到 <code>STRUCT_SECTION_FOREACH(k_sem, …)</code>。這一排是為使用者模式（Ch10，要登記每一個核心物件）準備的。' +
+  .p('<code>B7</code> 裡有沒有人真的走訪 <code>k_sem</code> 這一排？沒有：<code>zephyr/kernel/</code>、<code>zephyr/include/</code>、<code>zephyr/subsys/</code> 裡都找不到 <code>STRUCT_SECTION_FOREACH(k_sem, …)</code>。真正會走訪這一排的是<b>核心物件追蹤框架</b>：開了 <code>CONFIG_OBJ_CORE_SEM</code> 時，<code>sem.c</code> 用 <code>K_OBJ_TYPE_DEFINE</code> 記下這一排的頭尾，開機時 <code>obj_core_init_all</code> 逐筆登記每個靜態 semaphore。<code>B7</code> 的 <code>.config</code> 沒有開 <code>CONFIG_OBJ_CORE</code>，所以這一排只是排好，沒有人走。',
+     { cite: ['zephyr/kernel/sem.c', 'K_OBJ_TYPE_DEFINE(obj_type_sem, k_sem, K_OBJ_TYPE_SEM_ID, NULL);'] })
+  .p(
      '這也解釋了巨集名字裡的 <code>GC_ALLOWED</code>：semaphore 一定會被程式用位址直接引用（例如 <code>&amp;thread_a_sem</code>），<b>沒人引用的 semaphore 可以被連結器丟掉</b>，所以這裡的 <code>*(…)</code> 外面沒有 <code>KEEP</code>。')
   .p('下一回的執行緒清單就不一樣了：它只會被迴圈走訪，沒有任何程式直接引用其中一筆。那一排用的是 <code>Z_LINK_ITERABLE</code>，外面包著 <code>KEEP(…)</code>，叫連結器即使沒人引用也要保留。',
      { cite: [LIT, 'KEEP(*(SORT_BY_NAME(._##struct_type.static.*))); \\', 18] })

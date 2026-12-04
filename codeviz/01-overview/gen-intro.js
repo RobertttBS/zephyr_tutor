@@ -28,7 +28,7 @@ function st(text, o) {
 
 st('左上是原始碼裡的一行巨集 <code>K_SEM_DEFINE</code>。它不是函式呼叫，不會在執行時跑；它在編譯時展開成一個<b>帶初值的全域變數</b>。', {
   short: '巨集', simple: '程式裡只寫一行宣告，說「我要一個號誌」，沒有任何初始化的動作。',
-  focus: ['src'], add: { 'K_SEM_DEFINE': '在編譯期定義一個 semaphore 的巨集', semaphore: '號誌：一個計數器，加上一個等不到的執行緒排隊的地方' },
+  focus: ['src'], add: { 'K_SEM_DEFINE': '在編譯期定義一個 semaphore 的巨集', semaphore: '號誌：一個計數器，加上一個拿不到的執行緒排隊的地方' },
 });
 st('編譯器把每個 semaphore 放進 .o 檔裡一個專屬的<b>區段</b>（section），名字寫明它是 <code>k_sem</code>。區段就是目的檔裡一塊有名字的資料。', {
   short: '區段', simple: '編譯器把這份資料放進一個貼了類別標籤的格子。',

@@ -53,7 +53,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     caption: '只有第三列是 iterable section 的成員；前兩列是普通的全域變數，位址同樣在連結期決定。',
   })
   .aside('<code>B7</code> 的 <code>struct k_thread</code> 是 160 B，比 Ch4 的 <code>B1</code>（128 B）大，因為 <code>samples/synchronization</code> 的 <code>prj.conf</code> 開了 <code>CONFIG_THREAD_NAME=y</code>，每個執行緒多一個 32 B 的名字欄位。' +
-     '<br>堆疊巨集在 <code>B7</code>（沒有使用者模式）是 <code>K_KERNEL_STACK_DEFINE</code>，放進 <code>.noinit.&lt;檔名&gt;.&lt;計數器&gt;</code> 區段，Ch4 第 3 回講過。',
+     '<br>堆疊巨集在 <code>B7</code>（沒有使用者模式）是 <code>K_KERNEL_STACK_DEFINE</code>，放進 <code>.noinit.&lt;檔名&gt;.&lt;計數器&gt;</code> 區段，Ch4 第 3 回講過。' +
+     '<br>下面 <code>nm</code> 把堆疊也標成 <code>B</code>：<code>nm</code> 對所有沒有初值的 RAM 區段（<code>bss</code> 和 <code>noinit</code>）都標 <code>B</code>。開機時清 0 的只有 <code>__bss_start</code>（<code>0x20000060</code>）到 <code>__bss_end</code>（<code>0x20000514</code>），<code>noinit</code> 從 <code>0x20000518</code> 開始，在這個範圍外面（<code>zephyr/arch/common/init.c</code> 的 <code>arch_bss_zero</code>）。',
      { kind: 'deep' })
   .conclude('K_THREAD_DEFINE 造出三樣東西：RAM 裡的堆疊和 struct k_thread，以及 flash 裡一筆 48 B 的 _static_thread_data。',
     { proof: '<code>nm zephyr.elf</code>：<code>20000518 B _k_thread_stack_thread_b</code>、<code>20000060 B _k_thread_obj_thread_b</code>、<code>000027a0 R _k_thread_data_thread_b</code>；GDB：<code>p sizeof(struct _static_thread_data)</code> → <code>48</code>' })
@@ -121,7 +122,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   })
   .p(`${r('tobj', '<code>STRUCT_SECTION_FOREACH</code>')} 就是上一回的 for 迴圈，從 <code>__static_thread_data_list_start</code> 走到 <code>_end</code>。每一筆都原封不動地交給 ${r('i-obj', '<code>z_setup_new_thread</code>')}，它也是 <code>k_thread_create</code> 內部用的那一個。` +
      `最後一行把 ${r('i-back', '<code>init_data</code>')} 指回清單裡的這一筆，讓執行緒之後還找得到自己的建立參數。`)
-  .p('<code>z_setup_new_thread</code> 內部（Ch4 第 2、3 回細講）把狀態設成 <code>_THREAD_SLEEPING</code>（<code>0x04</code>），也就是「已經建好，但還沒進 ready queue」：',
+  .p('<code>z_setup_new_thread</code> 內部（Ch4 第 2、3 回細講）把狀態設成 <code>_THREAD_SLEEPING</code>（<code>0x04</code>），也就是「已經建好，但還沒進 ready queue」。<code>thread_state</code> 是一個 byte，每個位元代表一種狀態：<code>0x04</code> 是 SLEEPING，<code>0x80</code> 是 QUEUED（完整的位元表在 Ch4 第 2 回）：',
      { cite: [TH, 'z_init_thread_base(&new_thread->base, prio, _THREAD_SLEEPING, options);'] })
   .fig({
     type: 'struct', id: 'tobj', name: '_k_thread_obj_thread_b（RAM 0x20000060）',
@@ -164,7 +165,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .p(`延遲是 0（<code>K_NO_WAIT</code>），所以呼叫 ${r('q-st', '<code>k_thread_start</code>')}。它在 <code>kernel.h</code> 裡只有一行：<code>k_wakeup(thread)</code>。<code>k_wakeup</code> 清掉 SLEEPING 位元，再把執行緒放進 ready queue，<code>thread_state</code> 因此多了 <code>QUEUED</code>（<code>0x80</code>）。延遲大於 0 時，則是掛一個 timeout，時間到了再叫醒（Ch11）。`,
-     { cite: [TH, 'z_mark_thread_as_not_sleeping(thread);'] })
+     { cite: [[K, 'static inline void k_thread_start(k_tid_t thread)'], [TH, 'z_mark_thread_as_not_sleeping(thread);']] })
   .fig({
     type: 'flow', id: 'sched',
     nodes: [

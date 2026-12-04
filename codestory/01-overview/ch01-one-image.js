@@ -51,7 +51,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   })
   .aside('核心用的是一般連結還是 whole-archive，由 <code>CONFIG_KERNEL_WHOLE_ARCHIVE</code> 決定；<code>B7</code> 沒有開，所以 <code>libkernel.a</code> 裡沒被用到的 .o 不會被拉進來。這一點第 5 回會用到：沒有人呼叫的核心功能，不會出現在映像裡。',
      { kind: 'deep' })
-  .conclude('main.c 被編成 app/libapp.a，和 libkernel.a 等函式庫一起連結成唯一的 zephyr.elf。',
+  .conclude('main.c 被編成 app/libapp.a，和 libkernel.a 在內的所有 Zephyr 靜態函式庫一起連結成唯一的 zephyr.elf。',
     { proof: '<code>build-sync/zephyr/zephyr.map</code> 裡 <code>thread_a_sem</code> 的來源是 <code>app/libapp.a(main.c.obj)</code>，<code>.text.z_impl_k_sem_take</code> 在 <code>0x106c</code>、來源是 <code>zephyr/kernel/libkernel.a(sem.c.obj)</code>，兩者在同一個 .map 裡',
       cite: ['zephyr/CMakeLists.txt', 'set(NO_WHOLE_ARCHIVE_LIBS kernel)'] })
 
@@ -59,9 +59,10 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .section('讓呼叫核心服務只是一次函式呼叫', {
     goal: '應用程式呼叫 k_sem_take，CPU 執行的就是一條普通的函式呼叫指令。',
     problem: '既然應用程式和核心在同一個映像裡，<code>k_sem_take</code> 對 <code>main.c</code> 來說只是一個外部函式。' +
-      '但 Zephyr 也支援「使用者模式」（Ch10）：那時應用程式不能直接碰核心，必須用 SVC 例外陷入核心。' +
+      '但 Zephyr 也支援「使用者模式」（Ch10）：那時應用程式不能直接碰核心，必須用 SVC 例外（系統呼叫專用的例外）陷入核心。' +
       '同一份 <code>main.c</code> 要在兩種設定下都能編，所以 <code>k_sem_take</code> 這個名字背後一定有一個<b>依設定切換</b>的包裝。你可以先猜：沒開使用者模式時，它應該直接呼叫真正的實作。' })
-  .p('<code>k_sem_take</code> 在 <code>kernel.h</code> 裡是用 <code>__syscall</code> 宣告的。建置時，Zephyr 的腳本為每個 <code>__syscall</code> 產生一個 inline 包裝函式，放在 build 目錄裡。下面就是 <code>B7</code> 產生的那一個：')
+  .p('<code>k_sem_take</code> 在 <code>kernel.h</code> 裡是用 <code>__syscall</code> 宣告的。建置時，Zephyr 的腳本為每個 <code>__syscall</code> 產生一個 inline 包裝函式，放在 build 目錄裡。下面就是 <code>B7</code> 產生的那一個：',
+     { cite: ['zephyr/include/zephyr/kernel.h', '__syscall int k_sem_take(struct k_sem *sem, k_timeout_t timeout);'] })
   .code({
     file: SYS, fn: 'static inline int k_sem_take(struct k_sem * sem, k_timeout_t timeout)',
     focus: {
@@ -88,8 +89,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   // ── 3 ────────────────────────────────────────────────
   .section('讓每個執行緒用同一個位址找到同一個物件', {
     goal: 'thread_a 和 thread_b 用同一個數字 0x20000040 存取同一個 semaphore，中間沒有任何位址轉換。',
-    problem: '在 Linux 上，每個行程有自己的虛擬位址空間，同一個位址在兩個行程裡可以是兩塊不同的記憶體，要靠 MMU 轉換。' +
-      '<code>B7</code> 的 CPU 是 Cortex-M3，lm3s6965 沒有 MMU，也沒有 MPU。那兩個執行緒要怎麼共用一個 semaphore？' +
+    problem: '在 Linux 上，每個行程有自己的虛擬位址空間，同一個位址在兩個行程裡可以是兩塊不同的記憶體，要靠 MMU（把虛擬位址轉成實體位址的硬體）轉換。' +
+      '<code>B7</code> 的 CPU 是 Cortex-M3，lm3s6965 沒有 MMU，也沒有 MPU（限制每段記憶體誰能讀寫的硬體）。那兩個執行緒要怎麼共用一個 semaphore？' +
       '最簡單的答案是：整個系統<b>只有一個位址空間</b>，物件的位址在連結時就決定了，誰拿到這個位址，誰就能用。' })
   .p('看 sample 怎麼把 semaphore 交給兩個執行緒。<code>hello_loop</code> 收兩個指標，一個是自己要拿的，一個是要還給對方的：')
   .code({
@@ -109,7 +110,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .p(`<code>&amp;thread_a_sem</code> 是一個在連結時就固定的數字。thread_a 把 ${r('m-a', '<code>&amp;thread_a_sem</code>')} 當作自己的 <code>my_sem</code>，thread_b 把同一個數字當作 <code>other_sem</code>。兩個執行緒拿到的是<b>同一個位址</b>，指向 RAM 裡同一塊 16 B。` +
      '兩個執行緒各自的堆疊也在同一個位址空間裡，只是位置不同。')
   .fig({
-    type: 'memory', id: 'ram', title: 'B7 的 RAM 開頭（0x20000040 起，寬度示意）',
+    type: 'memory', id: 'ram', title: 'B7 的 RAM 片段（從 0x20000040 的 k_sem_area 起，寬度示意）',
     regions: [
       { id: 'm-a', label: 'thread_a_sem', sub: '16 B', w: 4, cls: 'hot' },
       { id: 'm-b', label: 'thread_b_sem', sub: '16 B', w: 4, cls: 'meta' },

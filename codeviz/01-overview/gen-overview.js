@@ -69,7 +69,7 @@ st('main.def', 'sample 在檔案最外層寫了一行 <code>K_SEM_DEFINE(thread_
   focus: ['src'],
 });
 set({ cc: '展開中', 'sem.head': '&self', 'sem.tail': '&self', 'sem.count': '1', 'sem.limit': '1' });
-st('ksem.init', '前處理器把巨集展開成一個<b>帶初值的全域變數</b>：<code>Z_SEM_INITIALIZER</code> 填 <code>count = 1</code>、<code>limit = 1</code>，<code>wait_q</code> 的 head 和 tail 都指向自己，代表空的等待佇列。', {
+st('ksem.init', '前處理器把巨集展開成一個<b>帶初值的全域變數</b>：<code>Z_SEM_INITIALIZER</code> 填 <code>count = 1</code>、<code>limit = 1</code>，<code>wait_q</code> 的 head 和 tail 都指向自己，代表空的等待佇列。右下方框顯示的是寫進 <code>.o</code> 的<b>初值樣板</b>，這時 RAM 裡還沒有它。', {
   short: '填初值', simple: '巨集變成一個普通的全域變數，初值在寫程式時就已經知道，直接寫進去。',
   active: ['c-read'], focus: ['sem'], hw: ['sem.head', 'sem.tail', 'sem.count', 'sem.limit'],
   deep: '<code>B7</code> 的等待佇列是雙向串列，<code>Z_WAIT_Q_INIT</code> 展開成 <code>SYS_DLIST_STATIC_INIT(&amp;(wait_q)-&gt;waitq)</code>，head、tail 都填這個串列自己的位址。這個位址是連結期常數，所以能當初值。',
@@ -102,8 +102,8 @@ st('lit.sort', 'linker script 的 <code>*(SORT_BY_NAME(._k_sem.static.*))</code>
   answer: 'thread_a_sem 在前（<code>0x20000040</code>），因為規則是 <code>SORT_BY_NAME</code>：<code>thread_a_sem_</code> 的名字比 <code>thread_b_sem_</code> 小，跟 .o 裡的順序無關。',
   deep: '這一排沒有包 <code>KEEP</code>（巨集名字裡的 <code>GC_ALLOWED</code>），沒人引用的 semaphore 會被 <code>--gc-sections</code> 丟掉。<code>.map</code>：<code>k_sem_area 0x20000040 0x20</code>。',
 });
-set({ ld: '> RAM AT > FLASH', 'ram.a': 'VMA', 'ram.b': 'VMA', 'flash.a': '初值', 'flash.b': '初值' });
-st('lit.grp', '<code>GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)</code> 在 <code>B7</code> 展開成 <code>&gt; RAM AT &gt; FLASH</code>：執行時的位址（VMA）在 RAM 的 <code>0x20000040</code>，初值的存放位址（LMA）在 flash 的 <code>0x2e44</code>。', {
+set({ ld: '> RAM AT > FLASH', 'ram.a': '0（復位時）', 'ram.b': '0（復位時）', 'flash.a': '初值', 'flash.b': '初值' });
+st('lit.grp', '<code>GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)</code> 在 <code>B7</code> 展開成 <code>&gt; RAM AT &gt; FLASH</code>：執行時的位址（VMA）在 RAM 的 <code>0x20000040</code>，初值的存放位址（LMA）在 flash 的 <code>0x2e44</code>。連結器只決定位址，不會寫 RAM，所以復位時 RAM 這兩格還是 0。', {
   lane: 1, short: 'VMA / LMA', simple: '同一份資料拿到兩個位址：執行時用的在可以改寫的記憶體，初值則存在斷電不會消失的記憶體。',
   active: ['l-lma'], focus: ['flash.a', 'ram.a'], hw: ['flash.a', 'flash.b', 'ram.a', 'ram.b'],
   deep: '<code>B7</code> 有 <code>CONFIG_XIP=y</code>，所以走 <code>&gt; vregion AT &gt; lregion</code> 那一支。data 區 LMA 從 <code>0x2e04</code> 開始，<code>k_sem_area</code> 偏移 0x40，所以是 <code>0x2e44</code>。',
@@ -113,13 +113,15 @@ st('lit.grp', '<code>GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)</code> �
 
 // ── 開機 ────────────────────────────────────────────
 T.phase('③ 開機：把初值搬進 RAM');
-set({ ld: '', copy: '執行中', 'flash.a': '有值', 'sem.head': '20000040', 'sem.tail': '20000040', 'sem.count': '1', 'sem.limit': '1' });
+set({ ld: '', copy: '執行中', 'flash.a': '有值', 'ram.a': '已複製', 'ram.b': '已複製', 'sem.head': '20000040', 'sem.tail': '20000040', 'sem.count': '1', 'sem.limit': '1' });
 st('xip.copy', '復位時，flash 的 <code>0x2e44</code> 已經是 <code>{0x20000040, 0x20000040, 1, 1}</code>，RAM 的 <code>0x20000040</code> 還是 0。<code>z_prep_c</code> 呼叫 <code>arch_data_copy</code>，把整段 data 區從 flash 複製到 RAM，<code>k_sem_area</code> 跟著被搬過去。', {
   lane: 2, short: '開機複製', simple: '開機時，一段通用的程式把所有初值從不會消失的記憶體整批搬到可以改寫的記憶體。',
-  active: ['d-r', 'd-w'], focus: ['copy', 'flash.a', 'ram.a'], hw: ['sem.head', 'sem.tail', 'sem.count', 'sem.limit'],
+  active: ['d-r', 'd-w'], focus: ['copy', 'flash.a', 'ram.a'], hw: ['ram.a', 'ram.b', 'sem.head', 'sem.tail', 'sem.count', 'sem.limit'],
   deep: 'GDB 停在 <code>z_arm_reset</code>：<code>x/4wx 0x2e44</code> → <code>0x20000040 0x20000040 0x1 0x1</code>，<code>x/4wx 0x20000040</code> → <code>0 0 0 0</code>。這段複製不分 semaphore 或其他變數，Ch3 第 2 回有完整說明。',
   cite: ['zephyr/arch/arm/core/cortex_m/prep_c.c', 'arch_data_copy();'],
 });
+// ── 執行期 ────────────────────────────────────────────
+T.phase('④ 執行期：只使用，不配置');
 set({ copy: '' });
 st('main.use', '開機完成、thread_a 開始跑之後，它把 <code>&amp;thread_a_sem</code>（就是 <code>0x20000040</code>）當作自己的 <code>my_sem</code> 傳給 <code>hello_loop</code>。這時 RAM 裡的 semaphore 和 flash 那份一模一樣。', {
   lane: 3, short: '拿到位址', simple: '執行緒手上只有一個編譯時就知道的位址，指向已經準備好的號誌。',
@@ -127,8 +129,6 @@ st('main.use', '開機完成、thread_a 開始跑之後，它把 <code>&amp;thre
   deep: 'GDB 停在 <code>main</code>：<code>p thread_a_sem</code> → head、tail 都是 <code>0x20000040</code>，<code>count = 1</code>、<code>limit = 1</code>。thread_a 進 <code>hello_loop</code> 時 <code>my_sem</code>=<code>0x20000040</code>、current=<code>0x20000100</code>。',
 });
 
-// ── 執行期 ────────────────────────────────────────────
-T.phase('④ 執行期：只使用，不配置');
 set({ task: 'k_sem_take' });
 st('sys.call', '<code>hello_loop</code> 呼叫 <code>k_sem_take(my_sem, K_FOREVER)</code>。<code>B7</code> 沒有使用者模式，產生的包裝只剩 <code>return z_impl_k_sem_take(sem, timeout);</code>，編譯成一條 <code>bl</code>。', {
   lane: 3, short: '一次函式呼叫', simple: '執行緒呼叫核心服務，就跟呼叫一般函式一樣，沒有經過任何陷入。',

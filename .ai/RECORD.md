@@ -146,6 +146,10 @@ Verification: `build.js codestory/01-overview` 5 頁 0 fail 0 warn；`code-walkt
 ## Recent completed work
 
 - Date: 2026-12-04
+  Outcome: Ch1 依外部審查修正。錯誤：`k_sem` iterable section 的用途改為「核心物件追蹤框架（`CONFIG_OBJ_CORE_SEM`，`sem.c` 的 `K_OBJ_TYPE_DEFINE` → 開機時 `obj_core_init_all` 走訪）」，不是使用者模式（`gen_kobject_list.py` 掃 DWARF，不靠這一排）；overview 的 `main.use` 移到 ④ 執行期；intro 名詞表「等不到」→「拿不到」；2 處開放列舉。補充：2 個 `cite`（`kernel.h` 的 `k_sem_take`、`k_thread_start`）、.o 順序與原始碼相反、`_##secname` 前導底線、`nm` 把 `noinit` 也標 `B`（清 0 範圍只到 `__bss_end` 0x20000514）、`thread_state` 位元白話、SVC/MMU/MPU 白話、RAM 圖標題；overview 的 RAM 格子改成「0（復位時）」→「已複製」，並說明 struct 方框在編譯期是初值樣板。
+  Verification: code-story `check.js` 5 頁 0 fail 0 warn；codeviz build ok。overview 第 7、8、9 步 headless Chrome 截圖目視。`B7` `.config` 第 554 行 `# CONFIG_OBJ_CORE is not set` 已讀。
+
+- Date: 2026-12-04
   Outcome: Ch1 完成。code-story 5 回（`codestory/01-overview/`，約 10–16 分鐘/回）；code-walkthrough `codeviz/01-overview/` intro（8 步 concept）+ overview（11 步 narr）。README 加 Ch1 列。
   Verification: `check.js` 5 頁 0 fail 0 warn；每回至少 2 節 headless Chrome 截圖目視（修了截斷標籤：ch01 記憶體圖與流程圖、ch04 流程圖、ch05 大完結流程圖；codeviz RAM/flash 欄位值重疊）。所有 proof 值為本 session GDB/nm/objdump 實測。`?main` 只抽查第 5 回 §2（讀得通），其他頁未逐頁目視。
 

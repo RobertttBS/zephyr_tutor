@@ -106,7 +106,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   // ── 3 ────────────────────────────────────────────────
   .section('給每個 semaphore 貼上同一類的標籤', {
     goal: 'thread_a_sem 在 main.c.obj 裡不是放在一般的 .data，而是放在一個名字標明「我是 k_sem」的專屬區段。',
-    problem: '一般的全域變數，編譯器會把它放進 <code>.data</code> 區段，和其他變數混在一起。核心如果之後想<b>找出所有的 semaphore</b>（例如使用者模式要登記每一個核心物件，Ch10），就沒辦法從一堆變數裡挑出來。' +
+    problem: '一般的全域變數，編譯器會把它放進 <code>.data</code> 區段，和其他變數混在一起。核心如果之後想<b>找出所有的 semaphore</b>（例如核心物件追蹤框架要登記每一個 semaphore，下一回會看到），就沒辦法從一堆變數裡挑出來。' +
       '解法是讓編譯器把每個 semaphore 放進一個名字固定的區段，名字裡帶著型別。這樣，連結器之後就能按名字把它們收集在一起（下一回）。' })
   .p('先說一個名詞。<b>區段（section）</b>是 .o 檔裡的一塊有名字的資料，例如 <code>.text</code> 放程式碼、<code>.data</code> 放有初值的變數。GCC 的 <code>__attribute__((section("名字")))</code> 可以指定一個變數要放進哪個區段。它不是一條 CPU 指令，只是告訴編譯器「把這個變數寫進叫這個名字的區段」。')
   .p('<code>K_SEM_DEFINE</code> 用的 <code>STRUCT_SECTION_ITERABLE(k_sem, name)</code> 經過兩層轉手，最後到這裡：')
@@ -122,7 +122,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     focus: { s: { has: '__attribute__((section("." Z_STRINGIFY(a)', refs: ['n-1'] } },
   })
   .p(`<code>STRUCT_SECTION_ITERABLE(k_sem, thread_a_sem)</code> 傳下來時，<code>secname</code> 和 <code>section_postfix</code> 分別是 <code>k_sem</code> 和 <code>thread_a_sem</code>。<code>___in_section</code> 把三段用點接起來，得到區段名 ` +
-     `${r('n-1', '<code>._k_sem.static.thread_a_sem_</code>')}：第一段標明型別，第二段固定是 <code>static</code>，第三段是變數名加一個底線。`)
+     `${r('n-1', '<code>._k_sem.static.thread_a_sem_</code>')}：第一段是型別名前面加一個底線（巨集裡的 <code>_##secname</code>），第二段固定是 <code>static</code>，第三段是變數名加一個底線。`)
   .p(`<code>__used</code> 叫編譯器就算沒人引用這個變數也要保留它。${r('n-var', '<code>Z_DECL_ALIGN(type)</code>')} 讓變數按 <code>struct k_sem</code> 自己的對齊方式對齊，不多也不少，這點下一回排陣列時很重要。`)
   .fig({
     type: 'chain', id: 'exp',

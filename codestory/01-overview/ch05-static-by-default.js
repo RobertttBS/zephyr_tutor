@@ -40,7 +40,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'c-it', cells: ['<code>0x200001b0</code>', '<code>z_idle_threads</code>', '160 B', 'idle 執行緒', '<code>init.c</code>'] },
       { id: 'c-mt', cells: ['<code>0x20000250</code>', '<code>z_main_thread</code>', '160 B', 'main 執行緒', '<code>init.c</code>'] },
       { id: 'c-dm', cells: ['<code>0x200002f0</code>', '<code>_thread_dummy</code>', '160 B', '開機期間的假執行緒（Ch3）', '核心'] },
-      { id: 'c-k', cells: ['<code>0x200003dc</code>', '<code>_kernel</code>', '288 B', '核心全域狀態（ready queue、current…）', '核心'], cls: 'info' },
+      { id: 'c-k', cells: ['<code>0x200003dc</code>', '<code>_kernel</code>', '288 B', '核心全域狀態：CPU 狀態（含 <code>current</code>）和 ready queue', '核心'], cls: 'info' },
       { id: 'c-sb', cells: ['<code>0x20000518</code>', '<code>_k_thread_stack_thread_b</code>', '1024 B', 'thread_b 堆疊', '<code>K_THREAD_DEFINE</code>'], cls: 'data' },
       { id: 'c-sa', cells: ['<code>0x20000918</code>', '<code>thread_a_stack_area</code>', '1024 B', 'thread_a 堆疊', 'sample'], cls: 'data' },
       { id: 'c-isr', cells: ['<code>0x20000d18</code>', '<code>z_interrupt_stacks</code>', '2048 B', '中斷堆疊（MSP）', '核心'], cls: 'data' },
