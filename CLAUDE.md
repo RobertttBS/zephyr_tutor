@@ -20,7 +20,8 @@
    - 執行 `build.js` 和 `check.js`，兩者都必須沒有錯誤。
    - 更新 `.ai/RECORD.md`。
    - 在本機 `git commit`。
-5. 一章符合 `SPEC.md` §5 的完成條件時：在 `.ai/RECORD.md` 把它標成已完成，並把下一章加進 `Open TODOs`。
+5. 一章的 code-story 符合 `SPEC.md` §5 的完成條件時：載入 `code-walkthrough`，依照 `SPEC.md` §3 的規則，做該章「CW 候選」的 intro 頁、overview 頁和 detail 頁。每做完一頁，執行 `build.js`，更新 `.ai/RECORD.md`，然後在本機 commit。
+6. 一章的 code-walkthrough 也都做完時：在 `.ai/RECORD.md` 把這一章標成已完成，並把下一章加進 `Open TODOs`。
 
 ## 原始碼
 - source root 是 `~/zephyrproject`，commit 固定為 `f6d6c71e94a`（`SPEC.md` §1）。

@@ -3,7 +3,8 @@
 - 原始碼版本：Zephyr 4.5.99，commit `f6d6c71e94a`。
 - 路徑都相對於 source root `~/zephyrproject`（見 `SPEC.md` §1）。
 - Build ID（`B1`…）定義在 `SPEC.md` §2。
-- 「CW 候選」是指適合另外用 code-walkthrough 做成逐步頁面的流程。
+- 「CW 候選」是指適合另外用 code-walkthrough 做成逐步頁面的流程。每章的 code-story 完成之後，自動做這些流程的 overview 頁。
+- 標「（detail 頁）」的 CW 候選，也會自動做 detail 頁。規則見 `SPEC.md` §3。
 - 標記「⚠ 修正」的項目跟原始草稿不同，原因在同一行說明。
 
 ## 第一部：系統架構與編譯期魔法
@@ -115,7 +116,7 @@
   - `zephyr/include/zephyr/arch/arm/asm_inline_gcc.h`
   - `zephyr/kernel/include/wait_q.h`
   - `zephyr/kernel/sched.c`
-- CW 候選：`z_pend_curr` 與 `z_unpend_first_thread`。
+- CW 候選：`z_pend_curr` 與 `z_unpend_first_thread` 時，wait queue 和 ready queue 的變化（detail 頁）。
 
 ### Ch8 執行緒間通訊與資料傳遞 — `B1`
 - 問題：sem、mutex、msgq 這些 API，怎麼建立在同一個 wait queue 上？
@@ -221,6 +222,7 @@
   - `zephyr/kernel/smp/ipi.c`
   - `zephyr/kernel/smp/sched_smp.c`
   - `zephyr/kernel/sched.c`
+- CW 候選：CPU1 喚醒一個 thread，送出 IPI，然後 CPU0 重新排程。
 
 ### Ch15 核心追蹤與除錯基礎設施 — `B6`
 - 問題：沒有開啟 tracing 時，tracing hook 為什麼完全不佔成本？

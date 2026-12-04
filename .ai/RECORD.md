@@ -51,6 +51,19 @@ Reason: code-story 適合講解，code-walkthrough 適合呈現狀態怎麼變�
 Impact: 目錄結構寫在 `SPEC.md` §3。
 Verification: 使用者確認了做法。
 
+### 2026-12-04: 自動製作 code-walkthrough
+
+Status: Accepted
+Context: 使用者希望重要、需要學習的部分自動做 code-walkthrough，不必每次開口要求。
+Decision:
+- 一章的 code-story 完成之後，自動為每個「CW 候選」做 intro 頁和 overview 頁。
+- 標「（detail 頁）」的 CW 候選自動做 detail 頁，目前標的有 Ch4、Ch5、Ch7、Ch8、Ch9、Ch11。
+- 製作 overview 時，符合 `SPEC.md` §3 第 3 項條件的步驟，可以再自動做 1 個 detail 頁。
+- 每章自動做的 detail 頁最多 2 個。
+Reason: 自動做出重要的部分，同時限制成本。
+Impact: 「開始製作」可以一路做下去。超過上限的 detail 頁列進 `Open TODOs`。
+Verification: 使用者決定。
+
 ### 2026-12-04: Ch3 試做
 
 Status: Accepted

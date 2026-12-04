@@ -53,7 +53,14 @@ zephyr_tutor/
 
 - `<NN>` 是 OUTLINE 的章號，固定兩位數，例如 `03-boot`。
 - outline 的 1 章對應 1 個 code-story 系列。1 回回答 1 個小問題，每章 4～6 回，每回閱讀時間 15～20 分鐘。
-- 一章需要 code-walkthrough 時，只做 OUTLINE 中列為「CW 候選」的流程。如果先做 overview，detail 頁要等使用者要求才做。
+- code-walkthrough 的製作規則（決策日期：2026-12-04）：
+  1. 一章的 code-story 完成之後，接著為該章每一個「CW 候選」做 intro 頁和 overview 頁，不需要等使用者要求。
+  2. 標了「（detail 頁）」的 CW 候選，overview 完成之後，接著做它的 detail 頁，不需要等使用者要求。
+  3. 製作 overview 時，如果某一步同時符合以下兩個條件，可以再自動做 1 個 detail 頁：
+     - 這一步會改變某個資料結構、暫存器或 stack 的內容，而且要跨好幾步才看得出變化。
+     - 只靠文字和靜態圖，讀者無法預測這一步之後的狀態。
+  4. 每章自動做的 detail 頁，包括第 2 項和第 3 項，加起來最多 2 個。超過的列進 `.ai/RECORD.md` 的 `Open TODOs`，等使用者要求才做。
+  5. 依第 3 項追加 detail 頁時，必須在 `.ai/RECORD.md` 記錄原因，說明這一步符合哪一個條件。
 - generator 的 project 設定：
 
 ```js
