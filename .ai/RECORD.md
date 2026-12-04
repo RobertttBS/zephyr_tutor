@@ -36,6 +36,9 @@ Current blocking issue: 無
 - Fact: 在 Zephyr 裡，lm3s6965 沒有宣告 MPU，mps2 有宣告（`zephyr/soc/arm/mps2/Kconfig:11`）。所以 userspace 的 build 用 `mps2/an385`。
   Scope: Ch10
   Evidence: 用 grep 查 `CPU_HAS_ARM_MPU`。
+- Fact: 遠端 repo 是 public 的 `https://github.com/RobertttBS/zephyr_tutor`，`origin/main` 追蹤 `main`。commit 用 gmail 作者 email，使用者已確認可以公開（其他 public repo 也用同一個 email）。
+  Scope: 所有 commit 與 push
+  Evidence: 2026-12-04 執行 `gh repo create --public --push` 成功。
 
 ## Architecture and decisions
 
