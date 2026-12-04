@@ -2,7 +2,7 @@
 
 ## Current state
 
-Status: Ch3 第 1～3 回已完成（build 0 fail、check 0 warn、截圖已檢查）。正在寫第 4 回。
+Status: Ch3 第 1～4 回已完成（build 0 fail、check 0 warn、截圖已檢查）。正在寫第 5 回。
 Last meaningful update: 2026-12-04
 Current milestone: Ch3（開機流程）試做章
 Current blocking issue: 無
@@ -100,7 +100,7 @@ Verification: 未驗證
 
 - Date: 2026-12-04
   Outcome: Ch3 第 1 回（5 節，約 12 分鐘）、第 2 回（6 節，約 16 分鐘）。build.js 估計的閱讀時間第 1 回低於 SPEC 的 15～20 分鐘；內容已涵蓋該回問題，未灌水。
-  Verification: （第 3 回 5 節、約 14 分鐘同樣通過）build.js 0 fail、check.js 0 warn；headless Chrome 截圖檢查；GDB 讀值（VTOR、NVIC IPR/ISER、SHPR1-3、SHCSR、CCR、.data/.bss）。
+  Verification: （第 3 回 5 節約 14 分鐘、第 4 回 6 節約 18 分鐘同樣通過）build.js 0 fail、check.js 0 warn；headless Chrome 截圖檢查；GDB 讀值（VTOR、NVIC IPR/ISER、SHPR1-3、SHCSR、CCR、.data/.bss）。
 
 ## Constraints and conventions
 
@@ -123,9 +123,9 @@ Verification: 未驗證
 
 ## Open TODOs
 
-- TODO: 依序製作 Ch3 第 4～5 回（第 1～3 回已完成）。
+- TODO: 製作 Ch3 第 5 回（第 1～4 回已完成）。
   Priority: 1
-  Next action: 寫 `ch04-switch-to-main.js`。GDB 值：main stack_ptr=0x20001048（TLS 保留 16 B）、main iframe=0x20001028、idle psp=0x20000c28、main thread_state=0x80、idle=0x0、dummy=0x1、runq bitmask=0x10000。
+  Next action: 寫 `ch05-bg-to-main-recap.js`（大完結）。
 - TODO: 確認 `B5`（PM）和 `B6`（tracing、coredump）的 board 和 sample 組合。
   Priority: 3
   Next action: 寫到 Ch12 和 Ch15 時再查。
@@ -143,6 +143,6 @@ Verification: 未驗證
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 製作 Ch3 第 4 回。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
+Current priority: 製作 Ch3 第 5 回。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-Next action: 寫 Ch3 第 4 回 `ch04-switch-to-main.js`。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。
+Next action: 寫 Ch3 第 5 回 `ch05-bg-to-main-recap.js`。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。
