@@ -182,7 +182,14 @@
       "title": "決定每一個 Kconfig 符號的值",
       "goal": "讓 5343 個 Kconfig 檔裡的每個符號，依 depends on、select、default 得到唯一的值。",
       "done": "CONFIG_UART_STELLARIS 靠 default y 加上 DT_HAS_TI_STELLARIS_UART_ENABLED（讀 edt.pickle）變成 y；SERIAL_HAS_DRIVER 被它 select；SRAM_SIZE 的 64 來自 DTS；寫錯的片段只有指派到不存在的符號才中止。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 17,
+      "conclusions": [
+        "kconfiglib 從 zephyr/Kconfig 出發，沿著 source、rsource、osource 讀進整棵樹；B1 一共解析 5343 個 Kconfig 檔，Kconfig.stellaris 在 if SERIAL 底下。",
+        "UART_STELLARIS 沒有使用者值，kconfiglib 取第一個條件成立的 default；外層 if SERIAL 和 depends on 已 AND 進條件，兩者都是 y，所以結果是 y。",
+        "select 把 UART_STELLARIS 記進 SERIAL_HAS_DRIVER 的 rev_dep，rev_dep 優先於 default，所以 SERIAL_HAS_DRIVER 被拉成 y；UART_CONSOLE 的兩個依賴因此都成立。",
+        "gen_driver_kconfig_dts.py 為 4160 種 compatible 各寫一個 DT_HAS_* 符號，值由 dt_compat_enabled 查 edt.pickle 的 compat2okay 決定；B1 有 11 個是 y，其中包括 TI_STELLARIS_UART。"
+      ]
     },
     {
       "n": 6,
