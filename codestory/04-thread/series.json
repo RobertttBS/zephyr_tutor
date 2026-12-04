@@ -114,7 +114,15 @@
       "title": "用一個位元組說出執行緒能不能跑",
       "goal": "讓核心只看 thread_state 一個位元組，就能判斷一個執行緒能不能跑。",
       "done": "8 個狀態位元的意義已列出；沒有 READY 位元，能跑等於「5 個阻擋位元都沒設」；main 從 SLEEPING 到 QUEUED（0x80）再到 DEAD（0x08），idle 一直是 0x00。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 12,
+      "conclusions": [
+        "thread_state 用 8 個各自獨立的位元表示狀態，所以睡覺和暫停這類狀態可以同時成立，互不覆蓋。",
+        "Zephyr 沒有 READY 位元；能跑就是 5 個阻擋位元一個都沒設，一次 AND 就能判斷。",
+        "QUEUED 位元記住執行緒已在 ready queue 上，ready_thread 靠它避免重複加入；正在跑的 main 也帶著這個位元。",
+        "main 的 thread_state 依序是 0x04、0x00、0x80，結束時變成 0x08；它被換下 CPU 時是 DEAD、而且已不在 ready queue 上。",
+        "idle 能跑但永遠不進 ready queue，thread_state 一直是 0x00；佇列空時 next_up 直接回傳它。"
+      ]
     },
     {
       "n": 3,
