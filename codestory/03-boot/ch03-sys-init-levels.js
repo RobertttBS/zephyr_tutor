@@ -161,7 +161,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
      '<code>20dc __init_POST_KERNEL_start</code>、<code>20e4 __init_APPLICATION_start</code>、<code>20ec __init_end</code>。' +
      '<br>GDB：<code>p (int)(&amp;__init_end - &amp;__init_start)</code> → 64（位元組），正好 8 個項目。', { kind: 'note', title: '實測' })
   .conclude('linker 用 SORT 按 section 名字把 init_entry 排成一個連續陣列，並在每個等級開頭放 __init_&lt;level&gt;_start 符號；順序在連結期就決定了。',
-    { proof: '<code>nm -n</code>：<code>__init_PRE_KERNEL_1_start</code>=<code>0x20ac</code>、<code>__init_PRE_KERNEL_2_start</code>=<code>0x20d4</code>、<code>__init_end</code>=<code>0x20ec</code>；<code>p (int)(&amp;__init_end - &amp;__init_start)</code> → 64，正好 8 個項目' })
+    { proof: '陣列 <code>0x20ac</code>–<code>0x20ec</code>，64 B，正好 8 個項目' })
 
   // ── 4 ────────────────────────────────────────────────
   .section('依序執行每一級的項目', {

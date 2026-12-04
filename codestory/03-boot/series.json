@@ -133,14 +133,14 @@
       "goal": "讓 CPU 第一次切進一個真正的執行緒。",
       "done": "main 和 idle 兩個執行緒已建立，_current 是 z_main_thread，PSP 在 z_main_stack 上，BASEPRI 歸 0 打開中斷，CPU 在 bg_thread_main 裡執行。",
       "status": "written",
-      "minutes": 20,
+      "minutes": 22,
       "conclusions": [
         "開機期間的 _current 是 _thread_dummy：一個狀態為 _THREAD_DUMMY、永遠不算 ready 的替身，讓核心程式有「目前執行緒」可以參考。",
         "prepare_multithreading 用 z_main_stack 建立 z_main_thread（入口 bg_thread_main、優先級 0），清掉 SLEEPING 後放進 ready queue，並預先把 ready_q.cache 指向它。",
         "arch_new_thread 在 stack_ptr 下方偽造 32 B 的例外 frame：pc 是 z_thread_entry、r0 是真正的入口，並把 frame 位址記在 callee_saved.psp，讓 PendSV 之後能把它「恢復」成第一次執行。",
         "idle 和 main 一樣被建立並清掉 SLEEPING，但不進 ready queue；它記在 cpus[0].idle_thread，ready queue 空時由 next_up 兜底選中。",
         "arch_switch_to_main_thread 把 _current 換成 main、PSP 直接設成 main 的 stack_ptr、BASEPRI 歸 0 打開中斷，再用 bx 跳進 z_thread_entry(bg_thread_main)，開機程式從此不再存在。",
-        "z_thread_entry 是所有執行緒共用的入口：呼叫真正的函式，函式返回就 abort 自己；main 執行緒也是經由它進入 bg_thread_main。"
+        "z_thread_entry 是所有執行緒共用的入口：在 B1 先設定 TLS 的 z_tls_current，再呼叫真正的函式，函式返回就 abort 自己；main 執行緒也是經由它進入 bg_thread_main。"
       ]
     },
     {

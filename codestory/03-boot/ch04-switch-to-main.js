@@ -58,7 +58,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
      '在 <code>prepare_multithreading</code> 第一行再讀 → <code>0x20000150</code>，<code>p &amp;_thread_dummy</code> 也是 <code>0x20000150</code>。' +
      '<code>p/x _thread_dummy.base.thread_state</code> → <code>0x1</code>。', { kind: 'note', title: 'GDB 實測' })
   .conclude('開機期間的 _current 是 _thread_dummy：一個狀態為 _THREAD_DUMMY、永遠不算 ready 的替身，讓核心程式有「目前執行緒」可以參考。',
-    { proof: '<code>z_cstart</code> 第一行 <code>p/x _kernel.cpus[0].current</code> → <code>0x0</code>；<code>prepare_multithreading</code> 第一行 → <code>0x20000150</code>（<code>&amp;_thread_dummy</code>），<code>thread_state</code>=<code>0x1</code>' })
+    { proof: 'current：<code>0x0</code> → <code>0x20000150</code>（<code>&amp;_thread_dummy</code>），<code>thread_state</code>=<code>0x1</code>' })
 
   // ── 2 ────────────────────────────────────────────────
   .section('建立 main 執行緒', {
@@ -80,7 +80,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .p('一行一行看：')
-  .p(`第一，<code>z_sched_init()</code> 初始化 ${r('m-rq', 'ready queue')}。<code>B1</code> 用 MULTIQ，所以是把每個優先級的串列都清空。`)
+  .p(`第一，<code>z_sched_init()</code> 初始化 ${r('m-rq', 'ready queue')}。<code>B1</code> 用 MULTIQ（每個優先級各有一條串列的 ready queue 實作，Ch5 細看），所以是把每個優先級的串列都清空。`)
   .p(`第二，${r('m-cache', '<code>_kernel.ready_q.cache</code>')} 直接填 <code>&amp;z_main_thread</code>。註解列了理由：cache 不能是 NULL，main 一定是第一個跑的，而其他執行緒還沒初始化。`)
   .p(`第三，${r('m-thread', '<code>z_setup_new_thread</code>')} 用 <b><code>z_main_stack</code></b> 當堆疊，入口是 ${r('m-entry', '<code>bg_thread_main</code>')}，` +
      `優先級是 ${r('m-prio', '<code>CONFIG_MAIN_THREAD_PRIORITY</code>')}（<code>B1</code> 是 0），選項 <code>K_ESSENTIAL</code>。它回傳這個執行緒的初始堆疊指標。`)
@@ -117,6 +117,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       wrap:  { has: 'void *entry_wrapper = z_thread_entry;', refs: ['f-pc'] },
       frame: { has: 'struct __basic_sf *iframe = Z_STACK_PTR_TO_FRAME(struct __basic_sf, stack_ptr);', refs: ['k-frame'], state: 'stk:arch_new_thread 之後' },
       pc:    { has: 'iframe->pc = (uint32_t)entry_wrapper;', refs: ['f-pc'] },
+      lsb:   { has: 'iframe->pc &= 0xfffffffe;', refs: ['f-pc'] },
       a1:    { has: 'iframe->a1 = (uint32_t)entry;', refs: ['f-a1'] },
       xpsr:  { has: 'iframe->xpsr = 0x01000000UL;', refs: ['f-xpsr'] },
       psp:   { has: 'thread->callee_saved.psp = (uint32_t)iframe;', refs: ['k-psp'], state: 'stk:arch_new_thread 之後' },
@@ -129,11 +130,14 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
      { cite: ['zephyr/include/zephyr/kernel/thread_stack.h', '(type *)((ptr) - sizeof(type))'] })
   .p(`第二，${r('f-pc', 'pc')} 填 <code>z_thread_entry</code>，${r('f-a1', 'r0（a1）')} 填真正的入口 <code>entry</code>，r1–r3 填三個參數。` +
      `${r('f-xpsr', 'xPSR')} 只設 Thumb 位元。所以這個執行緒被切進來時，就像呼叫了 <code>z_thread_entry(entry, p1, p2, p3)</code>。`)
+  .p('<code>pc</code> 填完後還要 <code>&amp;= 0xfffffffe</code>。編譯器給的函式位址最低位元是 1（Thumb），但 frame 的 <code>pc</code> 欄位必須是真實的偶數位址。' +
+     'Thumb 狀態改由 xPSR 的 T 位元決定。所以下圖的 r0 帶 +1，pc 沒有。',
+     { cite: [ATH, '* with the lsb *not* set (instructions are always aligned on 16 bit'] })
   .p(`第三，${r('k-psp', '<code>callee_saved.psp</code>')} 記下 iframe 的位址。之後 PendSV 切換到這個執行緒時，會從這裡恢復 PSP。`)
   .fig({
     type: 'memory', id: 'stk', title: 'z_main_stack 頂端（低位址在左，寬度示意）',
     states: [
-      { name: 'setup_thread_stack 之後', note: 'stack_ptr = 0x20001048。B1 開了 THREAD_LOCAL_STORAGE，最頂端 16 B 留給 TLS。',
+      { name: 'setup_thread_stack 之後', note: 'stack_ptr = 0x20001048。B1 開了 THREAD_LOCAL_STORAGE，最頂端 16 B 留給 TLS（執行緒區域儲存：每個執行緒各自一份的變數區）。',
         regions: mainTop({ frame: 'free' }),
         ptrs: [ { id: 'k-sp', label: 'stack_ptr', at: 'k-tls' } ] },
       { name: 'arch_new_thread 之後', note: 'iframe 佔 0x20001028–0x20001047，callee_saved.psp = 0x20001028。',
@@ -187,15 +191,15 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     ],
     caption: 'MULTIQ 的 bitmask 以「優先級 − K_HIGHEST_THREAD_PRIO」當位元。B1 有 16 個 cooperative 優先級，所以優先級 0 是第 16 位元：0x10000。',
   })
-  .p('bitmask 的換算在 <code>priority_q.h</code>：<code>offset_prio = prio - K_HIGHEST_THREAD_PRIO</code>。<code>B1</code> 的 <code>NUM_COOP_PRIORITIES=16</code>，' +
-     '最高優先級是 −16，所以 main 的 0 對應 offset 16。MULTIQ 怎麼用這個 bitmask 選人，留到 Ch5。',
-     { cite: ['zephyr/kernel/include/priority_q.h', 'ret.offset_prio = old_prio - K_HIGHEST_THREAD_PRIO;'] })
+  .aside('bitmask 的換算在 <code>priority_q.h</code>：<code>offset_prio = prio - K_HIGHEST_THREAD_PRIO</code>（出處見本節結果的引用）。<code>B1</code> 的 <code>NUM_COOP_PRIORITIES=16</code>，' +
+     '最高優先級是 −16，所以 main 的 0 對應 offset 16。MULTIQ 怎麼用這個 bitmask 選人，留到 Ch5。', { kind: 'deep' })
   .aside('<code>p/x z_main_thread.base.thread_state</code> → <code>0x80</code>；<code>p/x z_idle_threads[0].base.thread_state</code> → <code>0x0</code>；' +
      '<code>p/x z_idle_threads[0].base.prio</code> → <code>0xf</code>；<code>p/x _kernel.ready_q.runq.bitmask</code> → <code>{0x10000}</code>（在 <code>prepare_multithreading</code> 開頭是 <code>{0x0}</code>）。' +
      '<br>idle 的 iframe：<code>x/8wx 0x20000c28</code> → r0=<code>0x1e0b</code>（<code>idle</code>）、r1=<code>0x2000021c</code>（<code>&amp;_kernel.cpus[0]</code>）、pc=<code>0x15c</code>。',
      { kind: 'note', title: 'GDB 實測' })
   .conclude('idle 和 main 一樣被建立並清掉 SLEEPING，但不進 ready queue；它記在 cpus[0].idle_thread，ready queue 空時由 next_up 兜底選中。',
-    { proof: '<code>p/x z_idle_threads[0].base.thread_state</code> → <code>0x0</code>；<code>ready_q.runq.bitmask</code> → <code>{0x10000}</code>，只有 main 的優先級那一位' })
+    { proof: 'idle <code>thread_state</code>=<code>0x0</code>；<code>bitmask</code>=<code>{0x10000}</code>，只有 main 那一位',
+      cite: ['zephyr/kernel/include/priority_q.h', 'ret.offset_prio = old_prio - K_HIGHEST_THREAD_PRIO;'] })
 
   // ── 5 ────────────────────────────────────────────────
   .section('真正切進 main 執行緒', {
@@ -215,6 +219,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       key:  { has: '"movs  r0,  #0\\n" /* arch_irq_unlock(0) */' },
       blx:  { has: '"blx   r3\\n"' },
       args: { has: '"mov   r0, r4\\n" /* z_thread_entry(_main, NULL, NULL, NULL) */' },
+      ent:  { has: '"ldr   r4, =z_thread_entry\\n"' },
       bx:   { has: '"bx    r4\\n"' },
     },
   })
@@ -227,7 +232,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p(`第三，<code>r0 = 0</code> 再呼叫 <code>arch_irq_unlock_outlined</code>。在 ARMv7-M 上，它清掉 FAULTMASK 和 PRIMASK，再把 BASEPRI 設成 0。` +
      '<b>從第 1 回鎖到現在的中斷，這一刻才打開。</b>',
      { cite: [[ATH, '__enable_fault_irq(); /* alters FAULTMASK */'], ['zephyr/include/zephyr/arch/arm/asm_inline_gcc.h', '__set_BASEPRI(key);']] })
-  .p(`第四，r0 = r4、r1–r3 = 0，然後 <code>bx</code> 跳進 <code>z_thread_entry</code>。用 <code>bx</code> 不用 <code>bl</code>，因為不打算返回。`)
+  .p(`第四，r0 = r4（<code>_main</code>）、r1–r3 = 0。接著 <code>ldr r4, =z_thread_entry</code> 把 r4 換成 <code>z_thread_entry</code> 的位址，<code>bx r4</code> 跳進 <code>z_thread_entry</code>。用 <code>bx</code> 不用 <code>bl</code>，因為不打算返回。`)
   .fig({
     type: 'memory', id: 'fin', title: 'B1 RAM 的三塊堆疊，最後的分工',
     states: [
@@ -251,7 +256,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
      '<code>p/x _kernel.cpus[0].current</code> → <code>0x200000d0</code>（<code>z_main_thread</code>）；<code>$r0</code> → <code>0xd05</code>（<code>bg_thread_main</code>）。' +
      '<br>在 <code>arch_switch_to_main_thread</code> 開頭，current 還是 <code>0x20000150</code>（dummy）。', { kind: 'note', title: 'GDB 實測' })
   .conclude('arch_switch_to_main_thread 把 _current 換成 main、PSP 直接設成 main 的 stack_ptr、BASEPRI 歸 0 打開中斷，再用 bx 跳進 z_thread_entry(bg_thread_main)，開機程式從此不再存在。',
-    { proof: '停在 <code>z_thread_entry</code> 第一行：<code>psp 0x20001048</code>、<code>basepri 0x0</code>、<code>control 0x2</code>，<code>_kernel.cpus[0].current</code> → <code>0x200000d0</code>（main）' })
+    { proof: 'PSP=<code>0x20001048</code>、BASEPRI=<code>0x0</code>、current=<code>0x200000d0</code>（main）' })
 
   // ── 6 ────────────────────────────────────────────────
   .section('讓所有執行緒共用同一個入口', {
@@ -260,14 +265,23 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p('無論是 main、idle，還是你用 <code>k_thread_create</code> 建立的執行緒，第一個執行的函式都是 <code>z_thread_entry</code>：')
   .code({
     file: ENT, fn: 'FUNC_NORETURN void z_thread_entry(k_thread_entry_t entry,',
-    skip: [['#ifdef CONFIG_CURRENT_THREAD_USE_TLS', '#endif	/* CONFIG_STACK_CANARIES_TLS */']],
+    skip: [['#ifdef CONFIG_STACK_CANARIES_TLS', '#endif	/* CONFIG_STACK_CANARIES_TLS */']],
     focus: {
+      tls:   { has: 'z_tls_current = k_sched_current_thread_query();' },
       call:  { has: 'entry(p1, p2, p3);', refs: ['t-call'] },
       abort: { has: 'k_thread_abort(k_current_get());', refs: ['t-abort'] },
     },
   })
-  .p(`它做的事只有兩件：${r('t-call', '呼叫真正的入口')}，入口返回後就 ${r('t-abort', '<code>k_thread_abort</code> 自己')}。` +
+  .p('<code>B1</code> 開了 <code>CONFIG_CURRENT_THREAD_USE_TLS</code>，所以它做三件事。' +
+     '第一，把目前執行緒存進 TLS 變數 <code>z_tls_current</code>。之後 <code>k_current_get()</code> 直接讀這個變數。',
+     { cite: ['zephyr/include/zephyr/kernel.h', '/* Thread-local cache of current thread ID, set in z_thread_entry() */'] })
+  .p('這個寫入落在 main 自己的 TLS 區。第 5 節的 <code>z_arm_tls_ptr = main_thread->tls;</code> 已經先指好，Cortex-M 的 <code>__aeabi_read_tp</code> 就是讀這個指標。',
+     { cite: ['zephyr/arch/arm/core/cortex_m/__aeabi_read_tp.S', 'ldr r0, =z_arm_tls_ptr'] })
+  .p(`第二，${r('t-call', '呼叫真正的入口')}。第三，入口返回後就 ${r('t-abort', '<code>k_thread_abort</code> 自己')}。` +
      '執行緒函式寫 <code>return</code> 就能結束，是因為有這一層包裝。')
+  .aside('反組譯 <code>arm-zephyr-eabi-objdump -d --disassemble=z_thread_entry build/zephyr/zephyr.elf</code>：' +
+     '<code>0x166</code> <code>bl z_impl_k_sched_current_thread_query</code>、<code>0x16c</code> <code>bl __aeabi_read_tp</code>、<code>0x178</code> <code>str.w r3, [r9, r0]</code>（寫入 <code>z_tls_current</code>），' +
+     '然後 <code>0x180</code> <code>blx r5</code> 才呼叫 <code>entry</code>。', { kind: 'note', title: '實測' })
   .fig({
     type: 'chain', id: 'path', title: 'z_cstart 到 bg_thread_main 的呼叫鏈',
     items: [
@@ -283,10 +297,10 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p('<code>bg_thread_main</code> 最後呼叫 <code>main()</code>。<code>main()</code> 返回後，<code>bg_thread_main</code> 先把 main 執行緒的 <code>K_ESSENTIAL</code> 拿掉，再返回 <code>z_thread_entry</code>，' +
      '然後 main 執行緒被 abort。排程器在執行緒 abort 自己時會檢查：如果它還是 essential，就呼叫 <code>k_panic()</code>。',
      { cite: [[INIT, 'z_thread_essential_clear(&z_main_thread);'], [SCH, 'if (z_is_thread_essential(thread)) {']] })
-  .conclude('z_thread_entry 是所有執行緒共用的入口：呼叫真正的函式，函式返回就 abort 自己；main 執行緒也是經由它進入 bg_thread_main。',
+  .conclude('z_thread_entry 是所有執行緒共用的入口：在 B1 先設定 TLS 的 z_tls_current，再呼叫真正的函式，函式返回就 abort 自己；main 執行緒也是經由它進入 bg_thread_main。',
     { proof: '停在 <code>z_thread_entry</code> 第一行：<code>pc 0x15c</code>、<code>r0 0xd05</code>（<code>entry=bg_thread_main</code>）' })
 
-  .verify('<p>在 QEMU 用 GDB 停在 <code>z_thread_entry</code> 第一行，執行 <code>info registers psp msp basepri control</code> 並讀核心狀態：</p><p><code>psp 0x20001048</code>、<code>msp 0x20000b58</code>、<code>basepri 0x0</code>、<code>control 0x2</code>；<code>p/x _kernel.cpus[0].current</code> → <code>0x200000d0</code>；<code>$r0</code> → <code>0xd05</code>。</p><p>對照本回的完成狀態：① current 是 <code>z_main_thread</code>。② PSP 在 <code>z_main_stack</code>（<code>0x20000c58</code>–<code>0x20001058</code>）裡。③ BASEPRI 是 0，中斷已打開。④ 即將執行的入口是 <code>bg_thread_main</code>。⑤ idle 已建立：<code>z_idle_threads[0].base.thread_state</code> → <code>0x0</code>。</p><p><b>CPU 已經在第一個真正的執行緒上。</b></p>')
+  .verify('<p>在 QEMU 用 GDB 停在 <code>z_thread_entry</code> 第一行，執行 <code>info registers psp msp basepri control</code> 並讀核心狀態：</p><p><code>psp 0x20001048</code>、<code>msp 0x20000b58</code>、<code>basepri 0x0</code>、<code>control 0x2</code>；<code>p/x _kernel.cpus[0].current</code> → <code>0x200000d0</code>；<code>$r0</code> → <code>0xd05</code>。</p><p>對照本回的完成狀態：</p><ol><li>current 是 <code>z_main_thread</code>。</li><li>PSP 在 <code>z_main_stack</code>（<code>0x20000c58</code>–<code>0x20001058</code>）裡。</li><li>BASEPRI 是 0，中斷已打開。</li><li>即將執行的入口是 <code>bg_thread_main</code>。</li><li>idle 已建立：<code>z_idle_threads[0].base.thread_state</code> → <code>0x0</code>。</li></ol><p><b>CPU 已經在第一個真正的執行緒上。</b></p>')
   .next('CPU 終於在 main 執行緒上，中斷也打開了。但 <code>bg_thread_main</code> 還不能馬上呼叫 <code>main()</code>：' +
         'POST_KERNEL 和 APPLICATION 兩級還沒跑，開機 banner 也還沒印。下一回走完這最後一段，並把整條開機路徑從頭到尾串一次。')
   .emit();

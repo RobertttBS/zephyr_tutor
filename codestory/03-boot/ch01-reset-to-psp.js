@@ -22,10 +22,9 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   // ── 1 ────────────────────────────────────────────────
   .section('讓 CPU 找到第一條指令', {
     goal: '上電後，CPU 找到第一條指令，並且有一個堆疊可以用。',
-    problem: '剛上電時，沒有任何軟體在跑，暫存器也都是空的。CPU 怎麼知道「第一條指令在哪」「堆疊在哪」？' +
-     '硬體不可能猜，所以 ARM 規定一個約定：CPU 復位後，固定去<b>位址 0</b> 讀兩個 32 位元的字。' +
-     '第一個字放進 <b>MSP（主堆疊指標）</b>，第二個字當成第一條指令的位址。' +
-     '所以我們要做的，就是在位址 0 準備好這兩個字。' })
+    problem: '剛上電時，沒有任何軟體在跑，暫存器也都是空的。CPU 怎麼知道「第一條指令在哪」「堆疊在哪」？' })
+  .p('硬體不可能猜，所以 ARM 規定一個約定：CPU 復位後，固定去<b>位址 0</b> 讀兩個 32 位元的字。' +
+     '第一個字放進 <b>MSP（主堆疊指標）</b>，第二個字當成第一條指令的位址。所以我們要做的，就是在位址 0 準備好這兩個字。')
   .p('本回分 4 步走，每一節解決一個小問題。第一步，Zephyr 用向量表檔案準備位址 0 的兩個字：')
   .code({
     file: VT,
@@ -63,7 +62,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
      '<br><code>p/x &amp;z_main_stack</code> → <code>0x20000c58</code>，加 1024 正好是 <code>0x20001058</code>。',
      { kind: 'note', title: 'GDB 實測' })
   .conclude('硬體從向量表第 0 格載入 MSP（指向 z_main_stack 頂端），從第 1 格取得 z_arm_reset 的位址並開始執行。',
-    { proof: '<code>x/2wx 0</code> → <code>0x20001058 0x000006cd</code>；<code>info registers pc msp</code> → <code>pc 0x6cc</code>、<code>msp 0x20001058</code>' })
+    { proof: 'MSP=<code>0x20001058</code>、pc=<code>0x6cc</code>（<code>z_arm_reset</code>）' })
 
   // ── 2 ────────────────────────────────────────────────
   .section('確保堆疊是我們指定的', {
@@ -89,7 +88,9 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .p(`第一行把 ${r('m-main', 'z_main_stack 頂端')} 的位址載入 <code>r0</code>，第二行把它寫進 ${r('p-msp', 'MSP')}。` +
      '值跟向量表第 0 格一模一樣。')
   .p('在 <code>B1</code>，這兩行只是<b>把同一個值再寫一次</b>（值跟向量表第 0 格一樣），但它讓後面的程式不必假設「是誰啟動我的」。',
-     { cite: [RS, '* Since these scenarios cover most of the cases, we set MSP to'] })
+     { cite: [[RS, '* MSP needs to be set to main stack for following scenarios:'],
+              [RS, '* Since these scenarios cover most of the cases, we set MSP to'],
+              [RS, 'search for a __start symbol instead, so create that alias here.']] })
   .fig({
     type: 'memory', id: 'ram1', title: 'B1 RAM 開頭的三塊堆疊（低位址在左）',
     regions: ramRegions('main'),
@@ -125,7 +126,13 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .p(`${r('t-v6', 'ARMv6-M / ARMv8-M Baseline')} 沒有 BASEPRI 暫存器，只能用 <code>cpsid i</code> 把 PRIMASK 設成 1，擋掉所有可設定優先級的中斷。` +
      `${r('t-v7', 'ARMv7-M / ARMv8-M Mainline')} 走另一條路：把 <code>_EXC_IRQ_DEFAULT_PRIO</code> 寫進 <b>BASEPRI</b>。` +
      '<code>B1</code> 是 Cortex-M3，<code>.config</code> 裡是 <code>CONFIG_ARMV7_M_ARMV8_M_MAINLINE=y</code>，所以走 BASEPRI。')
-  .p('BASEPRI 的意思是「優先級數值大於或等於這個值的例外，全部擋住」。B1 寫進去的值是 <b>0x20</b>，所以一般中斷都進不來。')
+  .p('BASEPRI 的意思是「優先級數值大於或等於這個值的例外，全部擋住」。B1 寫進去的值是 <b>0x20</b>，所以一般中斷都進不來。' +
+     '可設定優先級的 fault 放在優先級 0，不受影響。',
+     { cite: [[EXC, 'assign the highest interrupt priority level (level 0) to processor faults'],
+              [EXC, '#define _EXC_IRQ_DEFAULT_PRIO Z_EXC_PRIO(_IRQ_PRIO_OFFSET)'],
+              [EXC, '(_EXCEPTION_RESERVED_PRIO + _EXC_SVC_PRIO)'],
+              [EXC, '#define Z_EXC_PRIO(pri) (((pri) << (8 - NUM_IRQ_PRIO_BITS)) & 0xff)'],
+              ['zephyr/dts/arm/ti/lm3s6965.dtsi', 'arm,num-irq-priority-bits = <3>;']] })
   .fig({
     type: 'table', id: 'lock', title: '兩種鎖中斷的方式',
     cols: ['架構', '指令', '擋住什麼', 'B1'],
@@ -138,8 +145,6 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .aside('0x20 是怎麼來的？<code>_EXC_IRQ_DEFAULT_PRIO</code> = <code>Z_EXC_PRIO(_IRQ_PRIO_OFFSET)</code>。B1 的 <code>_IRQ_PRIO_OFFSET</code> = 1，' +
      'lm3s6965 的 NVIC 只有 3 個優先級位元，所以 <code>1 &lt;&lt; (8-3)</code> = 0x20。',
      { kind: 'deep' })
-  .aside('停在 <code>z_prep_c</code> 時讀暫存器：<code>info registers basepri</code> → <code>basepri 0x20</code>。' +
-     '剛復位時讀到的是 <code>0x0</code>，表示沒有遮蔽。', { kind: 'note', title: 'GDB 實測' })
   .conclude('B1 是 ARMv7-M，BASEPRI=0x20 擋住一般中斷（不是用 cpsid i）；優先級 0 的 fault 仍然可以進來。',
     { proof: '停在 <code>z_prep_c</code>：<code>info registers basepri</code> → <code>0x20</code>（復位時是 <code>0x0</code>）' })
 
@@ -199,7 +204,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .aside('PSP 現在指著 <code>z_interrupt_stacks</code> 的頂端，MSP 指著 <code>z_main_stack</code> 的頂端。' +
      '到了 main 執行緒開始跑時，這兩個指標各自會指到哪裡？先猜猜看，下一回和第 4 回會揭曉。', { kind: 'think', title: '想一想' })
   .conclude('PSP 指到 z_interrupt_stacks 頂端，CONTROL.SPSEL=1，C 程式改用 PSP；MSP 空出來，之後可以改指向中斷堆疊。',
-    { proof: '停在 <code>z_prep_c</code>：<code>psp 0x20000b58</code>、<code>control 0x2</code>、<code>msp 0x20001058</code>' })
+    { proof: 'PSP=<code>0x20000b58</code>（<code>z_interrupt_stacks</code> 頂端）、CONTROL=<code>0x2</code>、MSP 仍是 <code>0x20001058</code>' })
 
   .verify('<p>在 QEMU 用 GDB 停兩次，每次執行 <code>info registers pc msp psp control basepri</code>：① 復位後第一條指令，② <code>z_prep_c</code> 第一行。</p>' +
     '<p>用 ② 的值對照本回的完成狀態：</p>' +

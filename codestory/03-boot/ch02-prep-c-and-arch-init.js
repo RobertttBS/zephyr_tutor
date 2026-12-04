@@ -103,7 +103,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      '停在 <code>z_prep_c</code> 和 <code>z_cstart</code> 各讀一次 <code>p/x *(unsigned int*)0xE000ED08</code>，兩次都是 <code>0x0</code>。',
      { kind: 'note', title: 'GDB 實測' })
   .conclude('relocate_vector_table 把 _vector_start 寫進 SCB->VTOR；B1 的向量表本來就在 0，所以 VTOR 前後都是 0。',
-    { proof: '停在 <code>z_prep_c</code> 和 <code>z_cstart</code> 各讀 <code>p/x *(unsigned int*)0xE000ED08</code> → 兩次都是 <code>0x0</code>，等於 <code>&amp;_vector_start</code>' })
+    { proof: 'VTOR 前後都是 <code>0x0</code>，等於 <code>&amp;_vector_start</code>' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('讓全域變數有正確的初始值', {
@@ -149,7 +149,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      '<br>在 <code>z_prep_c</code> 讀 <code>x/4wx &amp;__data_region_start</code> → 全 0；在 <code>z_cstart</code> 再讀 → <code>0xffffffff 0xffffffff 0x00001ce5 0x00000000</code>，與 <code>x/4wx 0x2888</code> 相同。',
      { kind: 'note', title: 'GDB 實測' })
   .conclude('arch_bss_zero 把 .bss 填 0，arch_data_copy 把 .data 的初始值從 Flash 0x2888 複製到 RAM 0x20000000，C 的全域變數從此才有正確的值。',
-    { proof: '在 <code>z_cstart</code> 讀 <code>x/4wx &amp;__data_region_start</code> → <code>0xffffffff 0xffffffff 0x00001ce5 0x00000000</code>，與 <code>x/4wx 0x2888</code> 相同；<code>.bss</code> 的 788 B 逐字檢查，非 0 的字數是 0' })
+    { proof: '<code>.data</code> 前 4 字與 Flash <code>0x2888</code> 相同；<code>.bss</code> 788 B 全為 0' })
 
   // ── 4 ────────────────────────────────────────────────
   .section('讓 BASEPRI 真的鎖得住中斷', {
@@ -239,7 +239,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      '<br>在 <code>arch_kernel_init</code> 設定一個斷點再 <code>finish</code>：<code>msp 0x20000b58</code>、<code>psp 0x20000b30</code>。',
      { kind: 'note', title: 'GDB 實測' })
   .conclude('z_cstart 先跑空的 EARLY 等級，再由 arch_kernel_init 把 MSP 設成 z_interrupt_stacks 頂端，中斷從此有了自己的堆疊。',
-    { proof: '<code>z_cstart</code> 第一行 <code>msp 0x20001058</code>；<code>arch_kernel_init</code> 返回後 <code>msp 0x20000b58</code>（<code>z_interrupt_stacks</code> 頂端）' })
+    { proof: 'MSP：<code>0x20001058</code> → <code>0x20000b58</code>（<code>z_interrupt_stacks</code> 頂端）' })
 
   // ── 6 ────────────────────────────────────────────────
   .section('設好例外的優先級與開關', {
@@ -288,7 +288,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .conclude('arch_kernel_init 接著把 PendSV 設成最低優先級、SVC 與三種 fault 設成 0，並打開 MemManage、BusFault、UsageFault 與除零陷阱。',
     { proof: '切到 main 之前：SHPR3 <code>0x20e00000</code>、SHCSR <code>0x00070000</code>、CCR <code>0x00000210</code>（<code>z_cstart</code> 剛進來時分別是 0、0、<code>0x200</code>）' })
 
-  .verify('<p>在 QEMU 用 GDB 依序停在 <code>z_cstart</code> 和 <code>arch_switch_to_main_thread</code>，對照本回的完成狀態：</p><p>① VTOR：<code>p/x *(unsigned int*)0xE000ED08</code> → <code>0x0</code>，就是向量表的位址。② <code>.bss</code>：788 B 逐字檢查，非 0 的字數是 0。③ <code>.data</code>：<code>x/4wx 0x20000000</code> 與 Flash <code>0x2888</code> 的 4 個字相同。④ NVIC：<code>x/8bx 0xE000E400</code> → 全是 <code>0x20</code>。⑤ MSP：<code>arch_kernel_init</code> 返回後是 <code>0x20000b58</code>，<code>z_interrupt_stacks</code> 頂端。⑥ SHPR3 <code>0x20e00000</code>（PendSV 最低）、SHCSR <code>0x00070000</code>（三種 fault 打開）。</p><p><b>C 程式和中斷處理都有了能用的執行環境。</b></p>')
+  .verify('<p>在 QEMU 用 GDB 依序停在 <code>z_cstart</code> 和 <code>arch_switch_to_main_thread</code>，對照本回的完成狀態：</p><ol><li>VTOR：<code>p/x *(unsigned int*)0xE000ED08</code> → <code>0x0</code>，就是向量表的位址。</li><li><code>.bss</code>：788 B 逐字檢查，非 0 的字數是 0。</li><li><code>.data</code>：<code>x/4wx 0x20000000</code> 與 Flash <code>0x2888</code> 的 4 個字相同。</li><li>NVIC：<code>x/8bx 0xE000E400</code> → 全是 <code>0x20</code>。</li><li>MSP：<code>arch_kernel_init</code> 返回後是 <code>0x20000b58</code>，<code>z_interrupt_stacks</code> 頂端。</li><li>SHPR3 <code>0x20e00000</code>：<code>0xe0</code> 是本回設的 PendSV 最低優先級；高位的 <code>0x20</code> 是下一回 PRE_KERNEL_2 設的 SysTick。SHCSR <code>0x00070000</code>：三種 fault 打開。</li></ol><p><b>C 程式和中斷處理都有了能用的執行環境。</b></p>')
   .next('現在 CPU 有了正確的全域變數、VTOR、NVIC 優先級，MSP 也交給了中斷堆疊。<code>z_cstart</code> 接下來要初始化驅動：' +
         '<code>B1</code> 在 PRE_KERNEL_1 和 PRE_KERNEL_2 有 6 個項目。但它們是誰登記的？核心連一張註冊表都沒有，' +
         '怎麼知道該呼叫誰、按什麼順序？下一回揭曉。')

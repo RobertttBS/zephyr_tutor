@@ -3,7 +3,7 @@
 ## Current state
 
 Status: Ch3 已完成（code-story 5 回 + code-walkthrough intro/overview）。下一章是 Ch4。
-Last meaningful update: 2026-12-04（Ch3 五回改成新版 code-story goal-first API 並重建；`check.js` 5 頁 0 fail 0 warn；intro 加入 `B1` 定義）
+Last meaningful update: 2026-12-04（Ch3 依外部審閱修正：第 4 回補 z_tls_current、第 1 回補 cite、驗收改清單；`check.js` 5 頁 0 fail 0 warn）
 Current milestone: Ch4（執行緒模型與上下文切換）
 Current blocking issue: 無
 
@@ -155,9 +155,6 @@ Verification: 未驗證
 - TODO: 製作 Ch4（執行緒模型與上下文切換，`B1`）。
   Priority: 1
   Next action: 依 `OUTLINE.md` Ch4 寫 `codestory/04-thread/series.json` 回目表，給使用者確認後停下。
-- TODO: Ch3 第 1 回「進階」aside 的 cite 被拿掉，視需要補回；並目視檢查 Ch3 重建後的排版。
-  Priority: 2
-  Next action: 開 `codestory/03-boot/01-reset-to-psp.html` 檢查。
 - TODO: Ch3 overview 上兩個待展開的 detail 頁：「init_entry 陣列的走訪」（`init-levels.html`）、「兩塊堆疊的角色交換」（`stack-swap.html`）。
   Priority: 3
   Next action: 使用者要求時才做（Ch3 的 CW 候選沒有標 detail 頁）。
@@ -196,3 +193,4 @@ Decision: code-story skill 在 17:42 更新後，Ch3 無法 build。改法：`se
 Impact: proof 用到的新實測（2026-12-04 GDB）：`sizeof(struct init_entry)`=8；在 `z_cstart` 時 NVIC `0xE000E400` 前 8 位元組全是 `0x20`；`.bss` 788 B 全為 0；`z_thread_entry` 第一行 `r0`=`0xd05`、current=`0x200000d0`。`check.js` 0 fail 0 warn。排版只抽查第 1、2 回，沒有逐頁目視。
 Update 2026-12-04: code-story 的 `verify()` 改成可帶圖（`verify(html, {fig})`）。第 1 回的暫存器對照表已放回驗收，只保留 ① 復位後、② 進入 `z_prep_c` 兩欄。原本的第 ③ 欄（`arch_kernel_init` 之後）是第 2 回的結果，不放進第 1 回。數值沿用 commit `559e07c` 的 GDB 實測。`check.js` 0 fail 0 warn，驗收框已截圖目視。
 Update 2026-12-04（2）: 主線的 B1 設定細節（哪些 Kconfig 沒開、空 hook、`__weak`）改成 `kind: 'deep'` 的進階 aside：第 2 回 §1、§2、§6，第 3 回 §5，第 4 回 §1。第 3 回 §5 改名「讓同一優先級也有固定順序」，主線只講同優先級的名字排序規則；6 項執行順序表移到 `verify({fig})`。`check.js` 0 fail 0 warn；第 3 回 §5＋驗收、第 2 回 §1（`?main`）已截圖目視。第 5 回沒有需要移的細節，未改。
+Update 2026-12-04（3）: 依外部審閱修正 Ch3。內容：第 4 回 §6 補回 `B1` 會執行的 `z_tls_current = k_sched_current_thread_query();`（`CONFIG_CURRENT_THREAD_USE_TLS=y`；objdump `z_thread_entry` 0x166–0x178 已驗證），並連到 §5 的 `z_arm_tls_ptr` 與 `__aeabi_read_tp`；§3 補 `iframe->pc &= 0xfffffffe` 的原因（cite `thread.c` 註解）；§5 focus 加 `ldr r4, =z_thread_entry`。第 1 回 §2、§3 補 cite（`reset.S` 情況註解與 `__start` 別名、`exception.h` 優先級定義、`lm3s6965.dtsi` 3 個優先級位元）；`aside()` 不收 cite，所以 cite 掛在相鄰的 `p`。第 2 回驗收的 SHPR3 說明區分 `0xe0`（PendSV，本回）與 `0x20`（SysTick，第 3 回）。可讀性：第 2、4、5 回驗收改 `<ol>`；與 GDB aside 重複的 `proof` 縮成數值；第 1 回 §3 重複的 GDB aside 刪除（proof 已含指令與值）；TLS、MULTIQ 首次出現加白話；第 1 回 §1 的 ARM 約定從 `problem` 移到正文；第 4 回 §4 `offset_prio` 換算改 deep aside，cite 移到該節 `conclude`。審閱提到的第 2 回 §1、第 3 回 §5 細節原本就在 deep aside，未改。`check.js` 0 fail 0 warn；第 2 回驗收、第 4 回 §6 已截圖目視。
