@@ -122,7 +122,15 @@
       "title": "init 項目怎麼不用手動註冊就排好執行順序？",
       "question": "SYS_INIT 和裝置定義怎麼讓 z_sys_init_run_level 不用註冊表，就能依序呼叫 PRE_KERNEL_1、PRE_KERNEL_2 的初始化函式？",
       "answer": "SYS_INIT 與 DEVICE_DT_DEFINE 都透過 Z_INIT_ENTRY_SECTION 把 init_entry 放進名稱編碼了等級與優先級的 .z_init_* section，linker 在連結期用 SORT_BY_NAME 排好順序；開機時 z_sys_init_run_level 只走訪 levels[] 邊界指標之間的陣列，依 entry->dev 決定呼叫裝置初始化或 init_fn。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 14,
+      "conclusions": [
+        "SYS_INIT 只是定義一個 8 B 的 const init_entry，並把等級與優先級拼進它的 section 名字；沒有任何註冊動作。",
+        "裝置也產生 init_entry，但 init_fn 為 NULL、dev 指向裝置，sub_prio 用 devicetree 相依序號，讓被依賴的裝置排在前面。",
+        "linker 用 SORT 按 section 名字把 init_entry 排成一個連續陣列，並在每個等級開頭放 __init_<level>_start 符號；順序在連結期就決定了。",
+        "z_sys_init_run_level 只在 levels[level] 與 levels[level+1] 兩個邊界指標之間走一個 for 迴圈，依 entry->dev 決定呼叫 do_device_init 或 init_fn，回傳值不影響開機。",
+        "B1 在 z_cstart 裡依序跑 3 個 UART 裝置、SoC 的 UART 時脈、console、SysTick 共 6 個項目；同優先級時，名字排序讓裝置項目排在 SYS_INIT 前面。"
+      ]
     },
     {
       "n": 4,
