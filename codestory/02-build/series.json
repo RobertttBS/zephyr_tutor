@@ -150,7 +150,15 @@
       "title": "把樹上的每個值變成 C 巨集",
       "goal": "讓 C 程式在編譯期就能用巨集拿到 UART0 的位址、中斷號和鮑率。",
       "done": "gen_defines.py 把 /soc/uart@4000c000 命名成 DT_N_S_soc_S_uart_4000c000，寫出 157 個巨集；驅動的 DT_INST_REG_ADDR(0) 展開成 1073790976；uart_stellaris_dev_cfg_0 在 flash 裡就是 {0x4000c000, 12000000}，執行期不查任何表。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 16,
+      "conclusions": [
+        "gen_defines.py 把節點路徑的每一層接成 N_S_…，非法字元換成底線，UART0 的節點識別字是 DT_N_S_soc_S_uart_4000c000。",
+        "write_regs 和 write_vanilla_props 依「節點識別字 + 位置」機械地命名；UART0 的位址是 _REG_IDX_0_VAL_ADDRESS = 1073790976，鮑率是 _P_current_speed = 115200。",
+        "gen_defines.py 為每個節點寫出 alias、標籤、instance 三種別名；instance 編號只數 okay 的節點，B1 的 DT_N_INST_0_ti_stellaris_uart 指向 UART0。",
+        "DT_INST_REG_ADDR(0) 經過 instance 別名找到 UART0 的節點識別字，再用 DT_CAT4 拼出 _REG_IDX_0_VAL_ADDRESS，最後只剩 1073790976U。",
+        "DT_* 巨集在前處理階段就變成整數，UART0 的 config 是 flash 裡 0x22c0 的 8 個位元組 {0x4000c000, 12000000}；執行期不解析、不查表。"
+      ]
     },
     {
       "n": 4,
