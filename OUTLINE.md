@@ -40,6 +40,8 @@
   - `zephyr/scripts/dts/gen_defines.py`
   - `build/zephyr/include/generated/zephyr/autoconf.h`
   - `build/zephyr/include/generated/zephyr/devicetree_generated.h`
+- ⚠ 修正：CMake 實際執行順序是 DTS 先、Kconfig 後（`zephyr/cmake/modules/zephyr_default.cmake` 的模組清單 `dts` 在 `kconfig` 前），因為 Kconfig 的 `DT_HAS_*` 和 `SRAM_SIZE` 等預設值要讀 `edt.pickle`（`zephyr/scripts/kconfig/kconfigfunctions.py`）。所以系列順序是 DTS（第 2、3 回）再 Kconfig（第 4、5 回）。
+- ⚠ 修正 2：`B1` 的 UART0 節點路徑是 `/soc/uart@4000c000`（`zephyr/dts/arm/ti/lm3s6965.dtsi:62`），巨集前綴是 `DT_N_S_soc_S_uart_4000c000`，不是 `serial@`。
 - CW 候選：一個 DTS node（UART0）從 `.dts` 一路變成 `DT_*` 巨集。
 
 ### Ch3 系統啟動與初始化流水線 — `B1`（試做章）

@@ -2,10 +2,10 @@
 
 ## Current state
 
-Status: Ch1、Ch3、Ch4 已完成。Ch2 進行中（使用者以 /goal「完成 ch 02」指示，跳過 Ch5 先做 Ch2）。
+Status: Ch1、Ch2、Ch3、Ch4 已完成。下一章是 Ch5。
 Last meaningful update: 2026-12-04（Ch3 §1.3、§2.4 補齊 BASEPRI=0 為關閉遮罩與保留優先級 0 給 fault/SVC 並重建；`check.js` 5 頁 0 fail 0 warn）
-Current milestone: Ch2（建置系統與組態引擎）
-Ch2 progress: 回目表 6 回（`codestory/02-build/series.json`）；第 1–6 回已完成（code-story 完成，check.js 6 頁 0 fail 0 warn）；下一步 code-walkthrough。
+Current milestone: Ch5（確定性排程器）
+Last meaningful update (Ch2): 2026-12-04（Ch2 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough intro 8 步 + overview 14 步 build ok）
 Current blocking issue: 無
 Last meaningful update (Ch1): 2026-12-04（Ch1 完成：code-story 5 回 check.js 0 fail 0 warn；code-walkthrough intro/overview build ok）
 Last meaningful update (Ch4): 2026-12-04（Ch4 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough 3 頁 build ok）
@@ -153,6 +153,11 @@ Evidence（2026-12-04）: dry-run `west -v build -n -p always …` 印出 pristi
 ## Recent completed work
 
 - Date: 2026-12-04
+  Outcome: Ch2 完成。code-story `codestory/02-build/` 6 回（west→cmake 15 分、DTS 疊樹 19 分、DT 巨集 16 分、Kconfig 合併 14 分、Kconfig 解析 17 分、大完結 14 分）；code-walkthrough `codeviz/02-build/` intro（8 步 concept）＋ overview（14 步 narr，4 個 lane）。README 加 Ch2 列。OUTLINE Ch2 補 ⚠（執行順序 DTS 先於 Kconfig、節點名是 uart@ 不是 serial@）。
+  Verification: SPEC §5：(1) 回目表未經使用者另外確認，依 /goal 指示直接製作（同 Ch4 前例）；(2)(3) build.js 0 fail、check.js 6 頁 0 fail 0 warn；(4) 每回至少 2 節 headless Chrome 截圖，修了截斷與重疊（ch01 流程圖、ch04 佇列與流程圖、ch05 select 與 DT 流程圖、ch06 總圖、目錄地圖、codeviz 的 cfg 方框與連線）；(5) GDB 實跑 1 次（斷點 console_out、`*0x1d9a`：dev=0x2124、config=0x22c0、r3=0x4000c000、r1=0x2a）、QEMU 實跑 1 次（Booting banner + Hello World）；(6) 本檔已更新。`?main` 只靠結構保證（deep aside 沒有被後文引用），未逐頁目視。
+  Evidence 補充：`gcc -E -P` 展開 uart_stellaris.c 得 `.uart = (volatile struct _uart *)1073790976U`；`compile_commands.json` 106 筆，`-imacros …/autoconf.h` 與 `-I …/include/generated` 皆 106/106；`sources.txt` 5343 個 Kconfig 檔；Kconfig.dts 4160 個 DT_HAS_*，11 個為 y；.config-trace 來源分布 assign 4、default 210、select 66、imply 3、unset 423。
+
+- Date: 2026-12-04
   Outcome: Ch1 依外部審查修正。錯誤：`k_sem` iterable section 的用途改為「核心物件追蹤框架（`CONFIG_OBJ_CORE_SEM`，`sem.c` 的 `K_OBJ_TYPE_DEFINE` → 開機時 `obj_core_init_all` 走訪）」，不是使用者模式（`gen_kobject_list.py` 掃 DWARF，不靠這一排）；overview 的 `main.use` 移到 ④ 執行期；intro 名詞表「等不到」→「拿不到」；2 處開放列舉。補充：2 個 `cite`（`kernel.h` 的 `k_sem_take`、`k_thread_start`）、.o 順序與原始碼相反、`_##secname` 前導底線、`nm` 把 `noinit` 也標 `B`（清 0 範圍只到 `__bss_end` 0x20000514）、`thread_state` 位元白話、SVC/MMU/MPU 白話、RAM 圖標題；overview 的 RAM 格子改成「0（復位時）」→「已複製」，並說明 struct 方框在編譯期是初值樣板。
   Verification: code-story `check.js` 5 頁 0 fail 0 warn；codeviz build ok。overview 第 7、8、9 步 headless Chrome 截圖目視。`B7` `.config` 第 554 行 `# CONFIG_OBJ_CORE is not set` 已讀。
 
@@ -216,9 +221,9 @@ Evidence（2026-12-04）: dry-run `west -v build -n -p always …` 印出 pristi
 - TODO: Ch1 overview 上待展開的 detail：「連結器怎麼算出兩個位址」（`linker.html`，VMA/LMA）。
   Priority: 3
   Next action: 使用者要求時才做（Ch1 的 CW 候選沒有標 detail 頁）。
-- TODO: 製作 Ch2（建置系統與組態引擎，`B1`）。
-  Priority: 2
-  Next action: Ch5 之後；先確認 code-story 能否引用 `build/` 產生的檔案（Ch1 已實際引用 `build-sync/zephyr/linker.cmd` 與產生的 syscalls/kernel.h，`check.js` 通過，可視為已確認）。
+- TODO: Ch2 overview 可再做的 detail（Ch2 的 CW 候選沒有標 detail 頁，未自動做）：「dtlib 怎麼合併同一個節點」（第 5–6 步，屬性清單的 before/after）、「DT_INST_REG_ADDR 一層層展開」（第 13–14 步）。
+  Priority: 3
+  Next action: 使用者要求時才做。
 - TODO: 製作 Ch5（確定性排程器，`B1`）。
   Priority: 1
   Next action: 依 `OUTLINE.md` Ch5 寫 `codestory/05-sched/series.json` 回目表，給使用者確認後停下。
@@ -242,7 +247,7 @@ Evidence（2026-12-04）: dry-run `west -v build -n -p always …` 印出 pristi
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: Ch5 回目表。Ch1 已完成（`B7`，見 Durable facts 與決策「Ch1 改用新 build `B7`」）。Ch4 已完成（回目表見 `codestory/04-thread/series.json`；GDB 實測值見 Architecture and decisions「Ch4 回目表」）。Ch3 已完成，且已符合新版 code-story API。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
+Current priority: Ch5 回目表。Ch2 已完成（`B1`，決策見「Ch2 回目表（6 回）與 /goal 直接製作」）。Ch1 已完成（`B7`，見 Durable facts 與決策「Ch1 改用新 build `B7`」）。Ch4 已完成（回目表見 `codestory/04-thread/series.json`；GDB 實測值見 Architecture and decisions「Ch4 回目表」）。Ch3 已完成，且已符合新版 code-story API。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 Next action: 寫 Ch5 回目表 `codestory/05-sched/series.json`，給使用者確認。沿用 Ch4 的作法：先用 GDB 一次量完需要的值，再逐回寫；組語檔 `#if` 不會灰掉；cite/focus 子字串不要含 tab。
 

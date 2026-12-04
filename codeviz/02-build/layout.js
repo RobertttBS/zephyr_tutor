@@ -1,0 +1,36 @@
+// Ch2 共用地圖：左 = 會執行的工具（cpp、dtlib、edtlib、gen_defines.py、gcc），右 = UART0 這個節點所在的檔案和最後的 flash。
+module.exports = {
+  boxes: [
+    { id: 'cpp', kind: 'code', label: 'C 前處理器 (gcc -E)', at: [0, 0.4], span: [3.4, 1.1], value: true },
+    { id: 'dtlib', kind: 'code', label: 'dtlib：解析語法', at: [0, 2.6], span: [3.4, 1.1], value: true },
+    { id: 'edtlib', kind: 'code', label: 'edtlib：配 binding', at: [0, 4.4], span: [3.4, 1.1], value: true },
+    { id: 'gen', kind: 'code', label: 'gen_defines.py', at: [0, 7.0], span: [3.4, 1.1], value: true },
+    { id: 'gcc', kind: 'code', label: 'gcc：uart_stellaris.c', at: [0, 9.2], span: [3.4, 1.1], value: true },
+
+    { id: 'dtsi', kind: 'mem', label: 'lm3s6965.dtsi（晶片）', at: [4.8, 0], span: [3.4, 1.9],
+      fields: [['62', 'uart0: uart@4000c000', 'node'], ['67', 'status', 'st']] },
+    { id: 'board', kind: 'mem', label: 'qemu_cortex_m3.dts（板子）', at: [8.6, 0], span: [3.4, 1.9],
+      fields: [['29', '&uart0 {', 'ref'], ['31', 'status', 'st']] },
+    { id: 'pre', kind: 'mem', label: 'zephyr.dts.pre', at: [4.8, 2.4], span: [3.4, 1.9],
+      fields: [['110', 'uart0 節點', 'a'], ['214', '&uart0 補丁', 'b']] },
+    { id: 'yaml', kind: 'mem', label: 'ti,stellaris-uart.yaml', at: [8.6, 2.4], span: [3.4, 1.9],
+      fields: [['cs', 'current-speed', 'cs'], ['par', 'parity', 'par']] },
+    { id: 'node', kind: 'struct', label: 'edt.pickle：/soc/uart@4000c000', at: [4.8, 5.0], span: [4.2, 2.8],
+      fields: [['status', 'status', 'st'], ['regs', 'reg[0] addr / size', 'reg'], ['prop', 'current-speed', 'cs'], ['ord', 'dep_ordinal', 'ord']] },
+    { id: 'hdr', kind: 'regs', label: 'devicetree_generated.h', at: [4.8, 8.3], span: [4.0, 3.0],
+      fields: [['2460', 'INST_0_ti_stellaris_uart', 'inst'], ['2466', '…_REG_IDX_0_VAL_ADDRESS', 'addr'], ['2511', '…_P_current_speed', 'cs'], ['2493', '…_STATUS_okay', 'ok']] },
+    { id: 'cfg', kind: 'struct', label: 'flash 0x22c0：dev_cfg_0', at: [9.3, 8.3], span: [2.7, 2.2],
+      fields: [['+0', 'uart', 'uart'], ['+4', 'sys_clk_freq', 'clk']] },
+  ],
+  links: [
+    { id: 'p-inc', from: 'cpp', to: 'dtsi', kind: 'signal', label: '#include' },
+    { id: 'p-out', from: 'cpp', to: 'pre', kind: 'signal', label: '寫出', route: 'hv', off: 0.7 },
+    { id: 'd-read', from: 'dtlib', to: 'pre', kind: 'signal', label: '讀 token' },
+    { id: 'e-yaml', from: 'edtlib', to: 'yaml', kind: 'signal', label: 'compatible 查表', route: 'hv', off: 0.1 },
+    { id: 'e-node', from: 'edtlib', to: 'node', kind: 'signal', label: '型別化' },
+    { id: 'g-read', from: 'gen', to: 'node', kind: 'signal', label: '讀 pickle', route: 'hv', off: 0.5 },
+    { id: 'g-write', from: 'gen', to: 'hdr', kind: 'signal', label: '#define', route: 'hv', off: 0.3 },
+    { id: 'c-read', from: 'gcc', to: 'hdr', kind: 'signal', label: '展開巨集' },
+    { id: 'c-cfg', from: 'hdr', to: 'cfg', kind: 'signal' },
+  ],
+};
