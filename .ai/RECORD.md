@@ -2,7 +2,7 @@
 
 ## Current state
 
-Status: Ch3 第 1 回已完成（build 0 fail、check 0 warn、5 節截圖已檢查）。正在寫第 2 回。
+Status: Ch3 第 1、2 回已完成（build 0 fail、check 0 warn、截圖已檢查）。正在寫第 3 回。
 Last meaningful update: 2026-12-04
 Current milestone: Ch3（開機流程）試做章
 Current blocking issue: 無
@@ -98,6 +98,10 @@ Verification: 未驗證
   Outcome: 執行 `git init`。寫好 `OUTLINE.md`、`SPEC.md`、`CLAUDE.md`。安裝 continuity ledger。
   Verification: OUTLINE 和 SPEC 引用的 74 個路徑，在 `~/zephyrproject` 底下全部存在（已用腳本逐一檢查）。
 
+- Date: 2026-12-04
+  Outcome: Ch3 第 1 回（5 節，約 12 分鐘）、第 2 回（6 節，約 16 分鐘）。build.js 估計的閱讀時間第 1 回低於 SPEC 的 15～20 分鐘；內容已涵蓋該回問題，未灌水。
+  Verification: build.js 0 fail、check.js 0 warn；headless Chrome 截圖檢查；GDB 讀值（VTOR、NVIC IPR/ISER、SHPR1-3、SHCSR、CCR、.data/.bss）。
+
 ## Constraints and conventions
 
 - Constraint: 教材只放在本機，push 到任何遠端之前必須先問使用者。
@@ -115,9 +119,9 @@ Verification: 未驗證
 
 ## Open TODOs
 
-- TODO: 依序製作 Ch3 第 2～5 回（第 1 回已完成）。
+- TODO: 依序製作 Ch3 第 3～5 回（第 1、2 回已完成）。
   Priority: 1
-  Next action: 寫 `ch02-prep-c-and-arch-init.js`。VTOR=0 已用 GDB 驗證。
+  Next action: 寫 `ch03-sys-init-levels.js`。B1 的 init 項目與 section 名稱見 `build/zephyr/zephyr.map` 的 `initlevel`（0x20ac–0x20ec，8 項）。
 - TODO: 確認 `B5`（PM）和 `B6`（tracing、coredump）的 board 和 sample 組合。
   Priority: 3
   Next action: 寫到 Ch12 和 Ch15 時再查。
@@ -135,6 +139,6 @@ Verification: 未驗證
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 製作 Ch3 第 2 回。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
+Current priority: 製作 Ch3 第 3 回。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-Next action: 寫 Ch3 第 2 回 `ch02-prep-c-and-arch-init.js`。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。
+Next action: 寫 Ch3 第 3 回 `ch03-sys-init-levels.js`。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。

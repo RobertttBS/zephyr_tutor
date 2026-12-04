@@ -105,7 +105,16 @@
       "title": "把裸機變成能跑 C 和接中斷的環境",
       "question": "z_prep_c 和 arch_kernel_init 怎麼把 VTOR、.bss、.data、NVIC 準備好，並把 MSP 交給中斷堆疊？",
       "answer": "z_prep_c 把向量表位址寫入 SCB->VTOR、清零 .bss、從 Flash 複製 .data、設定 NVIC 優先級後呼叫 z_cstart；z_cstart 跑完空的 EARLY 後呼叫 arch_kernel_init，把 MSP 設到 z_interrupt_stacks 頂端並設定例外優先級與 fault 處理。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 16,
+      "conclusions": [
+        "z_prep_c 在 B1 依序做四件事：設定 VTOR、清零 .bss、複製 .data、設定 NVIC 優先級，然後呼叫不返回的 z_cstart。",
+        "relocate_vector_table 把 _vector_start 寫進 SCB->VTOR；B1 的向量表本來就在 0，所以 VTOR 前後都是 0。",
+        "arch_bss_zero 把 .bss 填 0，arch_data_copy 把 .data 的初始值從 Flash 0x2888 複製到 RAM 0x20000000，C 的全域變數從此才有正確的值。",
+        "z_arm_interrupt_init 把 43 個 IRQ 的優先級從復位值 0 改成 1（暫存器值 0x20），讓 BASEPRI=0x20 真的能擋住它們。",
+        "z_cstart 先跑空的 EARLY 等級，再由 arch_kernel_init 把 MSP 設成 z_interrupt_stacks 頂端，中斷從此有了自己的堆疊。",
+        "arch_kernel_init 接著把 PendSV 設成最低優先級、SVC 與三種 fault 設成 0，並打開 MemManage、BusFault、UsageFault 與除零陷阱。"
+      ]
     },
     {
       "n": 3,
