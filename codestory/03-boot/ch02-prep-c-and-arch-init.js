@@ -154,9 +154,10 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   // ── 4 ────────────────────────────────────────────────
   .section('讓 BASEPRI 真的鎖得住中斷', {
     goal: '讓上一回的 BASEPRI=0x20 真的擋得住所有 IRQ。',
-    problem: 'NVIC 復位後所有 IRQ 優先級是 0，數值小於 0x20，BASEPRI 擋不住它們。' })
-  .p('上一回我們用 BASEPRI=0x20 擋中斷。但這招有個前提：IRQ 的優先級數值要大於或等於 0x20。' +
-     'NVIC 復位後，每個 IRQ 的優先級都是 0。<code>z_arm_interrupt_init</code> 就是來處理這件事的：')
+    problem: '上一回寫 BASEPRI=0x20 只是架好「門檻」，但 NVIC 復位後所有 IRQ 優先級都是 0（比 0x20 更優先），會直接穿過去。' })
+  .p('上一回我們寫 <code>BASEPRI=0x20</code> 擋中斷，但 Cortex-M 的規則是<b>數字越小越優先</b>，<code>BASEPRI</code> 只擋「優先級數值 ≥ 它」的中斷。' +
+     'NVIC 復位後，每個 IRQ 的優先級都是 <b>0</b>，比 0x20 還高，會直接穿過門檻。' +
+     '<code>z_arm_interrupt_init</code> 就是把所有 IRQ 的優先級壓到門檻以下：')
   .code({
     file: IRQ, fn: 'void z_arm_interrupt_init(void)',
     focus: {
@@ -178,9 +179,11 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     ],
     caption: 'BASEPRI 只擋「優先級數值大於或等於它」的例外。數值越小越優先，所以復位值 0 反而會穿過去。',
   })
-  .aside('這也是為什麼上一回的 BASEPRI 和這一回的 NVIC 設定要一起看：只做其中一半，鎖中斷就不成立。' +
-     '另外，此時沒有任何 IRQ 被 enable：在 <code>z_cstart</code> 和 <code>arch_switch_to_main_thread</code> 各讀一次 ' +
-     '<code>x/2wx 0xE000E100</code>（ISER），兩次都是 <code>0x00000000 0x00000000</code>。', { kind: 'think', title: '想一想' })
+  .p('你可能會問：此時 NVIC 根本還沒打開任何中斷（在 <code>z_cstart</code> 和 <code>arch_switch_to_main_thread</code> 讀 <code>x/2wx 0xE000E100</code>（ISER），兩次都是 <code>0x00000000 0x00000000</code>），現在不會觸發中斷，為什麼要急著改優先級？' +
+     '因為這是在為接下來的兩件事鋪路：第一，後面驅動初始化打開某個 IRQ 的 ISER 時，系統還在開機鎖中斷期間，如果優先級仍停在 0，該中斷會立刻衝進來；' +
+     '第二，系統跑起來之後，Zephyr 在 Cortex-M3 用 <code>__set_BASEPRI_MAX(_EXC_IRQ_DEFAULT_PRIO)</code> 實作 <code>irq_lock()</code>，所有 IRQ 必須先降到 0x20 以上，核心保護臨界區時才鎖得住。',
+     { cite: ['zephyr/include/zephyr/arch/arm/asm_inline_gcc.h', '__set_BASEPRI_MAX(_EXC_IRQ_DEFAULT_PRIO);'] })
+  .aside('上一回的 BASEPRI 和這一回的 NVIC 設定是同一套鎖的兩半：只架門檻（BASEPRI=0x20）不降優先級，鎖中斷就不成立。', { kind: 'think', title: '想一想' })
   .conclude('z_arm_interrupt_init 把 43 個 IRQ 的優先級從復位值 0 改成 1（暫存器值 0x20），讓 BASEPRI=0x20 真的能擋住它們。',
     { proof: '<code>x/8bx 0xE000E400</code>：<code>z_prep_c</code> 剛進來時全是 <code>0x00</code>，<code>z_cstart</code> 剛進來時全是 <code>0x20</code>' })
 

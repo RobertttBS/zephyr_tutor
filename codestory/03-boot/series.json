@@ -100,7 +100,7 @@
       "goal": "讓 C 程式和中斷處理都有能用的執行環境。",
       "done": "VTOR 指向向量表、.bss 已清零、.data 已從 Flash 複製到 RAM、43 個 IRQ 的優先級是 0x20、MSP 指向 z_interrupt_stacks 頂端、PendSV 是最低優先級、三種 fault 已打開。",
       "status": "written",
-      "minutes": 18,
+      "minutes": 19,
       "conclusions": [
         "z_prep_c 在 B1 依序做四件事：設定 VTOR、清零 .bss、複製 .data、設定 NVIC 優先級，然後呼叫不返回的 z_cstart。",
         "relocate_vector_table 把 _vector_start 寫進 SCB->VTOR；B1 的向量表本來就在 0，所以 VTOR 前後都是 0。",
