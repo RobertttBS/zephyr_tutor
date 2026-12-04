@@ -130,7 +130,15 @@
       "title": "給每個執行緒一塊自己的堆疊",
       "goal": "讓每個執行緒有一塊大小固定、位置已知的堆疊。",
       "done": "z_main_stack 1024 B、z_idle_stacks 256 B 在連結期配好，8 B 對齊、沒有保留區；頂端是 TLS 區和初始 frame；B1 沒有 MPU guard、sentinel 或堆疊範圍記錄，main 堆疊底緊貼 idle 堆疊頂。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 14,
+      "conclusions": [
+        "main 和 idle 的堆疊是 noinit 區段裡的全域陣列，位址和大小在連結期就固定了。",
+        "B1 的堆疊物件沒有保護區：MPU_GUARD_ALIGN_AND_SIZE 是 0，因為 lm3s6965 沒有 MPU，這個選項根本無法開啟。",
+        "新執行緒的第一個堆疊指標是物件頂端減去 TLS 預留量；main 是 0x20001058 − 16 = 0x20001048。",
+        "TLS 區放在每個執行緒堆疊的最頂端，位址記在 k_thread.tls；main 的是 0x2000104c，idle 的是 0x20000c4c。",
+        "B1 沒有任何堆疊溢位檢查；main 溢位會先蓋掉 idle 的 TLS 和初始 frame，等到切換到 idle 時才出錯。"
+      ]
     },
     {
       "n": 4,

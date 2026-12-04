@@ -2,7 +2,7 @@
 
 ## Current state
 
-Status: Ch4 code-story 進行中：回目表 6 回已寫（`codestory/04-thread/series.json`），第 1、2 回已完成。
+Status: Ch4 code-story 進行中：回目表 6 回已寫（`codestory/04-thread/series.json`），第 1–3 回已完成。
 Last meaningful update: 2026-12-04（Ch3 第 2 回 §2.4 補齊 BASEPRI 門檻與 ISER=0 仍需先降優先級的脈絡並重建；`check.js` 5 頁 0 fail 0 warn）
 Current milestone: Ch4（執行緒模型與上下文切換）
 Current blocking issue: 無
@@ -121,6 +121,8 @@ Evidence（2026-12-04 GDB，`B1`）:
 - objdump：`z_thread_halt` 內聯 `svc 2`（k_panic）；`B1` 沒有 USERSPACE、IRQ_OFFLOAD，所以 SVC 只用在 panic/oops。
 - `B1` 沒有 MPU_STACK_GUARD、STACK_SENTINEL、THREAD_STACK_INFO、INIT_STACKS，`MPU_GUARD_ALIGN_AND_SIZE`=0。
 - 補量（2026-12-04）：main 建立後 state=0x4（`0xebc`）、`z_ready_thread` 前 0x0；idle 清 SLEEPING 前 0x4；halt 時 main user_options=0（K_ESSENTIAL 已清）；TLS：`0x20001054`=0x200000d0（z_tls_current）、main tls=0x2000104c；三塊堆疊在 section `noinit`。
+- 溢位實驗（2026-12-04）：停在 main，把 idle 初始 frame 的 pc（0x20000c40）改成 0 → main 結束切到 idle 時 UsageFault「Illegal use of the EPSR」，CFSR=0x20000，Current thread 0x20000050，Halting system。lm3s6965 Kconfig 沒有 select CPU_HAS_ARM_MPU，MPU_STACK_GUARD 在 `if ARM_MPU` 內，無法開啟。
+- check.js 注意：cite/focus 子字串含 tab 時 emit 通過但 check.js 判 FAIL；改用不含 tab 的子字串加行號。
 Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb（暫存，需要時重寫）。
 
 ## Recent completed work
@@ -170,7 +172,7 @@ Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb�
 
 - TODO: 製作 Ch4（執行緒模型與上下文切換，`B1`）。
   Priority: 1
-  Next action: 寫第 3 回 `thread-stack`（之後第 4–6 回），再做 CW 候選「z_swap + PendSV」的 intro/overview/detail 頁。
+  Next action: 寫第 4 回 `swap-request`（之後第 5–6 回），再做 CW 候選「z_swap + PendSV」的 intro/overview/detail 頁。
 - TODO: Ch3 overview 上兩個待展開的 detail 頁：「init_entry 陣列的走訪」（`init-levels.html`）、「兩塊堆疊的角色交換」（`stack-swap.html`）。
   Priority: 3
   Next action: 使用者要求時才做（Ch3 的 CW 候選沒有標 detail 頁）。
