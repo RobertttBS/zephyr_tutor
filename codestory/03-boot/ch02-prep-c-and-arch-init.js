@@ -243,7 +243,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      `${r('x-svc', 'SVCall')} 設成 <code>_EXC_SVC_PRIO</code>，<code>B1</code> 沒開 <code>ZERO_LATENCY_IRQS</code>，所以是 0。` +
      `三種 ${r('x-fault', 'fault')} 都設成 <code>_EXC_FAULT_PRIO</code>，也是 0。`,
      { cite: [EXC, '#define _EXC_PENDSV_PRIO      0xff'] })
-  .p(`最後一行把 SHCSR 的三個 enable 位元打開。復位後這三種 fault 預設是關的，${r('x-shcsr', '打開之後')}才會各自觸發，而不是全部升級成 HardFault。`)
+  .p(`最後一行把 SHCSR 的三個 enable 位元打開，註解寫的是「Enable Usage, Mem, &amp; Bus Faults」。GDB 看到 ${r('x-shcsr', 'SHCSR')} 從 0 變成 0x00070000。`)
   .p('接著 <code>z_arm_fault_init</code> 在 ARMv7-M 上設定 <code>SCB->CCR</code> 的 <code>DIV_0_TRP</code>，讓除以零觸發 UsageFault；' +
      '<code>B1</code> 沒開 <code>TRAP_UNALIGNED_ACCESS</code>，所以清掉 <code>UNALIGN_TRP</code>。剩下的 <code>z_arm_cpu_idle_init</code> 和 <code>z_arm_clear_faults</code> 本回略過。',
      { cite: [[FLT, 'SCB->CCR |= SCB_CCR_DIV_0_TRP_Msk;'], [FLT, 'SCB->CCR &= ~SCB_CCR_UNALIGN_TRP_Msk;']] })
@@ -263,7 +263,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      'SHPR3 的 SysTick 位元組是 PRE_KERNEL_2 的 <code>sys_clock_driver_init</code> 設的。',
      { cite: ['zephyr/drivers/timer/cortex_m_systick.c', 'NVIC_SetPriority(SysTick_IRQn, SYSTICK_IRQ_PRIO);', 574] })
   .aside('PendSV 是 Zephyr 在 Cortex-M 上切換執行緒的地方（<code>B1</code> 沒開 <code>USE_SWITCH</code>）。' +
-     '把它放在最低優先級，表示切換一定等其他中斷都處理完才發生。細節在 Ch4。', { kind: 'note', title: '小提醒' })
+     '它被設成最低優先級；它和其他中斷的先後關係，細節在 Ch4。', { kind: 'note', title: '小提醒' })
   .conclude('arch_kernel_init 接著把 PendSV 設成最低優先級、SVC 與三種 fault 設成 0，並打開 MemManage、BusFault、UsageFault 與除零陷阱。')
 
   .next('現在 CPU 有了正確的全域變數、VTOR、NVIC 優先級，MSP 也交給了中斷堆疊。<code>z_cstart</code> 接下來要初始化驅動：' +

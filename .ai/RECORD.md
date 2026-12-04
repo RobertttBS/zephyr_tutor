@@ -2,9 +2,9 @@
 
 ## Current state
 
-Status: Ch3 code-story 第 1～5 回全部完成（build 0 fail、check 0 warn、截圖已檢查）。正在做 Ch3 的 code-walkthrough。
+Status: Ch3 已完成（code-story 5 回 + code-walkthrough intro/overview）。下一章是 Ch4。
 Last meaningful update: 2026-12-04
-Current milestone: Ch3（開機流程）試做章
+Current milestone: Ch4（執行緒模型與上下文切換）
 Current blocking issue: 無
 
 ## Active goals
@@ -83,6 +83,15 @@ Reason: 每項說法都要來自原始碼（`SPEC.md` §4）。第 2 回原本�
 Impact: 寫第 2 回時必須涵蓋 `z_cstart` 開頭到 `arch_kernel_init` 為止（含空的 `EARLY`）。
 Verification: 已用 `build.js` 建置 `codestory/03-boot`，0 fail、0 warn。
 
+### 2026-12-04: Ch3 的兩個 CW 候選合成一個主題
+
+Status: Accepted
+Context: Ch3 的 CW 候選是「`z_cstart` 整條路徑」和「各個 init level 的執行順序」。init level 是 `z_cstart` 路徑上的步驟。
+Decision: 合成一個 `codeviz/03-boot/`：`intro.html` + `overview.html`（19 步，每個 init level 一步）。不自動做 detail 頁（Ch3 沒標 detail；SPEC §3 第 3 項是「可以」），兩個候選 detail 以 pending drill 留在 overview。
+Reason: 分成兩個 overview 會重複同一條路徑。
+Impact: 使用者要求時再做 `init-levels.html`、`stack-swap.html`。
+Verification: code-walkthrough build.js：2 頁 ok，19 個錨點、8 個 cite 通過。
+
 ### 2026-12-04: Ch3 試做
 
 Status: Accepted
@@ -106,6 +115,12 @@ Verification: 未驗證
   Outcome: code-story flow 圖的 node kind `hook` 會畫出「eBPF」徽章，不適用 Zephyr。Ch3 全部改用 `code`/`stack`/`mem`。之後各章不要用 `hook`。
   Verification: 截圖確認徽章消失。
 
+- Date: 2026-12-04
+  Outcome: Ch3 完成。code-story `codestory/03-boot/`（5 回）；code-walkthrough `codeviz/03-boot/`（intro 10 步 concept、overview 19 步 narr）。
+  Verification: SPEC §5 六項：回目表已確認；code-story build 0 fail；check.js 5 頁 0 fail 0 warn；每回 headless Chrome 截圖檢查並修正（截斷標籤、錯誤的空隙區塊、合併指標、eBPF 徽章）；正文 GDB 檢查全部實跑；RECORD 已更新。
+- Date: 2026-12-04
+  Outcome: code-walkthrough 的 `project({encoding})` 必須用預設 latin1；設成 utf8 時，含非 ASCII 註解的行（thread.c 的 `don’t`）會被 check.js 判為 stale。
+
 ## Constraints and conventions
 
 - Constraint: 教材只放在本機，push 到任何遠端之前必須先問使用者。
@@ -127,9 +142,12 @@ Verification: 未驗證
 
 ## Open TODOs
 
-- TODO: 製作 Ch3 的 code-walkthrough（CW 候選：`z_cstart` 整條路徑、各 init level 的執行順序），intro 頁與 overview 頁。
+- TODO: 製作 Ch4（執行緒模型與上下文切換，`B1`）。
   Priority: 1
-  Next action: 載入 code-walkthrough skill，建立 `codeviz/03-boot/`。
+  Next action: 依 `OUTLINE.md` Ch4 寫 `codestory/04-thread/series.json` 回目表，給使用者確認後停下。
+- TODO: Ch3 overview 上兩個待展開的 detail 頁：「init_entry 陣列的走訪」（`init-levels.html`）、「兩塊堆疊的角色交換」（`stack-swap.html`）。
+  Priority: 3
+  Next action: 使用者要求時才做（Ch3 的 CW 候選沒有標 detail 頁）。
 - TODO: 確認 `B5`（PM）和 `B6`（tracing、coredump）的 board 和 sample 組合。
   Priority: 3
   Next action: 寫到 Ch12 和 Ch15 時再查。
@@ -147,6 +165,6 @@ Verification: 未驗證
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 製作 Ch3 code-walkthrough。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
+Current priority: Ch4 回目表。Ch3 已完成。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-Next action: 製作 Ch3 code-walkthrough（`codeviz/03-boot/`）。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。
+Next action: 寫 Ch4 回目表 `codestory/04-thread/series.json`，給使用者確認。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。
