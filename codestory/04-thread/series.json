@@ -146,7 +146,15 @@
       "title": "決定換人，並把換人工作交給 PendSV",
       "goal": "讓正在跑的執行緒在需要換人時，選好下一個並請求 PendSV。",
       "done": "main 被標成 DEAD、ready_q.cache 改指 idle；arch_swap 把 BASEPRI key 0 和 -EAGAIN 存進 z_main_thread.arch，設定 ICSR.PENDSVSET，BASEPRI 歸 0 之後 PendSV 立刻進來。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 15,
+      "conclusions": [
+        "B1 唯一的一次換人發生在 main() 返回之後：z_thread_entry 呼叫 k_thread_abort 結束 main 執行緒，一路走到 z_thread_halt。",
+        "update_cache 把下一個要跑的執行緒寫進 _kernel.ready_q.cache；main 結束時，它從 main 變成 idle，current 仍是 main。",
+        "main 停掉的是自己，所以 z_thread_halt 檢查 K_ESSENTIAL 後呼叫 z_swap_locked；B1 沒開 USE_SWITCH，一路走到 arch_swap(key)。",
+        "arch_swap 存下 BASEPRI key 和 -EAGAIN，寫 ICSR 掛號 PendSV，BASEPRI 一歸 0，PendSV 就在 isb 那條指令進來。",
+        "B1 只有 PendSV 會搬暫存器：執行緒自己讓出時由 arch_swap 掛號，被中斷搶時由 z_arm_exc_exit 掛號；SVC 在 B1 只用於 k_panic、k_oops。"
+      ]
     },
     {
       "n": 5,
