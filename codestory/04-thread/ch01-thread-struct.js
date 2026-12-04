@@ -34,7 +34,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .p(`第一個成員是 ${r('b-q', '排隊用的節點')}。<code>sys_dnode_t</code> 是雙向串列的節點，<code>rbnode</code> 是紅黑樹的節點，兩者放在 <code>union</code> 裡共用同一塊記憶體，因為一個執行緒同一時間只會在一個佇列上。` +
      '節點直接嵌在執行緒裡，所以把執行緒放進佇列<b>不需要配置任何記憶體</b>，只要改幾個指標。')
   .p(`接著是 ${r('b-prio', '<code>prio</code>')}：有號的 8 位元優先級，負數代表 cooperative 執行緒（Ch5 細講）。` +
-     `它和 ${r('b-lock', '<code>sched_locked</code>')} 頭尾相接，合成一個 16 位元的 <code>preempt</code>，讓「能不能被搶」只要比較一個數字。`,
+     `它和 ${r('b-lock', '<code>sched_locked</code>')} 頭尾相接，合成一個 16 位元的 <code>preempt</code>，讓「能不能被搶」只要比較一個數字：<code>preempt &gt;= 0x0080</code> 就不能被搶。` +
+     '原因是兩種情況都會讓它達到 <code>0x0080</code>：cooperative 執行緒的 <code>prio</code> 是負數，當成無號數是 <code>0x80</code>–<code>0xff</code>；鎖住排程器時，高位元組 <code>sched_locked</code> 不是 0。',
      { cite: [TH, 'looked at the value as unsigned.'] })
   .p(`最後是 ${r('b-state', '<code>thread_state</code>')}：一個位元組的狀態 bitmask，下一回整回都在講它。` +
      `中間的 ${r('b-pend', '<code>pended_on</code>')} 記住執行緒正在等哪一個 wait queue，${r('b-opt', '<code>user_options</code>')} 存建立時給的選項（例如 <code>K_ESSENTIAL</code>）。`)
@@ -92,7 +93,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     goal: '每個執行緒身上都有一塊固定的位置，在它被換下時存放一部分 CPU 暫存器。',
     problem: '執行緒被換下 CPU 時，它的計算做到一半，暫存器裡都是它的資料。下一個執行緒一跑，這些值就被蓋掉。' +
       '所以換下之前必須把暫存器存到某個地方，換回來時再載回去。那要存哪些、存在哪？' })
-  .p('先說一個名詞。ARM 的函式呼叫慣例把暫存器分成兩組：<b>caller-saved</b>（r0–r3、r12）是被呼叫的函式可以隨便改的；<b>callee-saved</b>（r4–r11）是被呼叫的函式如果要用，必須先存起來、離開前還原。' +
+  .p('先說一個名詞。ARM 的函式呼叫慣例把暫存器分成兩組：<b>caller-saved</b>（r0–r3、r12、lr）是被呼叫的函式可以隨便改的；<b>callee-saved</b>（r4–r11）是被呼叫的函式如果要用，必須先存起來、離開前還原。' +
      'Zephyr 在執行緒身上只留 callee-saved 這一組的位置：')
   .code({
     file: ATH, fn: 'struct _callee_saved {',
@@ -147,7 +148,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .aside('<code>_thread_arch</code> 後面還有 <code>CONFIG_FPU_SHARING</code>、<code>CONFIG_ARM_STORE_EXC_RETURN</code>、<code>CONFIG_USERSPACE</code> 的欄位，<code>B1</code> 都沒開，所以 <code>B1</code> 的 <code>arch</code> 只有 8 B。' +
      '有開 <code>ARM_STORE_EXC_RETURN</code> 時，PendSV 還會把 EXC_RETURN 的低位元組存進 <code>mode_exc_return</code>。', { kind: 'deep' })
   .conclude('中斷鎖狀態和換人回傳值放在 struct k_thread 最後的 arch 裡，B1 只有這兩格、共 8 B。',
-    { proof: '<code>ptype/o</code>：<code>arch</code> 在 offset 120，大小 8；main 換下前 <code>p/x z_main_thread.arch.basepri</code> → <code>0x0</code>，<code>swap_return_value</code> → <code>4294967285</code>（-11）' })
+    { proof: '<code>ptype/o</code>：<code>arch</code> 在 offset 120，大小 8；main 換下前 <code>p/x z_main_thread.arch.basepri</code> → <code>0x0</code>，<code>swap_return_value</code> → <code>0xfffffff5</code>（-11）' })
 
   // ── 5 ────────────────────────────────────────────────
   .section('只留下這個 build 用得到的欄位', {

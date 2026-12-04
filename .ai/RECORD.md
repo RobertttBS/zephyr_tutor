@@ -129,6 +129,11 @@ Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb�
 ## Recent completed work
 
 - Date: 2026-12-04
+  Outcome: Ch4 依審閱意見修正。ch06 §1 與 series.json 的 PENDSVCLR 說法改成與 pendsv.html 一致；ch02 驗收第 3 項拆成 z_init_cpu（idle 仍 0x0）與 init_idle_thread（0x4→0x0）兩項；ch04 §5「第 2 節」筆誤；ch01 proof 改 0xfffffff5；pendsv.html 每步更新 pc（0x80a–0x848）。補充：ch02 §2 加 DUMMY/ABORTING/SUSPENDING 表；ch04 §4 拆 ICSR 三個值；ch06 §3 加「為何可在 ldmia 前放寬 BASEPRI」（推論，已標明）；ch01 §1 加 preempt ≥ 0x0080；ch01 §3 caller-saved 補 lr；ch06 §6 銜接「第 5 回三處＋thread_state＝四處」。
+  Verification: GDB 新實測：z_init_cpu 第一行 main=0x80、idle=0x0；寫 ICSR 後（0xfca）ICSR=0x1000e800（PENDSVSET、VECTPENDING=14、BASEPRI=0x20）；SHPR3=0x20e00000（SysTick 0x20、PendSV 0xe0）。只在 0x808 與 sys_clock_isr 設中斷點跑 2 次：PendSV 先進（frame pc=0xfce），之後 SysTick 才搶進 PendSV。code-story check 6 頁 0 fail 0 warn；codeviz build ok。
+  未確認：GDB 停在 0xfca 後會先進 SysTick（一次讀到 ICSR=0x1400f800），推論是 GDB 停頓期間計時器仍在走；確認方法：QEMU 加 -icount 重跑。已寫進 ch04 §4 note。
+
+- Date: 2026-12-04
   Outcome: Ch4 完成。code-story `codestory/04-thread/`（6 回：struct k_thread、thread_state、堆疊、arch_swap、PendSV 存、PendSV 載＋全景）；code-walkthrough `codeviz/04-thread/`（intro 9 步 concept、overview 15 步 narr、pendsv.html detail 20 步：run 18、model 2）。OUTLINE Ch4 補 ⚠ 3（無 MPU guard）、⚠ 4（SVC 只用於 panic/oops）。
   Verification: SPEC §5：回目表（使用者以 /goal 指示直接製作）；code-story build 0 fail、check.js 6 頁 0 fail 0 warn；每回 headless Chrome 截圖並修正截斷標籤（ch01 圖、ch03 §5、ch05 §1/§4、ch06 §6、目錄地圖）；GDB 實跑 4 次（g1–g4）；code-walkthrough build ok、check 3 頁 ok、無 ladder 警告。detail 頁的移植程式結束時與 GDB 實測比對 9 項（main.callee_saved v2/v6/psp、current、z_arm_tls_ptr、z_thread_entry 的 PSP/r0/r1/pc），全部一致。
   Correction: 進入 PendSV 時硬體已清掉 PENDSVSET（GDB 入口 ICSR=0x80e），PendSV 裡寫 PENDSVCLR 是取消「之後又被掛上的舊請求」；detail 頁已照此描述。

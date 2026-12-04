@@ -189,19 +189,19 @@ st('hwsf.size', '進入例外前，硬體自動把被打斷的那一半暫存器
 T.phase('③ PendSV：存下 main');
 c.r[1] = KERNEL; c.pc = 0x80a;
 st('p.kernel', '處理程式先拿到核心資料的位址。', '<code>ldr r1, =_kernel</code>：r1 = <code>0x2000021c</code>。', { short: '_kernel', hl: { rw: ['r1'] } });
-c.r[2] = rd(c.r[1] + OFF.cur);
+c.r[2] = rd(c.r[1] + OFF.cur); c.pc = 0x80c;
 st('p.cur', '目前執行緒的欄位還沒改，所以它指的就是被換下的那一個。',
   `r2 = <code>[r1 + 8]</code> = <code>_kernel.cpus[0].current</code> = <code>${hex(c.r[2])}</code>，也就是 <code>z_main_thread</code>。`,
   { short: '找到 main', hl: { focus: ['kern.cur'], r: ['kern.cur'], rw: ['r2'] } });
-c.r[0] = c.r[2] + OFF.cs;
+c.r[0] = c.r[2] + OFF.cs; c.pc = 0x812;
 st('p.off', '算出這個執行緒存暫存器的那一格在哪裡。', `r0 = r2 + 48 = <code>${hex(c.r[0])}</code>：<code>z_main_thread.callee_saved</code> 的位址。`,
   { short: 'callee_saved', hl: { focus: ['mth.cs'], rw: ['r0'] },
     cite: ['zephyr/kernel/include/offsets_short.h', '#define _thread_offset_to_callee_saved \\'] });
-c.r[12] = c.psp;
+c.r[12] = c.psp; c.pc = 0x816;
 st('p.mrs', '讀出執行緒的堆疊位置，等一下和其他暫存器一起存。', `<code>mrs ip, PSP</code>：ip（r12）= <code>${hex(c.r[12])}</code>，就是剛推完 frame 的位置。`,
   { short: '讀 PSP', hl: { r: ['core.PSP'], rw: ['r12'] } });
 const saved = [...c.r.slice(4, 12), c.r[12]];
-saved.forEach((v, i) => wr(c.r[0] + 4 * i, v));
+saved.forEach((v, i) => wr(c.r[0] + 4 * i, v)); c.pc = 0x81a;
 st('p.stm', '把剩下的一半暫存器和堆疊位置，一次存進舊執行緒的結構。',
   `<code>stmia r0, {r4-r11, ip}</code>：9 個字依序寫進 <code>v1</code>…<code>v8</code> 和 <code>psp</code>。main 的 <code>callee_saved.psp</code> 變成 <code>${hex(rd(MAIN + OFF.psp))}</code>。`,
   { short: 'stmia 存', hl: { act: ['p-save'], focus: ['mth.cs', 'mth.psp'], w: ['mth.cs', 'mth.psp'], r: ['core.r411'] },
@@ -210,19 +210,19 @@ st('p.stm', '把剩下的一半暫存器和堆疊位置，一次存進舊執行�
 
 // ── ④ 選人 ──────────────────────────────────────────
 T.phase('④ PendSV：換成 idle');
-c.r[0] = 0x20; c.basepri = 0x20;
+c.r[0] = 0x20; c.basepri = 0x20; c.pc = 0x820;
 st('p.lock', '改核心資料之前，先把一般中斷擋住。', '<code>msr BASEPRI_MAX, r0</code>：r0 = <code>0x20</code>，BASEPRI 只會變得更嚴格，從 0 變成 <code>0x20</code>。',
   { short: '鎖住', hl: { focus: ['core.BASEPRI'], w: ['core.BASEPRI'], rw: ['BASEPRI', 'r0'] },
     deep: 'objdump：<code>0x81a movs r0, #32</code>，也就是 <code>_EXC_IRQ_DEFAULT_PRIO</code>。',
     cite: ['zephyr/include/zephyr/arch/arm/cortex_m/exception.h', '#define _EXC_IRQ_DEFAULT_PRIO Z_EXC_PRIO(_IRQ_PRIO_OFFSET)'] });
 c.r[7] = 0xe000ed04; c.r[6] = 1 << 27;
-c.r[2] = rd(c.r[1] + OFF.cache);
+c.r[2] = rd(c.r[1] + OFF.cache); c.pc = 0x828;
 st('p.cache', '讀出事先選好的下一個執行緒。', `r2 = <code>[r1 + 20]</code> = <code>ready_q.cache</code> = <code>${hex(c.r[2])}</code>（idle）。r7、r6 先備好 ICSR 位址和 PENDSVCLR 位元。`,
   { short: '讀 cache', hl: { focus: ['kern.cache'], r: ['kern.cache'], rw: ['r2', 'r6', 'r7'] } });
-wr(c.r[1] + OFF.cur, c.r[2]);
+wr(c.r[1] + OFF.cur, c.r[2]); c.pc = 0x82a;
 st('p.setcur', '把下一個執行緒記成目前執行緒。', `<code>str r2, [r1, #8]</code>：<code>current</code> 從 main 變成 <code>${hex(rd(KERNEL + OFF.cur))}</code>。`,
   { short: 'current = idle', hl: { act: ['p-kern'], focus: ['kern.cur'], w: ['kern.cur'] } });
-c.pendsv = 0;
+c.pendsv = 0; c.pc = 0x82c;
 st('p.unpend', '清掉換人期間可能又被掛上的舊請求，之後根據新狀態的請求才算數。', '<code>str r6, [r7]</code>：寫 ICSR 的 PENDSVCLR（bit 27）。這一次進入時硬體已經清過，所以值不變；若 PendSV 執行到這裡之前有中斷又掛號，這一行會把那個根據舊狀態的請求取消。',
   { short: '清掉掛號', hl: { act: ['p-icsr'], focus: ['scb.ICSR'], w: ['scb.ICSR'] },
     cite: [CPU, '#define _SCS_ICSR_UNPENDSV  (1 << 27)'] });
@@ -230,26 +230,26 @@ st('p.unpend', '清掉換人期間可能又被掛上的舊請求，之後根據�
 // ── ⑤ 載入 idle ──────────────────────────────────────────
 T.phase('⑤ PendSV：載入 idle');
 c.r[0] = rd(c.r[2] + OFF.tls);
-c.r[4] = TLSPTR; wr(TLSPTR, c.r[0]);
+c.r[4] = TLSPTR; wr(TLSPTR, c.r[0]); c.pc = 0x832;
 st('p.tlsst', '把新執行緒的私有資料位置，放到編譯器會去找的地方。',
   `r0 = idle 的 <code>tls</code> = <code>${hex(c.r[0])}</code>，寫進 <code>z_arm_tls_ptr</code>。r4 被拿來暫存位址，等一下會被 idle 的值蓋掉。`,
   { short: '換 TLS', hl: { focus: ['kern.tls', 'ith.tls'], r: ['ith.tls'], w: ['kern.tls'], rw: ['r0', 'r4'] } });
-c.r[0] = rd(c.r[2] + OFF.bp); c.r[3] = 0; wr(c.r[2] + OFF.bp, 0);
+c.r[0] = rd(c.r[2] + OFF.bp); c.r[3] = 0; wr(c.r[2] + OFF.bp, 0); c.pc = 0x838;
 st('p.bp', '取出新執行緒上次被換下時的中斷狀態，並把那一格清掉。',
   `r0 = idle 的 <code>arch.basepri</code> = <code>${hex(c.r[0])}</code>；再把那一格寫成 0。`,
   { short: '取 basepri', hl: { focus: ['ith.bp'], w: ['ith.bp'], rw: ['r0', 'r3'] } });
-c.basepri = c.r[0];
+c.basepri = c.r[0]; c.pc = 0x83c;
 st('p.msrbp', '中斷遮罩恢復成新執行緒自己的值。', `<code>msr BASEPRI, r0</code>：BASEPRI = <code>${hex(c.basepri)}</code>。`,
   { short: '恢復 BASEPRI', hl: { focus: ['core.BASEPRI'], w: ['core.BASEPRI'], rw: ['BASEPRI'] } });
 c.r[0] = c.r[2] + OFF.cs;
 const loaded = Array.from({ length: 9 }, (_, i) => rd(c.r[0] + 4 * i));
 for (let i = 0; i < 8; i++) c.r[4 + i] = loaded[i];
-c.r[12] = loaded[8];
+c.r[12] = loaded[8]; c.pc = 0x844;
 st('p.ldm', '把新執行緒存著的那一半暫存器和堆疊位置，一次載回 CPU。',
   `<code>add r0, r2, #48</code>，再 <code>ldmia r0, {r4-r11, ip}</code>：r4–r11 = idle 的值（全 0），ip = <code>${hex(c.r[12])}</code>。`,
   { short: 'ldmia 載回', hl: { act: ['p-load'], focus: ['ith.cs', 'ith.psp'], r: ['ith.cs', 'ith.psp'], w: ['core.r411'],
     rw: ['r0', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'r10', 'r11', 'r12'] } });
-c.psp = c.r[12];
+c.psp = c.r[12]; c.pc = 0x848;
 st('p.psp', '堆疊指標換到新執行緒的堆疊上。', `<code>msr PSP, ip</code>：PSP = <code>${hex(c.psp)}</code>，指著 idle 堆疊上的初始 frame。`,
   { short: '換 PSP', hl: { act: ['p-core'], focus: ['core.PSP', 'istk.frame'], w: ['core.PSP'], rw: ['PSP'], dsf: ['is'] },
     ask: 'PSP 換好了。接下來 bx lr，CPU 會從哪個位址開始執行？',

@@ -147,7 +147,7 @@
       "goal": "讓正在跑的執行緒在需要換人時，選好下一個並請求 PendSV。",
       "done": "main 被標成 DEAD、ready_q.cache 改指 idle；arch_swap 把 BASEPRI key 0 和 -EAGAIN 存進 z_main_thread.arch，設定 ICSR.PENDSVSET，BASEPRI 歸 0 之後 PendSV 立刻進來。",
       "status": "written",
-      "minutes": 15,
+      "minutes": 16,
       "conclusions": [
         "B1 唯一的一次換人發生在 main() 返回之後：z_thread_entry 呼叫 k_thread_abort 結束 main 執行緒，一路走到 z_thread_halt。",
         "update_cache 把下一個要跑的執行緒寫進 _kernel.ready_q.cache；main 結束時，它從 main 變成 idle，current 仍是 main。",
@@ -176,11 +176,11 @@
       "slug": "pendsv-restore",
       "title": "換上下一個執行緒並回到它（大完結）",
       "goal": "讓下一個執行緒從它的堆疊上接著跑。",
-      "done": "current 換成 idle、PendSV 的 pending 位元清掉、z_arm_tls_ptr 換成 idle 的 TLS、r4–r11 和 PSP 從 idle 的 callee_saved 載入；bx lr 觸發例外返回，硬體從 idle 堆疊彈出 frame，CPU 進入 z_thread_entry(idle)。",
+      "done": "current 換成 idle、根據舊狀態的 PendSV 掛號被取消、z_arm_tls_ptr 換成 idle 的 TLS、r4–r11 和 PSP 從 idle 的 callee_saved 載入；bx lr 觸發例外返回，硬體從 idle 堆疊彈出 frame，CPU 進入 z_thread_entry(idle)。",
       "status": "written",
-      "minutes": 15,
+      "minutes": 16,
       "conclusions": [
-        "PendSV 在 BASEPRI=0x20 的保護下讀 ready_q.cache、寫進 current，並清掉 PendSV 的掛號位元；current 從 main 變成 idle。",
+        "PendSV 在 BASEPRI=0x20 的保護下讀 ready_q.cache、寫進 current，再寫 PENDSVCLR 取消根據舊狀態的掛號；current 從 main 變成 idle。",
         "PendSV 把 idle 的 tls 寫進 z_arm_tls_ptr，並取出 idle 存的 BASEPRI（0）放在 r0，同時把那一格清成 0。",
         "ldmia 把 idle 的 r4–r11 和 PSP 載回 CPU，PSP 指到 idle 的初始 frame 0x20000c28，BASEPRI 恢復成 0。",
         "bx lr 以 EXC_RETURN 觸發例外返回，硬體從 idle 堆疊彈出偽造的 frame，CPU 進入 z_thread_entry(idle)。",

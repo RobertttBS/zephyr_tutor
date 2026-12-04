@@ -75,6 +75,18 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     regions: bits([0, 1, 2, 3, 4]),
     caption: '亮起的 5 格是阻擋位元。剩下的 QUEUED、SUSPENDING、ABORTING 不會讓執行緒「不能跑」，它們只是記錄。',
   })
+  .p('另外 3 個位元在 <code>B1</code> 用得很少，各用一句話交代：',
+     { cite: [[TH, 'z_current_thread_set(dummy_thread);'], ['zephyr/kernel/smp/sched_smp.c', ': _THREAD_SUSPENDING);']] })
+  .fig({
+    type: 'table', id: 'rare', title: '不在主線上的 3 個位元',
+    cols: ['位元', '意思', '在 B1'],
+    rows: [
+      { id: 'rare-0', cells: ['DUMMY（bit 0）', '不是真的執行緒。開機時多執行緒還沒開始，<code>z_dummy_thread_init</code> 讓 <code>current</code> 先指向佔位用的 <code>_thread_dummy</code>。', '有：<code>_thread_dummy</code> = <code>0x1</code>（Ch3）'] },
+      { id: 'rare-5', cells: ['ABORTING（bit 5）', '「正在停止」：要停的執行緒正在<b>另一顆 CPU</b> 上跑，得等它自己停下。完成後設成 DEAD。', '單核，不會出現'] },
+      { id: 'rare-6', cells: ['SUSPENDING（bit 6）', '「正在暫停」：同上，只是目標是 SUSPENDED。', '單核，不會出現'] },
+    ],
+    caption: '「正在」和「已經」各用一個位元：另一顆 CPU 在等它停下時，看的是正在的那一格。',
+  })
   .aside('一般資料常把執行緒畫成 Ready、Running、Pending 幾個狀態的狀態機，彷彿各有一個值。原始碼不是這樣：沒有 READY 位元，也沒有 RUNNING 位元。' +
      '「正在跑」是由 <code>_kernel.cpus[0].current</code> 指向誰決定的，不記在 <code>thread_state</code> 裡。', { kind: 'warn', title: '和一般說法不同' })
   .conclude('Zephyr 沒有 READY 位元；能跑就是 5 個阻擋位元一個都沒設，一次 AND 就能判斷。',
@@ -178,12 +190,13 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .conclude('idle 能跑但永遠不進 ready queue，thread_state 一直是 0x00；佇列空時 next_up 直接回傳它。',
     { proof: '<code>init_idle_thread</code> 清 SLEEPING 前 <code>0x4</code>；停在 <code>main</code> 時 <code>p/x z_idle_threads[0].base.thread_state</code> → <code>0x0</code>，<code>p z_idle_threads[0].base.prio</code> → <code>15</code>' })
 
-  .verify('<p>在 QEMU 用 GDB 依序停在 4 個位置，讀 <code>p/x z_main_thread.base.thread_state</code>：</p>' +
+  .verify('<p>在 QEMU 用 GDB 依序停在 5 個位置，讀 <code>thread_state</code>：</p>' +
     '<ol><li><code>prepare_multithreading</code> 裡 <code>z_setup_new_thread</code> 返回後（<code>0xebc</code>）→ <code>0x4</code>（SLEEPING）。</li>' +
     '<li><code>z_ready_thread(&amp;z_main_thread)</code> 前 → <code>0x0</code>。</li>' +
-    '<li><code>z_init_cpu</code> 第一行 → <code>0x80</code>（QUEUED）；同一時間 idle 是 <code>0x4</code>，清掉 SLEEPING 之後是 <code>0x0</code>。</li>' +
+    '<li><code>z_init_cpu</code> 第一行 → <code>0x80</code>（QUEUED）。這時 idle 還沒初始化，是 <code>.bss</code> 的 <code>0x0</code>。</li>' +
+    '<li>進入 <code>init_idle_thread</code>：<code>z_setup_new_thread</code> 返回後讀 <code>z_idle_threads[0].base.thread_state</code> → <code>0x4</code>，<code>z_mark_thread_as_not_sleeping</code> 之後 → <code>0x0</code>。</li>' +
     '<li><code>arch_swap</code> 寫 ICSR 前（<code>0xfc6</code>）→ <code>0x8</code>（DEAD），<code>_kernel.ready_q.cache</code> → <code>0x20000050</code>（idle）。</li></ol>' +
-    '<p>對照完成狀態：沒有 READY 位元；main 走過 SLEEPING → QUEUED → DEAD；idle 一直是 <code>0x00</code>。<b>一個位元組就說清楚了執行緒能不能跑。</b></p>')
+    '<p>（第 4 項量的是 idle，其餘量的是 main。）對照完成狀態：沒有 READY 位元；main 走過 SLEEPING → QUEUED → DEAD；idle 一直是 <code>0x00</code>。<b>一個位元組就說清楚了執行緒能不能跑。</b></p>')
   .next('main 和 idle 都有了身分和狀態，但它們的暫存器真正要存到哪裡？上一回說另一半暫存器會被推進「執行緒自己的堆疊」。' +
         '下一回看這兩塊堆疊怎麼配置、頂端放了什麼，以及 <code>B1</code> 在堆疊溢位時有沒有任何保護。')
   .emit();

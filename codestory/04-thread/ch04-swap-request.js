@@ -153,14 +153,20 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     fields: [
       { id: 'a-bp', name: 'z_main_thread.arch.basepri', val: '0x0', note: '寫入 key' },
       { id: 'a-ret', name: 'z_main_thread.arch.swap_return_value', val: '-11', note: '-EAGAIN' },
-      { id: 'a-icsr', name: 'ICSR（0xE000ED04）', val: '0x800 → 進入 PendSV 時 0x80e', note: 'VECTACTIVE=14（PendSV）', cls: 'hot' },
+      { id: 'a-icsr', name: 'ICSR（0xE000ED04）', val: '0x800 → 0x1000e800 → 0x80e', note: '寫入前 → 寫入後 → 進入 PendSV 時', cls: 'hot' },
       { id: 'a-base', name: 'BASEPRI', val: '0x20 → 0x0', note: 'irq_unlock(0) 之後 PendSV 才進得來' },
     ],
     caption: 'ICSR 的低 9 位是 VECTACTIVE：目前正在處理的例外編號。14 就是 PendSV。',
   })
+  .p(`ICSR 的 3 個值可以一個欄位一個欄位拆開看。寫入前 <code>0x800</code> 只有 bit 11（RETTOBASE），它只在 handler 模式有意義，這裡可以忽略。` +
+     `寫入後 <code>0x1000e800</code>：bit 28（PENDSVSET）變 1，VECTPENDING（bit 12–20）= 14，表示 PendSV 在排隊，但 BASEPRI 還擋著。` +
+     `進入 PendSV 時 <code>0x80e</code>：VECTACTIVE = 14，bit 28 回到 0。<b>掛號位元是硬體在進入例外時清掉的</b>，第 6 回會再用到這一點。`,
+     { cite: [['modules/hal/cmsis_6/CMSIS/Core/Include/core_cm3.h', '#define SCB_ICSR_PENDSVSET_Pos             28U'], ['modules/hal/cmsis_6/CMSIS/Core/Include/core_cm3.h', '#define SCB_ICSR_VECTPENDING_Pos           12U']] })
   .p('PendSV 真的在 <code>__ISB()</code> 那裡進來的嗎？進入 PendSV 時，硬體把被打斷的位址存在 main 堆疊上的 frame 裡，我們讀出來是 <code>0xfce</code>，正是 <code>z_swap_irqlock</code> 裡 <code>isb</code> 那條指令。')
   .aside('objdump <code>z_swap_irqlock</code>：<code>0xfc6</code> <code>str r1, [r2, #4]</code>（寫 ICSR）、<code>0xfca</code> <code>msr BASEPRI, r2</code>（r2=0）、<code>0xfce</code> <code>isb sy</code>、<code>0xfd2</code> 之後讀 <code>swap_return_value</code>。' +
      '<code>arch_swap</code> 和 <code>z_swap_irqlock</code> 都被內聯成這一個函式。', { kind: 'deep' })
+  .aside('用 GDB 停在 <code>0xfca</code> 再繼續時，有時會先進 SysTick（<code>sys_clock_isr</code>），PendSV 才接著進來；不設中斷點、直接停在 PendSV 入口，則 PendSV 先進來（試了 2 次都一樣）。' +
+     '一個可能的解釋是：GDB 停住的期間，計時器的時間仍在走。這一點未確認；確認方法是改用 QEMU 的 <code>-icount</code> 重跑同一組中斷點。', { kind: 'note', title: '用 GDB 量的時候' })
   .conclude('arch_swap 存下 BASEPRI key 和 -EAGAIN，寫 ICSR 掛號 PendSV，BASEPRI 一歸 0，PendSV 就在 isb 那條指令進來。',
     { proof: '<code>0xfc6</code> 時 <code>arch.basepri</code>=<code>0x0</code>、<code>swap_return_value</code>=-11、BASEPRI=<code>0x20</code>；進入 <code>z_arm_pendsv</code> 時 ICSR=<code>0x80e</code>，main 堆疊上 frame 的 pc=<code>0xfce</code>' })
 
@@ -177,7 +183,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       pend: { has: 'SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;', refs: ['v-isr'] },
     },
   })
-  .p(`它比較上一節第 2 小節那兩格：${r('v-isr', '<code>cache</code> 和 <code>current</code> 不同，就掛號 PendSV')}。中斷返回後，若沒有其他中斷要處理，PendSV 就接著進來換人。` +
+  .p(`它比較第 2 節那兩格：${r('v-isr', '<code>cache</code> 和 <code>current</code> 不同，就掛號 PendSV')}。中斷返回後，若沒有其他中斷要處理，PendSV 就接著進來換人。` +
      '所以 PendSV 是<b>唯一</b>搬暫存器的地方，不論換人是執行緒自己讓出，還是被中斷搶走。<code>swap_helper.S</code> 開頭的註解也這樣說。',
      { cite: [SWH, 'The PendSV exception is the only execution context in the system that can'] })
   .p('SVC 呢？<code>svc.S</code> 的註解列出它的三種用途：irq_offload、核心執行期例外（<code>k_panic</code>、<code>k_oops</code>）、userspace 的系統呼叫。換人不在其中。',

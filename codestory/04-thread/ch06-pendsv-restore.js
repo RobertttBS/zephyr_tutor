@@ -29,9 +29,9 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 
   // ── 1 ────────────────────────────────────────────────
   .section('選出下一個執行緒並把它記成目前執行緒', {
-    goal: '_kernel.cpus[0].current 改成 idle，而且這次的 PendSV 請求已經清掉。',
+    goal: '_kernel.cpus[0].current 改成 idle，並取消換人期間可能又被掛上的 PendSV 請求。',
     problem: '第 4 回 C 程式已經把下一個執行緒寫在 <code>ready_q.cache</code>。PendSV 只要讀它、寫進 <code>current</code>。' +
-      '但讀寫 <code>_kernel</code> 時不能被中斷打斷，否則中斷看到的會是一半新、一半舊的狀態。另外，PendSV 的掛號位元也要在適當的時機清掉。' })
+      '但讀寫 <code>_kernel</code> 時不能被中斷打斷，否則中斷看到的會是一半新、一半舊的狀態。另外，這次的掛號位元在進入 PendSV 時已經由硬體清掉；但在 <code>current</code> 改好之前，中斷可能根據舊狀態又掛號一次，那次請求是多餘的。' })
   .code({
     ...PEND, from: '/* Protect the kernel state while we play with the thread lists */', to: 'str r6, [r7, #0]',
     skip: [['* Prepare to clear PendSV with interrupts unlocked, but', "* state and this is what we're handling currently."],
@@ -47,19 +47,19 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   })
   .p(`第一，${r('n-bp', '<code>msr BASEPRI_MAX, r0</code>')} 把 BASEPRI 設成 <code>0x20</code>，擋住一般中斷。<code>BASEPRI_MAX</code> 的意思是「只有新值更嚴格時才寫入」，所以不會意外放寬。這和 <code>irq_lock()</code> 用的是同一個值。`)
   .p(`第二，r2 = ${r('n-cache', '<code>_kernel.ready_q.cache</code>')}（idle），寫進 ${r('n-cur', '<code>_kernel.cpus[0].current</code>')}。從這一刻起，核心認為目前執行緒是 idle。`)
-  .p(`第三，寫 ${r('n-icsr', 'ICSR 的 PENDSVCLR 位元')}（<code>_SCS_ICSR_UNPENDSV</code>，bit 27）。被略過的註解說明了時機：清掉之後，如果有中斷根據<b>新的</b>狀態又掛號 PendSV，那次請求會生效；而在這之前根據舊狀態的請求，這次已經處理了。`,
+  .p(`第三，寫 ${r('n-icsr', 'ICSR 的 PENDSVCLR 位元')}（<code>_SCS_ICSR_UNPENDSV</code>，bit 27）。這次的掛號位元在進入 PendSV 時已經由硬體清掉（第 4 回量到 ICSR=<code>0x80e</code>），所以這一行針對的是之後的請求。被略過的註解說明了時機：清掉之後，如果有中斷根據<b>新的</b>狀態又掛號 PendSV，那次請求會生效；而在這之前根據舊狀態的請求，這次已經處理了。`,
      { cite: [CPU, '#define _SCS_ICSR_UNPENDSV  (1 << 27)'] })
   .fig({
     type: 'struct', id: 'sel', name: '前 3 步之後（GDB：停在 bx lr 時讀）',
     fields: [
       { id: 'n-cache', name: '_kernel.ready_q.cache', val: '0x20000050', note: 'idle，第 4 回寫的' },
       { id: 'n-cur', name: '_kernel.cpus[0].current', val: '0x200000d0 → 0x20000050', note: 'main → idle', cls: 'hot' },
-      { id: 'n-icsr', name: 'ICSR', val: '0x80e', note: 'PENDSVSET（bit 28）已清，仍在處理 PendSV（14）' },
+      { id: 'n-icsr', name: 'ICSR', val: '0x80e', note: 'PENDSVSET（bit 28）是 0：進入時硬體已清；仍在處理 PendSV（14）' },
       { id: 'n-bp', name: 'BASEPRI', val: '0x20（暫時）', note: '下一節換成 idle 自己的值' },
     ],
     caption: 'objdump：0x826 ldr r2, [r1, #20]、0x828 str r2, [r1, #8]，和第 4 回 _kernel 的兩個 offset 一致。',
   })
-  .conclude('PendSV 在 BASEPRI=0x20 的保護下讀 ready_q.cache、寫進 current，並清掉 PendSV 的掛號位元；current 從 main 變成 idle。',
+  .conclude('PendSV 在 BASEPRI=0x20 的保護下讀 ready_q.cache、寫進 current，再寫 PENDSVCLR 取消根據舊狀態的掛號；current 從 main 變成 idle。',
     { proof: '停在 <code>bx lr</code>：<code>p/x _kernel.cpus[0].current</code> → <code>0x20000050</code>；<code>p/x *(unsigned int*)0xE000ED04</code> → <code>0x80e</code>（bit 28 為 0）' })
 
   // ── 2 ────────────────────────────────────────────────
@@ -107,6 +107,11 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     },
   })
   .p(`${r('l-bp', '<code>msr BASEPRI, r0</code>')}：把上一節取出的 0 寫進 BASEPRI。注意這裡用的是 <code>BASEPRI</code> 不是 <code>BASEPRI_MAX</code>，所以可以放寬。放寬之後中斷可以再進來，但這時 <code>current</code> 和 <code>z_arm_tls_ptr</code> 都已經改好了。`)
+  .aside('這時 r4–r11 和 PSP 還是 main 的值，被中斷打斷會不會出事？不會，原因有三。' +
+     '第一，PendSV 跑在 handler 模式，巢狀中斷的 frame 推在 MSP 上，不碰 PSP。' +
+     '第二，中斷處理函式是一般 C 函式，依呼叫慣例，它用到 r4–r11 前會先存、返回前還原。' +
+     '第三，PendSV 正在執行時不會再進一次；中斷若又掛號 PendSV，要等這次結束才進來。' +
+     '以上是依 ARMv7-M 的例外規則和呼叫慣例推論，<code>swap_helper.S</code> 沒有註解說明這一點。', { kind: 'deep', title: '為什麼可以在 ldmia 之前放寬' })
   .p(`<code>ldmia</code> 是 <code>stmia</code> 的相反：從 r0 指的位址連續<b>載入</b>多個暫存器。r0 = idle + 48，載入 ${r('l-r', 'r4–r11')} 和 ip。最後 ${r('l-psp', '<code>msr PSP, ip</code>')} 把 ip 寫進 PSP。`)
   .aside('被略過的 70 多行全是 <code>B1</code> 沒開的功能：<code>CONFIG_FPU_SHARING</code>（換 s16–s31）、<code>CONFIG_MPU_STACK_GUARD</code> 或 <code>CONFIG_USERSPACE</code>（重新設定 MPU、恢復 CONTROL.nPRIV）、<code>CONFIG_ARM_PAC_PER_THREAD</code>（換 PAC 金鑰）。所以 <code>B1</code> 的 PendSV 只有 24 條指令（objdump <code>0x808</code>–<code>0x848</code>）。',
      { kind: 'deep' })
@@ -206,7 +211,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ],
     caption: '第一排是 C 程式（第 2、4 回）；第二排從右到左是硬體推 frame 和 PendSV（第 5、6 回）；第三排是硬體彈出 frame、進入 idle。',
   })
-  .p(`回答本章的問題：被換下的執行緒，狀態分成四處，${r('w-cs', '三處在它的 <code>struct k_thread</code>')}，${r('w-fr', '一處在它自己的堆疊')}。`)
+  .p(`回答本章的問題：第 5 回的三處，加上第 2 回的 <code>thread_state</code>，被換下的執行緒狀態共分成四處：${r('w-cs', '三處在它的 <code>struct k_thread</code>')}，${r('w-fr', '一處在它自己的堆疊')}。`)
   .fig({
     type: 'table', id: 'where', title: '一個被換下的執行緒，狀態存在哪裡（B1）',
     cols: ['狀態', '存在哪裡', '誰寫入', '誰讀回'],
@@ -222,7 +227,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { proof: '同一次執行：<code>z_main_thread.callee_saved.psp</code> = <code>0x20000ff8</code>，該位址起 8 字是 main 的 frame；<code>current</code> = <code>0x20000050</code>；idle 從 <code>z_thread_entry</code> 進入 <code>idle()</code>（<code>pc 0x1e0a</code>）' })
 
   .verify('<p>在 QEMU 用 GDB 停在 <code>bx lr</code>（<code>0x848</code>）、<code>z_thread_entry</code>（第二次）、<code>idle</code>，對照本回的完成狀態：</p>' +
-    '<ol><li><code>p/x _kernel.cpus[0].current</code> → <code>0x20000050</code>（idle）；ICSR=<code>0x80e</code>，PendSV 的掛號位元已清。</li>' +
+    '<ol><li><code>p/x _kernel.cpus[0].current</code> → <code>0x20000050</code>（idle）；ICSR=<code>0x80e</code>：PendSV 沒有再被掛號（bit 28 在進入時已由硬體清掉）。</li>' +
     '<li><code>p/x z_arm_tls_ptr</code> → <code>0x20000c4c</code>（idle 的 TLS）。</li>' +
     '<li><code>bx lr</code> 前 <code>r4</code>–<code>r11</code> 全 0、<code>psp 0x20000c28</code>（idle 的 <code>callee_saved</code>）。</li>' +
     '<li><code>bx lr</code> 之後停在 <code>z_thread_entry (entry=0x1e0b &lt;idle&gt;, p1=0x2000021c &lt;_kernel&gt;)</code>，<code>psp 0x20000c48</code>，<code>control 0x2</code>。</li>' +
