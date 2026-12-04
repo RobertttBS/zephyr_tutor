@@ -40,7 +40,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   })
   .p(`第一，把 ${r('d-state', '<code>thread_state</code>')} 設成 <code>_THREAD_DUMMY</code>。這是狀態 bitmask 的第 0 位元。`)
   .p(`第二，${r('d-opt', '<code>K_ESSENTIAL</code>')}：標成必要的執行緒。` +
-     `第三，${r('d-cur', '<code>z_current_thread_set</code>')} 把它設成目前 CPU 的 <code>current</code>。中間那些 <code>#if</code> 在 <code>B1</code> 大多沒開，<code>Z_MUTEX_PI_ENABLED</code> 那段例外。`)
+     `第三，${r('d-cur', '<code>z_current_thread_set</code>')} 把它設成目前 CPU 的 <code>current</code>。`)
+  .aside('<code>z_dummy_thread_init</code> 中間那些 <code>#if</code> 在 <code>B1</code> 大多沒開，<code>Z_MUTEX_PI_ENABLED</code> 那段例外。', { kind: 'deep' })
   .fig({
     type: 'struct', id: 'dummy', name: '_thread_dummy（GDB：0x20000150）',
     fields: [

@@ -47,9 +47,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       cst:   { has: 'z_cstart();', refs: ['c-cstart'] },
     },
   })
-  .p(`灰色的 <code>#if</code> 在 <code>B1</code> 都沒有開：lm3s6965 沒有 FPU，沒有自訂中斷控制器，也沒有 cache。` +
-     `${r('c-hook', '<code>soc_prep_hook()</code>')} 在 <code>B1</code> 沒有開對應的 Kconfig，所以它是一個空的巨集。` +
-     '剩下的工作依序是四件事：')
+  .p('標色的行之外，其他 <code>#if</code> 區塊在 <code>B1</code> 都沒有編譯進去。<code>soc_prep_hook()</code> 在 <code>B1</code> 是空巨集，所以實際的工作依序是四件事：')
   .fig({
     type: 'chain', id: 'prep', title: 'z_prep_c 在 B1 實際做的事',
     items: [
@@ -64,8 +62,9 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   })
   .p('注意最後的 <code>CODE_UNREACHABLE</code>。<code>z_prep_c</code> 和 <code>z_cstart</code> 都標了 <code>FUNC_NORETURN</code>，' +
      '它們一路往下走，<b>不會再回到 reset.S</b>。')
-  .aside('<code>soc_prep_hook</code> 在 <code>platform/hooks.h</code> 裡：Kconfig 沒開時定義成 <code>do { } while (0)</code>。' +
-     '<code>B1</code> 的 <code>.config</code> 裡搜不到 <code>SOC_PREP_HOOK</code>，所以它不產生任何指令。', { kind: 'note', title: '小提醒' })
+  .aside('那些 <code>#if</code> 在 <code>B1</code> 都沒有開：lm3s6965 沒有 FPU，沒有自訂中斷控制器，也沒有 cache。' +
+     '<code>soc_prep_hook</code> 在 <code>platform/hooks.h</code> 裡：Kconfig 沒開時定義成 <code>do { } while (0)</code>。' +
+     '<code>B1</code> 的 <code>.config</code> 裡搜不到 <code>SOC_PREP_HOOK</code>，所以它不產生任何指令。', { kind: 'deep' })
   .conclude('z_prep_c 在 B1 依序做四件事：設定 VTOR、清零 .bss、複製 .data、設定 NVIC 優先級，然後呼叫不返回的 z_cstart。',
     { proof: '停在 <code>z_cstart</code> 第一行：VTOR=<code>0x0</code>、<code>.bss</code> 788 B 全為 0、<code>.data</code> 與 Flash <code>0x2888</code> 相同、NVIC 前 8 個 IRQ 都是 <code>0x20</code>（各數值見後面四節）' })
 
@@ -84,9 +83,11 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       dsb:  { has: 'barrier_dsync_fence_full();', near: 67 },
     },
   })
-  .p('<code>B1</code> 沒開 <code>SRAM_VECTOR_TABLE</code>，所以不搬表，直接把 <code>_vector_start</code> 寫進 VTOR。' +
-     '後面兩個 barrier 確保這次寫入生效之後，後面的指令才執行。函式前面的 <code>__weak</code> 表示 SoC 可以提供自己的版本覆蓋它。',
+  .p('<code>B1</code> 的向量表不搬到 RAM，所以直接把 <code>_vector_start</code> 寫進 VTOR。' +
+     '後面兩個 barrier 確保這次寫入生效之後，後面的指令才執行。',
      { cite: [PC, '#define VECTOR_ADDRESS ((uintptr_t)_vector_start)'] })
+  .aside('向量表搬不搬到 RAM，由 <code>SRAM_VECTOR_TABLE</code> 決定，<code>B1</code> 沒開。' +
+     '函式前面的 <code>__weak</code> 表示 SoC 可以提供自己的版本覆蓋它。', { kind: 'deep' })
   .fig({
     type: 'struct', id: 'vtor', name: 'SCB->VTOR（0xE000ED08）',
     fields: [
@@ -257,13 +258,16 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     },
   })
   .p(`${r('x-pendsv', 'PendSV')} 設成 <code>_EXC_PENDSV_PRIO</code>（0xff），也就是最低優先級。註解說：不管用不用，PendSV 一律設成最低。` +
-     `${r('x-svc', 'SVCall')} 設成 <code>_EXC_SVC_PRIO</code>，<code>B1</code> 沒開 <code>ZERO_LATENCY_IRQS</code>，所以是 0。` +
+     `${r('x-svc', 'SVCall')} 設成 <code>_EXC_SVC_PRIO</code>，在 <code>B1</code> 是 0。` +
      `三種 ${r('x-fault', 'fault')} 都設成 <code>_EXC_FAULT_PRIO</code>，也是 0。`,
      { cite: [EXC, '#define _EXC_PENDSV_PRIO      0xff'] })
   .p(`最後一行把 SHCSR 的三個 enable 位元打開，註解寫的是「Enable Usage, Mem, &amp; Bus Faults」。GDB 看到 ${r('x-shcsr', 'SHCSR')} 從 0 變成 0x00070000。`)
-  .p('接著 <code>z_arm_fault_init</code> 在 ARMv7-M 上設定 <code>SCB->CCR</code> 的 <code>DIV_0_TRP</code>，讓除以零觸發 UsageFault；' +
-     '<code>B1</code> 沒開 <code>TRAP_UNALIGNED_ACCESS</code>，所以清掉 <code>UNALIGN_TRP</code>。剩下的 <code>z_arm_cpu_idle_init</code> 和 <code>z_arm_clear_faults</code> 本回略過。',
-     { cite: [[FLT, 'SCB->CCR |= SCB_CCR_DIV_0_TRP_Msk;'], [FLT, 'SCB->CCR &= ~SCB_CCR_UNALIGN_TRP_Msk;']] })
+  .p('接著 <code>z_arm_fault_init</code> 在 ARMv7-M 上設定 <code>SCB->CCR</code> 的 <code>DIV_0_TRP</code>，讓除以零觸發 UsageFault。',
+     { cite: [FLT, 'SCB->CCR |= SCB_CCR_DIV_0_TRP_Msk;'] })
+  .aside('SVCall 的優先級是 0，因為 <code>B1</code> 沒開 <code>ZERO_LATENCY_IRQS</code>。' +
+     '<code>B1</code> 也沒開 <code>TRAP_UNALIGNED_ACCESS</code>，所以 <code>z_arm_fault_init</code> 清掉 <code>UNALIGN_TRP</code>。' +
+     '<code>arch_kernel_init</code> 剩下的 <code>z_arm_cpu_idle_init</code> 和 <code>z_arm_clear_faults</code> 本回略過。',
+     { kind: 'deep' })
   .fig({
     type: 'table', id: 'exc', title: 'GDB 讀到的 SCB 暫存器',
     cols: ['暫存器', 'z_cstart 剛進來', '切到 main 之前', '意思'],

@@ -152,7 +152,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .fig({
     type: 'queue', id: 'sec', title: 'B1 連結後的 initlevel 區段（Flash 0x20ac–0x20ec，每格 8 B）',
     slots: slots('dev'), ptrs: levelPtrs,
-    caption: '8 個 init_entry 緊緊排成一個陣列（格子名稱是簡稱，完整名稱見第 5 節的表）。EARLY 是空的，所以 __init_EARLY_start 和 __init_PRE_KERNEL_1_start 都等於 0x20ac。',
+    caption: '8 個 init_entry 緊緊排成一個陣列（格子名稱是簡稱，完整名稱見本回驗收的表）。EARLY 是空的，所以 __init_EARLY_start 和 __init_PRE_KERNEL_1_start 都等於 0x20ac。',
   })
   .p('結果就是上圖：所有等級的 init_entry 在 Flash 裡排成<b>一個連續的陣列</b>，等級之間用符號隔開。' +
      '<code>B1</code> 的 SMP 等級也是空的，<code>__init_SMP_start</code> 和 <code>__init_end</code> 都是 <code>0x20ec</code>。')
@@ -203,51 +203,55 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     { proof: '<code>x/16wx &amp;__init_start</code>：前三組 <code>{0, 0x2124…}</code> 是裝置，第四組 <code>{0x901, 0}</code> 是函式，與 dev 判斷的兩條路一致' })
 
   // ── 5 ────────────────────────────────────────────────
-  .section('驗證 B1 實際的執行順序', {
-    goal: '對照理論，確認 B1 實際跑了哪些項目、順序為何。',
-    problem: '前面講的是機制，要用 GDB 驗證它在 B1 上真的這樣運作。' })
-  .p('回到 <code>z_cstart</code>，看 PRE_KERNEL 兩級前後做了什麼：')
-  .code({
-    file: INIT, fn: 'FUNC_NORETURN void z_cstart(void)',
-    from: 'z_dummy_thread_init(&_thread_dummy);',
-    to: 'z_sys_init_run_level(INIT_LEVEL_PRE_KERNEL_2);',
-    focus: {
-      dummy: { has: 'z_dummy_thread_init(&_thread_dummy);' },
-      state: { has: 'z_device_state_init();' },
-      pk1:   { has: 'z_sys_init_run_level(INIT_LEVEL_PRE_KERNEL_1);', refs: ['o1', 'o2', 'o3', 'o4', 'o5'] },
-      pk2:   { has: 'z_sys_init_run_level(INIT_LEVEL_PRE_KERNEL_2);', refs: ['o6'] },
-    },
-  })
-  .p('<code>z_dummy_thread_init</code> 我們留到下一回。<code>z_device_state_init</code> 走訪所有裝置做 <code>k_object_init</code>；<code>B1</code> 沒開 <code>USERSPACE</code>，<code>k_object_init</code> 是空函式，反組譯 <code>z_cstart</code> 看不到這個呼叫。' +
-     '<code>soc_early_init_hook</code>、<code>board_early_init_hook</code> 在 <code>B1</code> 是空的；<code>k_kernel_init_pre_entry</code> 的區段在 <code>B1</code> 也是空的（起點等於終點）。' +
-     '中間的 <code>z_smp_arch_init()</code> 在單核上什麼都不做。')
+  .section('讓同一優先級也有固定順序', {
+    goal: '同一等級、同一優先級的項目，也有固定的先後順序。',
+    problem: '第 3 節的 <code>SORT</code> 讓優先級小的排前面。但 <code>B1</code> 的 PRE_KERNEL_1 有 4 個項目優先級都是 50：' +
+      '3 個 UART 裝置和 1 個 SYS_INIT。它們的名字只差在 <code>SUB_</code> 後面，誰先跑？' })
+  .p('這 4 個項目的 section 名字，照 linker 排好的順序列出來：')
   .fig({
-    type: 'table', id: 'order', title: 'B1 在 z_cstart 裡實際執行的 init 項目',
-    cols: ['#', '等級', 'section 名字', '呼叫'],
+    type: 'table', id: 'tie', title: 'PRE_KERNEL_1、優先級 50 的 4 個項目',
+    cols: ['#', 'section 名字', '呼叫'],
     rows: [
-      { id: 'o1', cells: ['1', 'PRE_KERNEL_1', '<code>P_50_SUB_00018_</code>', 'UART0 裝置 init'], cls: 'meta' },
-      { id: 'o2', cells: ['2', 'PRE_KERNEL_1', '<code>P_50_SUB_00019_</code>', 'UART1 裝置 init'], cls: 'meta' },
-      { id: 'o3', cells: ['3', 'PRE_KERNEL_1', '<code>P_50_SUB_00022_</code>', 'UART2 裝置 init'], cls: 'meta' },
-      { id: 'o4', cells: ['4', 'PRE_KERNEL_1', '<code>P_50_SUB_0_</code>', '<code>uart_stellaris_init</code>（soc_config.c：打開 UART 時脈）'], cls: 'hot' },
-      { id: 'o5', cells: ['5', 'PRE_KERNEL_1', '<code>P_60_SUB_0_</code>', '<code>uart_console_init</code>'] },
-      { id: 'o6', cells: ['6', 'PRE_KERNEL_2', '<code>P_0_SUB_0_</code>', '<code>sys_clock_driver_init</code>（SysTick）'] },
+      { id: 't1', cells: ['1', '<code>P_50_SUB_00018_</code>', 'UART0 裝置 init'], cls: 'meta' },
+      { id: 't2', cells: ['2', '<code>P_50_SUB_00019_</code>', 'UART1 裝置 init'], cls: 'meta' },
+      { id: 't3', cells: ['3', '<code>P_50_SUB_00022_</code>', 'UART2 裝置 init'], cls: 'meta' },
+      { id: 't4', cells: ['4', '<code>P_50_SUB_0_</code>', '<code>uart_stellaris_init</code>（soc_config.c：打開 UART 時脈）'], cls: 'hot' },
     ],
-    caption: 'POST_KERNEL 的 malloc_prepare 和 APPLICATION 的 boot_banner 不在這裡跑，它們要等切到 main 執行緒之後（第 5 回）。',
+    caption: '前三列是裝置，<code>SUB_</code> 後面是 devicetree 相依序號（第 2 節）；第 4 列是 SYS_INIT，<code>SUB_</code> 後面固定是 <code>0</code>。',
   })
-  .p(`看第 ${r('o4', '4 列')}。它和前三列優先級都是 50，但排在後面。原因是名字比較：前三個是 <code>SUB_00018_</code>，它是 <code>SUB_0_</code>。` +
+  .p(`看第 ${r('t4', '4 列')}。它和前三列優先級都是 50，但排在後面。原因是名字比較：前三個是 <code>SUB_00018_</code>，它是 <code>SUB_0_</code>。` +
      '前 5 個字元 <code>SUB_0</code> 都一樣，第 6 個字元一邊是 <code>0</code>（0x30），一邊是 <code>_</code>（0x5F），<code>0</code> 比較小，所以<b>同優先級的裝置項目都排在 SYS_INIT 項目前面</b>。')
-  .p('有趣的是，第 4 列的 <code>uart_stellaris_init</code>（SoC 版本）做的事是在 <code>RCGC1</code> 暫存器打開三個 UART 的時脈；' +
-     '而前三列的驅動 init 已經在設定 UART 的鮑率和控制暫存器了。',
+  .p(`有趣的是，第 ${r('t4', '4 列')}的 <code>uart_stellaris_init</code>（SoC 版本）做的事是在 <code>RCGC1</code> 暫存器打開三個 UART 的時脈；` +
+     `而${r('t1 t2 t3', '前三列')}的驅動 init 已經在設定 UART 的鮑率和控制暫存器了。`,
      { cite: [[SOC, 'RCGC1 |= RCGC1_UART0_EN;'], [UART, 'baudrate_set(dev, data->baud_rate,']] })
   .aside('在 QEMU 上，這個順序不影響輸出，開機 banner 照常印出。在實體 lm3s6965 上，時脈沒開時存取 UART 暫存器會不會出錯：<b>未確認</b>。' +
      '確認方法：查 LM3S6965 資料手冊對 RCGC1 的說明，或在實體板上設斷點讀 UART 暫存器。', { kind: 'think', title: '想一想' })
-  .aside('第 5 列的 <code>uart_console_init</code> 在 PRE_KERNEL_1，是因為 <code>B1</code> 開了 <code>CONFIG_EARLY_CONSOLE=y</code>；沒開時它在 POST_KERNEL。' +
-     '它的優先級 60 大於 50，所以一定排在 UART 裝置之後。註解寫明：UART console 在 UART 裝置之後初始化。',
-     { kind: 'note', title: '小提醒' })
-  .conclude('B1 在 z_cstart 裡依序跑 3 個 UART 裝置、SoC 的 UART 時脈、console、SysTick 共 6 個項目；同優先級時，名字排序讓裝置項目排在 SYS_INIT 前面。',
-    { proof: '<code>zephyr.map</code> 裡 PRE_KERNEL 的 section 依序是 <code>P_50_SUB_00018_</code>、<code>_00019_</code>、<code>_00022_</code>、<code>P_50_SUB_0_</code>、<code>P_60_SUB_0_</code>、<code>PRE_KERNEL_2_P_0_SUB_0_</code>，共 6 項' })
+  .aside('<code>z_cstart</code> 在兩級 PRE_KERNEL 前後還呼叫了幾個函式，在 <code>B1</code> 都沒有作用：' +
+     '<code>z_device_state_init</code> 走訪所有裝置做 <code>k_object_init</code>，<code>B1</code> 沒開 <code>USERSPACE</code>，<code>k_object_init</code> 是空函式，反組譯 <code>z_cstart</code> 看不到這個呼叫。' +
+     '<code>soc_early_init_hook</code>、<code>board_early_init_hook</code> 在 <code>B1</code> 是空的；<code>k_kernel_init_pre_entry</code> 的區段在 <code>B1</code> 也是空的（起點等於終點）。' +
+     '<code>z_smp_arch_init()</code> 在單核上什麼都不做。<br>驗收表裡的 <code>uart_console_init</code> 在 PRE_KERNEL_1，是因為 <code>B1</code> 開了 <code>CONFIG_EARLY_CONSOLE=y</code>；沒開時它在 POST_KERNEL。' +
+     '它的優先級 60 大於 50，所以一定排在 UART 裝置之後。註解寫明：UART console 在 UART 裝置之後初始化。', { kind: 'deep' })
+  .conclude('同一等級、同一優先級時，名字排序讓裝置項目排在 SYS_INIT 前面；B1 的 UART 時脈因此在 3 個 UART 裝置之後才打開。',
+    { proof: '<code>zephyr.map</code> 裡優先級 50 的 section 依序是 <code>P_50_SUB_00018_</code>、<code>_00019_</code>、<code>_00022_</code>、<code>P_50_SUB_0_</code>' })
 
-  .verify('<p>在 QEMU 用 GDB 停在 <code>z_cstart</code>，讀 <code>x/16wx &amp;__init_start</code>，再對照 <code>zephyr.map</code> 的 <code>.z_init_*</code> section 順序：</p><p>① 陣列從 <code>0x20ac</code> 到 <code>0x20ec</code>，共 64 B，正好 8 個 <code>init_entry</code>。② PRE_KERNEL_1 有 5 項（3 個 UART 裝置、UART 時脈、console），PRE_KERNEL_2 有 1 項（SysTick），合計 6 項。③ 另外 2 項（POST_KERNEL 的 malloc_prepare、APPLICATION 的 boot_banner）排在後面，等第 5 回才執行。</p><p><b>沒有任何註冊程式碼，linker 排好的陣列就決定了執行順序。</b></p>')
+  .verify('<p>在 QEMU 用 GDB 停在 <code>z_cstart</code>，讀 <code>x/16wx &amp;__init_start</code>，再對照 <code>zephyr.map</code> 的 <code>.z_init_*</code> section 順序：</p>' +
+    '<p>陣列從 <code>0x20ac</code> 到 <code>0x20ec</code>，共 64 B，正好 8 個 <code>init_entry</code>。' +
+    `${r('o1 o2 o3 o4 o5', 'PRE_KERNEL_1 有 5 項')}（3 個 UART 裝置、UART 時脈、console），${r('o6', 'PRE_KERNEL_2 有 1 項')}（SysTick），合計 6 項。` +
+    '另外 2 項（POST_KERNEL 的 malloc_prepare、APPLICATION 的 boot_banner）排在後面，等第 5 回才執行。</p>' +
+    '<p><b>沒有任何註冊程式碼，linker 排好的陣列就決定了執行順序。</b></p>', {
+    fig: {
+      type: 'table', id: 'order', title: 'B1 在 z_cstart 裡實際執行的 init 項目',
+      cols: ['#', '等級', 'section 名字', '呼叫'],
+      rows: [
+        { id: 'o1', cells: ['1', 'PRE_KERNEL_1', '<code>P_50_SUB_00018_</code>', 'UART0 裝置 init'], cls: 'meta' },
+        { id: 'o2', cells: ['2', 'PRE_KERNEL_1', '<code>P_50_SUB_00019_</code>', 'UART1 裝置 init'], cls: 'meta' },
+        { id: 'o3', cells: ['3', 'PRE_KERNEL_1', '<code>P_50_SUB_00022_</code>', 'UART2 裝置 init'], cls: 'meta' },
+        { id: 'o4', cells: ['4', 'PRE_KERNEL_1', '<code>P_50_SUB_0_</code>', '<code>uart_stellaris_init</code>（打開 UART 時脈）'], cls: 'hot' },
+        { id: 'o5', cells: ['5', 'PRE_KERNEL_1', '<code>P_60_SUB_0_</code>', '<code>uart_console_init</code>'] },
+        { id: 'o6', cells: ['6', 'PRE_KERNEL_2', '<code>P_0_SUB_0_</code>', '<code>sys_clock_driver_init</code>（SysTick）'] },
+      ],
+      caption: 'POST_KERNEL 的 malloc_prepare 和 APPLICATION 的 boot_banner 不在這裡跑，它們要等切到 main 執行緒之後（第 5 回）。',
+    } })
   .next('驅動都初始化好了，但核心到現在還只有一個假的 <code>_thread_dummy</code>，沒有任何能排程的執行緒。' +
         '下一回看 <code>z_cstart</code> 最後一行：它怎麼造出 main 和 idle 兩個執行緒，並第一次切進多工世界。')
   .emit();
