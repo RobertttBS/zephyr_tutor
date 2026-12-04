@@ -1,0 +1,237 @@
+# Zephyr 核心導讀 — Outline
+
+- 原始碼版本：Zephyr 4.5.99，commit `f6d6c71e94a`。
+- 路徑都相對於 source root `~/zephyrproject`（見 `SPEC.md` §1）。
+- Build ID（`B1`…）定義在 `SPEC.md` §2。
+- 「CW 候選」是指適合另外用 code-walkthrough 做成逐步頁面的流程。
+- 標記「⚠ 修正」的項目跟原始草稿不同，原因在同一行說明。
+
+## 第一部：系統架構與編譯期魔法
+
+### Ch1 系統總覽與核心哲學 — `B1`
+- 問題：Zephyr 的核心物件為什麼在編譯期就決定好了？
+- 內容：
+  - 單一平坦位址空間。
+  - 預設靜態配置。
+  - 跟 Linux `fork()`/`exec()` 的差別。
+  - nano/microkernel 合併的歷史只放在前言，不寫成一回，因為現在的原始碼裡沒有對應的 code。
+- ⚠ 修正：原稿寫「零動態配置」，改成「預設靜態配置」，因為 `zephyr/kernel/kheap.c` 和 `zephyr/kernel/dynamic.c` 都存在。
+- 主角：`K_THREAD_DEFINE`、`K_SEM_DEFINE` 怎麼展開成 iterable section。
+- 檔案：
+  - `zephyr/include/zephyr/kernel.h`
+  - `zephyr/include/zephyr/sys/iterable_sections.h`
+  - `build/zephyr/zephyr.map`
+- CW 候選：一個 `K_SEM_DEFINE` 從巨集一路到 `.map` 裡的位址。
+
+### Ch2 建置系統與組態引擎 — `B1`
+- 問題：`west build` 怎麼把 Kconfig 和 DTS 變成 `autoconf.h` 和 `devicetree_generated.h`？
+- 內容：
+  - `west` → CMake 的流程。
+  - Kconfig 的階層與符號解析。
+  - `edtlib` → `gen_defines.py` → `DT_*` 巨集的零執行期開銷。
+- 檔案：
+  - `zephyr/scripts/west_commands/build.py`
+  - `zephyr/cmake/modules/kconfig.cmake`
+  - `zephyr/scripts/kconfig/kconfig.py`
+  - `zephyr/cmake/modules/dts.cmake`
+  - `zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py`
+  - `zephyr/scripts/dts/gen_defines.py`
+  - `build/zephyr/include/generated/zephyr/autoconf.h`
+  - `build/zephyr/include/generated/zephyr/devicetree_generated.h`
+- CW 候選：一個 DTS node（UART0）從 `.dts` 一路變成 `DT_*` 巨集。
+
+### Ch3 系統啟動與初始化流水線 — `B1`（試做章）
+- 問題：從 Reset Vector 到 `main()` 依序執行了哪些步驟？
+- 內容：
+  - `reset.S` → `z_prep_c` → `z_cstart` → `bg_thread_main` → `main`。
+  - `SYS_INIT` 的各個等級。
+- ⚠ 修正：linker section 名稱是 `.z_init_<level>_P_<prio>_SUB_<sub>_`（`zephyr/include/zephyr/init.h:121`），不是 `.init_*`。
+- 檔案：
+  - `zephyr/arch/arm/core/cortex_m/reset.S`
+  - `zephyr/arch/arm/core/cortex_m/prep_c.c`
+  - `zephyr/kernel/init.c`
+  - `zephyr/include/zephyr/init.h`
+- CW 候選：`z_cstart` 整條路徑，以及各個 init level 的執行順序。
+
+## 第二部：執行緒、排程與中斷
+
+### Ch4 執行緒模型與上下文切換 — `B1`
+- 問題：一個 thread 被換下 CPU 時，它的狀態存在哪裡？
+- 內容：
+  - `struct k_thread`。
+  - 狀態 bitmask。
+  - stack 與 MPU guard。
+  - Cortex-M 的 PendSV 與 SVC。
+- ⚠ 修正 1：thread 狀態是 bitmask，定義在 `zephyr/include/zephyr/kernel_structs.h:55-76`，包括 `DUMMY`、`PENDING`、`SLEEPING`、`DEAD`、`SUSPENDED`、`ABORTING`、`SUSPENDING`、`QUEUED`。沒有 Ready 這個 flag。
+- ⚠ 修正 2：Cortex-M 也支援 `USE_SWITCH`（`zephyr/arch/arm/core/cortex_m/Kconfig:231`）。`B1` 沒有開啟它，所以走 `swap_helper.S` 的 PendSV 路徑。`arm-m-switch.c` 只當作對照。
+- 檔案：
+  - `zephyr/include/zephyr/kernel/thread.h`
+  - `zephyr/kernel/thread.c`
+  - `zephyr/kernel/include/kswap.h`
+  - `zephyr/arch/arm/core/cortex_m/swap_helper.S`
+  - `zephyr/arch/arm/core/cortex_m/thread.c`
+- CW 候選：一次 `z_swap` 加上 PendSV 時，暫存器和 stack 的變化（detail 頁）。
+
+### Ch5 確定性排程器 — `B1`
+- 問題：`next_up()` 怎麼在 O(1) 時間內選出下一個 thread？
+- 內容：
+  - cooperative 與 preemptive 優先級。
+  - ready queue 的三種實作：SIMPLE、SCALABLE、MULTIQ。
+  - time slicing。
+  - Meta-IRQ。
+- ⚠ 修正：Kconfig 預設是 `SCHED_SIMPLE`，但 `B1` 實際用的是 `CONFIG_SCHED_MULTIQ=y`。`B1` 的 `NUM_METAIRQ_PRIORITIES=0`。
+- 檔案：
+  - `zephyr/kernel/sched.c`
+  - `zephyr/kernel/priority_queues.c`
+  - `zephyr/kernel/include/priority_q.h`
+  - `zephyr/kernel/timeslicing.c`
+- CW 候選：MULTIQ 的 bitmask 加上 `__builtin_ctz` 選 thread（detail 頁）。
+
+### Ch6 中斷處理與延遲執行 — `B1`
+- 問題：`IRQ_CONNECT` 寫下的 ISR，最後怎麼變成向量表裡的一格？
+- 內容：
+  - `gen_isr_tables.py`。
+  - direct ISR。
+  - ISR context 的限制。
+  - `k_work` 與 `k_work_q`。
+- 檔案：
+  - `zephyr/include/zephyr/arch/arm/irq.h`
+  - `zephyr/include/zephyr/sw_isr_table.h`
+  - `zephyr/scripts/build/gen_isr_tables.py`
+  - `zephyr/arch/arm/core/cortex_m/isr_wrapper.c`
+  - `zephyr/kernel/work.c`
+- CW 候選：`k_work_submit` 送出之後，到 handler 被執行為止的流程。
+
+## 第三部：同步原語與核心通訊
+
+### Ch7 核心同步與鎖機制 — `B1`
+- 問題：所有會阻塞的 API 共用哪一套等待與喚醒機制？
+- 內容：
+  - `irq_lock` 與 `k_spinlock` 在單核時的行為（SMP 留到 Ch14）。
+  - `k_sched_lock`。
+  - `_wait_q_t`。
+- 檔案：
+  - `zephyr/include/zephyr/spinlock.h`
+  - `zephyr/include/zephyr/arch/arm/asm_inline_gcc.h`
+  - `zephyr/kernel/include/wait_q.h`
+  - `zephyr/kernel/sched.c`
+- CW 候選：`z_pend_curr` 與 `z_unpend_first_thread`。
+
+### Ch8 執行緒間通訊與資料傳遞 — `B1`
+- 問題：sem、mutex、msgq 這些 API，怎麼建立在同一個 wait queue 上？
+- 內容：
+  - `k_sem`。
+  - `k_mutex`，包括優先級繼承。
+  - `k_condvar`。
+  - `k_event`。
+  - `k_fifo` 與 `k_lifo`。
+  - `k_msgq`。
+  - `k_pipe`。
+  - `k_mbox`。
+- 檔案：
+  - `zephyr/kernel/sem.c`
+  - `zephyr/kernel/mutex.c`
+  - `zephyr/kernel/condvar.c`
+  - `zephyr/kernel/events.c`
+  - `zephyr/kernel/queue.c`
+  - `zephyr/kernel/msg_q.c`
+  - `zephyr/kernel/pipe.c`
+  - `zephyr/kernel/mailbox.c`
+- CW 候選：
+  - mutex 優先級繼承時，優先級怎麼升高和恢復（detail 頁）。
+  - `k_msgq` 的環形緩衝區。
+
+## 第四部：記憶體管理與硬體保護
+
+### Ch9 記憶體配置器與物件池 — `B2`
+- 問題：沒有 MMU 時，`k_heap` 怎麼在有限時間內找到可用的空間？
+- 內容：
+  - 記憶體碎片問題。
+  - `sys_heap` 的 chunk、bucket、`avail_buckets` bitmask。
+  - `k_mem_slab` 的 free list。
+- ⚠ 修正：`k_heap` 不是夥伴系統。`zephyr/lib/heap/heap.c` 用的是依大小分級的 bucket 加上 bitmask。夥伴系統是舊的 `k_mem_pool`，已經移除。
+- 檔案：
+  - `zephyr/kernel/kheap.c`
+  - `zephyr/lib/heap/heap.c`
+  - `zephyr/lib/heap/heap.h`
+  - `zephyr/kernel/mem_slab.c`
+- CW 候選：`sys_heap_alloc` 與 `free` 時，chunk 怎麼切開與合併（detail 頁）。
+
+### Ch10 使用者模式與硬體記憶體保護 — `B3`
+- 問題：user thread 呼叫 `k_sem_give` 時，核心怎麼檢查它有沒有權限？
+- 內容：
+  - `k_mem_domain` 與 MPU region。
+  - syscall 進入路徑：從 SVC 到 `z_vrfy_*`，再到 `z_impl_*`。
+  - `k_object` 查找。
+- 檔案：
+  - `zephyr/kernel/userspace/userspace.c`
+  - `zephyr/kernel/userspace/mem_domain.c`
+  - `zephyr/scripts/build/gen_kobject_list.py`
+  - `zephyr/arch/arm/core/cortex_m/svc.S`
+  - `zephyr/arch/arm/core/mpu/arm_mpu.c`
+- 未確認：`k_object` 的查找方式（gperf 或 rbtree）必須讀 `userspace.c` 才能確定。
+- CW 候選：一次 syscall 的完整來回。
+
+## 第五部：時間、電源與裝置驅動模型
+
+### Ch11 時間管理與計時器子系統 — `B1`
+- 問題：tickless 核心怎麼決定下一次在什麼時候觸發中斷？
+- 內容：
+  - system tick 與 tickless。
+  - timeout 差分串列（`dticks`）。
+  - `k_timer` 的回呼。
+- 檔案：
+  - `zephyr/kernel/timeout.c`
+  - `zephyr/kernel/timer.c`
+  - `zephyr/drivers/timer/cortex_m_systick.c`
+- CW 候選：插入 3 個 timeout 之後差分串列的樣子，以及 tick 到期時的處理（detail 頁）。
+
+### Ch12 電源管理架構 — `B5`
+- 問題：idle thread 怎麼決定要進入哪一個電源狀態？
+- 內容：
+  - System PM 的狀態機。
+  - Device Runtime PM 的參考計數。
+- 檔案：
+  - `zephyr/kernel/idle.c`
+  - `zephyr/subsys/pm/pm.c`
+  - `zephyr/subsys/pm/device_runtime.c`
+- 未確認：能在 QEMU 上跑 PM 的 board 組合，見 `SPEC.md` §2 的 `B5`。
+
+### Ch13 統一裝置驅動模型 — `B1`
+- 問題：`DEVICE_DT_DEFINE` 產生了哪些物件？它們各放在 Flash 還是 RAM？
+- 內容：
+  - `struct device` 的 `config`、`data`、`api`。
+  - 編譯期多型。
+- 檔案：
+  - `zephyr/include/zephyr/device.h`
+  - `zephyr/kernel/device.c`
+  - `B1` 用到的 UART driver
+- CW 候選：一次 `uart_poll_out` 從 API 一路到 driver 的過程。
+
+## 第六部：多核與效能剖析
+
+### Ch14 對稱多處理 — `B4`
+- 問題：CPU1 喚醒一個 thread 時，怎麼讓 CPU0 去重新排程？
+- 內容：
+  - IPI。
+  - 全域鎖與 `k_spinlock` 在 SMP 下的行為。
+  - per-CPU 資料（`_kernel.cpus[]`）。
+- 檔案：
+  - `zephyr/kernel/smp/smp.c`
+  - `zephyr/kernel/smp/ipi.c`
+  - `zephyr/kernel/smp/sched_smp.c`
+  - `zephyr/kernel/sched.c`
+
+### Ch15 核心追蹤與除錯基礎設施 — `B6`
+- 問題：沒有開啟 tracing 時，tracing hook 為什麼完全不佔成本？
+- 內容：
+  - `sys_port_trace_*` 巨集。
+  - thread analyzer。
+  - stack sentinel。
+  - fatal error 與 coredump。
+- 檔案：
+  - `zephyr/include/zephyr/tracing/tracing.h`
+  - `zephyr/subsys/debug/thread_analyzer/thread_analyzer.c`
+  - `zephyr/kernel/fatal.c`
+  - `zephyr/subsys/debug/coredump/coredump_core.c`
+  - `zephyr/arch/arm/core/cortex_m/coredump.c`
