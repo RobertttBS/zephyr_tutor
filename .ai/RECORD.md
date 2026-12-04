@@ -2,7 +2,7 @@
 
 ## Current state
 
-Status: Ch3 第 1～4 回已完成（build 0 fail、check 0 warn、截圖已檢查）。正在寫第 5 回。
+Status: Ch3 code-story 第 1～5 回全部完成（build 0 fail、check 0 warn、截圖已檢查）。正在做 Ch3 的 code-walkthrough。
 Last meaningful update: 2026-12-04
 Current milestone: Ch3（開機流程）試做章
 Current blocking issue: 無
@@ -100,7 +100,11 @@ Verification: 未驗證
 
 - Date: 2026-12-04
   Outcome: Ch3 第 1 回（5 節，約 12 分鐘）、第 2 回（6 節，約 16 分鐘）。build.js 估計的閱讀時間第 1 回低於 SPEC 的 15～20 分鐘；內容已涵蓋該回問題，未灌水。
-  Verification: （第 3 回 5 節約 14 分鐘、第 4 回 6 節約 18 分鐘同樣通過）build.js 0 fail、check.js 0 warn；headless Chrome 截圖檢查；GDB 讀值（VTOR、NVIC IPR/ISER、SHPR1-3、SHCSR、CCR、.data/.bss）。
+  Verification: （第 3 回 5 節約 14 分鐘、第 4 回 6 節約 18 分鐘、第 5 回 5 節約 12 分鐘同樣通過；PendSV 第一次觸發在 main 結束後，已用 GDB 驗證）build.js 0 fail、check.js 0 warn；headless Chrome 截圖檢查；GDB 讀值（VTOR、NVIC IPR/ISER、SHPR1-3、SHCSR、CCR、.data/.bss）。
+
+- Date: 2026-12-04
+  Outcome: code-story flow 圖的 node kind `hook` 會畫出「eBPF」徽章，不適用 Zephyr。Ch3 全部改用 `code`/`stack`/`mem`。之後各章不要用 `hook`。
+  Verification: 截圖確認徽章消失。
 
 ## Constraints and conventions
 
@@ -123,9 +127,9 @@ Verification: 未驗證
 
 ## Open TODOs
 
-- TODO: 製作 Ch3 第 5 回（第 1～4 回已完成）。
+- TODO: 製作 Ch3 的 code-walkthrough（CW 候選：`z_cstart` 整條路徑、各 init level 的執行順序），intro 頁與 overview 頁。
   Priority: 1
-  Next action: 寫 `ch05-bg-to-main-recap.js`（大完結）。
+  Next action: 載入 code-walkthrough skill，建立 `codeviz/03-boot/`。
 - TODO: 確認 `B5`（PM）和 `B6`（tracing、coredump）的 board 和 sample 組合。
   Priority: 3
   Next action: 寫到 Ch12 和 Ch15 時再查。
@@ -143,6 +147,6 @@ Verification: 未驗證
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 製作 Ch3 第 5 回。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
+Current priority: 製作 Ch3 code-walkthrough。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-Next action: 寫 Ch3 第 5 回 `ch05-bg-to-main-recap.js`。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。
+Next action: 製作 Ch3 code-walkthrough（`codeviz/03-boot/`）。修正內容見 Architecture and decisions「Ch3 回目表修正（第 1 案）」。

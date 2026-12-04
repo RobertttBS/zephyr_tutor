@@ -11,7 +11,7 @@
       {
         "id": "reset",
         "label": "Reset Vector",
-        "sub": "vector_table.S → reset.S",
+        "sub": "reset.S",
         "kind": "hw",
         "col": 1,
         "row": 1,
@@ -20,7 +20,7 @@
       {
         "id": "prepc",
         "label": "z_prep_c()",
-        "sub": "C 環境 · arch_kernel_init",
+        "sub": "C 環境 · MSP",
         "kind": "code",
         "col": 2,
         "row": 1,
@@ -29,27 +29,27 @@
       {
         "id": "cstart",
         "label": "z_cstart()",
-        "sub": "EARLY · PRE_KERNEL_1/2",
-        "kind": "hook",
+        "sub": "init 等級",
+        "kind": "code",
         "col": 3,
         "row": 1,
         "ch": 3
       },
       {
         "id": "swmain",
-        "label": "switch_to_main",
-        "sub": "建立 main/idle · 切 PSP 解鎖中斷",
+        "label": "main 執行緒誕生",
+        "sub": "main · idle",
         "kind": "stack",
-        "col": 2,
+        "col": 3,
         "row": 2,
         "ch": 4
       },
       {
         "id": "bgmain",
         "label": "bg_thread_main()",
-        "sub": "POST_KERNEL · APP → main()",
+        "sub": "→ main()",
         "kind": "ok",
-        "col": 3,
+        "col": 2,
         "row": 2,
         "ch": 5
       }
@@ -58,27 +58,22 @@
       {
         "from": "reset",
         "to": "prepc",
-        "kind": "call",
-        "label": "bl z_prep_c"
+        "kind": "call"
       },
       {
         "from": "prepc",
         "to": "cstart",
-        "kind": "call",
-        "label": "z_cstart()"
+        "kind": "call"
       },
       {
         "from": "cstart",
         "to": "swmain",
-        "kind": "call",
-        "label": "prepare_multithreading",
-        "route": "vh"
+        "kind": "call"
       },
       {
         "from": "swmain",
         "to": "bgmain",
-        "kind": "call",
-        "label": "z_thread_entry"
+        "kind": "call"
       }
     ]
   },
@@ -155,7 +150,15 @@
       "title": "從 bg_thread_main 進入 main() 與開機全景大完結",
       "question": "切進 main 執行緒之後，系統還要補完哪些初始化才終於呼叫使用者的 main()？",
       "answer": "bg_thread_main 依序跑完 POST_KERNEL、APPLICATION（開機 banner 就在這一級印出）與靜態執行緒啟動（B1 為空），最後呼叫 main()，完成從硬體復位到應用程式的整條開機流水線。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 12,
+      "conclusions": [
+        "bg_thread_main 先設定 z_sys_post_kernel、跑 post-init hooks（B1 為空），再跑 POST_KERNEL 等級；B1 在這一級只有 malloc_prepare。",
+        "malloc_prepare 把 _end（B1 是 0x20001058）到 SRAM 結尾 0x20010000 之間約 60 KB 初始化成 sys_heap，給 malloc 使用。",
+        "APPLICATION 等級在 B1 只有 boot_banner，它是一個普通的 SYS_INIT 項目，用 printk 印出開機 banner；B1 沒有靜態執行緒要啟動。",
+        "main() 返回後，bg_thread_main 拿掉 main 執行緒的 K_ESSENTIAL 並返回，z_thread_entry 把它 abort；ready queue 變空，next_up 選中 idle，CPU 交給 idle 執行緒。",
+        "B1 的開機路徑是：向量表 → z_arm_reset → z_prep_c → z_cstart（EARLY、arch_kernel_init、PRE_KERNEL_1/2）→ 建立 main 與 idle → 直接切進 main 執行緒 → POST_KERNEL、APPLICATION → main()，main 返回後由 idle 接手。"
+      ]
     }
   ]
 }
