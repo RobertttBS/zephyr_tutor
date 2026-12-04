@@ -42,15 +42,15 @@ st('右下是 SRAM。開機會用到三塊堆疊：<code>z_interrupt_stacks</cod
   short: 'SRAM', simple: '可寫記憶體裡有全域變數和三塊堆疊，開機過程中堆疊會換人使用。',
   focus: ['ram'], add: { '三塊堆疊': '中斷用、idle 用、main 執行緒用' },
 });
-st('中間一欄是開機程式，由上往下依序執行。每一個方框都是一個真實的函式，箭頭 <code>call</code> 表示呼叫。前四個在「還沒有執行緒」的世界裡跑，<code>bg_thread_main</code> 和 <code>main()</code> 在 main 執行緒裡跑。', {
+st('中間一欄是開機程式，由上往下依序執行。一共 7 個方框，箭頭 <code>call</code> 表示呼叫。第 5 個方框合併了 <code>prepare_multithreading</code> 和 <code>switch_to_main_thread</code> 兩個函式。前 5 個在「還沒有執行緒」的世界裡跑，<code>bg_thread_main</code> 和 <code>main()</code> 在 main 執行緒裡跑。<code>z_sys_init_run_level</code> 在兩個世界裡都會被呼叫。', {
   short: '開機程式', simple: '中間這一列函式由上往下執行，後半段才在真正的執行緒裡跑。',
-  focus: ['reset', 'prepc', 'cstart', 'sched', 'bgmain', 'main'], active: ['rs-pc', 'pc-cs'],
+  focus: ['reset', 'prepc', 'cstart', 'runlvl', 'sched', 'bgmain', 'main'], active: ['rs-pc', 'pc-cs'],
 });
 st('左下是 <code>_kernel</code>：RAM 裡的核心狀態。<code>_current</code> 是目前執行緒，<code>ready_q</code> 是待執行名單。開機前半段 <code>_current</code> 是一個替身 <code>_thread_dummy</code>。', {
   short: '_kernel', simple: '核心用一個結構記住現在是誰在跑、接下來輪到誰。',
   focus: ['kern'], add: { '_current': '目前執行緒', 'ready queue': '可以執行的執行緒名單；idle 不在裡面' },
 });
-st('<code>z_sys_init_run_level</code> 讀 Flash 裡的 <code>init_entry</code> 陣列，一項一項呼叫右下的初始化函式或裝置。初始化分成 EARLY、PRE_KERNEL_1、PRE_KERNEL_2、POST_KERNEL、APPLICATION 五級。', {
+st('<code>z_sys_init_run_level</code> 讀 Flash 裡的 <code>init_entry</code> 陣列，一項一項呼叫右中的初始化函式或裝置。初始化分成 EARLY、PRE_KERNEL_1、PRE_KERNEL_2、POST_KERNEL、APPLICATION 五級。', {
   short: 'init 等級', simple: '驅動初始化分成幾個等級，每一級是清單裡的一段，依序呼叫。',
   focus: ['runlvl', 'flash.init', 'drv'], active: ['rl-init', 'rl-drv'], add: { 'init 等級': 'EARLY → PRE_KERNEL_1 → PRE_KERNEL_2 → POST_KERNEL → APPLICATION' },
 });

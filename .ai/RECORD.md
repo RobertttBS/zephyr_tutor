@@ -3,7 +3,7 @@
 ## Current state
 
 Status: Ch3 已完成（code-story 5 回 + code-walkthrough intro/overview）。下一章是 Ch4。
-Last meaningful update: 2026-12-04
+Last meaningful update: 2026-12-04（Ch3 審查修正 9 項）
 Current milestone: Ch4（執行緒模型與上下文切換）
 Current blocking issue: 無
 
@@ -123,6 +123,10 @@ Verification: 未驗證
   Verification: SPEC §5 六項：回目表已確認；code-story build 0 fail；check.js 5 頁 0 fail 0 warn；每回 headless Chrome 截圖檢查並修正（截斷標籤、錯誤的空隙區塊、合併指標、eBPF 徽章）；正文 GDB 檢查全部實跑；RECORD 已更新。
 - Date: 2026-12-04
   Outcome: code-walkthrough 的 `project({encoding})` 必須用預設 latin1；設成 utf8 時，含非 ASCII 註解的行（thread.c 的 `don’t`）會被 check.js 判為 stale。
+
+- Date: 2026-12-04
+  Outcome: Ch3 審查修正 9 項：ch02 表 `exc` caption 改「第三欄」；ch05 表 `stk` 標題改「兩塊堆疊」、全景圖 `bx` 改 `bx z_thread_entry`、「9 個方框」限定到 `main()`；ch04 補 `z_arm_tls_ptr` 一句；ch03 補 `z_device_state_init` 在 `B1` 被編譯掉；intro 中間欄改 7 個方框、`drv` 改「右中」；layout 新增 `cs-scb`（MMIO 寫 SHPR3/SHCSR），overview `akinit.exc` 改用它；overview PRE_KERNEL_2 更新 `scb.SHPR3`=0x20e00000，`bg.post` 加 `rl-drv`；4 處「等」改為完整列舉。
+  Verification: `B1` .config 有 `THREAD_LOCAL_STORAGE=y`、無 `USERSPACE`；objdump `arch_switch_to_main_thread` 0x784–0x78a 寫 tls 指標，`z_cstart` 無 `z_device_state_init` 呼叫；`arch_bss_zero` 的 5 段 `#if` 與 reset.S 的 3 種情況已對原始碼。code-story build + check.js 5 頁 0 fail 0 warn；code-walkthrough build ok；`cs-scb` 在 SVG 是獨立連線（y=210，`cs-core` 在 y=174）。
 
 ## Constraints and conventions
 

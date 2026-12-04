@@ -204,7 +204,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       pk2:   { has: 'z_sys_init_run_level(INIT_LEVEL_PRE_KERNEL_2);', refs: ['o6'] },
     },
   })
-  .p('<code>z_dummy_thread_init</code> 我們留到下一回。<code>z_device_state_init</code> 走訪所有裝置做 <code>k_object_init</code>。' +
+  .p('<code>z_dummy_thread_init</code> 我們留到下一回。<code>z_device_state_init</code> 走訪所有裝置做 <code>k_object_init</code>；<code>B1</code> 沒開 <code>USERSPACE</code>，<code>k_object_init</code> 是空函式，反組譯 <code>z_cstart</code> 看不到這個呼叫。' +
      '<code>soc_early_init_hook</code>、<code>board_early_init_hook</code> 在 <code>B1</code> 是空的；<code>k_kernel_init_pre_entry</code> 的區段在 <code>B1</code> 也是空的（起點等於終點）。' +
      '中間的 <code>z_smp_arch_init()</code> 在單核上什麼都不做。')
   .fig({

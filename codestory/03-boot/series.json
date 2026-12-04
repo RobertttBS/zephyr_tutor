@@ -85,10 +85,10 @@
       "question": "CPU 剛上電時硬體讀了向量表哪兩個字，組語又為什麼要把堆疊從 MSP 切到 PSP？",
       "answer": "硬體從向量表載入指向 z_main_stack 頂端的 MSP 與 z_arm_reset；組語用 BASEPRI 遮蔽中斷，把 PSP 指到 z_interrupt_stacks 頂端並設定 CONTROL.SPSEL，讓開機程式改用 PSP，之後才能把 MSP 改指向中斷堆疊。",
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "硬體從向量表第 0 格載入 MSP（指向 z_main_stack 頂端），從第 1 格取得 z_arm_reset 的位址並開始執行。",
-        "在 B1 上 reset.S 第一件事是把 MSP 重設為 z_main_stack 頂端；這個值與向量表相同，重設是為了 chain-load 與省電喚醒等情況。",
+        "在 B1 上 reset.S 第一件事是把 MSP 重設為 z_main_stack 頂端；這個值與向量表相同，重設是為了 3 種情況：省電喚醒（PM_S2RAM）、chain-load 或 debugger 載入（INIT_ARCH_HW_AT_BOOT）、INIT_STACKS。",
         "B1 是 ARMv7-M，reset.S 把 BASEPRI 設為 0x20 擋住一般中斷，而不是用 cpsid i；優先級 0 的 fault 仍然可以進來。",
         "reset.S 把 PSP 指到 z_interrupt_stacks 頂端並設定 CONTROL.SPSEL，讓 C 程式改用 PSP，MSP 才能在之後改指向中斷堆疊。",
         "跳進 z_prep_c 時，CPU 用 PSP 在 z_interrupt_stacks 上執行、BASEPRI=0x20 擋住一般中斷，MSP 仍停在 z_main_stack 頂端。"

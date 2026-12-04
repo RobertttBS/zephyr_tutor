@@ -134,7 +134,7 @@ st('akinit.msp', '<code>arch_kernel_init</code> 第一行 <code>z_arm_interrupt_
 set({ 'scb.SHPR3': 'PendSV 0xe0', 'scb.SHCSR': '0x00070000' });
 st('akinit.exc', '<code>z_arm_exc_setup</code> 把 PendSV 設成最低優先級、SVC 與三種 fault 設成 0，並在 <code>SHCSR</code> 打開 MemManage、BusFault、UsageFault。', {
   short: '例外設定', simple: '安排各種例外的先後順序，並打開幾種錯誤偵測。',
-  active: ['cs-core'], focus: ['scb.SHPR3', 'scb.SHCSR'], hw: ['scb.SHPR3', 'scb.SHCSR'],
+  active: ['cs-scb'], focus: ['scb.SHPR3', 'scb.SHCSR'], hw: ['scb.SHPR3', 'scb.SHCSR'],
   deep: 'SHPR3 在切到 main 前讀到 0x20e00000：PendSV 位元組 0xe0（0xff 只留高 3 位），SysTick 位元組 0x20 是後來 PRE_KERNEL_2 的計時器驅動設的。',
 });
 set({ 'kern.cur': '_thread_dummy' });
@@ -156,10 +156,10 @@ st('runlvl.loop', '<code>z_sys_init_run_level</code> 在 <code>levels[level]</co
   deep: '<code>levels[]</code> 存的是 linker 放的 <code>__init_*_start</code> 符號。回傳值只給 tracing，不會中止開機。',
   cite: ['zephyr/include/zephyr/init.h', '* @note The return value of the initialization function is ignored.', 148],
 });
-set({ runlvl: 'PRE_KERNEL_2：1 項', drv: 'SysTick' });
+set({ runlvl: 'PRE_KERNEL_2：1 項', drv: 'SysTick', 'scb.SHPR3': '0x20e00000' });
 st('cstart.pk2', 'PRE_KERNEL_2 在 <code>B1</code> 只有 <code>sys_clock_driver_init</code>（SysTick 計時器）。', {
   short: 'PRE_KERNEL_2', simple: '第二批驅動初始化：依賴第一批的那些，這裡只有系統計時器。',
-  active: ['cs-rl', 'rl-drv'], focus: ['drv'],
+  active: ['cs-rl', 'rl-drv'], focus: ['drv', 'scb.SHPR3'], hw: ['scb.SHPR3'],
 });
 
 // ── ④ 第一個執行緒 ────────────────────────────────────
@@ -192,7 +192,7 @@ T.phase('⑤ main 執行緒');
 set({ runlvl: 'POST_KERNEL：1 項', drv: 'malloc_prepare', 'ram.heap': '0x20001058–0x20010000' });
 st('bg.post', '<code>bg_thread_main</code> 先設 <code>z_sys_post_kernel</code>，再跑 POST_KERNEL。<code>B1</code> 只有 <code>malloc_prepare</code>：把 <code>_end</code> 到 SRAM 結尾約 60 KB 初始化成 malloc heap。', {
   lane: 1, short: 'POST_KERNEL', simple: '有了執行緒之後，才跑需要核心服務的那批初始化。',
-  active: ['bg-rl'], focus: ['ram.heap', 'drv'], hw: ['ram.heap'],
+  active: ['bg-rl', 'rl-drv'], focus: ['ram.heap', 'drv'], hw: ['ram.heap'],
   cite: ['zephyr/doc/kernel/drivers/index.rst', 'Init functions at this level run in context of the kernel main task.'],
 });
 set({ runlvl: 'APPLICATION：1 項', drv: 'boot_banner' });

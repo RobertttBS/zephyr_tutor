@@ -116,7 +116,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     title: 'arch/common/xip.c：arch_data_copy（開頭）',
   })
   .p(`第一個函式把 ${r('r-bss', '<code>__bss_start</code> 到 <code>__bss_end</code>')} 整段填 0。` +
-     '後面還有 DTCM、OCM 等區段的 <code>#if</code>，<code>B1</code> 都沒有，所以只做這一段。')
+     '後面還有 5 段 <code>#if</code>（DTCM、OCM、CODE_DATA_RELOCATION、COVERAGE_GCOV、NOCACHE_MEMORY），<code>B1</code> 都沒有，所以只做這一段。')
   .p(`第二個函式從 ${r('f-data', 'Flash 上的 <code>__data_region_load_start</code>')} 複製到 ${r('r-data', 'RAM 上的 <code>__data_region_start</code>')}，` +
      '長度是 <code>__data_region_end - __data_region_start</code>。這三個符號都是 linker 算好的位址。')
   .fig({
@@ -257,7 +257,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { id: 'x-shcsr', cells: ['SHCSR <code>0xE000ED24</code>', '0x00000000', '<b>0x00070000</b>', '位元 16–18：三種 fault 打開'], cls: 'hot' },
       { id: 'x-ccr', cells: ['CCR <code>0xE000ED14</code>', '0x00000200', '<b>0x00000210</b>', '加上位元 4：DIV_0_TRP'], cls: 'hot' },
     ],
-    caption: '第二欄是在 arch_switch_to_main_thread 讀的，中間還跑過 PRE_KERNEL 的初始化。SysTick 的 0x20 是計時器驅動設的，不是 z_arm_exc_setup。',
+    caption: '第三欄（切到 main 之前）是在 arch_switch_to_main_thread 讀的，中間還跑過 PRE_KERNEL 的初始化。SysTick 的 0x20 是計時器驅動設的，不是 z_arm_exc_setup。',
   })
   .p('表裡的 SysTick 值要小心解讀。<code>B1</code> 開了 <code>CORTEX_M_SYSTICK</code>，所以 <code>z_arm_exc_setup</code> 裡設定 SysTick 的那段 <code>#if</code> 不成立；' +
      'SHPR3 的 SysTick 位元組是 PRE_KERNEL_2 的 <code>sys_clock_driver_init</code> 設的。',

@@ -204,7 +204,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .p('一行一行看：')
-  .p(`第一，<code>z_current_thread_set(main_thread)</code>：_current 從 dummy 換成 main。原始碼註解提醒：ready queue 的 cache 已經是 main。`)
+  .p(`第一，<code>z_current_thread_set(main_thread)</code>：_current 從 dummy 換成 main。原始碼註解提醒：ready queue 的 cache 已經是 main。` +
+     '<code>B1</code> 開了 <code>THREAD_LOCAL_STORAGE</code>，所以接著還會執行一行被省略的 <code>z_arm_tls_ptr = main_thread->tls;</code>：Cortex-M 用這個全域指標指向目前執行緒的 TLS 區。',
+     { cite: [ATH, 'z_arm_tls_ptr = main_thread->tls;'] })
   .p(`第二，組語先把入口 <code>_main</code>（也就是 <code>bg_thread_main</code>）存進 r4，再 ${st('fin:z_thread_entry 第一行', '<code>msr PSP, stack_ptr</code>')}。` +
      `PSP 直接設成 ${r('z-psp', '0x20001048')}，<b>不是</b> iframe 的 0x20001028。預先做好的 iframe 這條路用不到。`)
   .p(`第三，<code>r0 = 0</code> 再呼叫 <code>arch_irq_unlock_outlined</code>。在 ARMv7-M 上，它清掉 FAULTMASK 和 PRIMASK，再把 BASEPRI 設成 0。` +

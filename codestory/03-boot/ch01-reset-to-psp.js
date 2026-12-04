@@ -39,7 +39,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
      '<code>z_main_stack</code> 是 <code>kernel/init.c</code> 定義的一塊陣列，加上它的大小就是<b>這塊陣列的頂端</b>。' +
      'ARM 的堆疊往低位址長，所以頂端就是空堆疊的起點。', { cite: [INIT, 'K_THREAD_STACK_DEFINE(z_main_stack, CONFIG_MAIN_STACK_SIZE);'] })
   .p(`第二，${r('v-reset', '<code>.word z_arm_reset</code>')} 是第 1 格，也就是 Reset 向量。CPU 讀完它就跳過去執行。` +
-     '後面的 NMI、HardFault 等格子，要等例外發生才會用到。')
+     '後面的格子是 NMI、HardFault、其他系統例外和各個 IRQ 的入口，要等例外發生才會用到。')
   .fig({
     type: 'memory', id: 'vt', title: 'Flash 位址 0x00000000 起的向量表（B1）',
     regions: [
@@ -93,7 +93,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .p('另外，<code>z_arm_reset</code> 還有一個別名 <code>__start</code>。註解說明：有些 bootloader 不走 Reset 向量，' +
      '而是找 <code>z_arm_reset</code> 或 <code>__start</code> 符號直接跳過來。這種情況下，硬體不會幫你從向量表載入 MSP。',
      { cite: [RS, '* The entry point is located at the z_arm_reset symbol, which'] })
-  .conclude('在 B1 上 reset.S 第一件事是把 MSP 重設為 z_main_stack 頂端；這個值與向量表相同，重設是為了 chain-load 與省電喚醒等情況。')
+  .conclude('在 B1 上 reset.S 第一件事是把 MSP 重設為 z_main_stack 頂端；這個值與向量表相同，重設是為了 3 種情況：省電喚醒（PM_S2RAM）、chain-load 或 debugger 載入（INIT_ARCH_HW_AT_BOOT）、INIT_STACKS。')
 
   // ── 3 ────────────────────────────────────────────────
   .section('開機還沒準備好，怎麼擋住中斷？', { lead: 'B1 是 ARMv7-M，用 BASEPRI，不用 cpsid i' })

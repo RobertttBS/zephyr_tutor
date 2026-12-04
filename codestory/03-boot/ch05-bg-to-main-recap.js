@@ -29,7 +29,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     },
   })
   .p('一行一行看：')
-  .p(`第一，${r('b-flag', '<code>z_sys_post_kernel = true</code>')}。這個旗標告訴其他程式：核心已經進入 POST_KERNEL 階段，可以使用排程等服務了。`)
+  .p(`第一，${r('b-flag', '<code>z_sys_post_kernel = true</code>')}。這個旗標告訴其他程式：核心已經進入 POST_KERNEL 階段，可以使用核心服務了。`)
   .p(`第二，${r('b-hook', '<code>k_kernel_init_post_entry</code>')} 是核心子系統的後置初始化。註解說：它們在 POST_KERNEL 裝置初始化之前跑，讓那些驅動可以使用它們，例如送工作給系統 work queue。` +
      '<code>B1</code> 沒有連進任何這類子系統：這個區段的起點和終點都是 <code>0x2298</code>，迴圈一次都不跑。',
      { cite: [INIT, '* drivers initialized there may use them (e.g. submit to the system'] })
@@ -184,7 +184,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { from: 'n-ak', to: 'n-pk', kind: 'call' },
       { from: 'n-pk', to: 'n-mt', kind: 'call' },
       { from: 'n-mt', to: 'n-sw', kind: 'call' },
-      { from: 'n-sw', to: 'n-bg', kind: 'call', label: 'bx' },
+      { from: 'n-sw', to: 'n-bg', kind: 'call', label: 'bx z_thread_entry' },
       { from: 'n-bg', to: 'n-mn', kind: 'call' },
       { from: 'n-mn', to: 'n-id', kind: 'back', label: 'return' },
     ],
@@ -193,7 +193,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .p(`整條路可以分成兩個世界。${r('n-rs', '上面兩列')}沒有任何真正的執行緒：中斷被 BASEPRI 擋著，C 程式借用中斷堆疊在 PSP 上跑，<code>_current</code> 先是 NULL、後來是 dummy。` +
      `從 ${r('n-sw', 'switch_to_main_thread')} 跳進 <code>z_thread_entry</code> 之後，${r('n-bg', '第三列')}都在 main 執行緒裡：中斷打開，堆疊各歸其位。`)
   .fig({
-    type: 'table', id: 'stk', title: '三塊堆疊在開機過程中換了幾次主人',
+    type: 'table', id: 'stk', title: '兩塊堆疊在開機過程中換了幾次主人',
     cols: ['時間點', 'z_main_stack（0x20000c58）', 'z_interrupt_stacks（0x20000358）', '回'],
     rows: [
       { id: 's1', cells: ['復位', 'MSP：開機最初的堆疊', '未使用', '1'] },
@@ -204,7 +204,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: '兩塊記憶體在開機過程中交換了角色：z_main_stack 從 MSP 變成 PSP，z_interrupt_stacks 從 PSP 變成 MSP。',
   })
-  .p('最後回頭看系列一開始的問題：「從 Reset Vector 到 <code>main()</code> 依序執行了哪些步驟？」在 <code>B1</code> 上，答案是上面那張圖的 9 個方框。' +
+  .p('最後回頭看系列一開始的問題：「從 Reset Vector 到 <code>main()</code> 依序執行了哪些步驟？」在 <code>B1</code> 上，答案是上面那張圖到 <code>main()</code> 為止的 9 個方框。' +
      '你加一個驅動或一個 <code>SYS_INIT</code>，<b>改變的是第 3 回那個陣列多了一格</b>；呼叫它的 <code>z_sys_init_run_level</code> 和前後的核心路徑都不用改。')
   .conclude('B1 的開機路徑是：向量表 → z_arm_reset → z_prep_c → z_cstart（EARLY、arch_kernel_init、PRE_KERNEL_1/2）→ 建立 main 與 idle → 直接切進 main 執行緒 → POST_KERNEL、APPLICATION → main()，main 返回後由 idle 接手。')
   .emit();

@@ -32,6 +32,7 @@ module.exports = {
     { id: 'pc-copy', from: 'prepc', to: 'ram.data', kind: 'mem-w', label: '清零 / 複製' },
     { id: 'pc-cs', from: 'prepc', to: 'cstart', kind: 'call' },
     { id: 'cs-core', from: 'cstart', to: 'core', kind: 'cfg-w', label: '__set_MSP' },
+    { id: 'cs-scb', from: 'cstart', to: 'scb', kind: 'mmio-w', label: 'SHPR3/SHCSR' },
     { id: 'cs-kern', from: 'cstart', to: 'kern', kind: 'mem-w', label: 'dummy' },
     { id: 'cs-rl', from: 'cstart', to: 'runlvl', kind: 'call' },
     { id: 'rl-init', from: 'runlvl', to: 'flash.init', kind: 'mem-r', label: '讀 init_entry' },
