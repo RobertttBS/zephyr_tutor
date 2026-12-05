@@ -59,8 +59,21 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: 'pc 那一格是 0xfce：上一回看到的 isb 指令。lr 那一格是 0x12c9：arch_swap 返回後要回到 z_thread_halt 的位址。',
   })
-  .p('PendSV 自己用的是 MSP（Ch3 第 2 回設好的中斷堆疊）。硬體同時把一個特殊值放進 lr，叫做 EXC_RETURN，記錄「返回時要回到哪一種模式、用哪一個堆疊」。進入 PendSV 時 lr 是 <code>0xfffffffd</code>。')
-  .aside('<code>0xfffffffd</code> 的低 4 位元是 <code>1101</code>。bit 2 是 <code>_EXC_RETURN_SPSEL_Msk</code>：1 表示返回後用 PSP。<code>svc.S</code> 就用這個位元判斷 frame 在 MSP 還是 PSP 上。這個值第 6 回會被 <code>bx lr</code> 用到。',
+  .p('PendSV 自己用的是 MSP（Ch3 第 2 回設好的中斷堆疊）。硬體同時把一個特殊值放進 lr，叫做 EXC_RETURN，記錄「返回時要回到哪一種模式、用哪一個堆疊」。進入 PendSV 時 lr 是 <code>0xfffffffd</code>。' +
+     '把它想成一張「返回票」：它長得像位址，但不是程式位址。之後 <code>bx lr</code> 跳向它時，CPU 認出這張票，就做例外返回（彈出 8 個字），而不是跳到那個位址。',
+     { cite: [['zephyr/arch/arm/include/cortex_m/exception.h', '* It is used to perform an exception return and to detect possible state'], ['zephyr/arch/arm/include/cortex_m/exception.h', '#define EXC_RETURN_INDICATOR_PREFIX            (0xFFU << 24)']] })
+  .fig({
+    type: 'table', id: 'excret',
+    cols: ['位元', '<code>0xfffffffd</code> 的值', '意思'],
+    rows: [
+      { cells: ['bit 31–24', '<code>0xff</code>', '前綴：表示「這是 EXC_RETURN」'] },
+      { cells: ['bit 4', '1', '標準 frame（8 個字，沒有浮點暫存器）'] },
+      { cells: ['bit 3', '1', '返回 Thread mode（執行緒模式）'] },
+      { cells: ['bit 2', '1', '返回後用 PSP：frame 在執行緒的堆疊上'], cls: 'hot' },
+    ],
+    caption: '各位元的定義見 exception.h 的 EXC_RETURN_* 註解。其他位元本章用不到。',
+  })
+  .aside('<code>cpu.h</code> 的 <code>_EXC_RETURN_SPSEL_Msk</code> 就是 bit 2。<code>svc.S</code> 用這個位元判斷 frame 在 MSP 還是 PSP 上。這個值第 6 回會被 <code>bx lr</code> 用到。',
      { kind: 'deep' })
   .conclude('進入 PendSV 時，硬體已把 main 的 r0–r3、r12、lr、pc、xPSR 共 32 B 推進 main 的堆疊，PSP 從 0x20001018 降到 0x20000ff8。',
     { proof: '<code>0xfc6</code> 時 <code>psp 0x20001018</code>；停在 <code>z_arm_pendsv</code> 第一行：<code>psp 0x20000ff8</code>、<code>lr 0xfffffffd</code>、<code>x/8wx $psp</code> → <code>0x0 0x10000000 0x0 0x2000021c 0x20001088 0x12c9 0xfce 0x41000000</code>' })

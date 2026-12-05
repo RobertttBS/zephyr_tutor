@@ -50,6 +50,17 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .p(`第三，寫 ${r('n-icsr', 'ICSR 的 PENDSVCLR 位元')}（<code>_SCS_ICSR_UNPENDSV</code>，bit 27）。這次的掛號位元在進入 PendSV 時已經由硬體清掉（第 4 回量到 ICSR=<code>0x80e</code>），所以這一行針對的是之後的請求。被略過的註解說明了時機：清掉之後，如果有中斷根據<b>新的</b>狀態又掛號 PendSV，那次請求會生效；而在這之前根據舊狀態的請求，這次已經處理了。`,
      { cite: [CPU, '#define _SCS_ICSR_UNPENDSV  (1 << 27)'] })
   .fig({
+    type: 'table', id: 'clr',
+    cols: ['時刻', '發生什麼', 'PENDSVSET'],
+    rows: [
+      { cells: ['① 進入 PendSV', '硬體清掉這次的掛號', '0'] },
+      { cells: ['② 改 <code>current</code> 之前', '比 PendSV 優先的中斷插隊，看到的還是舊的 <code>current</code>（main），又掛號一次。這次的換人已經在處理它要的事，這筆是多餘的', '可能變 1'], cls: 'dim' },
+      { cells: ['③ <code>str r6</code> 寫 PENDSVCLR', '<code>current</code> 已經是 idle，擦掉 ② 的多餘掛號', '0'], cls: 'hot' },
+      { cells: ['④ 之後', '中斷看到新的 <code>current</code>（idle）而掛號，這筆會保留，PendSV 結束後再跑一次', '可能變 1'] },
+    ],
+    caption: '② 和 ④ 是原始碼註解描述的情況。B1 這次換人沒有中斷插隊：停在 bx lr 時 ICSR=0x80e，PENDSVSET=0。',
+  })
+  .fig({
     type: 'struct', id: 'sel', name: '前 3 步之後（GDB：停在 bx lr 時讀）',
     fields: [
       { id: 'n-cache', name: '_kernel.ready_q.cache', val: '0x20000050', note: 'idle，第 4 回寫的' },

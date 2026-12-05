@@ -137,6 +137,17 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     goal: '驅動裡的 <code>DT_INST_REG_ADDR(0)</code> 被前處理器展開成 <code>1073790976U</code>。',
     problem: '驅動手上只有兩樣東西：自己的 compatible 和 instance 編號 0。產生出來的 <code>.h</code> 裡有一行 <code>…_REG_IDX_0_VAL_ADDRESS 1073790976</code>。' +
       '中間要靠<b>巨集拼接</b>：C 前處理器的 <code>##</code> 運算子可以把兩段文字黏成一個新的識別字，新識別字如果剛好是另一個巨集，就會被繼續展開。只要拼出來的名字和上一節的命名規則一致，就能找到值。' })
+  .p('先用一個小例子看懂 <code>##</code> 的一條規則：<b>緊貼 <code>##</code> 的參數不會先展開</b>，直接以原文黏起來。要讓參數先展開，就要多包一層巨集：')
+  .fig({
+    type: 'table', id: 'cat',
+    cols: ['寫法', '前處理器的結果', '原因'],
+    rows: [
+      { cells: ['<code>#define CAT(a, b) a ## b</code><br><code>#define ID foo</code>、<code>#define foo_bar 42</code>', '—', '準備'] },
+      { cells: ['<code>CAT(ID, _bar)</code>', '<code>ID_bar</code>', '<code>ID</code> 緊貼 <code>##</code>，沒有先換成 <code>foo</code>'], cls: 'dim' },
+      { cells: ['<code>#define XCAT(a, b) CAT(a, b)</code><br><code>XCAT(ID, _bar)</code>', '<code>42</code>', '<code>XCAT</code> 的參數沒貼 <code>##</code>，先展開成 <code>foo</code>；<code>CAT</code> 黏成 <code>foo_bar</code>，再展開成 <code>42</code>'], cls: 'hot' },
+    ],
+    caption: '用 arm-zephyr-eabi-gcc -E -P 實跑的結果。下面的 DT_REG_ADDR_BY_IDX 就是外層，DT_CAT4 就是內層。',
+  })
   .p('驅動檔第一行先宣告自己是哪種裝置：<code>#define DT_DRV_COMPAT ti_stellaris_uart</code>（逗號已換成底線）。然後每個 instance 展開一次這個巨集：')
   .code({
     file: DRV, fn: '#define UART_STELLARIS_INIT(n)', end: 'DT_INST_FOREACH_STATUS_OKAY(UART_STELLARIS_INIT)',

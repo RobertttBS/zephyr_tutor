@@ -107,7 +107,20 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     goal: '讓一個從沒跑過的執行緒，第一次被切進來時知道從哪裡開始。',
     problem: 'Cortex-M 切換靠例外返回，新執行緒沒有被中斷過，所以要在它的堆疊上偽造一個 frame。' })
   .p('一個從沒跑過的執行緒，第一次被切進來時要從哪裡開始？Cortex-M 的做法是在它的堆疊上<b>預先放一個例外 frame</b>，' +
-     '假裝它曾經被中斷過。<code>z_setup_new_thread</code> 會呼叫 <code>arch_new_thread</code> 做這件事：')
+     '假裝它曾經被中斷過。先看硬體怎麼處理一次例外，就知道為什麼這樣可行：')
+  .fig({
+    type: 'table', id: 'exc',
+    cols: ['步驟', '誰做', '做什麼'],
+    rows: [
+      { cells: ['① 進入例外（存檔）', '硬體', '把 r0–r3、r12、lr、pc、xPSR 共 8 個字（32 B）推進目前的堆疊'] },
+      { cells: ['② 處理', '軟體', '執行例外處理函式；切換執行緒時，在這裡把堆疊指標換成另一個執行緒的'] },
+      { cells: ['③ 例外返回（讀檔）', '硬體', '從（換過的）堆疊彈出 8 個字，放回暫存器'], cls: 'hot' },
+      { cells: ['④ 繼續執行', '硬體', '從彈出的 pc 繼續；r0–r3 剛好是 ARM 函式呼叫的前 4 個參數'] },
+    ],
+    caption: '偽造 frame = 事先替新執行緒寫好 ① 的存檔。③ 讀檔時，CPU 就像呼叫了 pc 指向的函式，參數是 r0–r3。',
+  })
+  .p('<code>z_setup_new_thread</code> 會呼叫 <code>arch_new_thread</code> 寫這份存檔：',
+     { cite: ['zephyr/include/zephyr/arch/arm/cortex_m/cpu.h', '* When an exception is taken, the processor automatically pushes'] })
   .code({
     file: ATH, fn: 'void arch_new_thread(struct k_thread *thread, k_thread_stack_t *stack, char *stack_ptr,',
     from: 'void *entry_wrapper = z_thread_entry;',
@@ -228,7 +241,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
      '<code>B1</code> 開了 <code>THREAD_LOCAL_STORAGE</code>，所以接著還會執行一行被省略的 <code>z_arm_tls_ptr = main_thread->tls;</code>：Cortex-M 用這個全域指標指向目前執行緒的 TLS 區。',
      { cite: [ATH, 'z_arm_tls_ptr = main_thread->tls;'] })
   .p(`第二，組語先把入口 <code>_main</code>（也就是 <code>bg_thread_main</code>）存進 r4，再 ${st('fin:z_thread_entry 第一行', '<code>msr PSP, stack_ptr</code>')}。` +
-     `PSP 直接設成 ${r('z-psp', '0x20001048')}，<b>不是</b> iframe 的 0x20001028。預先做好的 iframe 這條路用不到。`)
+     `PSP 直接設成 ${r('z-psp', '0x20001048')}，<b>不是</b> iframe 的 0x20001028。main 的 iframe 這次用不到。但 idle 和之後建立的每個執行緒，第一次被切進來時都靠這個 frame（Ch4 第 6 回會看到 idle 這樣被切進來）。`)
   .p(`第三，<code>r0 = 0</code> 再呼叫 <code>arch_irq_unlock_outlined</code>。在 ARMv7-M 上，它清掉 FAULTMASK 和 PRIMASK，再把 BASEPRI 設成 0。` +
      '<b>從第 1 回鎖到現在的中斷，這一刻才打開。</b>',
      { cite: [[ATH, '__enable_fault_irq(); /* alters FAULTMASK */'], ['zephyr/include/zephyr/arch/arm/asm_inline_gcc.h', '__set_BASEPRI(key);']] })

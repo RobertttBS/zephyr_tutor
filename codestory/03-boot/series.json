@@ -133,7 +133,7 @@
       "goal": "讓 CPU 第一次切進一個真正的執行緒。",
       "done": "main 和 idle 兩個執行緒已建立，_current 是 z_main_thread，PSP 在 z_main_stack 上，BASEPRI 歸 0 打開中斷，CPU 在 bg_thread_main 裡執行。",
       "status": "written",
-      "minutes": 22,
+      "minutes": 23,
       "conclusions": [
         "開機期間的 _current 是 _thread_dummy：一個狀態為 _THREAD_DUMMY、永遠不算 ready 的替身，讓核心程式有「目前執行緒」可以參考。",
         "prepare_multithreading 用 z_main_stack 建立 z_main_thread（入口 bg_thread_main、優先級 0），清掉 SLEEPING 後放進 ready queue，並預先把 ready_q.cache 指向它。",

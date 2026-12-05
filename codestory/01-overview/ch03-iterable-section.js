@@ -86,7 +86,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .p(`重點在最後的 <code>GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)</code>。<code>B7</code> 是從 flash 直接執行程式（<code>CONFIG_XIP=y</code>），所以它展開成 <code>&gt; RAM AT &gt; FLASH</code>：` +
      `<code>&gt; RAM</code> 是 ${r('v-ram', '執行時的位址（VMA）')} 放在 RAM，<code>AT &gt; FLASH</code> 是 ${r('v-rom', '初值的存放位址（LMA）')} 放在 flash。上面 <code>linker.cmd</code> 那一行結尾的 <code>&gt; RAM AT &gt; FLASH</code> 就是它。`,
      { cite: [TOOL, '#define GROUP_DATA_LINK_IN(vregion, lregion) > vregion AT > lregion', 143] })
-  .p('搬家的工作在開機時做：Ch3 第 2 回講過，<code>z_prep_c</code> 呼叫 <code>arch_data_copy()</code>，把整段 data 區從 <code>__data_region_load_start</code>（flash）複製到 <code>__data_region_start</code>（RAM）。<code>k_sem_area</code> 就在這段 data 區裡，所以它跟著被複製，不需要任何 semaphore 專用的程式。',
+  .p('搬家的工作在開機時做（Ch3 第 2 回會細講）：<code>z_prep_c</code> 呼叫 <code>arch_data_copy()</code>，把整段 data 區從 <code>__data_region_load_start</code>（flash）複製到 <code>__data_region_start</code>（RAM）。<code>k_sem_area</code> 就在這段 data 區裡，所以它跟著被複製，不需要任何 semaphore 專用的程式。',
      { cite: ['zephyr/arch/common/xip.c', 'arch_early_memcpy(&__data_region_start, &__data_region_load_start,'] })
   .fig({
     type: 'memory', id: 'lma', title: 'thread_a_sem 的兩個位址',

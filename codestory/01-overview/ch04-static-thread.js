@@ -53,7 +53,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     caption: '只有第三列是 iterable section 的成員；前兩列是普通的全域變數，位址同樣在連結期決定。',
   })
   .aside('<code>B7</code> 的 <code>struct k_thread</code> 是 160 B，比 Ch4 的 <code>B1</code>（128 B）大，因為 <code>samples/synchronization</code> 的 <code>prj.conf</code> 開了 <code>CONFIG_THREAD_NAME=y</code>，每個執行緒多一個 32 B 的名字欄位。' +
-     '<br>堆疊巨集在 <code>B7</code>（沒有使用者模式）是 <code>K_KERNEL_STACK_DEFINE</code>，放進 <code>.noinit.&lt;檔名&gt;.&lt;計數器&gt;</code> 區段，Ch4 第 3 回講過。' +
+     '<br>堆疊巨集在 <code>B7</code>（沒有使用者模式）是 <code>K_KERNEL_STACK_DEFINE</code>，放進 <code>.noinit.&lt;檔名&gt;.&lt;計數器&gt;</code> 區段，Ch4 第 3 回會細講。' +
      '<br>下面 <code>nm</code> 把堆疊也標成 <code>B</code>：<code>nm</code> 對所有沒有初值的 RAM 區段（<code>bss</code> 和 <code>noinit</code>）都標 <code>B</code>。開機時清 0 的只有 <code>__bss_start</code>（<code>0x20000060</code>）到 <code>__bss_end</code>（<code>0x20000514</code>），<code>noinit</code> 從 <code>0x20000518</code> 開始，在這個範圍外面（<code>zephyr/arch/common/init.c</code> 的 <code>arch_bss_zero</code>）。',
      { kind: 'deep' })
   .conclude('K_THREAD_DEFINE 造出三樣東西：RAM 裡的堆疊和 struct k_thread，以及 flash 裡一筆 48 B 的 _static_thread_data。',
@@ -110,7 +110,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     goal: '開機後，thread_b 的 struct k_thread 被填好：堆疊、入口、優先級都設定完成，狀態是 SLEEPING。',
     problem: '現在 flash 裡有參數，RAM 裡有一個全是 0 的 <code>_k_thread_obj_thread_b</code>。總要有人在開機的某個時間點，拿著參數去填這個結構。' +
       '這件事跟 <code>k_thread_create</code> 做的一樣，所以最省事的做法是<b>走訪清單，對每一筆呼叫同一個建立函式</b>。時間點則要在核心初始化完、應用程式的 <code>main()</code> 之前。' })
-  .p('Ch3 第 5 回看過 <code>bg_thread_main</code>：跑完 <code>APPLICATION</code> 這個 init level 之後，它呼叫 <code>z_init_static_threads()</code>。這個函式的前半段就是我們猜的迴圈：',
+  .p('開機時，核心的 <code>bg_thread_main</code>（Ch3 第 5 回會細講）跑完 <code>APPLICATION</code> 這個 init level 之後，它呼叫 <code>z_init_static_threads()</code>。這個函式的前半段就是我們猜的迴圈：',
      { cite: [INIT, 'z_init_static_threads();', 307] })
   .code({
     file: INIT, fn: 'static void z_init_static_threads(void)', to: 'thread_data->init_thread->init_data = thread_data;',

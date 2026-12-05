@@ -158,6 +158,7 @@ Decision: 審查報告第一優先 12 項，逐項對原始碼、`.config`、`nm
 Skipped: 「`linker.html` 未建立」不是錯誤，是 gen-lib 的 pending drill 功能（已在 Open TODOs）。
 Evidence（2026-12-05 GDB，`B1`）: `z_dummy_thread_init` 入口 MSP=0x20000b58、PSP=0x20000b30；`z_impl_k_thread_abort` 第一行 BASEPRI=0、PSP=0x20001040、r4=0x2000104c、r5=0xd05、r9=8；`halt_thread` 時 BASEPRI=0x20（`z_thread_abort` 的 `z_sched_spinlock_lock`，`kernel/thread.c:1774`）；`arch_swap` 第一行 PSP=0x20001018。
 Not done: 報告第二部分（P2 精確度）與第三部分（新手可讀性補強）未處理，列在 Open TODOs。
+Update 2026-12-05（2）: 依使用者選擇補 4 個高槓桿新手段落（SPEC §4 新手可讀性規則）：Ch1 series intro 加「讀前地圖」表（MCU flash/RAM、.obj→.a→.elf、執行緒與堆疊、靜態與 heap；flash 256 KB/RAM 64 KB 取自 `lm3s6965.dtsi`），並把 5 處對 Ch3/Ch4 的過去式回引改成「會細講」；Ch2 intro 加 DTS vs Kconfig 分工表，第 2 回 §1 補 `&` 不是取址，第 3 回 §4 加 `##` 不先展開參數的範例表（`arm-zephyr-eabi-gcc -E -P` 實跑：`CAT(ID,_bar)`→`ID_bar`、`XCAT(ID,_bar)`→`42`）；Ch3 第 4 回 §3 加例外存檔/讀檔 4 步表，§5 補 idle 與之後的執行緒會用到 iframe；Ch4 第 5 回 EXC_RETURN 改成主線「返回票」說明＋位元表（`exception.h` 註解），第 6 回 §1 加 PENDSVCLR 4 時刻表（②④ 標明為原始碼註解描述的情況，B1 未觀察到）。`check.js` 4 章 0 fail 0 warn；新增的 6 處已用 headless Chrome 截圖目視。
 
 ## Recent completed work
 
@@ -278,7 +279,7 @@ Verification: code-walkthrough build.js：3 頁 ok；overview、ctz、intro 各�
   Priority: 3
   Next action: 讀 `zephyr/kernel/userspace/userspace.c`。
 
-- TODO: Ch1–Ch4 外部審查的 P2 精確度修正與新手可讀性補強（報告在 `~/.gemini/antigravity/brain/9a5d9a0f-07e8-4cbb-9640-cf6efc1e41f7/ch01-04-review-report.md` 第二、三部分；第一部分已修，見決策 2026-12-05）。
+- TODO: Ch1–Ch4 外部審查的 P2 精確度修正與其餘新手可讀性補強（4 個高槓桿段落已做，見決策 2026-12-05 Update 2）（報告在 `~/.gemini/antigravity/brain/9a5d9a0f-07e8-4cbb-9640-cf6efc1e41f7/ch01-04-review-report.md` 第二、三部分；第一部分已修，見決策 2026-12-05）。
   Priority: 2
   Next action: 使用者決定範圍後，逐項對原始碼核對再改。
 

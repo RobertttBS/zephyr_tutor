@@ -36,7 +36,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       ok: { has: 'status = "okay";', near: 31, refs: ['p-brd'] },
     },
   })
-  .p(`${r('p-soc', '<code>#include &lt;ti/lm3s6965.dtsi&gt;</code>')} 把晶片檔整份拉進來。${r('p-brd', '<code>&amp;uart0 { … }</code>')} 是說「找到標籤叫 <code>uart0</code> 的節點，補上這些屬性」，這個節點本身定義在晶片檔裡（下一節）。` +
+  .p(`${r('p-soc', '<code>#include &lt;ti/lm3s6965.dtsi&gt;</code>')} 把晶片檔整份拉進來。${r('p-brd', '<code>&amp;uart0 { … }</code>')} 是說「找到標籤叫 <code>uart0</code> 的節點，補上這些屬性」。這裡的 <code>&amp;</code> 不是 C 的取址運算子，而是「引用這個標籤」。這個節點本身定義在晶片檔裡（下一節）。` +
      '<code>dts.cmake</code> 在 <code>BOARD_DIRECTORIES</code> 裡找 <code>&lt;板子名稱&gt;.dts</code>，找到 <code>qemu_cortex_m3.dts</code>，交給下面這個函式展開：',
      { cite: [DC, 'set(DTS_SOURCE ${dir}/${shortened_board_string}.dts)'] })
   .code({

@@ -2,7 +2,7 @@
   "title": "Ch2：建置系統與組態引擎",
   "subtitle": "west build 怎麼把 Kconfig 和 DTS 變成 autoconf.h 和 devicetree_generated.h？用 hello_world 的 UART0 從頭追到 zephyr.elf",
   "gist": "west build 只是組出一條 cmake 指令；真正的工作在 CMake 設定階段：先把板子的 DTS 疊成一棵樹、轉成 DT_* 巨集，再把 Kconfig 片段合併、解析出每個符號的值，最後兩份產物被塞進每一個 .c 的編譯指令，全部在編譯期變成常數。",
-  "intro": "<p>本系列沿用 <code>B1</code>（<code>qemu_cortex_m3</code> / <code>samples/hello_world</code>，不加額外設定）。主角是 UART0：它在 <code>lm3s6965.dtsi</code> 裡被宣告、在板子的 <code>.dts</code> 裡被打開，最後變成 <code>uart_stellaris_dev_cfg_0</code> 裡的 <code>0x4000c000</code>。同一個 UART0 也決定了 Kconfig 的 <code>CONFIG_UART_STELLARIS</code> 要不要開，所以它能把 DTS 和 Kconfig 兩條線串在一起。</p><p>章節順序跟著 CMake 實際的執行順序：<b>DTS 先跑、Kconfig 後跑</b>，因為 Kconfig 要讀 DTS 的結果。所以本章先講 DTS（第 2、3 回），再講 Kconfig（第 4、5 回），和一般資料「先 Kconfig 後 DTS」的介紹順序相反。</p><p>本章的實測分兩種：<code>B1</code> 本身的產物（<code>build/zephyr/</code> 底下的檔案、<code>nm</code>、<code>objdump</code>、GDB），以及在 scratchpad 另外跑的「只設定、不編譯」實驗（加一個 <code>.conf</code> 或 overlay，看結果怎麼變）。實驗的 build 目錄不在 <code>~/zephyrproject</code>，用完即丟，不算新的 build ID。</p>",
+  "intro": "<p>本系列沿用 <code>B1</code>（<code>qemu_cortex_m3</code> / <code>samples/hello_world</code>，不加額外設定）。主角是 UART0：它在 <code>lm3s6965.dtsi</code> 裡被宣告、在板子的 <code>.dts</code> 裡被打開，最後變成 <code>uart_stellaris_dev_cfg_0</code> 裡的 <code>0x4000c000</code>。同一個 UART0 也決定了 Kconfig 的 <code>CONFIG_UART_STELLARIS</code> 要不要開，所以它能把 DTS 和 Kconfig 兩條線串在一起。</p><p><b>DTS 和 Kconfig 的分工</b>：兩者都是設定，但回答不同的問題。</p><table><tr><th></th><th>DTS（Devicetree）</th><th>Kconfig</th></tr><tr><td>回答的問題</td><td>硬體長什麼樣：有哪些週邊、位址、中斷號、有沒有啟用</td><td>軟體要編什麼：哪些 <code>.c</code> 檔要編、功能開不開、參數多大</td></tr><tr><td>UART0 的例子</td><td>UART0 在 <code>0x4000c000</code>，<code>status = \"okay\"</code></td><td><code>CONFIG_UART_STELLARIS=y</code>：要編 UART 驅動</td></tr><tr><td>給 C 程式的結果</td><td><code>devicetree_generated.h</code> 裡的巨集（第 3 回）</td><td><code>autoconf.h</code> 裡的 <code>CONFIG_*</code>（第 4–6 回）</td></tr></table><p>章節順序跟著 CMake 實際的執行順序：<b>DTS 先跑、Kconfig 後跑</b>，因為 Kconfig 要讀 DTS 的結果。所以本章先講 DTS（第 2、3 回），再講 Kconfig（第 4、5 回），和一般資料「先 Kconfig 後 DTS」的介紹順序相反。</p><p>本章的實測分兩種：<code>B1</code> 本身的產物（<code>build/zephyr/</code> 底下的檔案、<code>nm</code>、<code>objdump</code>、GDB），以及在 scratchpad 另外跑的「只設定、不編譯」實驗（加一個 <code>.conf</code> 或 overlay，看結果怎麼變）。實驗的 build 目錄不在 <code>~/zephyrproject</code>，用完即丟，不算新的 build ID。</p>",
   "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B1 (qemu_cortex_m3 / samples/hello_world)",
   "map": {
     "type": "flow",
@@ -151,7 +151,7 @@
       "goal": "讓 C 程式在編譯期就能用巨集拿到 UART0 的位址、中斷號和鮑率。",
       "done": "gen_defines.py 把 /soc/uart@4000c000 命名成 DT_N_S_soc_S_uart_4000c000，寫出 157 行以它開頭的巨集；驅動的 DT_INST_REG_ADDR(0) 展開成 1073790976；uart_stellaris_dev_cfg_0 在 flash 裡就是 {0x4000c000, 12000000}，執行期不查任何表。",
       "status": "written",
-      "minutes": 16,
+      "minutes": 17,
       "conclusions": [
         "gen_defines.py 把節點路徑的每一層接成 N_S_…，非法字元換成底線，UART0 的節點識別字是 DT_N_S_soc_S_uart_4000c000。",
         "write_regs 和 write_vanilla_props 依「節點識別字 + 位置」機械地命名；UART0 的位址是 _REG_IDX_0_VAL_ADDRESS = 1073790976，鮑率是 _P_current_speed = 115200。",
