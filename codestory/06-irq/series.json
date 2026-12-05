@@ -1,0 +1,151 @@
+{
+  "title": "Ch6：中斷處理與延遲執行",
+  "subtitle": "IRQ_CONNECT 寫下的 ISR，最後怎麼變成向量表裡的一格？ISR 做不完的事又交給誰？",
+  "gist": "IRQ_CONNECT 只在 ELF 的 .intList 留下一筆紀錄，gen_isr_tables.py 在第二次連結前把它們排成向量表和 _sw_isr_table；中斷來時 _isr_wrapper 用 IPSR 查表呼叫 ISR，direct ISR 則跳過查表；ISR 不能等待，所以做不完的事用 k_work 交給 workqueue 執行緒。",
+  "intro": "<p>本系列不用 OUTLINE 原本指定的 <code>B1</code>（hello_world）。<code>B1</code> 的 <code>_sw_isr_table</code> 43 格全是 <code>z_irq_spurious</code>，沒有任何驅動呼叫 <code>IRQ_CONNECT</code>；<code>k_work</code> 的程式碼也沒有被連結進去。所以本系列改用兩個 build，board 都是 <code>qemu_cortex_m3</code>：第 1–5 回用 <code>B8</code>（<code>tests/arch/common/gen_isr_table</code>），它在第 39、40 格各放一個 <code>IRQ_CONNECT</code> 的 ISR、第 41、42 格各放一個 direct ISR，並用軟體觸發中斷；第 6 回用 <code>B9</code>（<code>samples/subsys/tracing/basic</code>，關掉 tracing），thread_a 會送出一個 <code>k_work</code>。</p>",
+  "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B8 (qemu_cortex_m3 / tests/arch/common/gen_isr_table)：第 1–5 回 · B9 (qemu_cortex_m3 / samples/subsys/tracing/basic, TRACING=n)：第 6 回",
+  "map": {
+    "type": "flow",
+    "id": "map",
+    "nodes": [
+      {
+        "id": "vt",
+        "label": "兩張表",
+        "sub": "向量表 · _sw_isr_table",
+        "kind": "mem",
+        "col": 1,
+        "row": 1,
+        "ch": 1
+      },
+      {
+        "id": "conn",
+        "label": "IRQ_CONNECT",
+        "sub": ".intList 紀錄",
+        "kind": "code",
+        "col": 2,
+        "row": 1,
+        "ch": 2
+      },
+      {
+        "id": "gen",
+        "label": "gen_isr_tables.py",
+        "sub": "第二次連結前產表",
+        "kind": "code",
+        "col": 3,
+        "row": 1,
+        "ch": 3
+      },
+      {
+        "id": "wrap",
+        "label": "_isr_wrapper",
+        "sub": "IPSR → 查表 → ISR(arg)",
+        "kind": "code",
+        "col": 3,
+        "row": 2,
+        "ch": 4
+      },
+      {
+        "id": "direct",
+        "label": "direct ISR",
+        "sub": "向量直達 · ISR 的限制",
+        "kind": "note",
+        "col": 2,
+        "row": 2,
+        "ch": 5
+      },
+      {
+        "id": "work",
+        "label": "k_work",
+        "sub": "交給 workqueue 執行緒",
+        "kind": "ok",
+        "col": 1,
+        "row": 2,
+        "ch": 6
+      }
+    ],
+    "edges": [
+      {
+        "from": "vt",
+        "to": "conn",
+        "kind": "data"
+      },
+      {
+        "from": "conn",
+        "to": "gen",
+        "kind": "data"
+      },
+      {
+        "from": "gen",
+        "to": "wrap",
+        "kind": "data"
+      },
+      {
+        "from": "wrap",
+        "to": "direct",
+        "kind": "call"
+      },
+      {
+        "from": "direct",
+        "to": "work",
+        "kind": "call"
+      }
+    ]
+  },
+  "chapters": [
+    {
+      "n": 1,
+      "slug": "two-tables",
+      "title": "讓 CPU 知道中斷來了要跳去哪",
+      "goal": "知道 Cortex-M 怎麼用中斷號碼找到要執行的程式，以及 Zephyr 為什麼準備兩張表。",
+      "done": "向量表前 16 格是系統例外、後 43 格是外部中斷，硬體只認這張表；B8 第 0–40 格指向 _isr_wrapper、第 41、42 格直接指向 isr2、isr1；_sw_isr_table 每格是 8 B 的 {arg, isr}，第 39、40 格是 isr4、isr3 和它們的參數。",
+      "status": "written",
+      "minutes": 11,
+      "conclusions": [
+        "向量表第 n 格放例外 n 的處理函式位址；CPU 收到例外 n 時讀 VTOR + 4 × n，跳到那個位址。",
+        "_irq_vector_table 的 43 格由 linker 接在 16 格系統例外後面，從 0x40 開始；IRQ n 在第 16 + n 格。",
+        "_sw_isr_table 每格 8 B 的 {arg, isr}，以 IRQ 號碼為索引；B8 第 39、40 格是 isr4、isr3 和它們的參數，其他都是 z_irq_spurious。",
+        "外部中斷有兩條路：向量指向 _isr_wrapper 的，查 _sw_isr_table 呼叫帶參數的 ISR；向量直接指向 ISR 的，跳過查表。B8 的 IRQ 39、40 走前者，41、42 走後者。"
+      ]
+    },
+    {
+      "n": 2,
+      "slug": "irq-connect",
+      "title": "把 IRQ_CONNECT 的參數留在 ELF 裡",
+      "goal": "讓編譯器在編譯時就記下「哪一號中斷、哪個 ISR、什麼參數」，不在執行期填表。",
+      "done": "IRQ_CONNECT 展開成 Z_ISR_DECLARE，在 .intList 放一筆 16 B 的 {irq, flags, func, param}；優先級和開關在執行期才寫進 NVIC；B8 的 zephyr_pre0.elf 的 .intList 有 8 B 表頭加 4 筆紀錄。",
+      "status": "planned"
+    },
+    {
+      "n": 3,
+      "slug": "gen-isr-tables",
+      "title": "在 build 時把紀錄排成兩張表",
+      "goal": "把散在各 .o 的紀錄，排成以中斷號碼為索引的陣列，並放進最終的 ELF。",
+      "done": "第一次連結產生 zephyr_pre0.elf，表格先用預設值佔位；gen_isr_tables.py 讀它的 .intList，沒人登記的格子填預設值，產出 isr_tables.c；第二次連結時位址不變、.intList 被丟掉；B8 的 isr_tables.c 第 39–42 格與 GDB 讀值一致。",
+      "status": "planned"
+    },
+    {
+      "n": 4,
+      "slug": "isr-wrapper",
+      "title": "中斷發生時找到 ISR 和它的參數",
+      "goal": "讓所有一般中斷共用一個入口，由它查表呼叫正確的 ISR，結束時決定要不要換執行緒。",
+      "done": "_isr_wrapper 讀 IPSR 減 16 得到中斷號碼，查 _sw_isr_table 呼叫 isr(arg)，最後跳到 z_arm_exc_exit 檢查要不要觸發 PendSV；GDB 在 B8 觸發第 39 號中斷時看到 IPSR=55、r0=0xca55e77e。",
+      "status": "planned"
+    },
+    {
+      "n": 5,
+      "slug": "direct-isr",
+      "title": "跳過查表：direct ISR 與 ISR 的限制",
+      "goal": "知道 direct ISR 省掉了哪些步驟、要自己補哪些事，以及任何 ISR 都不能做的事。",
+      "done": "IRQ_DIRECT_CONNECT 讓向量表那一格直接指向 ISR，ISR_DIRECT_DECLARE 包上 header/footer，由回傳值決定要不要呼叫 z_arm_int_exit；k_is_in_isr 用 IPSR 是否為 0 判斷；ISR 裡不能等待；GDB 在第 42 號中斷看到 isr1 直接被呼叫，IPSR=58，堆疊上沒有 _isr_wrapper。",
+      "status": "planned"
+    },
+    {
+      "n": 6,
+      "slug": "k-work",
+      "title": "把做不完的事交給執行緒（大完結）",
+      "goal": "讓 ISR（或任何人）把一件工作排進佇列，由 workqueue 執行緒稍後執行。",
+      "done": "k_work_submit 把 work 接到 k_sys_work_q 的 pending 串列、設 QUEUED、喚醒等在 notifyq 上的 workqueue 執行緒；work_queue_main 取出 work、設 RUNNING、呼叫 handler；B9 的 sysworkq 優先級 -1，所以 thread_a 呼叫 k_work_submit 還沒返回，handler 就已經跑完。",
+      "status": "planned"
+    }
+  ]
+}
