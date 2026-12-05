@@ -129,7 +129,15 @@
       "title": "選一種 ready queue 的資料結構",
       "goal": "知道 ready queue 有哪三種做法、各自的代價，以及 B7 編進的是哪一種。",
       "done": "SIMPLE 是排好序的雙向串列（加入 O(N)）、SCALABLE 是紅黑樹（O(log N)）、MULTIQ 是每個優先級一條串列加 bitmask（O(1)）；priority_q.h 用巨集把 _priq_run_* 接到其中一組；Kconfig 預設 SIMPLE，但 qemu_cortex_m3 的 defconfig 選了 MULTIQ；struct _priq_mq 是 264 B。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 11,
+      "conclusions": [
+        "排程器只呼叫 _priq_run_add、remove、yield、best 這組名字，priority_q.h 依 Kconfig 把它們接到三組實作之一；B7 接到 z_priq_mq_*。",
+        "SIMPLE 把執行緒依優先級插進一條雙向串列，放進去是 O(N)，取最好的只看第一個；B7 的 ready queue 不用它，但等待佇列用它。",
+        "SCALABLE 用紅黑樹，先比優先級、再比加入時發的 order_key，放進和拿掉都是 O(log N)；B7 沒有編進它。",
+        "MULTIQ 用 32 條串列加一個 32 位元的 bitmask，B7 的 struct _priq_mq 是 264 B，佔了 288 B 的 _kernel 的大部分。",
+        "Kconfig 預設是 SCHED_SIMPLE，但 qemu_cortex_m3 的 defconfig 選了 SCHED_MULTIQ，所以 B7 的 ready queue 是 MULTIQ。"
+      ]
     },
     {
       "n": 4,

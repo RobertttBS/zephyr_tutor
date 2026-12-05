@@ -4,7 +4,7 @@
 
 Status: Ch1、Ch2、Ch3、Ch4 已完成。下一章是 Ch5。
 Last meaningful update: 2026-12-04（Ch3 §1.3、§2.4 補齊 BASEPRI=0 為關閉遮罩與保留優先級 0 給 fault/SVC 並重建；`check.js` 5 頁 0 fail 0 warn）
-Current milestone: Ch5（確定性排程器，`B7`）製作中：第 1–2 回已寫（check.js 0 fail 0 warn）
+Current milestone: Ch5（確定性排程器，`B7`）製作中：第 1–3 回已寫（check.js 0 fail 0 warn）
 Last meaningful update (Ch2): 2026-12-04（Ch2 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough intro 8 步 + overview 14 步 build ok）
 Current blocking issue: 無
 Last meaningful update (Ch1): 2026-12-04（Ch1 完成：code-story 5 回 check.js 0 fail 0 warn；code-walkthrough intro/overview build ok）
@@ -231,6 +231,7 @@ Evidence（2026-12-05 GDB，`B7`，腳本在 scratchpad c5a–c5d.gdb，暫存�
 - thread_b 入口：index 23、cache=thread_b、bitmask 0x800000、main state 0x08、queues[16] 空。
 - 正常執行（不停在 thread_b 入口）到 thread_a 入口：queues[23]={thread_a}、thread_b state 0x2（pending on thread_b_sem 0x20000050）；thread_a 的 k_busy_wait 期間 z_time_slice 到期 4 次，佇列只有 thread_a，不換人。
 - 停在 thread_b 入口再繼續：z_time_slice 前 q23 head=b tail=a，下一次 head=a tail=b；到 thread_a 入口時 thread_b state 0x80、q23 head=a tail=b（GDB 暫停造成時間片到期）。
+- 補量（c5g/c5h）：`z_cstart` 時 bitmask 0、index 0；`z_sched_init` 後 bitmask 0、index 31、queues[0] 指回自己（0x200003f4）；`bg_thread_main` 入口 bitmask 0x10000、index 16、cache=current=main；正常執行到 thread_a 入口 thread_b `pended_on`=0x20000050，`thread_b_sem.wait_q.waitq` head=tail=thread_b。
 - idle 入口：bitmask 0、index 31、cache=idle、thread_a state 0x4、thread_b 0x2。
 - slice_timeout 呼叫鏈：sys_clock_isr → timer_core_announce_from → sys_clock_announce_locked（timeout.c:417），z_time_slice 在 timeout.c:431。
 - objdump：`rbit r3,r3` + `clz r3,r3` 在 0x136e（z_sched_unready_locked 內）、0x15b0（z_sched_halt_thread_locked 內），結果寫 [rX,#284]。
