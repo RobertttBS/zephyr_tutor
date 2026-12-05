@@ -33,7 +33,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     type: 'struct', id: 'cfg', name: '時間片設定（B7）',
     fields: [
       { id: 's-ticks', name: 'slice_ticks', type: 'int', val: '2', note: '20 ms × 100 Hz', cls: 'hot' },
-      { id: 's-prio', name: 'slice_max_prio', type: 'int', val: '0', note: '優先級 0 以上才輪流' },
+      { id: 's-prio', name: 'slice_max_prio', type: 'int', val: '0', note: '優先級數值 ≥ 0（不比 0 高）才輪流' },
     ],
   })
   .conclude('B7 的時間片是 2 個 tick（20 ms），只對優先級不高於 0 的執行緒生效。',
@@ -59,7 +59,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .code({
     file: TS, fn: 'static void slice_reset(int slice_size)',
     from: '(void)z_try_abort_timeout(&slice_timeouts[cpu]);', to: 'atomic_clear(&slice_expired[cpu]);',
-    skip: [['/* When invoked because the slicer just fired (this CPU or', 'int delay = atomic_get(&slice_expired[cpu]) ? slice_size - 1 : slice_size;']],
+    skip: [['/* When invoked because the slicer just fired (this CPU or', '*/']],
     focus: {
       ab:  { has: '(void)z_try_abort_timeout(&slice_timeouts[cpu]);' },
       add: { has: 'z_add_timeout(&slice_timeouts[cpu], slice_timeout,', refs: ['z-timer'] },
@@ -88,7 +88,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     file: TS, fn: 'static void slice_timeout(struct _timeout *timeout)',
     focus: { set: { has: 'atomic_set(&slice_expired[cpu], 1);', refs: ['t-flag'] } },
   })
-  .p(`到期只把 ${r('t-flag', '<code>slice_expired[0]</code> 設成 1')}（後半段是多核才用的 IPI）。所有到期的計時器都處理完、計時器重新設定之後，<code>sys_clock_announce</code> 的最後才呼叫 ${r('t-call', '<code>z_time_slice()</code>')}：`)
+  .p(`到期只把 ${r('t-flag', '<code>slice_expired[0]</code> 設成 1')}（後半段的 IPI 是多核時通知另一顆 CPU 的中斷，單核用不到）。所有到期的計時器都處理完、計時器重新設定之後，<code>sys_clock_announce</code> 的最後才呼叫 ${r('t-call', '<code>z_time_slice()</code>')}：`)
   .code({
     file: TO, fn: 'z_time_slice();', near: 431, end: '#endif /* CONFIG_TIMESLICING */',
     title: 'sys_clock_announce_locked 的最後幾行',
@@ -101,7 +101,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 't-ann', fn: 'timer_core_announce_from()', depth: 1 },
       { id: 't-lock', fn: 'sys_clock_announce_locked()', file: 'kernel/timeout.c', depth: 2, note: '逐一呼叫到期的計時器' },
       { id: 't-flag', fn: 'slice_timeout()', file: 'kernel/timeslicing.c', depth: 3, cls: 'hot', note: 'slice_expired[0] = 1' },
-      { id: 't-call', fn: 'z_time_slice()', file: 'kernel/timeslicing.c', depth: 2, note: '同一個函式的最後（另一次停下時的 bt）' },
+      { id: 't-call', fn: 'z_time_slice()', file: 'kernel/timeslicing.c', depth: 3, note: '同一個函式的最後（另一次停下時的 bt）' },
     ],
   })
   .conclude('時間片到期時，slice_timeout 只把 slice_expired[0] 設成 1；同一次 SysTick 中斷的最後，sys_clock_announce 呼叫 z_time_slice 處理它。',
@@ -115,7 +115,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .code({
     file: TS, fn: 'void z_time_slice(void)',
     from: 'if (!z_is_thread_prevented_from_running(curr)) {', to: 'slice_reset(slice_size);',
-    skip: [['/* If the rotation kept curr at the front (no other', 'picking up the tick-aligned delay.']],
+    skip: [['/* If the rotation kept curr at the front (no other', '*/']],
     focus: {
       mv:   { has: 'move_current_to_end_of_prio_q();', refs: ['r-b'] },
       keep: { has: 'if (z_sched_slice_keeps_current(curr)) {', refs: ['r-head'] },
@@ -132,7 +132,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     },
   })
   .p('拆下自己、接回同一格的尾端，bitmask 和格號都不用動。接著 <code>update_cache(1)</code> 傳 1，第 2 回的第 ① 條直接成立，cache 換成新的排頭。' +
-     `如果 ${r('r-head', 'cache 仍是自己')}（這格只有自己），就在這裡重新計時；否則留給 <code>update_cache</code> 替新人計時。` +
+     `如果 ${r('r-head', 'cache 仍是自己')}（這格只有自己），<code>update_cache(1)</code> 不會重新計時，因為它只在 <code>thread != _current</code> 時才呼叫 <code>z_time_slice_reset</code>，所以要在這裡補做。如果已經換人，前一行的 <code>update_cache(1)</code> 已經替新人重新計時。` +
      '中斷返回時，<code>z_arm_exc_exit</code> 看到 cache 和 current 不同，就請求 PendSV（Ch4 第 4 回），換人在那裡完成。',
      { cite: [EXIT, 'if (_kernel.ready_q.cache != _kernel.cpus->current) {'] })
   .fig({
@@ -157,7 +157,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   // ── 5 ────────────────────────────────────────────────
   .section('把整條選人路徑串起來', {
     goal: '從一個執行緒變成能跑，到 CPU 換上下一個執行緒，每一步用到哪個資料、在哪一回講過，都能指出來。',
-    problem: '這一章拆成了五塊：優先級數字、搶不搶、資料結構、放進拿掉、選人、輪流。每一塊單看都很短，但讀者需要知道它們怎麼接在一起，以及哪些步驟和執行緒數量無關。' })
+    problem: '這一章拆成了六塊：優先級數字、搶不搶、資料結構、放進拿掉、選人、輪流。每一塊單看都很短，但讀者需要知道它們怎麼接在一起，以及哪些步驟和執行緒數量無關。' })
   .p('任何讓執行緒變成能跑的事件（<code>k_thread_start</code>、信號量 give、睡醒、時間片到期）最後都走同一條路：')
   .fig({
     type: 'flow', id: 'all', title: 'B7 的一次選人（括號是回數）',
@@ -180,7 +180,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ],
     caption: '點方塊跳到對應的回。從事件到 cache，沒有任何一步會走過所有執行緒。',
   })
-  .p('回到本章的問題：<code>next_up()</code> 怎麼做到 O(1)？答案分成三半。第一，<b>每個優先級一條串列</b>，同優先級先來先排，取人就是取排頭。第二，<b>一個 32 位元 bitmask</b> 記住哪幾格有人，找最重要的那格是一次 ctz，在 Cortex-M3 是 <code>rbit</code> + <code>clz</code>。第三，<b>答案先算好放在 <code>cached_queue_index</code></b>，只有格子被拿空時才重算，選人時連這兩條指令都不用跑。')
+  .p('回到本章的問題：<code>next_up()</code> 怎麼做到 O(1)？答案分成三個部分。第一，<b>每個優先級一條串列</b>，同優先級先來先排，取人就是取排頭。第二，<b>一個 32 位元 bitmask</b> 記住哪幾格有人，找最重要的那格是一次 ctz，在 Cortex-M3 是 <code>rbit</code> + <code>clz</code>。第三，<b>答案先算好放在 <code>cached_queue_index</code></b>，只有格子被拿空時才重算，選人時連這兩條指令都不用跑。')
   .conclude('B7 的選人路徑是：事件 → MULTIQ 的 add/remove/yield 更新串列和 bitmask → next_up 讀快取格號取排頭 → should_preempt 決定 cache → cache 和 current 不同時經 PendSV 換人；每一步的步數都和執行緒數量無關。',
     { proof: '本章 GDB 量測：bitmask <code>0x0</code> → <code>0x10000</code> → <code>0x810000</code> → <code>0x800000</code> → <code>0x0</code>；格號 31 → 16 → 23 → 31；cache 依序 main → thread_b → thread_a → idle' })
 

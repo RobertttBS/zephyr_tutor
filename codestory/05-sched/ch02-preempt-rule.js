@@ -106,7 +106,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .p(`${r('g-r1', '<code>should_preempt</code>')} 說可以，cache 就寫 ${r('g-yes', 'next_up 的人')}；說不行，cache ${r('g-no', '留在目前的執行緒')}。中間的 <code>z_time_slice_reset</code> 是第 6 回的時間片，先略過。關卡本身：`)
   .code({
     file: KT, fn: 'static ALWAYS_INLINE bool should_preempt(const struct k_thread *thread,',
-    from: 'if (preempt_ok != 0) {', to: 'return false;', skip: [['/* Edge case on ARM where a thread can be pended out of an', '&& z_is_thread_timeout_active(thread)) {']],
+    from: 'if (preempt_ok != 0) {', to: 'return false;', skip: [['/* Edge case on ARM where a thread can be pended out of an', '}']],
     focus: {
       ok:   { has: 'if (preempt_ok != 0) {', refs: ['g-r1'] },
       prev: { has: 'if (z_is_thread_prevented_from_running(_current)) {', refs: ['g-r2'] },

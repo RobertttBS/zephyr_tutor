@@ -63,8 +63,24 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: '<code>x == 0</code> 的檢查和迴圈的檢查是同一件事，編譯器只留下一條 cbz（原始碼註解預告過這件事）。offset 284 是 <code>cached_queue_index</code> 在 <code>_kernel</code> 裡的位置（0x200004f8 − 0x200003dc）。',
   })
-  .aside('0x800000 只有第 23 位是 1。<code>rbit</code> 把第 k 位搬到第 31−k 位，所以變成第 8 位，也就是 <code>0x100</code>。<code>clz(0x100)</code>：第 31 位到第 9 位共 23 個 0，所以是 23。' +
-     '如果是 0x810000（第 16、23 位），<code>rbit</code> 後是第 15、8 位，<code>0x8100</code>，<code>clz</code> = 16。',
+  .p('用 main 結束時的 <code>0x800000</code> 走一次：它只有第 23 位是 1，後面有 23 個 0。<code>rbit</code> 把第 k 位搬到第 31−k 位，那個 1 移到第 8 位，原本後面的 23 個 0 變成前面的 23 個 0；<code>clz</code> 數到的就是 23。')
+  .fig({
+    type: 'memory', id: 'flip', title: '32 個位元在 rbit 前後（左邊是第 31 位）',
+    states: [
+      { name: 'rbit 前：0x800000', note: '要的答案是「最低位往上有幾個 0」：第 22 位到第 0 位，共 23 個。', regions: [
+        { id: 'f-hi', label: '第 31–24 位', sub: '8 個 0', w: 8, cls: 'data' },
+        { id: 'f-one', label: '第 23 位', sub: '1', w: 3, cls: 'hot' },
+        { id: 'f-lo', label: '第 22–0 位', sub: '23 個 0', w: 23, cls: 'ok' },
+      ], spans: [ { id: 'f-want', label: 'ctz = 後面 23 個 0', from: 'f-lo', to: 'f-lo', side: 'bottom' } ] },
+      { name: 'rbit 後：0x100', note: '顛倒後，原本後面的 23 個 0 跑到最前面，clz 從第 31 位往下數，數到 23。', regions: [
+        { id: 'f-lo', label: '第 31–9 位', sub: '23 個 0', w: 23, cls: 'ok' },
+        { id: 'f-one', label: '第 8 位', sub: '1', w: 3, cls: 'hot' },
+        { id: 'f-hi', label: '第 7–0 位', sub: '8 個 0', w: 8, cls: 'data' },
+      ], spans: [ { id: 'f-want', label: 'clz = 前面 23 個 0', from: 'f-lo', to: 'f-lo', side: 'bottom' } ] },
+    ],
+    caption: '綠色的 23 個 0 在兩個狀態裡是同一批位元，只是位置對調。',
+  })
+  .aside('如果是 0x810000（第 16、23 位），<code>rbit</code> 後是第 15、8 位，<code>0x8100</code>，<code>clz</code> = 16。',
      { kind: 'deep', title: '進階（可跳過）：一步一步算 rbit 和 clz' })
   .conclude('u32_count_trailing_zeros 用 __builtin_ctz，在 Cortex-M3 編譯成 rbit + clz 兩條指令；main 結束時它把 0x800000 算成 23，寫進 cached_queue_index。',
     { proof: '<code>objdump -d -l</code>：<code>0x15b0 rbit r3, r3</code>、<code>0x15b4 clz r3, r3</code>（<code>math_extras_impl.h:235</code>）、<code>0x15b8 str.w r3, [r0, #284]</code>；同樣的兩條也在 <code>0x136e</code>（<code>z_sched_unready_locked</code>）' })

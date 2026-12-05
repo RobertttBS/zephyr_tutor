@@ -161,7 +161,7 @@
       "goal": "不管有幾個執行緒，next_up 都用固定步數找出下一個。",
       "done": "z_priq_mq_best_queue_index 用 __builtin_ctz 找 bitmask 最低的 1，編譯成 rbit + clz；結果存在 cached_queue_index，main 在時是 16、main 結束後是 23、全部睡著時是 31；z_priq_mq_best 只取那一格的串列頭，取不到就由 next_up 換成 idle。",
       "status": "written",
-      "minutes": 9,
+      "minutes": 10,
       "conclusions": [
         "z_priq_mq_best_queue_index 回傳 bitmask 最低的 1 所在的位元，就是最重要的格號；全 0 時回傳 31。B7 看到的三個值是 16、23、31。",
         "u32_count_trailing_zeros 用 __builtin_ctz，在 Cortex-M3 編譯成 rbit + clz 兩條指令；main 結束時它把 0x800000 算成 23，寫進 cached_queue_index。",
@@ -176,7 +176,7 @@
       "goal": "同一個優先級有好幾個人時，每個人跑滿一段時間就讓給下一個。",
       "done": "B7 的時間片是 2 ticks（20 ms）；SysTick 中斷到期時 z_time_slice 呼叫 z_priq_mq_yield，把 thread_b 從 queues[23] 頭移到尾，thread_a 接著跑；只有自己一個人時不換；整條路徑從優先級數字到選人都已串起。",
       "status": "written",
-      "minutes": 11,
+      "minutes": 12,
       "conclusions": [
         "B7 的時間片是 2 個 tick（20 ms），只對優先級不高於 0 的執行緒生效。",
         "z_time_slice_size 對 idle、不能跑的和 cooperative 回傳 0，對優先級 ≥ 0 的可搶佔執行緒回傳 2；換人時 slice_reset 重新排一個 2 tick 的計時器。",

@@ -98,11 +98,11 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       lock: { has: 'uint8_t sched_locked;', near: 83, refs: ['u-lock'] },
       all:  { has: 'uint16_t preempt;', refs: ['u-all'] },
     },
-    note: '<code>B7</code>（Cortex-M3）是 little endian，所以走 <code>#else</code> 分支。',
+    note: '<code>B7</code>（Cortex-M3）是 little endian（低位元組放在較低的位址），所以走 <code>#else</code> 分支。',
   })
   .p(`<code>union</code> 讓三個名字共用同一塊記憶體。${r('u-prio', '<code>prio</code>')} 是低位元組，${r('u-lock', '<code>sched_locked</code>')} 是高位元組，兩個合起來讀就是 16 位元的 ${r('u-all', '<code>preempt</code>')}。` +
      '原始碼的註解說明了這樣排的用意：')
-  .p('把 <code>prio</code> 當無號數看，負數（cooperative）落在 <code>0x80</code>～<code>0xff</code>；<code>sched_locked</code> 只要不是 0，<code>preempt</code> 就至少是 <code>0x0100</code>。' +
+  .p('負數用二補數存放，最高位元一定是 1；所以把 <code>prio</code> 當無號數看，負數（cooperative）一定 ≥ 128，落在 <code>0x80</code>～<code>0xff</code>；<code>sched_locked</code> 只要不是 0，<code>preempt</code> 就至少是 <code>0x0100</code>。' +
      '所以 <b>「<code>preempt</code> ≥ <code>0x80</code>」恰好等於「cooperative 或排程器上鎖」</b>。判斷函式就是一次比較：',
      { cite: [TH, 'non-preemptible if the bundled value is greater than or equal to'] })
   .code({
@@ -140,7 +140,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     file: SCH, fn: 'void k_sched_lock(void)',
     focus: { dec: { has: '--_current->base.sched_locked;', refs: ['l-lock'] } },
   })
-  .p(`上鎖是把 ${r('l-lock', '<code>sched_locked</code> <b>減 1</b>')}：0 減 1 變成 <code>0xff</code>（無號數會繞回來），<code>preempt</code> 立刻變成 <code>0xff00</code>，大於 <code>0x7f</code>。` +
+  .p(`上鎖是把 ${r('l-lock', '<code>sched_locked</code> <b>減 1</b>')}：0 減 1 變成 <code>0xff</code>（無號數會繞回來）。以 main（prio 0）為例，<code>preempt</code> 立刻變成 <code>0xff00</code>，大於 <code>0x7f</code>；thread_b 上鎖時會是 <code>0xff07</code>。` +
      '再上一次鎖就變 <code>0xfe</code>，仍然不是 0，所以可以巢狀上鎖。<code>k_sched_unlock</code> 加 1，回到 0 才算全部解開，然後重新決定要不要換人（第 2 回）。',
      { cite: [SCH, '++_current->base.sched_locked;'] })
   .fig({
@@ -150,6 +150,18 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       { id: 'l-lock', name: 'sched_locked', val: '0 → 255 → 0', note: '上鎖前 → 上鎖後 → 解鎖後', cls: 'hot' },
       { id: 'l-all', name: 'preempt', val: '0x0000 → 0xff00 → 0x0000', note: '0xff00 &gt; 0x7f：不能被搶' },
     ],
+  })
+  .fig({
+    type: 'table', id: 'pre5', title: 'preempt 的 5 種狀態，一次比較就分得出來',
+    cols: ['狀態', 'sched_locked', 'prio 位元組', 'preempt', '≤ 0x7f？', '來源'],
+    rows: [
+      { id: 'p5-main', cells: ['main，沒上鎖', '0x00', '0x00（0）', '<code>0x0000</code>', '是 → 可搶', 'GDB'], cls: 'ok' },
+      { id: 'p5-b', cells: ['thread_b，沒上鎖', '0x00', '0x07（7）', '<code>0x0007</code>', '是 → 可搶', 'GDB'], cls: 'ok' },
+      { id: 'p5-coop', cells: ['cooperative，prio -16（B7 沒有）', '0x00', '0xf0（-16）', '<code>0x00f0</code>', '否 → 不能搶', '推算'] },
+      { id: 'l-lock', cells: ['main 上鎖 1 層', '0xff', '0x00（0）', '<code>0xff00</code>', '否 → 不能搶', 'GDB'], cls: 'hot' },
+      { id: 'p5-lock2', cells: ['main 上鎖 2 層', '0xfe', '0x00（0）', '<code>0xfe00</code>', '否 → 不能搶', '推算'] },
+    ],
+    caption: '高位元組是 <code>sched_locked</code>，低位元組是 <code>prio</code>。只要上鎖，或 prio 是負數，<code>preempt</code> 就超過 <code>0x7f</code>。',
   })
   .conclude('k_sched_lock 把 sched_locked 從 0 減成 0xff，main 的 preempt 從 0x0000 變成 0xff00，不能被搶；k_sched_unlock 加回 0，優先級始終沒變。',
     { proof: '停在 <code>main</code>：<code>call k_sched_lock()</code> 後 <code>p/x z_main_thread.base.preempt</code> → <code>0xff00</code>、<code>sched_locked</code> → <code>255</code>、<code>prio</code> → <code>0</code>；<code>call k_sched_unlock()</code> 後 → <code>0x0</code>' })

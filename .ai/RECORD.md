@@ -3,7 +3,7 @@
 ## Current state
 
 Status: Ch1、Ch2、Ch3、Ch4、Ch5 已完成。下一章是 Ch6。
-Last meaningful update: 2026-12-05（依外部審查修 Ch1–Ch4 的 10 處事實與渲染錯誤；codestory 4 章 `check.js` 0 fail 0 warn，codeviz 03/04 build ok）
+Last meaningful update: 2026-12-05（依 Ch5 審查修正 7 項 P1、6 項 P2 與新手補強；codestory 05 check.js 6 頁 0 fail 0 warn，codeviz 05 build ok）
 Current milestone: Ch6（中斷處理與延遲執行，`B1`）
 Last meaningful update (Ch2): 2026-12-04（Ch2 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough intro 8 步 + overview 14 步 build ok）
 Current blocking issue: 無
@@ -162,6 +162,13 @@ Update 2026-12-05（2）: 依使用者選擇補 4 個高槓桿新手段落（SPE
 
 ## Recent completed work
 
+- 2026-12-05 Ch5 審查修正（已驗證：build/check 通過，第 1、2、5、6 回改動段落已截圖抽查）：
+  - P1：ch02 `should_preempt` 與 ch06 `slice_reset`、`z_time_slice` 的 skip 範圍；ch06 `bt` 圖 `z_time_slice` depth 3；「六塊」；`ctz.html` 改成每行 C 一個子函式（addApp/addBit/addCi、remDeq/remClr/bestIndex），第 2–4、8–11 步的狀態逐步變化；notes「前 15 步」。
+  - P2：「優先級數值 ≥ 0」、z_time_slice 補重設的原因（`sched.c:89` 只在 `thread != _current` 重設）、layout 標明偏移從 `_kernel` 起算、remove 任何一格變空都重算、`0xff00` 以 main 為例、「三個部分」。
+  - 補強：第 1 回 §4 加 5 種 `preempt` 狀態表（2 列標「推算」）與二補數一句；第 5 回 §2 加 rbit 前後位元圖；首次出現的 O(1)/O(N)/O(log N)、little endian、`unlikely`、IPI 補白話。
+  - 跳過：「讓 thread_b 跑 k_busy_wait 觀察自然輪轉」的延伸實驗提示，因為沒有實測，不寫進正文。
+  - 工具：`~/.claude/skills/code-story/scripts/story-lib.js` 的 skip 結尾改成「從起點往後第一個符合的行」（備份在 `~/.claude/backups/2026-12-05-story-skip-end/`），所以 `*/`、`}` 可以當 skip 結尾。
+
 - Date: 2026-12-04
   Outcome: Ch2 依使用者貼上的審閱意見修正 7 個錯誤、補 4 處脈絡、加 5 處易懂說明。重點：disabled 節點也有 `DT_N_INST_*`（okay 排前、disabled 排後；只有 `DT_INST_FOREACH_STATUS_OKAY` 只列 okay），修正 ch03、series.json、overview 2 個 answer；ch05 驗收補 283≠284 的原因（`CONFIG_COMPILER_OPT` 空字串在 trace 記成 unset）與重跑 `--cmake-only` 後 `assign` 變 506；ch04 中止條件補 `check_no_promptless_assign` 與 `FORCED_CONF_FILE` 例外；ch06 指令表補 `bx lr`。
   Verification: code-story build 6 回 + check.js 0 fail 0 warn；codeviz build ok（2 頁 check ok）；ch03 §3、ch04 §5、ch06 §4 截圖目視正常。證據：scratchpad expC `DT_N_INST_2_ti_stellaris_uart DT_N_S_soc_S_uart_4000c000`；objdump `1d9c: bx lr`；fresh2 trace Counter。
@@ -290,9 +297,9 @@ Verification: code-walkthrough build.js：3 頁 ok；overview、ctz、intro 各�
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: Ch6 回目表。Ch5 已完成（`B7`，決策見「Ch5 回目表（6 回）並改用 `B7`」，GDB 實測值在同一則決策）。Ch4、Ch3、Ch2、Ch1 已完成。
+Current priority: Ch6 回目表。Ch5 已完成，審查意見已修正（`B7`，決策見「Ch5 回目表（6 回）並改用 `B7`」，GDB 實測值在同一則決策）。Ch4、Ch3、Ch2、Ch1 已完成。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-Next action: 寫 Ch6 回目表 `codestory/06-irq/series.json`，給使用者確認。沿用作法：先用 GDB 一次量完需要的值，再逐回寫；cite/focus 子字串不要含 tab；`skip` 的結尾用唯一的子字串，不要用 `*/` 或 `}`。
+Next action: 寫 Ch6 回目表 `codestory/06-irq/series.json`，給使用者確認。沿用作法：先用 GDB 一次量完需要的值，再逐回寫；cite/focus 子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行，可以用 `*/` 或 `}`。
 
 ### 2026-12-04: Ch3 小節改為目標導向結構
 

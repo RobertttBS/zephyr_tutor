@@ -10,7 +10,7 @@ module.exports = {
     { id: 'ctz', kind: 'hw', label: 'rbit + clz', at: [4.0, 3.4], span: [2.8, 1.1], value: true },
     { id: 'next', kind: 'code', label: 'next_up', at: [4.0, 5.0], span: [2.8, 1.2], value: true },
 
-    { id: 'runq', kind: 'struct', label: '_kernel.ready_q.runq', at: [7.6, 0], span: [4.4, 2.8],
+    { id: 'runq', kind: 'struct', label: 'ready_q.runq（偏移從 _kernel 起算）', at: [7.6, 0], span: [4.4, 2.8],
       fields: [['+152', 'queues[16]', 'q16'], ['+208', 'queues[23]', 'q23'], ['+272', 'queues[31]', 'q31'],
                ['+280', 'bitmask[0]', 'bm'], ['+284', 'cached_queue_index', 'ci']] },
     { id: 'kern', kind: 'struct', label: '_kernel', at: [7.6, 4.8], span: [4.4, 1.4],

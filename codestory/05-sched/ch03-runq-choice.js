@@ -50,7 +50,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   // ── 2 ────────────────────────────────────────────────
   .section('最省空間的做法：一條排好序的串列', {
     goal: '用一條雙向串列存所有能跑的執行緒，最好的永遠在最前面。',
-    problem: '最直接的想法：把執行緒串成一條鏈，依優先級排好。取最好的只要看第一個，O(1)；代價留給放進去的時候：要從頭走，找到第一個比自己不重要的人，插在它前面。執行緒少時這很快，多時就慢。' })
+    problem: '最直接的想法：把執行緒串成一條鏈，依優先級排好。取最好的只要看第一個，O(1)（步數固定，和執行緒數量無關）；代價留給放進去的時候：要從頭走，找到第一個比自己不重要的人，插在它前面。執行緒少時這很快，多時就慢。' })
   .code({
     file: PQ, fn: 'static ALWAYS_INLINE void z_priq_simple_add(sys_dlist_t *pq, struct k_thread *thread)',
     focus: {
@@ -61,7 +61,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     },
   })
   .p(`${r('s-walk', '從頭走')}，遇到第一個「新來的比它重要」（<code>z_sched_prio_cmp</code> 大於 0）的人，就${r('s-ins', '插在它前面')}；走完都沒有，就${r('s-tail', '接在尾端')}。` +
-     '注意比較用的是「大於」：一樣重要的人不會被插隊，所以<b>同優先級先來先排</b>。最壞情況要走過整條，O(N)。')
+     '注意比較用的是「大於」：一樣重要的人不會被插隊，所以<b>同優先級先來先排</b>。最壞情況要走過整條，O(N)（步數和執行緒數量 N 成正比）。')
   .p('<code>B7</code> 的 ready queue 不用這一組，但這段程式還是編進去了：<code>B7</code> 的 <code>CONFIG_WAITQ_SIMPLE=y</code>，等信號量的<b>等待佇列</b>就用它（Ch7）。',
      { cite: [PQ, '/* Simple Wait Queue */'] })
   .fig({
@@ -82,7 +82,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   // ── 3 ────────────────────────────────────────────────
   .section('執行緒很多時，改用平衡樹', {
     goal: '能跑的執行緒成百上千時，放進和拿掉都只花 O(log N)。',
-    problem: '排好序的串列，放進去最壞要走 N 步。平衡樹（Zephyr 用紅黑樹）能把它降到 log N。但樹本身不保證「同優先級先來先排」：兩個節點一樣大時，樹要怎麼排？' })
+    problem: '排好序的串列，放進去最壞要走 N 步。平衡樹（Zephyr 用紅黑樹）能把它降到 log N，也就是 O(log N)：執行緒數量每多一倍，只多走一步。但樹本身不保證「同優先級先來先排」：兩個節點一樣大時，樹要怎麼排？' })
   .code({
     file: PQC, fn: 'bool z_priq_rb_lessthan(struct rbnode *a, struct rbnode *b)',
     focus: {

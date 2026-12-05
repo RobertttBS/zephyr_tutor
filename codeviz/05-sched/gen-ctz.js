@@ -12,7 +12,7 @@ const T = trace({
   scale: '不是縮小版：32 個優先級、1 個 32 位元字和 B7 相同。只畫出 queues[16]～[31]；0～15 是 cooperative 優先級，B7 沒有執行緒用到，永遠是空的。',
   notes: [
     '狀態由本頁的 JavaScript port 執行 z_priq_mq_add、z_priq_mq_remove、z_priq_mq_best_queue_index、z_priq_mq_best 算出；rbit 和 clz 也逐位元計算。',
-    '前 9 步的輸入順序和結果，與 GDB 在 B7 上量到的 bitmask（0x10000、0x810000、0x800000、0x0）和格號（31、16、23、31）一致。',
+    '前 15 步（① 到 ④）的輸入順序和結果，與 GDB 在 B7 上量到的 bitmask（0x10000、0x810000、0x800000、0x0）和格號（31、16、23、31）一致。',
     '最後兩步是換一個輸入：假想一個 prio -3 的 cooperative 執行緒 X 進來，B7 沒有這個執行緒。',
     '不涵蓋：SMP（每次重算、不快取）、CPU mask、時間片的 yield（只是同一格內移到隊尾，不動 bitmask）。',
     '文字詳解見 codestory/05-sched/ 第 4、5 回。',
@@ -68,13 +68,14 @@ function bestIndex() {                         // z_priq_mq_best_queue_index，P
   s.rbit = null; s.clz = null; return NPRIO - 1;
 }
 function init() { s.ci = NPRIO - 1; }
-function add(t) { const p = info(prioOf[t]); s.q[p.off].push(t); s.bm = (s.bm | (1 << p.bit)) >>> 0; if (p.off < s.ci) s.ci = p.off; return p; }
-function remove(t) {
-  const p = info(prioOf[t]); s.q[p.off] = s.q[p.off].filter((x) => x !== t);
-  const empty = s.q[p.off].length === 0;
-  if (empty) { s.bm = (s.bm & ~(1 << p.bit)) >>> 0; s.ci = bestIndex(); }
-  return { p, empty };
-}
+// 每一行 C 一個函式，讓子步驟各自只做自己那一行。
+const addApp = (t) => { const p = info(prioOf[t]); s.q[p.off].push(t); return p; };
+const addBit = (p) => { s.bm = (s.bm | (1 << p.bit)) >>> 0; };
+const addCi = (p) => { if (p.off < s.ci) s.ci = p.off; };
+function add(t) { const p = addApp(t); addBit(p); addCi(p); return p; }
+const remDeq = (t) => { const p = info(prioOf[t]); s.q[p.off] = s.q[p.off].filter((x) => x !== t); return { p, empty: s.q[p.off].length === 0 }; };
+const remClr = (p) => { s.bm = (s.bm & ~(1 << p.bit)) >>> 0; };
+function remove(t) { const r = remDeq(t); if (r.empty) { remClr(r.p); s.ci = bestIndex(); } return r; }
 const best = () => (s.q[s.ci][0] || null);
 const nextUp = () => best() || 'idle';
 
@@ -118,16 +119,18 @@ st('init.ci', `開機時 <code>z_priq_mq_init</code> 把 32 條串列都設成�
   hl: { w: ['runq.ci'], focus: ['runq.ci'] },
   deep: '<code>_kernel</code> 在 .bss，原本全 0；<code>sys_dlist_init</code> 讓每條串列的 head、tail 指回自己。GDB：<code>z_cstart</code> 時格號是 0，<code>z_sched_init</code> 返回後是 31。',
 });
-s.evt = 'main 執行緒建立'; let p = add('main');
+s.evt = 'main 執行緒建立'; let p = addApp('main');
 st('add.app', `main 的 prio 是 0，<code>get_prio_info</code> 算出格號 ${p.off}（0 − (−16)）。<code>z_priq_mq_add</code> 把它接到 queues[${p.off}] 的尾端。`, {
   short: 'main 進第 16 格', simple: '優先級加 16 就是格號，執行緒排到那一格的隊尾。',
   hl: { w: ['runq.q16'], active: ['a-q'], focus: ['thr.main'], cells: [16] },
   deep: `位元的編號：字 ${p.idx}、第 ${p.bit} 位（${p.off} ÷ 32、${p.off} mod 32）。`, cite: [PQ, 'ret.bit = ret.offset_prio % NBITS;'],
 });
+addBit(p);
 st('add.bit', `同一個函式把 bitmask 的第 ${p.bit} 位設成 1：bitmask 從 0 變成 ${hex(s.bm)}。`, {
   short: '點亮第 16 位', simple: '位元圖上這一格的燈亮起來，表示這條隊伍有人。',
   hl: { w: ['runq.bm'], active: ['a-bm'], bits: [16] },
 });
+addCi(p);
 st('add.ci', `16 比原本的格號 31 小（比較重要），所以 <code>cached_queue_index</code> 改成 ${s.ci}。這是放進去時唯一可能改格號的地方，只要一次比較。`, {
   short: '格號 31 → 16', simple: '新來的比原本最好的一格更重要，就直接把「最好的一格」改成它。',
   hl: { w: ['runq.ci'], focus: ['runq.ci'] },
@@ -159,23 +162,25 @@ st('best.hd', `<code>update_cache</code> 呼叫 <code>next_up</code>：讀格號
 
 // ── ③ main 結束 ─────────────────────────────────────
 T.phase('③ main 結束：第 16 格清空，重算格號');
-s.evt = 'main 返回 → halt_thread'; let rr = remove('main');
-const bmAfter = s.bm;
+s.evt = 'main 返回 → halt_thread'; let rr = remDeq('main');
 st('rem.emp', `main 結束，<code>z_priq_mq_remove</code> 把它從 queues[16] 拆下。拆完這一格${rr.empty ? '<b>空了</b>' : '還有人'}，所以要清位元、重算格號。`, {
   short: 'main 離開', simple: '主程式結束、離開隊伍，它那一格變成空的。',
   hl: { w: ['runq.q16'], active: ['r-q'], focus: ['thr.main'] },
 });
-st('rem.clr', `清掉第 16 位：bitmask 從 0x810000 變成 ${hex(bmAfter)}。`, {
+remClr(rr.p);
+st('rem.clr', `清掉第 16 位：bitmask 從 0x810000 變成 ${hex(s.bm)}。格號還沒重算，仍是 ${s.ci}。`, {
   short: '熄掉第 16 位', simple: '那一格沒人了，就把它的燈熄掉。',
   hl: { w: ['runq.bm'], active: ['r-bm'], bits: [16] },
   deep: '機器碼是一條 <code>bic.w r3, r3, r6</code>（<code>0x15a8</code>，r6 = 1 &lt;&lt; 16）。',
 });
-st('ctz.b', `重算最好的格號就是找 bitmask 最低位的 1。Cortex-M3 用兩條指令：<code>rbit</code> 把 ${hex(bmAfter)} 前後顛倒成 ${hex(s.rbit)}，<code>clz</code> 數出前面有 ${s.clz} 個 0。`, {
+const nci = bestIndex();
+st('ctz.b', `重算最好的格號就是找 bitmask 最低位的 1。Cortex-M3 用兩條指令：<code>rbit</code> 把 ${hex(s.bm)} 前後顛倒成 ${hex(s.rbit)}，<code>clz</code> 數出前面有 ${s.clz} 個 0。`, {
   short: 'rbit + clz = 23', simple: '把位元前後顛倒，再數最前面有幾個 0，就是最低那盞亮燈的位置。',
   hl: { active: ['r-ctz'], focus: ['ctz'] },
   deep: `第 23 位顛倒後到第 31 − 23 = 8 位，所以是 <code>0x100</code>；<code>clz(0x100)</code> = 32 − 9 = 23。objdump：<code>0x15b0 rbit r3, r3</code>、<code>0x15b4 clz r3, r3</code>。<code>x == 0</code> 的檢查被編譯成前一條 <code>cbz</code>。`,
   cite: [PQ, '#define TRAILING_ZEROS u32_count_trailing_zeros'],
 });
+s.ci = nci;
 st('rem.ci', `結果 ${s.ci} 寫進 <code>cached_queue_index</code>。從現在起，選人時直接讀這一格，不用再算。`, {
   short: '格號 16 → 23', simple: '算出來的新位置記下來，之後選人直接用。',
   hl: { w: ['runq.ci'], active: ['c-ci'], focus: ['runq.ci'] },
@@ -225,7 +230,7 @@ st('add.ci', `假想再來一個 prio −3 的 cooperative 執行緒 X：格號 
 });
 remove('X');
 st('rem.ci', `X 離開，第 13 格空了，清位元後 bitmask = ${hex(s.bm)}，rbit = ${hex(s.rbit)}、clz = ${s.clz}，格號回到 ${s.ci}。`, {
-  short: 'X 離開：回到 23', simple: '最重要的那格空了才重算一次，又回到下一盞亮燈的位置。',
+  short: 'X 離開：回到 23', simple: '有一格變空就重算一次，回到最低那盞亮燈的位置。',
   hl: { w: ['runq.bm', 'runq.ci'], active: ['r-bm', 'r-ctz', 'c-ci'], focus: ['ctz'] },
 });
 
