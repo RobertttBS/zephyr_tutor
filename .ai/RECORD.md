@@ -2,9 +2,9 @@
 
 ## Current state
 
-Status: Ch1、Ch2、Ch3、Ch4、Ch5 已完成。下一章是 Ch6。
+Status: Ch1–Ch5 已完成。Ch6 進行中：code-story 第 1–2 回已寫（check 0 fail 0 warn）。
 Last meaningful update: 2026-12-05（依 Ch5 審查修正 7 項 P1、6 項 P2 與新手補強；codestory 05 check.js 6 頁 0 fail 0 warn，codeviz 05 build ok）
-Current milestone: Ch6（中斷處理與延遲執行，`B1`）
+Current milestone: Ch6（中斷處理與延遲執行，提議改用 `B8`、`B9`）
 Last meaningful update (Ch2): 2026-12-04（Ch2 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough intro 8 步 + overview 14 步 build ok）
 Current blocking issue: 無
 Last meaningful update (Ch1): 2026-12-04（Ch1 完成：code-story 5 回 check.js 0 fail 0 warn；code-walkthrough intro/overview build ok）
@@ -53,6 +53,13 @@ Last meaningful update (Ch4): 2026-12-04（Ch4 完成：code-story 6 回 check.j
 - Fact: `B7` 實測值：`thread_a_sem`=0x20000040、`thread_b_sem`=0x20000050（`k_sem_area` 0x20 B，LMA 0x2e44）；`_k_thread_obj_thread_b`=0x20000060、`thread_a_data`=0x20000100、`z_idle_threads`=0x200001b0、`z_main_thread`=0x20000250、`_kernel`=0x200003dc；堆疊 thread_b 0x20000518、thread_a 0x20000918、interrupt 0x20000d18（2048）、idle 0x20001518（256）、main 0x20001618（1024）；`_end`=0x20001a18（RAM 6680 B）。`sizeof(struct k_thread)`=160（`THREAD_NAME=y`）、`struct k_sem`=16、`_static_thread_data`=48（@0x27a0）。thread_b 狀態 0x0→0x4（`z_setup_new_thread`）→0x80（`k_wakeup`）；thread_a 建立後 0x4、`k_thread_start` 後 0x80。`z_malloc_heap.heap`=0x20001a18、`z_malloc_heap_end`=0x20010000，`malloc` 被 GC；`k_malloc`、`k_heap_alloc`、`k_thread_stack_alloc` 不在 nm；`-DK_HEAP_MEM_POOL_SIZE=0`。thread_a 第一次 `k_sem_take`：count 1→0、回傳 0。
   Scope: Ch1
   Evidence: 2026-12-04 GDB（腳本在 scratchpad 的 g1/g2/g3.gdb，暫存）、`nm -S -n`、`objdump -h`、`.map`。
+
+- Fact: `B8`（`build-isr`）實測值：`_vector_table`=0x0（VTOR=0），`_irq_vector_table`=0x40（0xac B，43 格），第 0–40 格是 `_isr_wrapper`|1=0x10dd，第 41 格 0x1ed（isr2）、第 42 格 0x219（isr1）。`_sw_isr_table`=0x2000003c（RAM，0x158=344 B，LMA 0x56c4；`DYNAMIC_INTERRUPTS` select `SRAM_SW_ISR_TABLE`），復位時全 0，main 時第 39 格 {0xca55e77e, 0x125 isr4}、第 40 格 {0xb01dface, 0x101 isr3}、其他 {0, 0x34e1 z_irq_spurious}；`sizeof(struct _isr_table_entry)`=8。pre0 `.intList`（VMA 0xffff8000，0x48 B）：表頭 {43, 0}，紀錄 {39,0,0x125,0xca55e77e}、{40,0,0x101,0xb01dface}、{41,1,0x1ed,0}、{42,1,0x219,0}；final ELF 沒有 `.intList`；pre0 與 final 的表格與 ISR 位址相同。觸發順序與 IPSR：isr1 0x3a(58)、isr2 0x39(57)、isr3 0x38(56,r0=0xb01dface)、isr4 0x37(55,r0=0xca55e77e)，再來 dynamic 的 0x36、0x35。isr1 時 LR=0xfffffffd、bt 無 `_isr_wrapper`；isr4 bt 有 `_isr_wrapper`（返回位址 0x10f3）。isr2 回傳 1 → `z_arm_exc_exit` 時 cache=current=0x20000250，不設 PendSV。NVIC：main 時 ISER1=0、IPR[39..42]=0x20；isr1 時 ISER1=0x400；isr4 時 ISER1=0x780、IPR[39,40]=0x40、IPR[41,42]=0x20。`_isr_wrapper` 編成 9 條指令（0x10dc–0x10f6）。
+  Scope: Ch6 第 1–5 回
+  Evidence: 2026-12-05 GDB（scratchpad c6a/c6b/c6c.gdb，暫存）、nm、objdump -s -j .intList。
+- Fact: `B9`（`build-work`）實測值：呼叫 `k_work_submit` 的是 thread_a（0x200000d0，prio 7，在 `run_tracing_workload`）。`demo_work`=0x20000008，送出前 {next 0, handler 0xed, queue 0, flags 0}；`k_sys_work_q`=0x20000498（thread 嵌在開頭，thread_id=0x20000498），prio -1，送出前 thread_state=0x2（pending，pended_on=notifyq 0x2000055c），pending 空、flags=0x1（STARTED）。handler 中：current=sysworkq、IPSR=0、demo_work flags=0x1（RUNNING）、queue=0x20000498、pending 空、queue flags=0x3（STARTED|BUSY）；bt `z_thread_entry` → `work_queue_main`（work.c:754）→ handler。`k_work_submit` 回傳 1，返回時 flags=0、current=thread_a。`sizeof(struct k_work)`=16、`struct k_work_q`=216。
+  Scope: Ch6 第 6 回、Ch6 code-walkthrough
+  Evidence: 2026-12-05 GDB（scratchpad c6w/c6w2.gdb，暫存）。
 
 ## Architecture and decisions
 
@@ -267,9 +274,9 @@ Verification: code-walkthrough build.js：3 頁 ok；overview、ctz、intro 各�
 - TODO: Ch2 overview 可再做的 detail（Ch2 的 CW 候選沒有標 detail 頁，未自動做）：「dtlib 怎麼合併同一個節點」（第 5–6 步，屬性清單的 before/after）、「DT_INST_REG_ADDR 一層層展開」（第 13–14 步）。
   Priority: 3
   Next action: 使用者要求時才做。
-- TODO: 製作 Ch6（中斷處理與延遲執行，`B1`）。
+- TODO: 製作 Ch6（中斷處理與延遲執行，改用 `B8`、`B9`）。
   Priority: 1
-  Next action: 依 `OUTLINE.md` Ch6 寫 `codestory/06-irq/series.json` 回目表，給使用者確認後停下。
+  Next action: 寫 Ch6 第 3 回（gen_isr_tables.py）；寫完 6 回後做 CW，並在 `OUTLINE.md` Ch6 標 ⚠ 說明 build 變更。
 - TODO: Ch5 未確認項目：cooperative／`k_sched_lock` 擋下更重要執行緒時 cache 留在原地（第 2 回 §4）。`B7` 沒有更重要的執行緒，`k_thread_priority_set` 被 GC，無法在 GDB 製造。Meta-IRQ 也只讀原始碼。
   Priority: 3
   Next action: 使用者要求時，另做一個加了 `K_PRIO_COOP` 執行緒（或開 `NUM_METAIRQ_PRIORITIES`）的 build 實測。
@@ -297,9 +304,16 @@ Verification: code-walkthrough build.js：3 頁 ok；overview、ctz、intro 各�
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: Ch6 回目表。Ch5 已完成，審查意見已修正（`B7`，決策見「Ch5 回目表（6 回）並改用 `B7`」，GDB 實測值在同一則決策）。Ch4、Ch3、Ch2、Ch1 已完成。
+Current priority: 等使用者確認 Ch6 回目表（`codestory/06-irq/series.json`，status 全為 planned）。Ch5 已完成，審查意見已修正（`B7`，決策見「Ch5 回目表（6 回）並改用 `B7`」，GDB 實測值在同一則決策）。Ch4、Ch3、Ch2、Ch1 已完成。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-Next action: 寫 Ch6 回目表 `codestory/06-irq/series.json`，給使用者確認。沿用作法：先用 GDB 一次量完需要的值，再逐回寫；cite/focus 子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行，可以用 `*/` 或 `}`。
+Next action: 使用者確認後寫 Ch6 第 1 回。沿用作法：先用 GDB 一次量完需要的值，再逐回寫；cite/focus 子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行，可以用 `*/` 或 `}`。
+
+### 2026-12-05: Ch6 回目表（6 回）並改用 `B8`、`B9`
+
+Status: Accepted（使用者以 `/goal 繼續做 ch06` 要求不停下，視為採用）
+Context: `B1` 的 `_sw_isr_table` 43 格全是 `z_irq_spurious`（`build/zephyr/isr_tables.c`），沒有 `IRQ_CONNECT`；`work.c` 符號不在 `nm`（`system_work_q.c` 註解寫 pay-per-use linkage）。B1 無法實測 Ch6 任何主題。
+Decision: 第 1–5 回用 `B8`（`build-isr`，`tests/arch/common/gen_isr_table`）：第 39、40 格是 `IRQ_CONNECT`（arg `0xca55e77e`、`0xb01dface`），第 41、42 格是 direct ISR。第 6 回用 `B9`（`build-work`，`samples/subsys/tracing/basic`，`CONFIG_TRACING=n`、`CONFIG_SEMIHOST=n`），main 呼叫 `k_work_submit(&demo_work)`。已加進 `SPEC.md` §2。
+Verification: 2026-12-05 兩者 build 成功；`B8` QEMU 輸出 `SUITE PASS ... pass = 3, fail = 0`；`B9` QEMU 開機並輪流印出 thread_a/thread_b；`B9` nm 有 `k_sys_work_q`、`work_queue_main`、`k_work_submit`、`demo_work_handler`。開 tracing 的 `B9` 會讓 `work.c` 多 44 個 `SYS_PORT_TRACING` hook，所以關掉。
 
 ### 2026-12-04: Ch3 小節改為目標導向結構
 

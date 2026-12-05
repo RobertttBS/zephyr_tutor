@@ -113,7 +113,14 @@
       "title": "把 IRQ_CONNECT 的參數留在 ELF 裡",
       "goal": "讓編譯器在編譯時就記下「哪一號中斷、哪個 ISR、什麼參數」，不在執行期填表。",
       "done": "IRQ_CONNECT 展開成 Z_ISR_DECLARE，在 .intList 放一筆 16 B 的 {irq, flags, func, param}；優先級和開關在執行期才寫進 NVIC；B8 的 zephyr_pre0.elf 的 .intList 有 8 B 表頭加 4 筆紀錄。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 12,
+      "conclusions": [
+        "IRQ_CONNECT 展開後，Z_ISR_DECLARE 在編譯時留下紀錄、z_arm_irq_priority_set 在執行時設定 NVIC 優先級；開關中斷另由 irq_enable 負責。",
+        "Z_ISR_DECLARE 在 .intList section 放一個 static 的 struct _isr_list，存 {irq, flags, func, param}；isr4 那一筆是 {39, 0, 0x125, 0xca55e77e}。",
+        "linker 把表頭 .irq_info 和所有 .intList 紀錄收成一個 .intList section；B8 是 8 B 表頭 {43, 0} 加 4 筆紀錄，只存在 zephyr_pre0.elf。",
+        "IRQ_CONNECT 的優先級和 irq_enable 的開關都在執行時寫進 NVIC：IRQ 39 的優先級位元組從 0x20 變 0x40，ISER1 的第 7 位變 1。"
+      ]
     },
     {
       "n": 3,
