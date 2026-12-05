@@ -78,14 +78,15 @@
   - `zephyr/arch/arm/core/cortex_m/thread.c`
 - CW 候選：一次 `z_swap` 加上 PendSV 時，暫存器和 stack 的變化（detail 頁）。
 
-### Ch5 確定性排程器 — `B1`
+### Ch5 確定性排程器 — `B7`
 - 問題：`next_up()` 怎麼在 O(1) 時間內選出下一個 thread？
 - 內容：
   - cooperative 與 preemptive 優先級。
   - ready queue 的三種實作：SIMPLE、SCALABLE、MULTIQ。
   - time slicing。
   - Meta-IRQ。
-- ⚠ 修正：Kconfig 預設是 `SCHED_SIMPLE`，但 `B1` 實際用的是 `CONFIG_SCHED_MULTIQ=y`。`B1` 的 `NUM_METAIRQ_PRIORITIES=0`。
+- ⚠ 修正：Kconfig 預設是 `SCHED_SIMPLE`，但 `B1`、`B7` 實際用的是 `CONFIG_SCHED_MULTIQ=y`（board defconfig）。兩者的 `NUM_METAIRQ_PRIORITIES=0`。
+- 改用 `B7`（2026-12-05）：`B1` 只有 main 會進 ready queue，bitmask 只有一個位元；`B7` 的排程設定與 `B1` 相同，且有 main（prio 0）、thread_a、thread_b（prio 7）。
 - 檔案：
   - `zephyr/kernel/sched.c`
   - `zephyr/kernel/priority_queues.c`
