@@ -2,12 +2,13 @@
 
 ## Current state
 
-Status: Ch1、Ch2、Ch3、Ch4 已完成。下一章是 Ch5。
+Status: Ch1、Ch2、Ch3、Ch4、Ch5 已完成。下一章是 Ch6。
 Last meaningful update: 2026-12-05（依外部審查修 Ch1–Ch4 的 10 處事實與渲染錯誤；codestory 4 章 `check.js` 0 fail 0 warn，codeviz 03/04 build ok）
-Current milestone: Ch5（確定性排程器，`B7`）code-story 6 回已完成（check.js 0 fail 0 warn，每回截圖抽查）；code-walkthrough 製作中
+Current milestone: Ch6（中斷處理與延遲執行，`B1`）
 Last meaningful update (Ch2): 2026-12-04（Ch2 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough intro 8 步 + overview 14 步 build ok）
 Current blocking issue: 無
 Last meaningful update (Ch1): 2026-12-04（Ch1 完成：code-story 5 回 check.js 0 fail 0 warn；code-walkthrough intro/overview build ok）
+Last meaningful update (Ch5): 2026-12-05（Ch5 完成：code-story 6 回 check.js 0 fail 0 warn，每回截圖抽查；code-walkthrough intro 11 步 + overview 11 步 + ctz.html 17 步 run，build ok）
 Last meaningful update (Ch4): 2026-12-04（Ch4 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough 3 頁 build ok）
 
 ## Active goals
@@ -244,6 +245,12 @@ Evidence（2026-12-05 GDB，`B7`，腳本在 scratchpad c5a–c5d.gdb，暫存�
 - slice_timeout 呼叫鏈：sys_clock_isr → timer_core_announce_from → sys_clock_announce_locked（timeout.c:417），z_time_slice 在 timeout.c:431。
 - objdump：`rbit r3,r3` + `clz r3,r3` 在 0x136e（z_sched_unready_locked 內）、0x15b0（z_sched_halt_thread_locked 內），結果寫 [rX,#284]。
 
+### 2026-12-05: Ch5 code-walkthrough
+
+Status: Accepted
+Decision: `codeviz/05-sched/`：intro（11 步 concept）、overview（11 步 narr，B7 正常執行從開機到 idle，數值為 GDB 實測）、`ctz.html`（OUTLINE 標的 detail 頁，17 步 run：JS port 執行 z_priq_mq_add/remove/best_queue_index/best 與逐位元 rbit/clz，第 ⑤ 階段是假想 prio −3 執行緒的換輸入）。只自動做 1 個 detail 頁（上限 2），overview 的 4 個 drill 都落在 `ctz.html`。
+Verification: code-walkthrough build.js：3 頁 ok；overview、ctz、intro 各截圖 1 步目視。
+
 ## Open TODOs
 
 - TODO: Ch1 overview 上待展開的 detail：「連結器怎麼算出兩個位址」（`linker.html`，VMA/LMA）。
@@ -252,9 +259,12 @@ Evidence（2026-12-05 GDB，`B7`，腳本在 scratchpad c5a–c5d.gdb，暫存�
 - TODO: Ch2 overview 可再做的 detail（Ch2 的 CW 候選沒有標 detail 頁，未自動做）：「dtlib 怎麼合併同一個節點」（第 5–6 步，屬性清單的 before/after）、「DT_INST_REG_ADDR 一層層展開」（第 13–14 步）。
   Priority: 3
   Next action: 使用者要求時才做。
-- TODO: 製作 Ch5（確定性排程器，`B1`）。
+- TODO: 製作 Ch6（中斷處理與延遲執行，`B1`）。
   Priority: 1
-  Next action: 依 `OUTLINE.md` Ch5 寫 `codestory/05-sched/series.json` 回目表，給使用者確認後停下。
+  Next action: 依 `OUTLINE.md` Ch6 寫 `codestory/06-irq/series.json` 回目表，給使用者確認後停下。
+- TODO: Ch5 未確認項目：cooperative／`k_sched_lock` 擋下更重要執行緒時 cache 留在原地（第 2 回 §4）。`B7` 沒有更重要的執行緒，`k_thread_priority_set` 被 GC，無法在 GDB 製造。Meta-IRQ 也只讀原始碼。
+  Priority: 3
+  Next action: 使用者要求時，另做一個加了 `K_PRIO_COOP` 執行緒（或開 `NUM_METAIRQ_PRIORITIES`）的 build 實測。
 - TODO: Ch4 overview 上沒有展開的 drill：全部 10 個 drill 都落在 `pendsv.html`，沒有待展開項目。可再做的 detail（使用者要求時）：被中斷搶的換人（`z_arm_exc_exit` → PendSV），`B1` 的 hello_world 不會發生，需要另一個 sample。
   Priority: 3
   Next action: 使用者要求時才做。
@@ -279,10 +289,9 @@ Evidence（2026-12-05 GDB，`B7`，腳本在 scratchpad c5a–c5d.gdb，暫存�
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: Ch5 回目表。Ch2 已完成（`B1`，決策見「Ch2 回目表（6 回）與 /goal 直接製作」）。Ch1 已完成（`B7`，見 Durable facts 與決策「Ch1 改用新 build `B7`」）。Ch4 已完成（回目表見 `codestory/04-thread/series.json`；GDB 實測值見 Architecture and decisions「Ch4 回目表」）。Ch3 已完成，且已符合新版 code-story API。回目表已確認（`codestory/03-boot/series.json`，第 1 案）。
+Current priority: Ch6 回目表。Ch5 已完成（`B7`，決策見「Ch5 回目表（6 回）並改用 `B7`」，GDB 實測值在同一則決策）。Ch4、Ch3、Ch2、Ch1 已完成。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-Next action: 寫 Ch5 回目表 `codestory/05-sched/series.json`，給使用者確認。沿用 Ch4 的作法：先用 GDB 一次量完需要的值，再逐回寫；組語檔 `#if` 不會灰掉；cite/focus 子字串不要含 tab。
-
+Next action: 寫 Ch6 回目表 `codestory/06-irq/series.json`，給使用者確認。沿用作法：先用 GDB 一次量完需要的值，再逐回寫；cite/focus 子字串不要含 tab；`skip` 的結尾用唯一的子字串，不要用 `*/` 或 `}`。
 
 ### 2026-12-04: Ch3 小節改為目標導向結構
 
