@@ -175,7 +175,15 @@
       "title": "讓同優先級的執行緒輪流（大完結）",
       "goal": "同一個優先級有好幾個人時，每個人跑滿一段時間就讓給下一個。",
       "done": "B7 的時間片是 2 ticks（20 ms）；SysTick 中斷到期時 z_time_slice 呼叫 z_priq_mq_yield，把 thread_b 從 queues[23] 頭移到尾，thread_a 接著跑；只有自己一個人時不換；整條路徑從優先級數字到選人都已串起。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 11,
+      "conclusions": [
+        "B7 的時間片是 2 個 tick（20 ms），只對優先級不高於 0 的執行緒生效。",
+        "z_time_slice_size 對 idle、不能跑的和 cooperative 回傳 0，對優先級 ≥ 0 的可搶佔執行緒回傳 2；換人時 slice_reset 重新排一個 2 tick 的計時器。",
+        "時間片到期時，slice_timeout 只把 slice_expired[0] 設成 1；同一次 SysTick 中斷的最後，sys_clock_announce 呼叫 z_time_slice 處理它。",
+        "時間片到期時，z_time_slice 用 z_priq_mq_yield 把 thread_b 從 queues[23] 的排頭移到隊尾，update_cache(1) 把 cache 換成 thread_a；只有自己一個人時不換，只重新計時。",
+        "B7 的選人路徑是：事件 → MULTIQ 的 add/remove/yield 更新串列和 bitmask → next_up 讀快取格號取排頭 → should_preempt 決定 cache → cache 和 current 不同時經 PendSV 換人；每一步的步數都和執行緒數量無關。"
+      ]
     }
   ]
 }
