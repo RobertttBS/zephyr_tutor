@@ -113,7 +113,15 @@
       "title": "決定新來的執行緒能不能搶走 CPU",
       "goal": "每次有執行緒變成能跑時，核心馬上決定下一個要跑的是誰，並寫進 ready_q.cache。",
       "done": "update_cache 用 next_up 挑人、用 should_preempt 決定能不能換；main 啟動 thread_a 之後 cache 仍是 main；cooperative 執行緒和 sched_lock 會讓 cache 留在目前執行緒；Meta-IRQ 是唯一例外，B7 沒有開。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 14,
+      "conclusions": [
+        "k_thread_start 清掉 thread_a 的 SLEEPING、把它放進 ready queue，並呼叫 update_cache(0) 重新決定下一個執行緒。",
+        "next_up 從 ready queue 取最好的執行緒，佇列空時改用 idle；main 在跑時也留在佇列裡，所以 thread_a 加入後 next_up 仍回傳 main。",
+        "update_cache 用 should_preempt 決定 cache 寫 next_up 的人還是目前的執行緒；main 啟動 thread_a 後 should_preempt 為 true，但 next_up 仍是 main，所以 cache 不變、不換人。",
+        "目前的執行緒 preempt ≥ 0x80 而且還能跑時，should_preempt 回傳 false，cache 留在它身上；它讓出或解鎖時，update_cache 才把 cache 換成被擋下的人。",
+        "Meta-IRQ 是唯一能搶 cooperative 或上鎖執行緒的例外，搶完會先回到被搶的人；B7 的 NUM_METAIRQ_PRIORITIES=0，thread_is_metairq 一律回傳 0。"
+      ]
     },
     {
       "n": 3,
