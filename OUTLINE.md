@@ -108,6 +108,7 @@
   - `zephyr/arch/arm/core/cortex_m/isr_wrapper.c`
   - `zephyr/kernel/work.c`
 - CW 候選：`k_work_submit` 送出之後，到 handler 被執行為止的流程。
+- ⚠ 修正：`B1`（hello_world）沒有任何 `IRQ_CONNECT`（`_sw_isr_table` 43 格都是 `z_irq_spurious`），`work.c` 也沒被連結進來，無法實測。所以第 1–5 回改用 `B8`（`tests/arch/common/gen_isr_table`），第 6 回與 CW 改用 `B9`（`samples/subsys/tracing/basic`，`CONFIG_TRACING=n`）。
 
 ## 第三部：同步原語與核心通訊
 
