@@ -128,7 +128,14 @@
       "title": "在 build 時把紀錄排成兩張表",
       "goal": "把散在各 .o 的紀錄，排成以中斷號碼為索引的陣列，並放進最終的 ELF。",
       "done": "第一次連結產生 zephyr_pre0.elf，表格先用預設值佔位；gen_isr_tables.py 讀它的 .intList，沒人登記的格子填預設值，產出 isr_tables.c；第二次連結時位址不變、.intList 被丟掉；B8 的 isr_tables.c 第 39–42 格與 GDB 讀值一致。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 12,
+      "conclusions": [
+        "ISR 表格要等第一次連結知道位址後才產生；B8 先連結出 zephyr_pre0.elf，gen_isr_tables.py 讀它產生 isr_tables.c，再連結出 zephyr.elf。",
+        "arch/common/isr_tables.c 提供同樣大小的佔位表，只在第一次連結被用到；換成產生的表後，B8 兩張表和所有 ISR 的位址都沒有變。",
+        "parser 依 flags 把 direct 紀錄放進 vt[irq]、一般紀錄放進 swt[irq]，重複登記報錯；B8 得到 vt[41]、vt[42] 和 swt[39]、swt[40] 四格有內容。",
+        "gen_isr_tables.py 把向量表空格填 _isr_wrapper、software ISR 表空格填 {0, z_irq_spurious}，登記過的格子直接寫位址數字，輸出 isr_tables.c 給最後一次連結。"
+      ]
     },
     {
       "n": 4,
