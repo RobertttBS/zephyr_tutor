@@ -158,7 +158,14 @@
       "title": "跳過查表：direct ISR 與 ISR 的限制",
       "goal": "知道 direct ISR 省掉了哪些步驟、要自己補哪些事，以及任何 ISR 都不能做的事。",
       "done": "IRQ_DIRECT_CONNECT 讓向量表那一格直接指向 ISR，ISR_DIRECT_DECLARE 包上 header/footer，由回傳值決定要不要呼叫 z_arm_int_exit；k_is_in_isr 用 IPSR 是否為 0 判斷；ISR 裡不能等待；GDB 在第 42 號中斷看到 isr1 直接被呼叫，IPSR=58，堆疊上沒有 _isr_wrapper。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 11,
+      "conclusions": [
+        "IRQ_DIRECT_CONNECT 在 .intList 留下 flags = 1、param = NULL 的紀錄；腳本據此把 isr1 的位址直接寫進向量表第 58 格。",
+        "ISR_DIRECT_DECLARE 用 interrupt 屬性讓 GCC 補上 SP 對齊，再把使用者的函式本體包在 header 和 footer 之間；CPU 直接跳進 isr1，IPSR = 58，呼叫堆疊上沒有 _isr_wrapper。",
+        "footer 只在 _body 回傳非 0 時呼叫 z_arm_int_exit；isr2 回傳 1，在 IPSR 57 時進入 z_arm_int_exit，但 cache = current，所以不設 PendSV。",
+        "arch_is_in_isr 用 IPSR 是否為 0 判斷是否在 ISR 裡；k_sem_take 只允許 ISR 用 K_NO_WAIT，z_pend_curr 在 ISR 裡直接 k_panic，resched 讓 ISR 裡不當場換人。在 isr2 裡 k_is_in_isr() 是 true，_current 仍是 ztest_thread。"
+      ]
     },
     {
       "n": 6,
