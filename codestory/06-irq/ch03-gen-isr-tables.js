@@ -109,7 +109,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     file: PAR, fn: '        # Process intlist and write to the tables created', end: 'swt[table_index].append((param, func))',
     skip: [['if not vt:', '                    )'], ['if not 0 <= irq - offset < len(vt):', '                    )'],
            ['if not swt:', '                    )'], ['if not 0 <= table_index < len(swt):', '                    )'],
-           ['if self.__config.check_shared_interrupts():', '                        )']],
+           ['lst = swt[table_index]', '                        )']],
     focus: {
       dir: { has: 'if self.__config.test_isr_direct(flags):', refs: ['a-41', 'a-42'] },
       par: { has: 'if param != 0:', refs: ['a-41'] },

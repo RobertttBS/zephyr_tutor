@@ -29,7 +29,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .p(`範例的 handler 只做一件事：給一個信號量，讓等待的 <code>thread_a</code> 知道工作做完了。${r('w-h', '<code>K_WORK_DEFINE</code>')} 定義一個全域的 <code>struct k_work</code>，把 handler 填進去：`,
      { cite: [KH, 'struct k_work work = Z_WORK_INITIALIZER(work_handler)'] })
   .code({
-    file: KH, fn: 'struct k_work {', near: 4926, end: 'uint32_t flags;',
+    file: KH, fn: 'struct k_work {', near: 4926,
     skip: [['/* State of the work item.', '*/']],
     focus: {
       n: { has: 'sys_snode_t node;', refs: ['w-n'] },
@@ -65,16 +65,16 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
      '<code>sys_work_q_init</code> 由 <code>K_KERNEL_INIT_POST</code> 登記，在開機初始化時執行。工作佇列的結構：',
      { cite: [SWQ, 'K_KERNEL_INIT_POST(sys_work_q_init);'] })
   .code({
-    file: KH, fn: 'struct k_work_q {', near: 5124, from: 'k_tid_t thread_id;', to: 'uint32_t flags;',
-    end: 'struct _timeout work_timeout_record;',
-    skip: [['/* All the following fields must be accessed only while the', '*/']],
+    file: KH, fn: 'struct k_work_q {', near: 5124,
+    skip: [['#if defined(CONFIG_WORKQUEUE_WORK_TIMEOUT)', '#endif /* defined(CONFIG_WORKQUEUE_WORK_TIMEOUT) */'], ['/* All the following fields must be accessed only while the', '*/']],
     focus: {
+      th: { has: 'struct k_thread thread;', refs: ['q-t'] },
       p: { has: 'sys_slist_t pending;', refs: ['q-pend'] },
       n: { has: '_wait_q_t notifyq;', refs: ['q-nq'] },
       f: { has: 'uint32_t flags;', near: 5150, refs: ['q-f'] },
     },
   })
-  .p(`${r('q-pend', '<code>pending</code>')} 是排隊的工作串列，${r('q-nq', '<code>notifyq</code>')} 是一個等待佇列（<code>_wait_q_t</code>），空閒的工作執行緒就睡在這裡。執行緒的主迴圈每一圈先看 <code>pending</code>，拿不到工作時這樣睡：`)
+  .p(`最前面的 ${r('q-t', '<code>thread</code>')} 就是 sysworkq 這個執行緒的結構，<code>thread_id</code> 指回它，所以兩者位址相同。${r('q-pend', '<code>pending</code>')} 是排隊的工作串列，${r('q-nq', '<code>notifyq</code>')} 是一個等待佇列（<code>_wait_q_t</code>），空閒的工作執行緒就睡在這裡。執行緒的主迴圈每一圈先看 <code>pending</code>，拿不到工作時這樣睡：`)
   .code({
     file: WORK, fn: 'static void work_queue_main(void *workq_ptr, void *p2, void *p3)', from: 'if (work == NULL) {', to: 'continue;',
     skip: [["/* Nothing's had a chance to add work since we took", '*/']],
@@ -165,7 +165,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     file: WORK, fn: 'static void work_queue_main(void *workq_ptr, void *p2, void *p3)', from: '__ASSERT_NO_MSG(handler != NULL);', to: 'SYS_PORT_TRACING_OBJ_FUNC_EXIT(k_work, handler, work);',
     focus: { c: { has: 'handler(work);', refs: ['h-bt'] } },
   })
-  .p(`${r('h-bt', '<code>handler(work)</code>')} 是在 sysworkq 這個執行緒裡執行的：IPSR 是 0，這裡可以等待、可以拿 mutex。handler 返回後，迴圈清掉 <code>RUNNING</code> 和 <code>BUSY</code>，再回去看 <code>pending</code>；空了就又睡回 <code>notifyq</code>。`)
+  .p(`${r('h-bt', '<code>handler(work)</code>')} 是在 sysworkq 這個執行緒裡執行的：IPSR 是 0，這裡可以等待、可以拿 mutex（互斥鎖，一次只讓一個執行緒持有，Ch7 詳講）。handler 返回後，迴圈清掉 <code>RUNNING</code> 和 <code>BUSY</code>，再回去看 <code>pending</code>；空了就又睡回 <code>notifyq</code>。`)
   .fig({
     type: 'struct', id: 'h1', name: 'demo_work_handler 斷點（GDB，B9）',
     fields: [

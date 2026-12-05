@@ -27,7 +27,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     focus: { conn: { has: 'IRQ_CONNECT(IRQ_LINE(ISR4_OFFSET), 1, isr4, ISR4_ARG, IRQ_FLAGS);', refs: ['h-decl', 'h-prio'] },
              en: { has: 'irq_enable(IRQ_LINE(ISR4_OFFSET));', refs: ['h-en'] } },
   })
-  .p('<code>IRQ_LINE(ISR4_OFFSET)</code> 在 Cortex-M 是 <code>43 - (3 + 1)</code> = 39，<code>ISR4_ARG</code> 是 <code>0xca55e77e</code>，<code>IRQ_FLAGS</code> 是 0。<code>IRQ_CONNECT</code> 直接換成架構自己的 <code>ARCH_IRQ_CONNECT</code>：',
+  .p('這段程式在 <code>ZTEST</code> 裡；<code>ZTEST</code> 是 ztest 測試框架用來定義一個測試案例的巨集。<code>IRQ_LINE(ISR4_OFFSET)</code> 在 Cortex-M 是 <code>43 - (3 + 1)</code> = 39，<code>ISR4_ARG</code> 是 <code>0xca55e77e</code>，<code>IRQ_FLAGS</code> 是 0。<code>IRQ_CONNECT</code> 直接換成架構自己的 <code>ARCH_IRQ_CONNECT</code>：',
      { cite: [[TEST, '(TEST_NUM_IRQS - ((offset) + 1))'], [TEST, '0xca55e77e'], [IRQH, 'ARCH_IRQ_CONNECT(irq_p, priority_p, isr_p, isr_param_p, flags_p)']] })
   .code({
     file: AIRQ, fn: '#define ARCH_IRQ_CONNECT(irq_p, priority_p, isr_p, isr_param_p, flags_p)', end: '}',
@@ -92,7 +92,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .aside('<code>sw_isr_table.h</code> 裡有兩個版本的 <code>Z_ISR_DECLARE</code>。另一個版本給 <code>CONFIG_ISR_TABLES_LOCAL_DECLARATION=y</code> 用：紀錄裡改存「表格那一格要放進哪個 section 的名字」，由 linker 直接把 {arg, isr} 放到位。<code>B8</code> 沒開這個選項，所以用上面這個 4 欄的版本，<code>.config</code> 裡是 <code># CONFIG_ISR_TABLES_LOCAL_DECLARATION is not set</code>。',
     { kind: 'deep', title: '進階（可跳過）：另一種登記方式' })
   .conclude('Z_ISR_DECLARE 在 .intList section 放一個 static 的 struct _isr_list，存 {irq, flags, func, param}；isr4 那一筆是 {39, 0, 0x125, 0xca55e77e}。',
-    { proof: '<code>objdump -s -j .intList zephyr_pre0.elf</code> 的第二筆：<code>27000000 00000000 25010000 7ee755ca</code>（小端序：39、0、<code>0x125</code>、<code>0xca55e77e</code>）' })
+    { proof: '<code>objdump -s -j .intList zephyr_pre0.elf</code> 的第二筆：<code>27000000 00000000 25010000 7ee755ca</code>（小端序，也就是低位元組在前：39、0、<code>0x125</code>、<code>0xca55e77e</code>）' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('讓所有紀錄集中成一塊，前面加上表頭', {
@@ -132,7 +132,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     caption: '每筆標示 irq · flags，下方是 func · param。flags 為 1 的兩筆是 IRQ_DIRECT_CONNECT 登記的（第 5 回）。',
   })
   .conclude('linker 把表頭 .irq_info 和所有 .intList 紀錄收成一個 .intList section；B8 是 8 B 表頭 {43, 0} 加 4 筆紀錄，只存在 zephyr_pre0.elf。',
-    { proof: '<code>objdump -h zephyr_pre0.elf</code>：<code>.intList</code> 大小 <code>0x48</code>、VMA <code>0xffff8000</code>；內容 <code>2b000000 00000000</code>（43、0）後接 4 筆；<code>objdump -h zephyr.elf</code> 沒有 <code>.intList</code>' })
+    { proof: '<code>objdump -h zephyr_pre0.elf</code>：<code>.intList</code> 大小 <code>0x48</code>、VMA（linker 給這個 section 排的位址）<code>0xffff8000</code>；內容 <code>2b000000 00000000</code>（43、0）後接 4 筆；<code>objdump -h zephyr.elf</code> 沒有 <code>.intList</code>' })
 
   // ── 4 ────────────────────────────────────────────────
   .section('在執行時把優先級和開關寫進 NVIC', {

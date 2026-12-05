@@ -5,7 +5,7 @@
 Status: Ch1–Ch6 已完成。下一章 Ch7（核心同步與鎖機制），尚未寫回目表。
 Last meaningful update: 2026-12-05（依 Ch5 審查修正 7 項 P1、6 項 P2 與新手補強；codestory 05 check.js 6 頁 0 fail 0 warn，codeviz 05 build ok）
 Current milestone: Ch7（核心同步與鎖機制）
-Last meaningful update (Ch6): 2026-12-05（依 Ch6 審查修正 7 項 P1、5 項 P2 與 2 個新手卡關點；codestory 06 check.js 6 頁 0 fail 0 warn，codeviz 06 build ok，overview 改為 13 步）
+Last meaningful update (Ch6): 2026-12-05（依 Ch6 第二次審查修正 2 項 P1、5 項 P2；先前已修第一次審查 7 項 P1、5 項 P2 與 2 個新手卡關點；codestory 06 check.js 6 頁 0 fail 0 warn，codeviz 06 build ok，overview 改為 13 步）
 Last meaningful update (Ch2): 2026-12-04（Ch2 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough intro 8 步 + overview 14 步 build ok）
 Current blocking issue: 無
 Last meaningful update (Ch1): 2026-12-04（Ch1 完成：code-story 5 回 check.js 0 fail 0 warn；code-walkthrough intro/overview build ok）
@@ -261,6 +261,12 @@ Evidence（2026-12-05 GDB，`B7`，腳本在 scratchpad c5a–c5d.gdb，暫存�
 - slice_timeout 呼叫鏈：sys_clock_isr → timer_core_announce_from → sys_clock_announce_locked（timeout.c:417），z_time_slice 在 timeout.c:431。
 - objdump：`rbit r3,r3` + `clz r3,r3` 在 0x136e（z_sched_unready_locked 內）、0x15b0（z_sched_halt_thread_locked 內），結果寫 [rX,#284]。
 
+### 2026-12-05: 依 Ch6 第二次審查修正
+
+Status: Accepted
+Decision: story-lib 加 `toNear` 與 skip `[from, to, fromNear?, toNear?]`（備份在 `~/.claude/backups/2026-12-05-story-lib-near/`，api.md 已記），用來指定重複的 `#else`、`}`、`name##_body(void)` 行。第 1 回向量表不再留孤立的 `#else`/`#error`；第 5 回 `k_sem_take` 顯示到 `-EBUSY` 分支、`z_pend_curr` 與 `ARCH_ISR_DIRECT_DECLARE` 收在正確結尾；第 6 回兩個 struct 顯示完整（含 `struct k_thread thread;`）；第 3 回只略過共享中斷的內容，保留 `if`/`else`。補白話：ZTEST、小端序、VMA、ISPR、mutex。`sub → wq.pend` 連線試做後撤回：截圖顯示直線和單折線都穿過 `demo_work` 並蓋住 `flags` 列。
+Verification: codestory build.js + check.js 6 頁 0 fail 0 warn；codeviz build ok；瀏覽器讀出第 1、3、5、6 回的程式碼區塊逐行核對；s-p 連線截圖（overview 第 6 步）。
+
 ### 2026-12-05: 依 Ch6 審查修正
 
 Status: Accepted
@@ -287,9 +293,6 @@ Verification: code-walkthrough build.js：3 頁 ok；overview、ctz、intro 各�
 - TODO: Ch2 overview 可再做的 detail（Ch2 的 CW 候選沒有標 detail 頁，未自動做）：「dtlib 怎麼合併同一個節點」（第 5–6 步，屬性清單的 before/after）、「DT_INST_REG_ADDR 一層層展開」（第 13–14 步）。
   Priority: 3
   Next action: 使用者要求時才做。
-- TODO: 依 Ch6 審查報告修正 P1（7 項）、P2（5 項）與新手可讀性補強。
-  Priority: 2
-  Next action: 等使用者決定修正範圍後，逐項修改 `codestory/06-irq/`、`codeviz/06-irq/`、`SPEC.md` 與 `OUTLINE.md`，重建並跑 `check.js` 與截圖驗證。
 - TODO: 製作 Ch7（核心同步與鎖機制，`B1`）。
   Priority: 1
   Next action: 先確認 `B1` 能否實測 `z_pend_curr`／`z_unpend_first_thread`（hello_world 可能沒有等待者，必要時改用 `B7`），再寫 `codestory/07-*/series.json` 回目表給使用者確認。CW 候選有標 detail 頁。
@@ -325,7 +328,7 @@ Verification: code-walkthrough build.js：3 頁 ok；overview、ctz、intro 各�
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
 Current priority: 開始 Ch7（回目表待寫）。Ch6 已完成（`B8`、`B9`，決策見「Ch6 回目表（6 回）並改用 `B8`、`B9`」，實測值在 Durable project facts 的 B8／B9 兩則）。Ch5、Ch4、Ch3、Ch2、Ch1 已完成。`SPEC.md` 的 B8／B9 兩列與使用者自己的修改一起留在工作區，未 commit。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-Next action: 寫 Ch7 回目表給使用者確認。沿用作法：先用 GDB 一次量完需要的值，再逐回寫；cite/focus 子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行，可以用 `*/` 或 `}`。
+Next action: 寫 Ch7 回目表給使用者確認。沿用作法：先用 GDB 一次量完需要的值，再逐回寫；cite/focus 子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行，可以用 `*/` 或 `}`；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素（fromNear、toNear）指定行號。
 
 ### 2026-12-05: Ch6 回目表（6 回）並改用 `B8`、`B9`
 

@@ -22,7 +22,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     problem: '第 2、3 回說過，<code>gen_isr_tables.py</code> 依照 <code>.intList</code> 裡每筆紀錄填兩張表。一般 ISR 要一個參數，所以填 <code>_sw_isr_table</code>，向量表那格留給 <code>_isr_wrapper</code>。' +
       '要讓 CPU 直接跳到 ISR，紀錄裡就得有一個記號告訴腳本：「這一筆填到向量表，不要經過 wrapper」。' })
   .code({
-    file: TEST, fn: 'ZTEST(gen_isr_table, test_build_time_direct_interrupt)', from: 'IRQ_DIRECT_CONNECT(IRQ_LINE(ISR1_OFFSET), 0, isr1, IRQ_FLAGS);', to: 'zassert_ok(check_vector(isr1, ISR1_OFFSET),',
+    file: TEST, fn: 'ZTEST(gen_isr_table, test_build_time_direct_interrupt)', from: 'IRQ_DIRECT_CONNECT(IRQ_LINE(ISR1_OFFSET), 0, isr1, IRQ_FLAGS);', to: '"check direct interrpt isr1 failed");',
     focus: { conn: { has: 'IRQ_DIRECT_CONNECT(IRQ_LINE(ISR1_OFFSET), 0, isr1, IRQ_FLAGS);', refs: ['a-42'] } },
   })
   .p(`測試用 ${r('a-42', '<code>IRQ_DIRECT_CONNECT</code>')} 登記 <code>isr1</code>。和 <code>IRQ_CONNECT</code> 比，它少了參數那一欄：direct ISR 沒有參數。在 ARM 上它展開成：`)
@@ -56,9 +56,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     problem: '<code>_isr_wrapper</code> 原本替 ISR 做了一些事。現在 CPU 直接跳進 <code>isr1</code>，這些事得由 <code>isr1</code> 自己做。' +
       '其中一件是堆疊對齊：ARM 的呼叫慣例要求呼叫函式時 SP 是 8 的倍數，但例外發生時 SP 可能只是 4 的倍數。<code>isr1</code> 裡還要呼叫 <code>printk</code>，所以它一進來就得先對齊。' })
   .code({
-    file: AIRQ, fn: '#define ARCH_ISR_DIRECT_DECLARE(name) \\', end: '#if defined(CONFIG_DYNAMIC_DIRECT_INTERRUPTS)',
-    // ponytail: 第 252 行和第 242 行沒有可區分的子字串，只能整段顯示再略過最後的 #if
-    skip: [['#if defined(CONFIG_DYNAMIC_DIRECT_INTERRUPTS)', '#if defined(CONFIG_DYNAMIC_DIRECT_INTERRUPTS)']],
+    file: AIRQ, fn: '#define ARCH_ISR_DIRECT_DECLARE(name) \\', end: '#if defined(CONFIG_DYNAMIC_DIRECT_INTERRUPTS)', to: 'static inline int name##_body(void)', toNear: 252,
     focus: {
       attr: { has: '__attribute__ ((interrupt ("IRQ"))) void name(void) \\', refs: ['b-al'] },
       body: { has: 'check_reschedule = name##_body(); \\', refs: ['b-body'] },
@@ -130,15 +128,16 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
      '這個判斷用在三個地方。第一，會等待的 API 一開頭就檢查：',
      { cite: ['zephyr/kernel/thread.c', 'return arch_is_in_isr();'] })
   .code({
-    file: SEM, fn: 'int z_impl_k_sem_take(struct k_sem *sem, k_timeout_t timeout)', to: 'goto out;',
+    file: SEM, fn: 'int z_impl_k_sem_take(struct k_sem *sem, k_timeout_t timeout)', to: '}', toNear: 172,
     focus: {
       as: { has: 'K_TIMEOUT_EQ(timeout, K_NO_WAIT)), "");', refs: ['d-ast'] },
+      eb: 'ret = -EBUSY;',
     },
   })
-  .p(`${r('d-ast', '<code>__ASSERT</code>')} 的條件是「不在 ISR 裡，或者 timeout 是 <code>K_NO_WAIT</code>」。在 ISR 裡用 <code>K_NO_WAIT</code> 是可以的：拿得到就拿，拿不到馬上回傳 <code>-EBUSY</code>，不會等。` +
+  .p(`${r('d-ast', '<code>__ASSERT</code>')} 的條件是「不在 ISR 裡，或者 timeout 是 <code>K_NO_WAIT</code>」。在 ISR 裡用 <code>K_NO_WAIT</code> 是可以的：拿得到就拿，拿不到就走 <code>K_NO_WAIT</code> 那一支，馬上回傳 <code>-EBUSY</code>，不會等。` +
      '<code>B8</code> 開了 <code>CONFIG_ASSERT</code>，違反時會停下來；沒開 ASSERT 的 build 這行是空的。所以第二道防線放在真正讓執行緒睡著的地方，不管有沒有開 ASSERT 都檢查：')
   .code({
-    file: SCHED, fn: 'int z_pend_curr(struct k_spinlock *lock, k_spinlock_key_t key,', to: 'k_panic();',
+    file: SCHED, fn: 'int z_pend_curr(struct k_spinlock *lock, k_spinlock_key_t key,', to: '}', toNear: 360,
     skip: [['/* A blocking pend from ISR context is a programming error with no', '*/']],
     focus: { pn: { has: 'k_panic();', refs: ['d-pend'] } },
   })

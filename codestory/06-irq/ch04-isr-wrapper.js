@@ -21,7 +21,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     file: IU, fn: 'static inline void trigger_irq(int irq)', near: 60,
     focus: { pend: { has: 'NVIC_SetPendingIRQ(irq);', refs: ['t-pend'] } },
   })
-  .p(`在 lm3s6965 的 QEMU 上，${r('t-pend', '<code>NVIC_SetPendingIRQ</code>')} 把 <code>ISPR</code> 暫存器裡第 39 號的位元設 1（註解說 QEMU 不模擬另一種寫法 <code>STIR</code>）。測試程式在 <code>test_irq</code> 裡呼叫它，接著用兩道屏障指令等中斷生效（屏障指令讓 CPU 先把前面的寫入做完，再往下執行）：`)
+  .p(`在 lm3s6965 的 QEMU 上，${r('t-pend', '<code>NVIC_SetPendingIRQ</code>')} 把 <code>ISPR</code>（Interrupt Set-Pending Register，寫 1 讓那一號中斷變成「待處理」）暫存器裡第 39 號的位元設 1（註解說 QEMU 不模擬另一種寫法 <code>STIR</code>）。測試程式在 <code>test_irq</code> 裡呼叫它，接著用兩道屏障指令等中斷生效（屏障指令讓 CPU 先把前面的寫入做完，再往下執行）：`)
   .code({
     file: TEST, fn: 'int test_irq(int offset)', from: 'trigger_irq(IRQ_LINE(offset));', to: 'barrier_isync_fence_full();',
     focus: { trig: { has: 'trigger_irq(IRQ_LINE(offset));', refs: ['t-pend'] }, dsb: { has: 'barrier_dsync_fence_full();', refs: ['t-frame'] } },

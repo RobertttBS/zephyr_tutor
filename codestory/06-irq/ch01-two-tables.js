@@ -35,7 +35,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     file: VT, fn: 'SECTION_SUBSEC_FUNC(exc_vector_table,_vector_table_section,_vector_table)', end: '.word sys_clock_isr',
     from: '.word z_main_stack + CONFIG_MAIN_STACK_SIZE',
     skip: [['#if defined(CONFIG_ARMV6_M_ARMV8_M_BASELINE)', '#elif defined(CONFIG_ARMV7_M_ARMV8_M_MAINLINE)'],
-           ['#if defined(CONFIG_ARMV8_M_SE)', '#endif /* CONFIG_ARM_SECURE_FIRMWARE */'],
+           ['#if defined(CONFIG_ARMV8_M_SE)', '#else', null, 66], ['#endif /* CONFIG_ARMV8_M_SE */', '#endif /* CONFIG_ARMV8_M_SE */'],
+           ['#else', '#endif /* CONFIG_ARMV6_M_ARMV8_M_BASELINE */', 74],
            ['#if defined(CONFIG_PROFILING_PERF)', '#else']],
     focus: {
       msp:  { has: '.word z_main_stack + CONFIG_MAIN_STACK_SIZE', refs: ['v-msp'] },
@@ -46,7 +47,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   })
   .p(`每一行 <code>.word</code> 在 flash 放一個 32 位元的值（Ch3 第 1 回講過：它是組譯器指令，不會被執行）。第 0 格是${r('v-msp', '堆疊初值')}，第 1 格是${r('v-rst', '復位')}，` +
      `第 14 格是 Ch4 用來換執行緒的 ${r('v-pend', '<code>z_arm_pendsv</code>')}，第 15 格是系統計時器的 ${r('v-tick', '<code>sys_clock_isr</code>')}。` +
-     '例外 n 發生時，CPU 讀「表的起點 + 4 × n」那個位址裡的值，當成函式位址跳過去。表的起點由 <code>VTOR</code>（Vector Table Offset Register，記住向量表放在哪裡的暫存器）決定，<code>B8</code> 是 0。略過的第一段是 Cortex-M0 用的分支，第二段是 ARMv8-M 安全擴充用的分支；<code>B8</code> 的 <code>autoconf.h</code> 沒有定義這兩個符號，第 7 格是 <code>#else</code> 底下的 <code>.word 0</code>。')
+     '例外 n 發生時，CPU 讀「表的起點 + 4 × n」那個位址裡的值，當成函式位址跳過去。表的起點由 <code>VTOR</code>（Vector Table Offset Register，記住向量表放在哪裡的暫存器）決定，<code>B8</code> 是 0。中間略過的是 <code>B8</code> 不編譯的分支：Cortex-M0 用的分支、ARMv8-M 安全擴充用的分支，和兩種架構都不是時的 <code>#error</code>。<code>B8</code> 的 <code>autoconf.h</code> 沒有定義 Cortex-M0 和安全擴充的符號，所以第 7 格是安全擴充那段 <code>#else</code> 底下的 <code>.word 0</code>。')
   .fig({
     type: 'memory', id: 'vt', title: 'B8 從位址 0x0 開始的向量表（GDB，main 時）',
     regions: VEC,
