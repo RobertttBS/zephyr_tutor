@@ -160,7 +160,14 @@
       "title": "用兩條指令找出最重要的那一格",
       "goal": "不管有幾個執行緒，next_up 都用固定步數找出下一個。",
       "done": "z_priq_mq_best_queue_index 用 __builtin_ctz 找 bitmask 最低的 1，編譯成 rbit + clz；結果存在 cached_queue_index，main 在時是 16、main 結束後是 23、全部睡著時是 31；z_priq_mq_best 只取那一格的串列頭，取不到就由 next_up 換成 idle。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 9,
+      "conclusions": [
+        "z_priq_mq_best_queue_index 回傳 bitmask 最低的 1 所在的位元，就是最重要的格號；全 0 時回傳 31。B7 看到的三個值是 16、23、31。",
+        "u32_count_trailing_zeros 用 __builtin_ctz，在 Cortex-M3 編譯成 rbit + clz 兩條指令；main 結束時它把 0x800000 算成 23，寫進 cached_queue_index。",
+        "z_priq_mq_best 讀 cached_queue_index、取那一格的串列頭，再用 CONTAINER_OF 換回執行緒；thread_b 入口時它回傳 thread_b，ready_q.cache 也是 thread_b。",
+        "bitmask 全 0 時格號是永遠空著的 31，z_priq_mq_best 回傳 NULL，next_up 換成 idle；B7 兩個應用執行緒都停下時 cache 是 idle。"
+      ]
     },
     {
       "n": 6,
