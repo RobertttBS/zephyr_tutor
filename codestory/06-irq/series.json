@@ -143,7 +143,14 @@
       "title": "中斷發生時找到 ISR 和它的參數",
       "goal": "讓所有一般中斷共用一個入口，由它查表呼叫正確的 ISR，結束時決定要不要換執行緒。",
       "done": "_isr_wrapper 讀 IPSR 減 16 得到中斷號碼，查 _sw_isr_table 呼叫 isr(arg)，最後跳到 z_arm_exc_exit 檢查要不要觸發 PendSV；GDB 在 B8 觸發第 39 號中斷時看到 IPSR=55、r0=0xca55e77e。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 10,
+      "conclusions": [
+        "NVIC 的 pending 位元被設起後，CPU 存好 8 個暫存器、改用中斷堆疊，跳到第 55 格的 _isr_wrapper，此時 IPSR = 55。",
+        "_isr_wrapper 用一條 mrs 讀出 IPSR，減 16 得到 IRQ 號碼；B8 觸發 IRQ 39 時讀到 55，減 16 是 39。",
+        "_isr_wrapper 把 _sw_isr_table[39] 的 arg 放進 r0、isr 放進 r1 再 blx r1；isr4 收到的參數是 0xca55e77e。",
+        "z_arm_exc_exit 只在 ready_q.cache 和 current 不同時設 PendSV；IRQ 39 結束時兩者都是 ztest_thread，不設 PendSV，返回 test_irq 繼續。"
+      ]
     },
     {
       "n": 5,

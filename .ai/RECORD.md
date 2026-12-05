@@ -2,7 +2,7 @@
 
 ## Current state
 
-Status: Ch1–Ch5 已完成。Ch6 進行中：code-story 第 1–3 回已寫（check 0 fail 0 warn）。
+Status: Ch1–Ch5 已完成。Ch6 進行中：code-story 第 1–4 回已寫（check 0 fail 0 warn）。
 Last meaningful update: 2026-12-05（依 Ch5 審查修正 7 項 P1、6 項 P2 與新手補強；codestory 05 check.js 6 頁 0 fail 0 warn，codeviz 05 build ok）
 Current milestone: Ch6（中斷處理與延遲執行，提議改用 `B8`、`B9`）
 Last meaningful update (Ch2): 2026-12-04（Ch2 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough intro 8 步 + overview 14 步 build ok）
@@ -276,7 +276,7 @@ Verification: code-walkthrough build.js：3 頁 ok；overview、ctz、intro 各�
   Next action: 使用者要求時才做。
 - TODO: 製作 Ch6（中斷處理與延遲執行，改用 `B8`、`B9`）。
   Priority: 1
-  Next action: 寫 Ch6 第 4 回（_isr_wrapper）；寫完 6 回後做 CW，並在 `OUTLINE.md` Ch6 標 ⚠ 說明 build 變更。
+  Next action: 寫 Ch6 第 5 回（direct ISR 與 ISR 限制）；寫完 6 回後做 CW，並在 `OUTLINE.md` Ch6 標 ⚠ 說明 build 變更。
 - TODO: Ch5 未確認項目：cooperative／`k_sched_lock` 擋下更重要執行緒時 cache 留在原地（第 2 回 §4）。`B7` 沒有更重要的執行緒，`k_thread_priority_set` 被 GC，無法在 GDB 製造。Meta-IRQ 也只讀原始碼。
   Priority: 3
   Next action: 使用者要求時，另做一個加了 `K_PRIO_COOP` 執行緒（或開 `NUM_METAIRQ_PRIORITIES`）的 build 實測。
