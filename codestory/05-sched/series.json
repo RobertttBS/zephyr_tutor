@@ -8,19 +8,87 @@
     "type": "flow",
     "id": "map",
     "nodes": [
-      { "id": "prio", "label": "優先級數字", "sub": "-16 … 15", "kind": "note", "col": 1, "row": 1, "ch": 1 },
-      { "id": "pre", "label": "能不能搶", "sub": "should_preempt", "kind": "code", "col": 2, "row": 1, "ch": 2 },
-      { "id": "kind", "label": "三種 ready queue", "sub": "SIMPLE · SCALABLE · MULTIQ", "kind": "note", "col": 3, "row": 1, "ch": 3 },
-      { "id": "add", "label": "放進那一格", "sub": "queues[] · bitmask", "kind": "mem", "col": 3, "row": 2, "ch": 4 },
-      { "id": "best", "label": "O(1) 選人", "sub": "rbit + clz", "kind": "code", "col": 2, "row": 2, "ch": 5 },
-      { "id": "slice", "label": "同級輪流", "sub": "時間片", "kind": "ok", "col": 1, "row": 2, "ch": 6 }
+      {
+        "id": "prio",
+        "label": "優先級數字",
+        "sub": "-16 … 15",
+        "kind": "note",
+        "col": 1,
+        "row": 1,
+        "ch": 1
+      },
+      {
+        "id": "pre",
+        "label": "能不能搶",
+        "sub": "should_preempt",
+        "kind": "code",
+        "col": 2,
+        "row": 1,
+        "ch": 2
+      },
+      {
+        "id": "kind",
+        "label": "三種 ready queue",
+        "sub": "SIMPLE · SCALABLE · MULTIQ",
+        "kind": "note",
+        "col": 3,
+        "row": 1,
+        "ch": 3
+      },
+      {
+        "id": "add",
+        "label": "放進那一格",
+        "sub": "queues[] · bitmask",
+        "kind": "mem",
+        "col": 3,
+        "row": 2,
+        "ch": 4
+      },
+      {
+        "id": "best",
+        "label": "O(1) 選人",
+        "sub": "rbit + clz",
+        "kind": "code",
+        "col": 2,
+        "row": 2,
+        "ch": 5
+      },
+      {
+        "id": "slice",
+        "label": "同級輪流",
+        "sub": "時間片",
+        "kind": "ok",
+        "col": 1,
+        "row": 2,
+        "ch": 6
+      }
     ],
     "edges": [
-      { "from": "prio", "to": "pre", "kind": "data" },
-      { "from": "pre", "to": "kind", "kind": "data" },
-      { "from": "kind", "to": "add", "kind": "call" },
-      { "from": "add", "to": "best", "kind": "call" },
-      { "from": "best", "to": "slice", "kind": "call" }
+      {
+        "from": "prio",
+        "to": "pre",
+        "kind": "data"
+      },
+      {
+        "from": "pre",
+        "to": "kind",
+        "kind": "data"
+      },
+      {
+        "from": "kind",
+        "to": "add",
+        "kind": "call"
+      },
+      {
+        "from": "add",
+        "to": "best",
+        "kind": "call"
+      },
+      {
+        "from": "best",
+        "to": "slice",
+        "kind": "call"
+      }
     ]
   },
   "chapters": [
@@ -30,7 +98,14 @@
       "title": "給每個執行緒一個能比大小的優先級",
       "goal": "讓核心只比較一個小整數，就知道兩個執行緒誰比較重要、誰可以被搶。",
       "done": "B7 的優先級範圍是 -16 到 15，數字越小越重要；負數是 cooperative、0 以上是 preemptible；main 是 0、thread_a 和 thread_b 是 7、idle 是 15；prio 和 sched_locked 合成 16 位元的 preempt，小於 0x80 就能被搶。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 10,
+      "conclusions": [
+        "每個執行緒的 base.prio 是一個 -16 到 15 的整數，數字越小越重要；B7 的四個執行緒分別是 0、7、7、15。",
+        "優先級的正負號決定種類：負數是 cooperative，不會被搶；0 以上是 preemptible；B7 的三個應用執行緒都是 preemptible。",
+        "prio 和 sched_locked 共用 16 位元的 preempt，thread_is_preemptible 只比較 preempt ≤ 0x7f；main 是 0x0000、thread_b 是 0x0007，都能被搶。",
+        "k_sched_lock 把 sched_locked 從 0 減成 0xff，main 的 preempt 從 0x0000 變成 0xff00，不能被搶；k_sched_unlock 加回 0，優先級始終沒變。"
+      ]
     },
     {
       "n": 2,
