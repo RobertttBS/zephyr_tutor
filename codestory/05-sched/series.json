@@ -145,7 +145,14 @@
       "title": "把執行緒放進自己優先級的那一格",
       "goal": "讓每個能跑的執行緒，都排在它那個優先級的串列尾端，而且 bitmask 對應的位元是 1。",
       "done": "get_prio_info 把優先級減去 -16 得到格號；main 在 queues[16]、thread_b 和 thread_a 在 queues[23]，bitmask 是 0x810000；main 結束時 queues[16] 變空，位元 16 被清掉，bitmask 變成 0x800000。",
-      "status": "planned"
+      "status": "written",
+      "minutes": 9,
+      "conclusions": [
+        "z_priq_mq_init 讓 32 條串列都指回自己、bitmask 為 0、cached_queue_index 為 31。",
+        "get_prio_info 把優先級加 16 得到格號，除以 32 和取餘數得到字和位元；main 是第 16 格，thread_a、thread_b 是第 23 格。",
+        "z_priq_mq_add 把執行緒接到那一格的尾端、點亮位元、必要時更新快取格號；三個執行緒放進後 bitmask 是 0x810000，queues[23] 是 thread_b → thread_a，格號 16。",
+        "z_priq_mq_remove 只在那一格變空時清位元並重算格號：main 結束後 bitmask 0x810000 → 0x800000、格號 16 → 23；thread_b 去等信號量後第 23 格還有 thread_a，bitmask 不變。"
+      ]
     },
     {
       "n": 5,

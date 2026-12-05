@@ -4,7 +4,7 @@
 
 Status: Ch1、Ch2、Ch3、Ch4 已完成。下一章是 Ch5。
 Last meaningful update: 2026-12-04（Ch3 §1.3、§2.4 補齊 BASEPRI=0 為關閉遮罩與保留優先級 0 給 fault/SVC 並重建；`check.js` 5 頁 0 fail 0 warn）
-Current milestone: Ch5（確定性排程器，`B7`）製作中：第 1–3 回已寫（check.js 0 fail 0 warn）
+Current milestone: Ch5（確定性排程器，`B7`）製作中：第 1–4 回已寫（check.js 0 fail 0 warn）
 Last meaningful update (Ch2): 2026-12-04（Ch2 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough intro 8 步 + overview 14 步 build ok）
 Current blocking issue: 無
 Last meaningful update (Ch1): 2026-12-04（Ch1 完成：code-story 5 回 check.js 0 fail 0 warn；code-walkthrough intro/overview build ok）
