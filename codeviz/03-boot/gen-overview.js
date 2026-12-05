@@ -164,7 +164,7 @@ st('cstart.pk2', 'PRE_KERNEL_2 在 <code>B1</code> 只有 <code>sys_clock_driver
 
 // ── ④ 第一個執行緒 ────────────────────────────────────
 T.phase('④ 建立執行緒並切換');
-set({ 'kern.cache': 'z_main_thread', 'kern.bm': '0x10000', cstart: '', sched: '建 main', runlvl: '', drv: '' });
+set({ 'kern.cache': 'z_main_thread', 'kern.bm': '0x10000', 'ram.mstk': 'main 堆疊（已填 frame）', cstart: '', sched: '建 main', runlvl: '', drv: '' });
 st('prepmt.main', '<code>prepare_multithreading</code> 用 <code>z_main_stack</code> 建立 <code>z_main_thread</code>（入口 <code>bg_thread_main</code>、優先級 0），清掉 SLEEPING 後放進 ready queue。', {
   short: '建 main', simple: '造出第一個真正的執行緒，借用開機最早用過的那塊堆疊，並排進待執行名單。',
   active: ['cs-sch', 'sch-kern'], focus: ['kern.cache', 'kern.bm', 'ram.mstk'], hw: ['kern.cache', 'kern.bm'],

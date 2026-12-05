@@ -34,7 +34,7 @@ T.anchors({
   'swap.ret':    ['swap', 88, '_current->arch.swap_return_value = -EAGAIN;'],
   'swap.pend':   ['swap', 95, 'SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;'],
   'swap.unlock': ['swap', 98, 'irq_unlock(0);'],
-  'hwsf.size':   ['hwsf', 45, '#define _EXC_HW_SAVED_BASIC_SF_SIZE'],
+  'hwsf.size':   ['hwsf', 46, '#define _EXC_HW_SAVED_BASIC_SF_SIZE'],
   'p.kernel':    ['pendsv', 67, 'ldr r1, =_kernel'],
   'p.cur':       ['pendsv', 69, 'ldr r2, [r1, #_kernel_offset_to_current]'],
   'p.off':       ['pendsv', 78, 'add r0, r2'],

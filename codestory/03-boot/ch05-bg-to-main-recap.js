@@ -41,7 +41,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     cols: ['步驟', 'B1 的結果', '證據'],
     rows: [
       { id: 'b-flag', cells: ['<code>z_sys_post_kernel = true</code>', 'false → true', 'GDB：在 <code>bg_thread_main</code> 開頭是 false，在 <code>main</code> 是 true'] },
-      { id: 'b-hook', cells: ['<code>k_kernel_init_post_entry</code>', '空', 'nm：<code>_k_kernel_init_post_entry_list_start</code> = <code>_end</code> = 0x2298'], cls: 'dim' },
+      { id: 'b-hook', cells: ['<code>k_kernel_init_post_entry</code>', '空', 'nm：<code>_k_kernel_init_post_entry_list_start</code> = <code>_k_kernel_init_post_entry_list_end</code> = 0x2298'], cls: 'dim' },
       { id: 'b-post', cells: ['POST_KERNEL', '1 項：<code>malloc_prepare</code>（P_35）', 'map：<code>.z_init_POST_KERNEL_P_35_SUB_0_</code>'], cls: 'hot' },
       { id: 'b-late', cells: ['<code>soc_late_init_hook</code>、<code>board_late_init_hook</code>', '空巨集', '<code>B1</code> 沒開對應的 Kconfig'], cls: 'dim' },
     ],
@@ -115,7 +115,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
      '檔案最後一行是 <code>SYS_INIT(boot_banner, APPLICATION, 0)</code>：<b>開機 banner 是一個普通的 SYS_INIT 項目</b>，跟第 3 回的機制完全一樣。',
      { cite: [BB, 'SYS_INIT(boot_banner, APPLICATION, 0);'] })
   .p(`接著 ${r('a-st', '<code>z_init_static_threads</code>')} 走訪 <code>_static_thread_data</code> 區段，啟動用 <code>K_THREAD_DEFINE</code> 宣告的靜態執行緒。` +
-     'hello_world 沒有宣告任何靜態執行緒，<code>__static_thread_data_list_start</code> 和 <code>_end</code> 都是 <code>0x2298</code>，所以什麼都不做。',
+     'hello_world 沒有宣告任何靜態執行緒，<code>__static_thread_data_list_start</code> 和 <code>__static_thread_data_list_end</code> 都是 <code>0x2298</code>，所以什麼都不做。',
      { cite: [INIT, 'STRUCT_SECTION_FOREACH(_static_thread_data, thread_data) {', 69] })
   .fig({
     type: 'table', id: 'app', title: 'B1 在 main() 之前的最後兩步',

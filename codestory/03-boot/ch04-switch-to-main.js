@@ -241,7 +241,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
           { id: 'z-isr', label: 'z_interrupt_stacks', sub: '2048 B', w: 8, cls: 'hot' },
           { id: 'z-idle', label: 'z_idle_stacks', sub: '256 B', w: 3, cls: 'meta' },
           { id: 'z-main', label: 'z_main_stack', sub: '1024 B', w: 5, cls: 'meta' } ],
-        ptrs: [ { id: 'z-msp', label: 'MSP', at: 'z-isr:end' } ] },
+        ptrs: [ { id: 'z-msp', label: 'MSP', at: 'z-isr:end' }, { id: 'z-psp', label: 'PSP（0x20000b30，開機程式）', at: 'z-isr:end' } ] },
       { name: 'z_thread_entry 第一行', note: 'PSP=0x20001048（main 的堆疊），MSP=0x20000b58（中斷堆疊），BASEPRI=0。',
         regions: [
           { id: 'z-isr', label: 'z_interrupt_stacks', sub: '只給 MSP 用', w: 8, cls: 'info' },

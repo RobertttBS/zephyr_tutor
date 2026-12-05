@@ -37,7 +37,7 @@ T.anchors({
   'swap.bp':     ['swap', 87, '_current->arch.basepri = key;'],
   'swap.pend':   ['swap', 95, 'SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;'],
   'swap.unlock': ['swap', 98, 'irq_unlock(0);'],
-  'hwsf.size':   ['hwsf', 45, '#define _EXC_HW_SAVED_BASIC_SF_SIZE'],
+  'hwsf.size':   ['hwsf', 46, '#define _EXC_HW_SAVED_BASIC_SF_SIZE'],
   'p.stm':       ['pendsv', 95, 'stmia r0, {r4-r11, ip}'],
   'p.setcur':    ['pendsv', 155, 'str r2, [r1, #_kernel_offset_to_current]'],
   'p.tlsst':     ['pendsv', 184, 'str r0, [r4]'],
@@ -53,7 +53,7 @@ T.panel({ id: 'map', type: 'diagram', title: '誰寫了哪一格', layout: LAYOU
 const D = 'pendsv.html';
 const v = {
   'kern.cache': '200000D0', 'kern.cur': '200000D0', 'kern.tls': '2000104C', 'scb.ICSR': 'PENDSVSET=0',
-  'core.BASEPRI': '0x20', 'core.PSP': '20001018', 'core.r411': 'r5=200000D0 r9=8 其餘 0', 'core.pc': '在 C 程式',
+  'core.BASEPRI': '0', 'core.PSP': '20001040', 'core.r411': 'r4=2000104C r5=D05 r9=8 其餘 0', 'core.pc': '在 C 程式',
   'mth.st': '0x80 QUEUED', 'mth.cs': '全 0', 'mth.psp': '20001028', 'mth.bp': '—', 'mth.ret': '—',
   'mstk.frame': '?', 'ith.st': '0x00', 'ith.cs': '全 0', 'ith.psp': '20000C28', 'ith.tls': '20000C4C', 'ith.bp': '0',
   'istk.frame': '初始 frame',
@@ -74,12 +74,12 @@ function st(anchor, text, o) {
 T.phase('① C 程式：決定換人');
 st('entry.abort', '<code>main()</code> 返回、<code>bg_thread_main</code> 也返回之後，共用入口 <code>z_thread_entry</code> 呼叫 <code>k_thread_abort</code>：main 執行緒要結束自己。', {
   short: 'main 結束', simple: '主程式跑完了，這個執行緒要結束自己，所以一定要把處理器交出去。', focus: ['halt'],
-  deep: 'GDB 在 <code>z_thread_halt</code> 的 <code>bt</code>：<code>z_thread_entry</code> → <code>k_thread_abort</code> → <code>z_impl_k_thread_abort</code>（Cortex-M 版）→ <code>z_thread_abort</code> → <code>z_thread_halt</code>。',
+  deep: 'GDB 在 <code>z_thread_halt</code> 的 <code>bt</code>：<code>z_thread_entry</code> → <code>k_thread_abort</code> → <code>z_impl_k_thread_abort</code>（Cortex-M 版）→ <code>z_thread_abort</code> → <code>z_thread_halt</code>。在 <code>z_impl_k_thread_abort</code> 第一行：BASEPRI=<code>0x0</code>、PSP=<code>0x20001040</code>、r4=<code>0x2000104c</code>、r5=<code>0xd05</code>、r9=<code>8</code>。<code>z_thread_abort</code> 上鎖之後 BASEPRI=<code>0x20</code>；PSP 隨每層 C 函式變動，到 <code>arch_swap</code> 第一行是 <code>0x20001018</code>。',
 });
-set({ 'mth.st': '0x08 DEAD', halt: '執行中' });
-st('halt.dead', '<code>halt_thread</code> 把 main 的 <code>thread_state</code> 設成 DEAD，並移出 ready queue（清掉 QUEUED）。', {
+set({ 'mth.st': '0x08 DEAD', halt: '執行中', 'core.BASEPRI': '0x20', 'core.PSP': '—', 'core.r411': '—' });
+st('halt.dead', '<code>z_thread_abort</code> 先上排程鎖，BASEPRI 變成 <code>0x20</code>。接著 <code>halt_thread</code> 把 main 的 <code>thread_state</code> 設成 DEAD，並移出 ready queue（清掉 QUEUED）。', {
   short: '標成 DEAD', simple: '先在狀態欄記下「這個執行緒已經結束」，它也不再排隊。',
-  active: ['h-state'], focus: ['mth.st'], hw: ['mth.st'],
+  active: ['h-state'], focus: ['mth.st', 'core.BASEPRI'], hw: ['mth.st', 'core.BASEPRI'],
 });
 set({ 'kern.cache': '20000050' });
 st('upd.cache', '<code>update_cache(1)</code>：ready queue 空了，<code>next_up()</code> 回傳 idle，寫進 <code>_kernel.ready_q.cache</code>。<code>current</code> 還是 main。', {
@@ -93,7 +93,7 @@ set({ halt: '', swap: '執行中' });
 st('zhalt.swap', '停掉的是自己、而且不在中斷裡，<code>K_ESSENTIAL</code> 也已清掉，所以 <code>z_thread_halt</code> 呼叫 <code>z_swap_locked</code>。<code>B1</code> 沒開 <code>USE_SWITCH</code>，一路走到 <code>arch_swap</code>。', {
   short: '呼叫 arch_swap', simple: '停掉的是自己，所以馬上走進換人的函式。', active: ['h-swap'], focus: ['swap'],
 });
-set({ 'mth.bp': '0', 'mth.ret': '-11' });
+set({ 'mth.bp': '0', 'mth.ret': '-11', 'core.PSP': '20001018', 'core.r411': 'r5=200000D0 r9=8 其餘 0' });
 st('swap.bp', '<code>arch_swap</code> 把 <code>key</code>（0）存進 main 的 <code>arch.basepri</code>，<code>swap_return_value</code> 預設成 <code>-EAGAIN</code>。', {
   short: '存 key', simple: '先記下這個執行緒被換下前，中斷是開著的。',
   active: ['s-arch'], focus: ['mth.bp', 'mth.ret'], hw: ['mth.bp', 'mth.ret'],

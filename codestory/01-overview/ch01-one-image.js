@@ -70,7 +70,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       impl: { has: 'return z_impl_k_sem_take(sem, timeout);', refs: ['c-bl'] },
     },
   })
-  .p(`包裝函式分兩段。${r('c-svc', '<code>#ifdef CONFIG_USERSPACE</code> 那段')}在使用者模式下用 <code>arch_syscall_invoke3</code> 陷入核心；<code>B7</code> 沒有開 <code>CONFIG_USERSPACE</code>，所以這段被灰掉、不會被編譯。` +
+  .p(`包裝函式分兩段。${r('c-svc', '<code>#ifdef CONFIG_USERSPACE</code> 那段')}在使用者模式下用 <code>arch_syscall_invoke3</code> 陷入核心；<code>B7</code> 沒有開 <code>CONFIG_USERSPACE</code>，所以這段不會被編譯。（頁面上這段沒有灰掉：<code>B7</code> 的 <code>.config</code> 完全沒有列出 <code>CONFIG_USERSPACE</code>，產生器無法判斷，只好照原樣顯示。）` +
      `剩下的只有 ${r('c-bl', '<code>return z_impl_k_sem_take(sem, timeout);</code>')}：直接呼叫核心裡真正的實作。<code>compiler_barrier()</code> 只是叫編譯器不要把前後的記憶體存取調換順序，不會產生任何指令。`)
   .p('因為包裝是 <code>static inline</code>，編譯器會把它展開在呼叫的地方。所以 <code>hello_loop</code> 裡的 <code>k_sem_take(my_sem, K_FOREVER)</code>，編譯出來就是一條 <code>bl</code>。<code>bl</code> 是 ARM 的「呼叫函式」指令：把返回位址存進 <code>lr</code>，然後跳到目標位址。')
   .fig({

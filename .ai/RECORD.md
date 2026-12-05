@@ -3,7 +3,7 @@
 ## Current state
 
 Status: Ch1、Ch2、Ch3、Ch4 已完成。下一章是 Ch5。
-Last meaningful update: 2026-12-04（Ch3 §1.3、§2.4 補齊 BASEPRI=0 為關閉遮罩與保留優先級 0 給 fault/SVC 並重建；`check.js` 5 頁 0 fail 0 warn）
+Last meaningful update: 2026-12-05（依外部審查修 Ch1–Ch4 的 10 處事實與渲染錯誤；codestory 4 章 `check.js` 0 fail 0 warn，codeviz 03/04 build ok）
 Current milestone: Ch5（確定性排程器，`B7`）code-story 6 回已完成（check.js 0 fail 0 warn，每回截圖抽查）；code-walkthrough 製作中
 Last meaningful update (Ch2): 2026-12-04（Ch2 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough intro 8 步 + overview 14 步 build ok）
 Current blocking issue: 無
@@ -150,6 +150,14 @@ Status: Accepted（先依 /goal「完成 ch 02」直接製作；2026-12-04 完�
 Decision: 6 回，順序跟 CMake 實際執行順序（DTS 先於 Kconfig，與 OUTLINE 列的順序相反）：1 west→cmake 與模組清單、2 DTS 疊成樹（dtlib/edtlib）、3 gen_defines 與 DT_* 巨集、4 Kconfig 片段合併、5 Kconfig 符號解析（含 DTS→Kconfig）、6 兩份產物進入編譯（大完結）。主角 UART0。
 Evidence（2026-12-04）: dry-run `west -v build -n -p always …` 印出 pristine/cmake/cmake --build 三條指令；`--cmake-only` 重跑後 4 個產物 shasum 不變；scratchpad 實驗（`west build --cmake-only -d <scratch>`，非 build ID）：fresh 設定的 `.config`、`devicetree_generated.h` 與 B1 相同；a.conf `MAIN_STACK_SIZE=2048` 覆蓋成功（trace=assign a.conf:1）；b.conf `SERIAL=n` 只出 warning（UART_CONSOLE assigned y got n）不中止；d.conf 未定義符號 → `error: Aborting due to Kconfig warnings`；c.overlay 關 uart0 → `DT_N_INST_0_ti_stellaris_uart` 改指 uart1、NUM_OKAY=3→2。`uart_stellaris_dev_cfg_0`@0x22c0 = {0x4000c000, 0x00b71b00}；`uart_stellaris_dev_data_0`=0x1c200；`console_out` 載入常數 0x2124（`__device_dts_ord_18`）。
 
+### 2026-12-05: 依外部審查（Ch1–Ch4 review report）修正事實與渲染錯誤
+
+Status: Accepted（使用者要求「合理的就修」）
+Decision: 審查報告第一優先 12 項，逐項對原始碼、`.config`、`nm`、GDB 核對後修 10 項：Ch1 `#ifdef CONFIG_USERSPACE` 文案改成「不會被編譯」並說明頁面沒灰掉的原因（`.config` 沒列這個符號，產生器判為未知）；Ch1 第 2 回 `BUILD_ASSERT` 片段補 `end:`；Ch1 第 5 回「十幾個」改「33 個」（`nm -S -n build-sync/zephyr/zephyr.elf` 在 0x20000000–0x20000511 有 41 個有大小符號，扣表內 8 個；報告寫 32 不對）；Ch2 總圖 `edt.pickle` 邊改連 `kres`；Ch3 第 4 回 `fin` 狀態 1 補 PSP；Ch3 第 5 回 `_end` 寫全名；Ch3 第 2 回 GDB 改斷 `z_dummy_thread_init`；Ch3 codeviz 步驟 14 更新 `ram.mstk`；Ch4 第 1 回 aside 刪掉不在畫面上的 `CONFIG_SMP`/`CONFIG_SCHED_CPU_MASK`；Ch4 codeviz 步驟 1–4 暫存器值改成實測值；`hwsf.size` 行號 45→46。
+Skipped: 「`linker.html` 未建立」不是錯誤，是 gen-lib 的 pending drill 功能（已在 Open TODOs）。
+Evidence（2026-12-05 GDB，`B1`）: `z_dummy_thread_init` 入口 MSP=0x20000b58、PSP=0x20000b30；`z_impl_k_thread_abort` 第一行 BASEPRI=0、PSP=0x20001040、r4=0x2000104c、r5=0xd05、r9=8；`halt_thread` 時 BASEPRI=0x20（`z_thread_abort` 的 `z_sched_spinlock_lock`，`kernel/thread.c:1774`）；`arch_swap` 第一行 PSP=0x20001018。
+Not done: 報告第二部分（P2 精確度）與第三部分（新手可讀性補強）未處理，列在 Open TODOs。
+
 ## Recent completed work
 
 - Date: 2026-12-04
@@ -259,6 +267,10 @@ Evidence（2026-12-05 GDB，`B7`，腳本在 scratchpad c5a–c5d.gdb，暫存�
 - TODO: 確認 Ch10 的 `k_object` 查找方式（gperf 或 rbtree）。
   Priority: 3
   Next action: 讀 `zephyr/kernel/userspace/userspace.c`。
+
+- TODO: Ch1–Ch4 外部審查的 P2 精確度修正與新手可讀性補強（報告在 `~/.gemini/antigravity/brain/9a5d9a0f-07e8-4cbb-9640-cf6efc1e41f7/ch01-04-review-report.md` 第二、三部分；第一部分已修，見決策 2026-12-05）。
+  Priority: 2
+  Next action: 使用者決定範圍後，逐項對原始碼核對再改。
 
 ## Resolved debug summaries
 

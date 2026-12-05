@@ -241,7 +241,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     caption: '兩個指標指在同一個頂端看起來危險，但 BASEPRI 擋著中斷，MSP 只是「登記」在那裡，還沒有人真的用它。',
   })
   .aside('在 <code>z_cstart</code> 第一行：<code>info registers msp psp</code> → <code>msp 0x20001058</code>、<code>psp 0x20000b50</code>。' +
-     '<br>在 <code>arch_kernel_init</code> 設定一個斷點再 <code>finish</code>：<code>msp 0x20000b58</code>、<code>psp 0x20000b30</code>。',
+     '<br><code>arch_kernel_init</code> 是 <code>ALWAYS_INLINE</code>，沒有獨立的函式可以斷。改斷在它之後第一個被呼叫的函式 <code>z_dummy_thread_init</code>：<code>msp 0x20000b58</code>、<code>psp 0x20000b30</code>。',
      { kind: 'note', title: 'GDB 實測' })
   .conclude('z_cstart 先跑空的 EARLY 等級，再由 arch_kernel_init 把 MSP 設成 z_interrupt_stacks 頂端，中斷從此有了自己的堆疊。',
     { proof: 'MSP：<code>0x20001058</code> → <code>0x20000b58</code>（<code>z_interrupt_stacks</code> 頂端）' })

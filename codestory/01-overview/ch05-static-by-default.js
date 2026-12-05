@@ -50,7 +50,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: '沒有一個核心物件需要在執行期才決定位址。映像用到的 RAM 是 0x20000000–0x20001a18，共 6680 B，編譯完就印出來了。',
   })
-  .aside('表裡只列執行緒、堆疊、semaphore 和 <code>_kernel</code>。其餘十幾個小變數（timeout 佇列、時間片計數、UART 驅動資料）同樣在 <code>0x20000000</code>–<code>0x20000511</code> 之間，大小都在 32 B 以下。' +
+  .aside('表裡只列執行緒、堆疊、semaphore 和 <code>_kernel</code>。其餘 33 個小變數（timeout 佇列、時間片計數、UART 驅動資料）同樣在 <code>0x20000000</code>–<code>0x20000511</code> 之間，大小都在 32 B 以下。' +
      '<br><code>z_interrupt_stacks</code> 定義在架構相關的程式裡，Ch3 第 1、2 回講過它怎麼變成 MSP。',
      { kind: 'deep' })
   .conclude('B7 的 5 個執行緒結構（含 _thread_dummy）、5 塊堆疊、2 個 semaphore 和 _kernel 全部在連結期就有位址，映像用到的 RAM 結束在 _end = 0x20001a18。',

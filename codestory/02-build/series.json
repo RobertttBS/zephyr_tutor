@@ -90,7 +90,7 @@
       },
       {
         "from": "tree",
-        "to": "kmerge",
+        "to": "kres",
         "kind": "data",
         "label": "edt.pickle"
       },

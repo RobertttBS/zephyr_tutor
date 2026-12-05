@@ -84,6 +84,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .p('<code>BUILD_ASSERT(條件)</code> 是編譯期的 assert：條件為假，<b>編譯就失敗</b>；條件為真，它不產生任何程式碼，也不佔任何記憶體。<code>B7</code> 用的 GCC 支援 C11，所以它展開成 C11 的 <code>_Static_assert</code>：')
   .code({
     file: GCC, fn: '#define BUILD_ASSERT(EXPR, MSG...) _Static_assert((EXPR), "" MSG)', near: 87,
+    end: '#define BUILD_ASSERT(EXPR, MSG...) _Static_assert((EXPR), "" MSG)',
     focus: { sa: { has: '#define BUILD_ASSERT(EXPR, MSG...) _Static_assert((EXPR), "" MSG)', near: 87 } },
   })
   .fig({

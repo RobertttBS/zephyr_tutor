@@ -39,7 +39,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
      { cite: [TH, 'looked at the value as unsigned.'] })
   .p(`最後是 ${r('b-state', '<code>thread_state</code>')}：一個位元組的狀態 bitmask，下一回整回都在講它。` +
      `中間的 ${r('b-pend', '<code>pended_on</code>')} 記住執行緒正在等哪一個 wait queue，${r('b-opt', '<code>user_options</code>')} 存建立時給的選項（例如 <code>K_ESSENTIAL</code>）。`)
-  .aside('灰掉的 <code>CONFIG_SCHED_DEADLINE</code>、<code>CONFIG_SCHED_SCALABLE</code>、<code>CONFIG_WAITQ_SCALABLE</code>、<code>CONFIG_SMP</code>、<code>CONFIG_SCHED_CPU_MASK</code> 在 <code>B1</code> 都沒有開，所以 <code>B1</code> 沒有 <code>prio_deadline</code>、<code>order_key</code>、<code>cpu</code> 這些欄位。' +
+  .aside('灰掉的 <code>CONFIG_SCHED_DEADLINE</code>、<code>CONFIG_SCHED_SCALABLE</code>、<code>CONFIG_WAITQ_SCALABLE</code> 在 <code>B1</code> 都沒有開，所以 <code>B1</code> 沒有 <code>prio_deadline</code>、<code>order_key</code> 這兩個欄位。' +
      '<code>B1</code> 是 little endian，所以 <code>prio</code> 在低位元組、<code>sched_locked</code> 在高位元組。', { kind: 'deep' })
   .fig({
     type: 'struct', id: 'base', name: 'z_main_thread.base 前半（GDB：停在 main）',
