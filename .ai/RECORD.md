@@ -5,7 +5,7 @@
 Status: Ch1–Ch6 已完成。下一章 Ch7（核心同步與鎖機制），尚未寫回目表。
 Last meaningful update: 2026-12-05（依 Ch5 審查修正 7 項 P1、6 項 P2 與新手補強；codestory 05 check.js 6 頁 0 fail 0 warn，codeviz 05 build ok）
 Current milestone: Ch7（核心同步與鎖機制）
-Last meaningful update (Ch6): 2026-12-05（Ch6 完成：code-story 6 回 check.js 0 fail 0 warn，每回截圖抽查；code-walkthrough intro 8 步 + overview 12 步 narr，build ok）
+Last meaningful update (Ch6): 2026-12-05（依 Ch6 審查修正 7 項 P1、5 項 P2 與 2 個新手卡關點；codestory 06 check.js 6 頁 0 fail 0 warn，codeviz 06 build ok，overview 改為 13 步）
 Last meaningful update (Ch2): 2026-12-04（Ch2 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough intro 8 步 + overview 14 步 build ok）
 Current blocking issue: 無
 Last meaningful update (Ch1): 2026-12-04（Ch1 完成：code-story 5 回 check.js 0 fail 0 warn；code-walkthrough intro/overview build ok）
@@ -55,7 +55,7 @@ Last meaningful update (Ch4): 2026-12-04（Ch4 完成：code-story 6 回 check.j
   Scope: Ch1
   Evidence: 2026-12-04 GDB（腳本在 scratchpad 的 g1/g2/g3.gdb，暫存）、`nm -S -n`、`objdump -h`、`.map`。
 
-- Fact: `B8`（`build-isr`）實測值：`_vector_table`=0x0（VTOR=0），`_irq_vector_table`=0x40（0xac B，43 格），第 0–40 格是 `_isr_wrapper`|1=0x10dd，第 41 格 0x1ed（isr2）、第 42 格 0x219（isr1）。`_sw_isr_table`=0x2000003c（RAM，0x158=344 B，LMA 0x56c4；`DYNAMIC_INTERRUPTS` select `SRAM_SW_ISR_TABLE`），復位時全 0，main 時第 39 格 {0xca55e77e, 0x125 isr4}、第 40 格 {0xb01dface, 0x101 isr3}、其他 {0, 0x34e1 z_irq_spurious}；`sizeof(struct _isr_table_entry)`=8。pre0 `.intList`（VMA 0xffff8000，0x48 B）：表頭 {43, 0}，紀錄 {39,0,0x125,0xca55e77e}、{40,0,0x101,0xb01dface}、{41,1,0x1ed,0}、{42,1,0x219,0}；final ELF 沒有 `.intList`；pre0 與 final 的表格與 ISR 位址相同。觸發順序與 IPSR：isr1 0x3a(58)、isr2 0x39(57)、isr3 0x38(56,r0=0xb01dface)、isr4 0x37(55,r0=0xca55e77e)，再來 dynamic 的 0x36、0x35。isr1 時 LR=0xfffffffd、bt 無 `_isr_wrapper`；isr4 bt 有 `_isr_wrapper`（返回位址 0x10f3）。isr2 回傳 1 → `z_arm_exc_exit` 時 cache=current=0x20000250，不設 PendSV。NVIC：main 時 ISER1=0、IPR[39..42]=0x20；isr1 時 ISER1=0x400；isr4 時 ISER1=0x780、IPR[39,40]=0x40、IPR[41,42]=0x20。`_isr_wrapper` 編成 9 條指令（0x10dc–0x10f6）。
+- Fact: `B8`（`build-isr`）實測值：`_vector_table`=0x0（VTOR=0），`_irq_vector_table`=0x40（0xac B，43 格），第 0–40 格是 `_isr_wrapper`|1=0x10dd，第 41 格 0x1ed（isr2）、第 42 格 0x219（isr1）。`_sw_isr_table`=0x2000003c（RAM，0x158=344 B，LMA 0x56c4；`DYNAMIC_INTERRUPTS` select `SRAM_SW_ISR_TABLE`），復位時全 0，main 時第 39 格 {0xca55e77e, 0x125 isr4}、第 40 格 {0xb01dface, 0x101 isr3}、其他 {0, 0x34e1 z_irq_spurious}；`sizeof(struct _isr_table_entry)`=8。pre0 `.intList`（VMA 0xffff8000，0x48 B）：表頭 {43, 0}，紀錄 {39,0,0x125,0xca55e77e}、{40,0,0x101,0xb01dface}、{41,1,0x1ed,0}、{42,1,0x219,0}；final ELF 沒有 `.intList`；pre0 與 final 的表格與 ISR 位址相同。觸發順序與 IPSR：isr1 0x3a(58)、isr2 0x39(57)、isr3 0x38(56,r0=0xb01dface)、isr4 0x37(55,r0=0xca55e77e)，再來 dynamic 的 0x36、0x35。isr1 時 LR=0xfffffffd、bt 無 `_isr_wrapper`；isr4 bt 有 `_isr_wrapper`（返回位址 0x10f3）。isr2 回傳 1 → `z_arm_exc_exit` 時 cache=current=0x20000250，不設 PendSV。NVIC：main 時 ISER1=0、IPR[39..42]=0x20；isr1 時 ISER1=0x400；isr4 時 ISER1=0x780、IPR[39,40]=0x40、IPR[41,42]=0x20。`_isr_wrapper` 編成 10 條指令（0x10dc–0x10f6），其中 3 次 load：literal pool 取表頭、`_sw_isr_table` 的 arg 和 isr。
   Scope: Ch6 第 1–5 回
   Evidence: 2026-12-05 GDB（scratchpad c6a/c6b/c6c.gdb，暫存）、nm、objdump -s -j .intList。
 - Fact: `B9`（`build-work`）實測值：呼叫 `k_work_submit` 的是 thread_a（0x200000d0，prio 7，在 `run_tracing_workload`）。`demo_work`=0x20000008，送出前 {next 0, handler 0xed, queue 0, flags 0}；`k_sys_work_q`=0x20000498（thread 嵌在開頭，thread_id=0x20000498），prio -1，送出前 thread_state=0x2（pending，pended_on=notifyq 0x2000055c），pending 空、flags=0x1（STARTED）。handler 中：current=sysworkq、IPSR=0、demo_work flags=0x1（RUNNING）、queue=0x20000498、pending 空、queue flags=0x3（STARTED|BUSY）；bt `z_thread_entry` → `work_queue_main`（work.c:754）→ handler。`k_work_submit` 回傳 1，返回時 flags=0、current=thread_a。work.c:390（`z_reschedule` 之前）：demo_work flags=0x4（QUEUED）、queue=0x20000498、pending head=tail=0x20000008、sysworkq thread_state=0x80、pended_on=0、cache=0x20000498、current=0x200000d0。`k_sem_take` 返回後（main.c:100）：flags=0、queue 仍 0x20000498、sysworkq thread_state=0x2、pended_on=0x2000055c。`struct k_work_q` 偏移：thread_id +184、pending +188、notifyq +196、flags +212；`_kernel` cpus[0].current +8、ready_q.cache +20。`sizeof(struct k_work)`=16、`struct k_work_q`=216。
@@ -261,6 +261,12 @@ Evidence（2026-12-05 GDB，`B7`，腳本在 scratchpad c5a–c5d.gdb，暫存�
 - slice_timeout 呼叫鏈：sys_clock_isr → timer_core_announce_from → sys_clock_announce_locked（timeout.c:417），z_time_slice 在 timeout.c:431。
 - objdump：`rbit r3,r3` + `clz r3,r3` 在 0x136e（z_sched_unready_locked 內）、0x15b0（z_sched_halt_thread_locked 內），結果寫 [rX,#284]。
 
+### 2026-12-05: 依 Ch6 審查修正
+
+Status: Accepted
+Decision: `_isr_wrapper` 改記 10 條指令（objdump 0x10dc–0x10f6），第 4、5 回統一寫「其中兩次讀 `_sw_isr_table`」。`#if` 反灰：`flags` 只能把符號設成已定義，無法設成未定義，所以 `ARM_CUSTOM_INTERRUPT_CONTROLLER`、`ARMV8_M_SE` 不反灰；第 4 回在正文說明（`autoconf.h` 沒有這些符號），第 1 回用 `skip` 跳過 ARMv6-M 與 ARMv8-M SE 分支。程式碼區塊補到結尾 `}`；第 5 回 `ARCH_ISR_DIRECT_DECLARE` 顯示到第 252 行（與第 242 行無法用子字串區分，改用 `skip` 略過結尾 `#if`）。第 3 回補 linker 對 `.o` 與 `.a` 的規則；第 6 回 §5 加「thread 送出 vs ISR 送出」對照表（ISR 欄未確認）。codeviz overview：第 1 步改為開機當下的狀態，最後一步拆成「清掉記號」與「再睡回去」（共 13 步），`s-f` 標籤改「設 QUEUED」，刪除未使用的 `main.run`，overview 問題改成 RUNNING 時再送出（回傳 2）。`SPEC.md` B1 列移除 Ch6，`OUTLINE.md` Ch6 標題改 `B8`、`B9`。
+Verification: codestory build.js + check.js 6 頁 0 fail 0 warn；codeviz build.js 2 頁 ok；截圖檢查 overview 第 1、6、8、12、13 步，第 5 回 §2、第 6 回 §5。
+
 ### 2026-12-05: Ch6 code-story 與 code-walkthrough
 
 Status: Accepted
@@ -281,6 +287,9 @@ Verification: code-walkthrough build.js：3 頁 ok；overview、ctz、intro 各�
 - TODO: Ch2 overview 可再做的 detail（Ch2 的 CW 候選沒有標 detail 頁，未自動做）：「dtlib 怎麼合併同一個節點」（第 5–6 步，屬性清單的 before/after）、「DT_INST_REG_ADDR 一層層展開」（第 13–14 步）。
   Priority: 3
   Next action: 使用者要求時才做。
+- TODO: 依 Ch6 審查報告修正 P1（7 項）、P2（5 項）與新手可讀性補強。
+  Priority: 2
+  Next action: 等使用者決定修正範圍後，逐項修改 `codestory/06-irq/`、`codeviz/06-irq/`、`SPEC.md` 與 `OUTLINE.md`，重建並跑 `check.js` 與截圖驗證。
 - TODO: 製作 Ch7（核心同步與鎖機制，`B1`）。
   Priority: 1
   Next action: 先確認 `B1` 能否實測 `z_pend_curr`／`z_unpend_first_thread`（hello_world 可能沒有等待者，必要時改用 `B7`），再寫 `codestory/07-*/series.json` 回目表給使用者確認。CW 候選有標 detail 頁。

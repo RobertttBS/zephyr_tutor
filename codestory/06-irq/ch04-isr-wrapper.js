@@ -21,12 +21,12 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     file: IU, fn: 'static inline void trigger_irq(int irq)', near: 60,
     focus: { pend: { has: 'NVIC_SetPendingIRQ(irq);', refs: ['t-pend'] } },
   })
-  .p(`在 lm3s6965 的 QEMU 上，${r('t-pend', '<code>NVIC_SetPendingIRQ</code>')} 把 <code>ISPR</code> 暫存器裡第 39 號的位元設 1（註解說 QEMU 不模擬另一種寫法 <code>STIR</code>）。測試程式在 <code>test_irq</code> 裡呼叫它，接著用兩道屏障指令等中斷生效：`)
+  .p(`在 lm3s6965 的 QEMU 上，${r('t-pend', '<code>NVIC_SetPendingIRQ</code>')} 把 <code>ISPR</code> 暫存器裡第 39 號的位元設 1（註解說 QEMU 不模擬另一種寫法 <code>STIR</code>）。測試程式在 <code>test_irq</code> 裡呼叫它，接著用兩道屏障指令等中斷生效（屏障指令讓 CPU 先把前面的寫入做完，再往下執行）：`)
   .code({
     file: TEST, fn: 'int test_irq(int offset)', from: 'trigger_irq(IRQ_LINE(offset));', to: 'barrier_isync_fence_full();',
     focus: { trig: { has: 'trigger_irq(IRQ_LINE(offset));', refs: ['t-pend'] }, dsb: { has: 'barrier_dsync_fence_full();', refs: ['t-frame'] } },
   })
-  .p(`中斷在 <code>barrier_dsync_fence_full</code>（一條 <code>dsb</code> 指令）那裡生效。CPU 接手時，硬體自動做三件事（Ch3 第 4 回講過這個「存檔」，Ch4 第 6 回看過 EXC_RETURN）：把 8 個暫存器${r('t-frame', '推到目前執行緒的堆疊 PSP 上')}、改用 MSP 也就是中斷堆疊、把 LR 設成一個特殊值 <code>EXC_RETURN</code>。然後讀第 16 + 39 = 55 格，跳到 <code>_isr_wrapper</code>。`)
+  .p(`中斷在 <code>barrier_dsync_fence_full</code>（一條 <code>dsb</code> 指令）那裡生效。CPU 接手時，硬體自動做三件事（Ch3 第 4 回講過這個「存檔」，Ch4 第 5、6 回看過 EXC_RETURN）：把 8 個暫存器${r('t-frame', '推到目前執行緒的堆疊 PSP 上')}、改用 MSP 也就是中斷堆疊、把 LR 設成一個特殊值 <code>EXC_RETURN</code>。然後讀第 16 + 39 = 55 格，跳到 <code>_isr_wrapper</code>。`)
   .fig({
     type: 'struct', id: 'entry', name: '剛進 _isr_wrapper 時（GDB，IRQ 39）',
     fields: [
@@ -53,9 +53,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .p(`那個特殊暫存器叫 <b>IPSR</b>（Interrupt Program Status Register）：執行緒模式時是 0，處理例外時是那個例外的號碼。${r('d-mrs', '<code>__get_IPSR()</code>')} 是 CMSIS 的函式，展開成一條 <code>mrs</code> 指令把它讀出來；${r('d-sub', '減 16')} 就是 IRQ 號碼。` +
-     '上面那個 <code>#if</code> 是給使用自訂中斷控制器的晶片的，<code>B8</code> 沒開，所以是灰的。')
+     '上面那個 <code>#if</code> 是給使用自訂中斷控制器的晶片的；<code>B8</code> 的 <code>autoconf.h</code> 沒有定義這個符號，所以這一行不會被編譯。<code>.config</code> 沒有列出這個符號，所以頁面沒有把它反灰。')
   .fig({
-    type: 'table', id: 'dis', title: '_isr_wrapper 整個函式只有 9 條指令（objdump，B8）',
+    type: 'table', id: 'dis', title: '_isr_wrapper 整個函式只有 10 條指令（objdump，B8）',
     cols: ['位址', '指令', '做什麼'],
     rows: [
       { cells: ['<code>10dc</code>', '<code>push {r3, lr}</code>', '存 LR（裡面是 EXC_RETURN）'] },
@@ -66,7 +66,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { id: 'd-arg', cells: ['<code>10ea</code>', '<code>ldr.w r0, [r2, r3, lsl #3]</code>', 'r0 = 第 39 格的 <code>arg</code>'] },
       { id: 'd-isr', cells: ['<code>10ee</code>', '<code>ldr r1, [r1, #4]</code>', 'r1 = 第 39 格的 <code>isr</code>'] },
       { id: 'd-call', cells: ['<code>10f0</code>', '<code>blx r1</code>', '呼叫 <code>isr4(r0)</code>'], cls: 'hot' },
-      { id: 'd-exit', cells: ['<code>10f2</code>–<code>10f6</code>', '<code>ldmia sp!, {r3, lr}</code>；<code>b.w z_arm_exc_exit</code>', '取回 LR，直接跳去收尾'] },
+      { cells: ['<code>10f2</code>', '<code>ldmia.w sp!, {r3, lr}</code>', '取回 LR'] },
+      { id: 'd-exit', cells: ['<code>10f6</code>', '<code>b.w z_arm_exc_exit</code>', '直接跳去收尾'] },
     ],
   })
   .conclude('_isr_wrapper 用一條 mrs 讀出 IPSR，減 16 得到 IRQ 號碼；B8 觸發 IRQ 39 時讀到 55，減 16 是 39。',
@@ -148,5 +149,5 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
         { id: 'c1', fn: 'barrier_dsync_fence_full() ← test_irq()', file: 'main.c:238', depth: 3 },
       ],
     } })
-  .next('IRQ 39 走的是「共用入口 + 查表」這條路，多了 9 條指令和一次記憶體讀取。第 41、42 號走的是另一條路：向量表直接指向 ISR。下回看 direct ISR 省掉了什麼、要自己補上什麼，以及不管哪一種 ISR，都絕對不能做的事。')
+  .next('IRQ 39 走的是「共用入口 + 查表」這條路，多了 10 條指令，其中兩次讀 <code>_sw_isr_table</code>（<code>arg</code> 和 <code>isr</code>）。第 41、42 號走的是另一條路：向量表直接指向 ISR。下回看 direct ISR 省掉了什麼、要自己補上什麼，以及不管哪一種 ISR，都絕對不能做的事。')
   .emit();

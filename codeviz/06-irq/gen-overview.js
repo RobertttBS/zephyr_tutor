@@ -39,7 +39,6 @@ T.anchors({
   'stq.set':    ['stq', 353, 'flag_set(&work->flags, K_WORK_QUEUED_BIT);'],
   'zws.rs':     ['zws', 390, 'z_reschedule(&work_lock, key);'],
   'main.get':   ['main', 686, 'node = sys_slist_get(&queue->pending);'],
-  'main.run':   ['main', 693, 'flag_set(&work->flags, K_WORK_RUNNING_BIT);'],
   'main.call':  ['main', 754, 'handler(work);'],
   'main.clr':   ['main', 781, 'flag_clear(&work->flags, K_WORK_RUNNING_BIT);'],
 });
@@ -47,11 +46,12 @@ T.anchors({
 T.panel({ id: 'map', type: 'diagram', title: '誰寫了哪一格', layout: LAYOUT,
   legend: '方框上的值是 GDB 在 B9 上讀到的值。實線外框 = 這一步寫入。程式方框的值是它當時的狀態。' });
 
+// 開機建立當下：thread_a 還沒開始跑，sysworkq 剛建立、還沒睡；_kernel 這兩格本頁不在這時量測，不顯示。
 const v = {
-  ta: '執行中', sub: '', sch: '', wt: 'PENDING（0x2）', hd: '',
+  ta: '', sub: '', sch: '', wt: '剛建立', hd: '',
   'work.n': '0x0', 'work.h': '0xed', 'work.q': '0x0', 'work.f': '0x0',
-  'wq.tid': '0x20000498', 'wq.pend': '空', 'wq.nq': 'sysworkq', 'wq.f': '0x1',
-  'kern.cur': 'thread_a', 'kern.cache': 'thread_a',
+  'wq.tid': '0x20000498', 'wq.pend': '空', 'wq.nq': '空', 'wq.f': '',
+  'kern.cur': '', 'kern.cache': '',
 };
 const set = (o) => Object.assign(v, o);
 function st(anchor, text, o) {
@@ -70,6 +70,7 @@ st('init.start', '開機初始化時 <code>sys_work_q_init</code> 呼叫 <code>k
   lane: 1, short: '建立工作執行緒', simple: '開機時先準備好一個專門替別人做事的執行緒，它比一般執行緒重要。',
   focus: ['wq', 'wt'], deep: '<code>k_sys_work_q</code> 是 216 B 的 <code>struct k_work_q</code>，執行緒結構嵌在最前面，所以 <code>thread_id</code> 就是佇列本身的位址 <code>0x20000498</code>。',
 });
+set({ wt: 'PENDING（0x2）', 'wq.nq': 'sysworkq', 'wq.f': '0x1' });
 st('main.wait', 'sysworkq 進入 <code>work_queue_main</code>，<code>pending</code> 是空的，就呼叫 <code>z_sched_wait</code> 睡在 <code>notifyq</code> 上。在 <code>run_tracing_workload</code> 開頭量到：thread_state = 0x2（PENDING）、<code>pended_on</code> = <code>0x2000055c</code>（= &amp;<code>notifyq</code>）、佇列 <code>flags</code> = 0x1（STARTED）。', {
   lane: 1, short: '睡著等工作', simple: '沒有工作時，這個執行緒睡在一個等待隊伍裡，不佔處理器。',
   focus: ['wq.nq', 'wq.pend', 'wt'], hw: ['wq.nq'],
@@ -77,7 +78,7 @@ st('main.wait', 'sysworkq 進入 <code>work_queue_main</code>，<code>pending</c
 
 // ── ② 送出 ──────────────────────────────────────────
 T.phase('② thread_a 送出 demo_work');
-set({ sub: 'k_work_submit' });
+set({ ta: '執行中', sub: 'k_work_submit', 'kern.cur': 'thread_a', 'kern.cache': 'thread_a' });
 st('app.sub', 'thread_a 在 <code>run_tracing_workload</code> 裡呼叫 <code>k_work_submit(&amp;demo_work)</code>。<code>demo_work</code> 是 16 B 的 <code>struct k_work</code>：<code>handler</code> = 0xed（<code>demo_work_handler</code> + 1），其他欄位都是 0。', {
   short: '呼叫 k_work_submit', simple: '一個一般執行緒把「之後要做的事」交出去。',
   focus: ['ta', 'work'], active: ['a-s'],
@@ -90,8 +91,9 @@ set({ sub: 'submit_to_queue_locked' });
 st('stq.chk', '<code>submit_to_queue_locked</code> 先看 <code>flags</code>：<code>QUEUED</code>（bit 2）還沒設，才真的送出。已經在排隊的話什麼都不做，回傳 0，所以同一件工作不會在串列上出現兩次。', {
   short: '檢查 QUEUED', simple: '先確認這件工作還沒在排隊，避免排兩次。',
   focus: ['work.f'],
-  ask: '如果 thread_a 在 handler 執行之前又呼叫一次 k_work_submit(&demo_work)，串列上會有幾個 demo_work？',
-  answer: '<b>一個</b>：第二次呼叫時 <code>flags</code> 的 <code>QUEUED</code> 已經是 1，<code>submit_to_queue_locked</code> 走「Already queued, do nothing」那一支，回傳 0。',
+  ask: '如果 handler 執行到一半去等待，thread_a 趁機又呼叫 k_work_submit(&demo_work)（這時 flags 是 RUNNING，沒有 QUEUED），會怎樣？',
+  answer: '<b>會再排一次，回傳 2</b>：<code>QUEUED</code> 是 0，所以照樣送出；<code>RUNNING</code> 是 1，<code>submit_to_queue_locked</code> 強制用它正在跑的那個佇列，避免同一個 handler 在兩個工作執行緒同時執行。handler 返回後，迴圈會再取出它、再呼叫一次。',
+  cite: [[WORK, 'ret = 2;'], [WORK, 'if (flag_test(&work->flags, K_WORK_RUNNING_BIT)) {']],
 });
 set({ sub: 'queue_submit_locked', 'wq.pend': '0x20000008' });
 st('qsl.app', '<code>queue_submit_locked</code> 確認佇列已啟動、沒有在排空或被塞住，然後 <code>sys_slist_append</code> 把 <code>demo_work.node</code> 接到 <code>pending</code> 尾端：head = tail = <code>0x20000008</code>。', {
@@ -131,11 +133,15 @@ st('main.call', '放開 <code>work_lock</code> 之後呼叫 <code>handler(work)<
   lane: 1, short: '呼叫 handler', simple: '工作執行緒呼叫那件工作的函式；這是一般執行緒，不是中斷，所以可以等待。',
   focus: ['hd'], active: ['t-h'],
 });
-set({ hd: '', wt: 'PENDING（0x2）', 'wq.nq': 'sysworkq', 'wq.f': '0x1', 'work.f': '0x0',
-      ta: '執行中', 'kern.cur': 'thread_a', 'kern.cache': 'thread_a' });
-st('main.clr', 'handler 返回後清掉 <code>RUNNING</code> 和佇列的 <code>BUSY</code>，迴圈回到開頭；<code>pending</code> 空了，又睡回 <code>notifyq</code>。thread_a 接著跑，<code>k_work_submit</code> 回傳 1。在 thread_a 的 <code>k_sem_take</code> 返回後量到：<code>flags</code> = 0x0、<code>queue</code> 仍是 <code>0x20000498</code>、sysworkq thread_state 0x2、<code>pended_on</code> = <code>0x2000055c</code>。', {
-  lane: 1, short: '做完再睡', simple: '做完後工作執行緒清掉記號，回去等下一件；送出的一方接著跑。',
-  focus: ['work.f', 'wq.nq', 'kern.cur'], hw: ['work.f'],
+set({ hd: '', 'wq.f': '0x1', 'work.f': '0x0' });
+st('main.clr', 'handler 返回後，sysworkq 清掉工作的 <code>RUNNING</code> 和佇列的 <code>BUSY</code>：<code>demo_work.flags</code> = 0x0、佇列 <code>flags</code> = 0x1，<code>queue</code> 仍是 <code>0x20000498</code>。這時還在 sysworkq 裡。這一步沒有單獨停下，值是在 thread_a 的 <code>k_sem_take</code> 返回後量到的。', {
+  lane: 1, short: '清掉記號', simple: '做完後，工作執行緒清掉「正在做」的記號。',
+  focus: ['work.f', 'wq.f'], hw: ['work.f'],
+});
+set({ wt: 'PENDING（0x2）', 'wq.nq': 'sysworkq', ta: '執行中', 'kern.cur': 'thread_a', 'kern.cache': 'thread_a' });
+st('main.wait', '迴圈回到開頭，<code>pending</code> 空了，sysworkq 又呼叫 <code>z_sched_wait</code> 睡回 <code>notifyq</code>，排程器換回 thread_a；thread_a 從 <code>k_work_submit</code> 返回，回傳 1。在 <code>k_sem_take</code> 返回後量到：sysworkq thread_state 0x2、<code>pended_on</code> = <code>0x2000055c</code>、<code>current</code> = thread_a。', {
+  lane: 1, short: '再睡回去', simple: '沒有工作了，工作執行緒回去睡，處理器還給送出的一方。',
+  focus: ['wq.nq', 'wt', 'kern.cur'], hw: ['wq.nq'],
 });
 
 T.emit(__dirname + '/overview.html');

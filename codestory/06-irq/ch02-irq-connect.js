@@ -23,14 +23,14 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     problem: '測試程式在一個函式中間寫 <code>IRQ_CONNECT(39, 1, isr4, 0xca55e77e, 0)</code>，看起來像執行時才跑的一行程式。可是上回的表格在 <code>main</code> 之前就已經填好了。' +
       '所以 <code>IRQ_CONNECT</code> 不可能只是一個普通的函式呼叫：它必須有一部分在編譯時就把「39 號 → isr4、參數 0xca55e77e」記下來。' })
   .code({
-    file: TEST, fn: 'ZTEST(gen_isr_table, test_build_time_interrupt)', from: '#ifdef ISR4_OFFSET', to: 'irq_enable(IRQ_LINE(ISR4_OFFSET));',
+    file: TEST, fn: 'ZTEST(gen_isr_table, test_build_time_interrupt)', from: 'IRQ_CONNECT(IRQ_LINE(ISR4_OFFSET), 1, isr4, ISR4_ARG, IRQ_FLAGS);', to: 'irq_enable(IRQ_LINE(ISR4_OFFSET));',
     focus: { conn: { has: 'IRQ_CONNECT(IRQ_LINE(ISR4_OFFSET), 1, isr4, ISR4_ARG, IRQ_FLAGS);', refs: ['h-decl', 'h-prio'] },
              en: { has: 'irq_enable(IRQ_LINE(ISR4_OFFSET));', refs: ['h-en'] } },
   })
   .p('<code>IRQ_LINE(ISR4_OFFSET)</code> 在 Cortex-M 是 <code>43 - (3 + 1)</code> = 39，<code>ISR4_ARG</code> 是 <code>0xca55e77e</code>，<code>IRQ_FLAGS</code> 是 0。<code>IRQ_CONNECT</code> 直接換成架構自己的 <code>ARCH_IRQ_CONNECT</code>：',
      { cite: [[TEST, '(TEST_NUM_IRQS - ((offset) + 1))'], [TEST, '0xca55e77e'], [IRQH, 'ARCH_IRQ_CONNECT(irq_p, priority_p, isr_p, isr_param_p, flags_p)']] })
   .code({
-    file: AIRQ, fn: '#define ARCH_IRQ_CONNECT(irq_p, priority_p, isr_p, isr_param_p, flags_p)', end: 'z_arm_irq_priority_set(irq_p, priority_p, flags_p); \\',
+    file: AIRQ, fn: '#define ARCH_IRQ_CONNECT(irq_p, priority_p, isr_p, isr_param_p, flags_p)', end: '}',
     focus: {
       chk:  { has: '_CHECK_PRIO(priority_p, flags_p) \\', refs: ['h-chk'] },
       decl: { has: 'Z_ISR_DECLARE(irq_p, 0, isr_p, isr_param_p); \\', refs: ['h-decl'] },
@@ -146,8 +146,8 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       set: { has: 'NVIC_SetPriority((IRQn_Type)irq, prio);', refs: ['n-ipr39'] },
     },
   })
-  .p(`<code>z_arm_irq_priority_set</code> 在沒有多層中斷控制器時就是 <code>arm_irq_priority_set</code>。它先把使用者給的優先級${r('n-ipr39', '加上 <code>_IRQ_PRIO_OFFSET</code>')}，再交給 CMSIS 的 <code>NVIC_SetPriority</code> 寫進那一號中斷的優先級位元組。` +
-     '加這個位移，是因為最重要的優先級 0 保留給 fault 和 SVC（註解說明），一般中斷最重要也只能是 1。<code>irq_enable</code> 則是 <code>NVIC_EnableIRQ</code>，把 <code>ISER</code> 暫存器裡那一號的位元設 1。',
+  .p(`<code>z_arm_irq_priority_set</code> 在沒有多層中斷控制器時就是 <code>arm_irq_priority_set</code>。它先把使用者給的優先級${r('n-ipr39', '加上 <code>_IRQ_PRIO_OFFSET</code>')}，再交給 CMSIS（ARM 給所有 Cortex-M 晶片的標準標頭檔與函式）的 <code>NVIC_SetPriority</code> 寫進那一號中斷的優先級位元組。` +
+     '加這個位移，是因為最重要的優先級 0 保留給 fault 和 SVC（註解說明），一般中斷最重要也只能是 1。<code>irq_enable</code> 則是 <code>NVIC_EnableIRQ</code>，把 <code>ISER</code>（Interrupt Set-Enable Register，每一位元代表一號中斷是否打開）裡那一號的位元設 1。',
      { cite: [[AIRQ, '#define z_arm_irq_priority_set(irq, prio, flags) arm_irq_priority_set(irq, prio, flags)'], [EXC, '#define _IRQ_PRIO_OFFSET            (_EXCEPTION_RESERVED_PRIO + _EXC_SVC_PRIO)'], [MGR, 'NVIC_EnableIRQ((IRQn_Type)irq);']] })
   .fig({
     type: 'table', id: 'nvic', title: 'NVIC 的變化（B8，GDB）',

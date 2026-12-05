@@ -18,7 +18,7 @@ module.exports = {
   ],
   links: [
     { id: 'a-s', from: 'ta', to: 'sub', kind: 'call' },
-    { id: 's-f', from: 'sub', to: 'work.f', kind: 'mem-w', label: '設 QUEUED、接到 pending' },
+    { id: 's-f', from: 'sub', to: 'work.f', kind: 'mem-w', label: '設 QUEUED' },
     { id: 's-w', from: 'sub', to: 'sch', kind: 'call' },
     { id: 'w-c', from: 'sch', to: 'kern.cache', kind: 'mem-w', label: '寫 cache' },
     { id: 'w-wk', from: 'sch', to: 'wt', kind: 'signal', label: '叫醒 / PendSV 換人' },

@@ -81,7 +81,9 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .p(`<code>[0 ... N]</code> 是 GCC 的「範圍初始化」語法：把第 0 到 N 格都填成同一個值。${r('p-vt', '向量表')}全部填 <code>_isr_wrapper</code>，${r('p-sw', 'software ISR 表')}全部填 {<code>0x42</code>, <code>z_irq_spurious</code>}。` +
      '大小都是 <code>IRQ_TABLE_SIZE</code>（43），section 屬性也和產生出來的版本相同。檔案開頭的註解說，填 <code>z_irq_spurious</code> 是為了讓它在第一次連結就不會被當成沒用的函式丟掉，兩次連結的符號才會一樣。',
      { cite: [ISRT, 'z_irq_spurious is used as a placeholder value to ensure that it is not'] })
-  .p('這個檔案被編成一個普通的靜態函式庫 <code>libisr_tables.a</code>。最後一次連結時，產生出來的 <code>isr_tables.c</code> 先被放進去，已經定義了兩張表，linker 就不會再從函式庫拿佔位版本。',
+  .p('這個檔案被編成一個普通的靜態函式庫 <code>libisr_tables.a</code>。兩個檔案定義同一個全域變數通常會連結失敗，這裡不會，因為 linker 對兩種輸入的規則不同：' +
+     '直接給的 <code>.o</code> 檔一定全部收進來；<code>.a</code> 裡的 <code>.o</code> 只有在「還有符號沒人定義」時才去拿。' +
+     '第一次連結沒有產生的 C 檔，兩張表沒人定義，linker 就從 <code>libisr_tables.a</code> 拿佔位版本；最後一次連結先放進產生的 <code>isr_tables.c.obj</code>，兩張表已經有定義，linker 就不再打開函式庫的佔位版本（下表的 <code>.map</code> 來源可以證實）。',
      { cite: [ACM, '# isr_tables is a normal CMake library and not a zephyr_library because it'] })
   .fig({
     type: 'table', id: 'same', title: '兩次連結的位址（B8，nm 與 .map）',
@@ -106,7 +108,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .code({
     file: PAR, fn: '        # Process intlist and write to the tables created', end: 'swt[table_index].append((param, func))',
     skip: [['if not vt:', '                    )'], ['if not 0 <= irq - offset < len(vt):', '                    )'],
-           ['if not swt:', '                    )'], ['if not 0 <= table_index < len(swt):', 'new handler 0x{func:x}']],
+           ['if not swt:', '                    )'], ['if not 0 <= table_index < len(swt):', '                    )'],
+           ['if self.__config.check_shared_interrupts():', '                        )']],
     focus: {
       dir: { has: 'if self.__config.test_isr_direct(flags):', refs: ['a-41', 'a-42'] },
       par: { has: 'if param != 0:', refs: ['a-41'] },

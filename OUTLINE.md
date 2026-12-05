@@ -94,7 +94,7 @@
   - `zephyr/kernel/timeslicing.c`
 - CW 候選：MULTIQ 的 bitmask 加上 `__builtin_ctz` 選 thread（detail 頁）。
 
-### Ch6 中斷處理與延遲執行 — `B1`
+### Ch6 中斷處理與延遲執行 — `B8`、`B9`
 - 問題：`IRQ_CONNECT` 寫下的 ISR，最後怎麼變成向量表裡的一格？
 - 內容：
   - `gen_isr_tables.py`。

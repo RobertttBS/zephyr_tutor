@@ -114,7 +114,7 @@
       "goal": "讓編譯器在編譯時就記下「哪一號中斷、哪個 ISR、什麼參數」，不在執行期填表。",
       "done": "IRQ_CONNECT 展開成 Z_ISR_DECLARE，在 .intList 放一筆 16 B 的 {irq, flags, func, param}；優先級和開關在執行期才寫進 NVIC；B8 的 zephyr_pre0.elf 的 .intList 有 8 B 表頭加 4 筆紀錄。",
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "IRQ_CONNECT 展開後，Z_ISR_DECLARE 在編譯時留下紀錄、z_arm_irq_priority_set 在執行時設定 NVIC 優先級；開關中斷另由 irq_enable 負責。",
         "Z_ISR_DECLARE 在 .intList section 放一個 static 的 struct _isr_list，存 {irq, flags, func, param}；isr4 那一筆是 {39, 0, 0x125, 0xca55e77e}。",
@@ -174,7 +174,7 @@
       "goal": "讓 ISR（或任何人）把一件工作排進佇列，由 workqueue 執行緒稍後執行。",
       "done": "k_work_submit 把 work 接到 k_sys_work_q 的 pending 串列、設 QUEUED、喚醒等在 notifyq 上的 workqueue 執行緒；work_queue_main 取出 work、設 RUNNING、呼叫 handler；B9 的 sysworkq 優先級 -1，所以 thread_a 呼叫 k_work_submit 還沒返回，handler 就已經跑完。",
       "status": "written",
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "K_WORK_DEFINE 產生一個 16 B 的 struct k_work，handler 欄位指向 demo_work_handler，其他欄位都是 0。",
         "開機時 sys_work_q_init 建立優先級 -1 的 sysworkq；沒有工作時它在 work_queue_main 裡呼叫 z_sched_wait，睡在 notifyq 上。",

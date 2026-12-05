@@ -14,7 +14,7 @@ const EX = 'zephyr/arch/arm/core/cortex_m/exc_exit.c';
 
 P.chapter({ series: __dirname + '/series.json', n: 5 })
   .recall('上回說到，IRQ 39 發生時 CPU 跳到共用入口 <code>_isr_wrapper</code>：它讀 IPSR 減 16 得到 39，查 <code>_sw_isr_table[39]</code>，把 <code>arg</code> 放進 r0 再呼叫 <code>isr4</code>，最後跳到 <code>z_arm_exc_exit</code> 決定要不要設 PendSV。' +
-          '這條路每次多 9 條指令和兩次記憶體讀取。這回看另一條路：向量表那一格直接放 ISR 的位址，CPU 一步就到。')
+          '這條路每次多 10 條指令，其中兩次讀 <code>_sw_isr_table</code>。這回看另一條路：向量表那一格直接放 ISR 的位址，CPU 一步就到。')
 
   // ── 1 ────────────────────────────────────────────────
   .section('讓向量表那一格直接指向 ISR', {
@@ -27,7 +27,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   })
   .p(`測試用 ${r('a-42', '<code>IRQ_DIRECT_CONNECT</code>')} 登記 <code>isr1</code>。和 <code>IRQ_CONNECT</code> 比，它少了參數那一欄：direct ISR 沒有參數。在 ARM 上它展開成：`)
   .code({
-    file: AIRQ, fn: '#define ARCH_IRQ_DIRECT_CONNECT(irq_p, priority_p, isr_p, flags_p) \\', end: '#ifdef CONFIG_PM', to: 'z_arm_irq_priority_set(irq_p, priority_p, flags_p); \\',
+    file: AIRQ, fn: '#define ARCH_IRQ_DIRECT_CONNECT(irq_p, priority_p, isr_p, flags_p) \\', end: '#ifdef CONFIG_PM', to: '}',
     focus: {
       decl: { has: 'Z_ISR_DECLARE_DIRECT(irq_p, ISR_FLAG_DIRECT, isr_p); \\', refs: ['a-flag'] },
     },
@@ -56,17 +56,20 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     problem: '<code>_isr_wrapper</code> 原本替 ISR 做了一些事。現在 CPU 直接跳進 <code>isr1</code>，這些事得由 <code>isr1</code> 自己做。' +
       '其中一件是堆疊對齊：ARM 的呼叫慣例要求呼叫函式時 SP 是 8 的倍數，但例外發生時 SP 可能只是 4 的倍數。<code>isr1</code> 裡還要呼叫 <code>printk</code>，所以它一進來就得先對齊。' })
   .code({
-    file: AIRQ, fn: '#define ARCH_ISR_DIRECT_DECLARE(name) \\', end: '#if defined(CONFIG_DYNAMIC_DIRECT_INTERRUPTS)', to: 'ARCH_ISR_DIAG_ON \\',
+    file: AIRQ, fn: '#define ARCH_ISR_DIRECT_DECLARE(name) \\', end: '#if defined(CONFIG_DYNAMIC_DIRECT_INTERRUPTS)',
+    // ponytail: 第 252 行和第 242 行沒有可區分的子字串，只能整段顯示再略過最後的 #if
+    skip: [['#if defined(CONFIG_DYNAMIC_DIRECT_INTERRUPTS)', '#if defined(CONFIG_DYNAMIC_DIRECT_INTERRUPTS)']],
     focus: {
       attr: { has: '__attribute__ ((interrupt ("IRQ"))) void name(void) \\', refs: ['b-al'] },
       body: { has: 'check_reschedule = name##_body(); \\', refs: ['b-body'] },
       foot: { has: 'ISR_DIRECT_FOOTER(check_reschedule); \\', refs: ['b-ret'] },
+      tail: { has: 'static inline int name##_body(void)', near: 252, refs: ['b-body'] },
     },
   })
-  .p(`<code>ISR_DIRECT_DECLARE(isr1)</code> 展開後產生兩個函式。使用者寫的大括號變成 ${r('b-body', '<code>isr1_body</code>')}，回傳一個 int；真正放進向量表的 <code>isr1</code> 包在外面，前後是 header 和 footer。` +
+  .p(`<code>ISR_DIRECT_DECLARE(isr1)</code> 展開後產生兩個函式。巨集的最後一行是 ${r('b-body', '<code>static inline int isr1_body(void)</code>')}，後面沒有分號，所以使用者接著寫的大括號就成了 <code>isr1_body</code> 的函式本體，回傳一個 int；真正放進向量表的 <code>isr1</code> 包在外面，前後是 header 和 footer。` +
      `${r('b-al', '<code>__attribute__((interrupt("IRQ")))</code>')} 告訴 GCC 這個函式會被硬體直接呼叫，GCC 會在開頭補上對齊 SP 的指令。測試裡的 <code>isr1</code>：`)
   .code({
-    file: TEST, fn: 'ISR_DIRECT_DECLARE(isr1)', end: 'return 0;',
+    file: TEST, fn: 'ISR_DIRECT_DECLARE(isr1)', end: '}',
     focus: { r0: { has: 'return 0;', near: 175, refs: ['b-ret'] } },
   })
   .fig({
@@ -97,7 +100,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .p(`footer 只看一件事：${r('c-ret', '<code>_body</code> 的回傳值')}。不是 0 就呼叫 ${r('c-exit', '<code>z_arm_int_exit</code>')}。它就是上回的 <code>z_arm_exc_exit</code>，只是另一個名字：`,
      { cite: [EX, 'FUNC_ALIAS(z_arm_exc_exit, z_arm_int_exit, void);'] })
   .code({
-    file: TEST, fn: 'ISR_DIRECT_DECLARE(isr2)', end: 'return 1;',
+    file: TEST, fn: 'ISR_DIRECT_DECLARE(isr2)', end: '#ifdef ISR3_OFFSET', to: '}',
     focus: { r1: { has: 'return 1;', refs: ['c-ret'] } },
   })
   .p('<code>isr2</code> 沒有喚醒任何執行緒，這裡回傳 1 只是為了測試這條路。對照兩個函式的機器碼，<code>isr2</code> 在還原 SP 之前多了一條 <code>bl z_arm_exc_exit</code>，<code>isr1</code> 沒有。' +

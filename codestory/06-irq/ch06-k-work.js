@@ -188,7 +188,18 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     focus: { ch: { has: 'bool chained = (_current == queue->thread_id) && !k_is_in_isr();', refs: ['f-isr'] } },
   })
   .p(`工作佇列的程式碼本身就考慮到 ISR：判斷「是不是工作執行緒自己送的」時，要先排除 ${r('f-isr', '<code>k_is_in_isr()</code>')}，因為 ISR 執行時 <code>_current</code> 是被打斷的執行緒，可能剛好就是工作執行緒。` +
-     '<code>k_work_submit</code> 這條路上只有 spinlock，沒有任何等待，所以 ISR 可以呼叫它。上回看過，<code>resched</code> 在 ISR 裡回傳 false，<code>z_reschedule</code> 不當場換人；ISR 結束時 <code>z_arm_exc_exit</code> 看到 cache ≠ current，設 PendSV，等所有 ISR 返回後才換成工作執行緒。')
+     '<code>k_work_submit</code> 這條路上只有 spinlock（一種很短的鎖：拿鎖時關中斷，拿不到也不會睡著），沒有任何等待，所以 ISR 可以呼叫它。上回看過，<code>resched</code> 在 ISR 裡回傳 false，<code>z_reschedule</code> 不當場換人；ISR 結束時 <code>z_arm_exc_exit</code> 看到 cache ≠ current，設 PendSV，等所有 ISR 返回後才換成工作執行緒。')
+  .fig({
+    type: 'table', id: 'cmp', title: '同一個 k_work_submit，從執行緒送和從 ISR 送',
+    cols: ['', 'thread_a 送出（B9 實測）', 'ISR 送出（只讀原始碼，未確認）'],
+    rows: [
+      { cells: ['<code>k_is_in_isr()</code>', '0（IPSR = 0）', '1（IPSR ≠ 0）'] },
+      { cells: ['<code>resched()</code>', 'true', 'false'] },
+      { cells: ['<code>z_reschedule</code>', '呼叫 <code>z_swap</code>，當場換人', '不換人，直接返回'] },
+      { cells: ['誰讓工作執行緒上場', '<code>z_swap</code>', 'ISR 收尾的 <code>z_arm_exc_exit</code>：cache ≠ current 時設 PendSV'], cls: 'hot' },
+      { cells: ['handler 什麼時候跑', '<code>k_work_submit</code> 返回之前', '所有 ISR 都返回之後'] },
+    ],
+  })
   .fig({
     type: 'flow', id: 'all', title: '一個中斷的後續工作怎麼被執行（第 1–6 回）',
     nodes: [

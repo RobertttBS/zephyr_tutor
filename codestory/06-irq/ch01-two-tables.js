@@ -10,7 +10,6 @@ const LCMD = 'build-isr/zephyr/linker.cmd';
 const SWT = 'zephyr/include/zephyr/sw_isr_table.h';
 const TAGS = 'zephyr/include/zephyr/linker/section_tags.h';
 const SECT = 'zephyr/include/zephyr/linker/sections.h';
-const EXC = 'zephyr/arch/arm/include/cortex_m/exception.h';
 
 // 0x0 起的整張向量表（GDB 在 main 讀到的值）
 const VEC = [
@@ -35,7 +34,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .code({
     file: VT, fn: 'SECTION_SUBSEC_FUNC(exc_vector_table,_vector_table_section,_vector_table)', end: '.word sys_clock_isr',
     from: '.word z_main_stack + CONFIG_MAIN_STACK_SIZE',
-    skip: [['#if defined(CONFIG_ARMV6_M_ARMV8_M_BASELINE)', '.word z_arm_svc'],
+    skip: [['#if defined(CONFIG_ARMV6_M_ARMV8_M_BASELINE)', '#elif defined(CONFIG_ARMV7_M_ARMV8_M_MAINLINE)'],
+           ['#if defined(CONFIG_ARMV8_M_SE)', '#endif /* CONFIG_ARM_SECURE_FIRMWARE */'],
            ['#if defined(CONFIG_PROFILING_PERF)', '#else']],
     focus: {
       msp:  { has: '.word z_main_stack + CONFIG_MAIN_STACK_SIZE', refs: ['v-msp'] },
@@ -46,7 +46,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   })
   .p(`每一行 <code>.word</code> 在 flash 放一個 32 位元的值（Ch3 第 1 回講過：它是組譯器指令，不會被執行）。第 0 格是${r('v-msp', '堆疊初值')}，第 1 格是${r('v-rst', '復位')}，` +
      `第 14 格是 Ch4 用來換執行緒的 ${r('v-pend', '<code>z_arm_pendsv</code>')}，第 15 格是系統計時器的 ${r('v-tick', '<code>sys_clock_isr</code>')}。` +
-     '例外 n 發生時，CPU 讀「表的起點 + 4 × n」那個位址裡的值，當成函式位址跳過去。表的起點由 <code>VTOR</code> 暫存器決定，<code>B8</code> 是 0。')
+     '例外 n 發生時，CPU 讀「表的起點 + 4 × n」那個位址裡的值，當成函式位址跳過去。表的起點由 <code>VTOR</code>（Vector Table Offset Register，記住向量表放在哪裡的暫存器）決定，<code>B8</code> 是 0。略過的第一段是 Cortex-M0 用的分支，第二段是 ARMv8-M 安全擴充用的分支；<code>B8</code> 的 <code>autoconf.h</code> 沒有定義這兩個符號，第 7 格是 <code>#else</code> 底下的 <code>.word 0</code>。')
   .fig({
     type: 'memory', id: 'vt', title: 'B8 從位址 0x0 開始的向量表（GDB，main 時）',
     regions: VEC,
