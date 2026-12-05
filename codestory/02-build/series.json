@@ -149,7 +149,7 @@
       "slug": "dt-macros",
       "title": "把樹上的每個值變成 C 巨集",
       "goal": "讓 C 程式在編譯期就能用巨集拿到 UART0 的位址、中斷號和鮑率。",
-      "done": "gen_defines.py 把 /soc/uart@4000c000 命名成 DT_N_S_soc_S_uart_4000c000，寫出 157 行以它開頭的巨集；驅動的 DT_INST_REG_ADDR(0) 展開成 1073790976；uart_stellaris_dev_cfg_0 在 flash 裡就是 {0x4000c000, 12000000}，執行期不查任何表。",
+      "done": "gen_defines.py 把 /soc/uart@4000c000 命名成 DT_N_S_soc_S_uart_4000c000，寫出 135 行以它開頭的巨集；驅動的 DT_INST_REG_ADDR(0) 展開成 1073790976；uart_stellaris_dev_cfg_0 在 flash 裡就是 {0x4000c000, 12000000}，執行期不查任何表。",
       "status": "written",
       "minutes": 17,
       "conclusions": [
@@ -167,7 +167,7 @@
       "goal": "讓板子的 defconfig 和應用的 prj.conf 合併成一份完整的 .config 和 autoconf.h。",
       "done": "kconfig.cmake 依序列出 qemu_cortex_m3_defconfig、prj.conf，kconfig.py 先 load 第一個、再用 replace=False 合併其餘，後面的值蓋掉前面的；B1 的 .config 有 284 個設定值、422 個 is not set，autoconf.h 有 284 個 #define。",
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "kconfig.cmake 依固定順序把板子 defconfig、應用程式 prj.conf、額外片段和命令列設定排成 merge_config_files；B1 的清單是 qemu_cortex_m3_defconfig、prj.conf。",
         "kconfig.py 先用 replace=True 載入第一份片段，其餘用 replace=False 疊加，同一個符號後設的值生效；多加 a.conf 後 MAIN_STACK_SIZE 從 1024 變成 2048。",
@@ -183,7 +183,7 @@
       "goal": "讓 5343 個 Kconfig 檔裡的每個符號，依 depends on、select、default 得到唯一的值。",
       "done": "CONFIG_UART_STELLARIS 靠 default y 加上 DT_HAS_TI_STELLARIS_UART_ENABLED（讀 edt.pickle）變成 y；SERIAL_HAS_DRIVER 被它 select；SRAM_SIZE 的 64 來自 DTS；SERIAL_HAS_DRIVER 沒有提示文字，不能在片段裡直接指派。",
       "status": "written",
-      "minutes": 18,
+      "minutes": 19,
       "conclusions": [
         "kconfiglib 從 zephyr/Kconfig 出發，沿著 source、rsource、osource 讀進整棵樹；B1 一共解析 5343 個 Kconfig 檔，Kconfig.stellaris 在 if SERIAL 底下。",
         "UART_STELLARIS 沒有使用者值，kconfiglib 取第一個條件成立的 default；外層 if SERIAL 和 depends on 已 AND 進條件，兩者都是 y，所以結果是 y。",
@@ -198,7 +198,7 @@
       "goal": "讓每個 .c 在編譯時同時拿到 autoconf.h 和 devicetree_generated.h，把 UART0 的設定變成指令裡的常數。",
       "done": "每條編譯指令都帶 -imacros autoconf.h；CONFIG_UART_CONSOLE 決定 uart_console.c 要不要編；DT_CHOSEN(zephyr_console) 展開成 __device_dts_ord_18（0x2124），console_out 直接載入這個常數；printk 一個字元最後寫到 0x4000c000。",
       "status": "written",
-      "minutes": 15,
+      "minutes": 16,
       "conclusions": [
         "zephyr/CMakeLists.txt 用 zephyr_compile_options 對 C、C++、組語都加上 -imacros autoconf.h；B1 的 106 條編譯指令全部帶著它。",
         "devicetree.h 第一個 include 就是 devicetree_generated.h，編譯指令的 -I …/include/generated 讓它找得到；device.h 又 include devicetree.h，所以每個驅動都拿得到 DT 巨集。",

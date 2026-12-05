@@ -37,7 +37,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   })
   .p('<code>kconfig.cmake</code> 把各種來源的片段排成一張清單：')
   .code({
-    file: KC, fn: 'set(', near: 358, end: '  ${config_files}',
+    file: KC, fn: 'set(', near: 358, end: '# Create a list of absolute paths to the .config sources from', to: ')', toNear: 368,
     focus: {
       bd: { has: '${BOARD_DEFCONFIG}', refs: ['m-def'] },
       cf: { has: '${CONF_FILE_AS_LIST}', refs: ['m-prj'] },
@@ -45,7 +45,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       cli: { has: '${EXTRA_KCONFIG_OPTIONS_FILE}', refs: ['m-cli'] },
     },
   })
-  .p(`順序是固定的：${r('m-def', '板子的 defconfig')} 最前，接著板子的版本和擴充、${r('m-prj', '應用程式的 <code>CONF_FILE</code>')}（預設是 <code>prj.conf</code>）、shield 的、${r('m-ext', '<code>EXTRA_CONF_FILE</code>')}，` +
+  .p(`順序是固定的：${r('m-def', '板子的 defconfig')} 最前，接著板子的版本和擴充、${r('m-prj', '應用程式的 <code>CONF_FILE</code>')}（預設是 <code>prj.conf</code>）、shield（插在板子上的擴充板）的、${r('m-ext', '<code>EXTRA_CONF_FILE</code>')}，` +
      `接著是${r('m-cli', '命令列上的 <code>-DCONFIG_XXX=…</code>')}（CMake 先把它們寫成一個暫存片段），${r('m-bin', '最後是 build 目錄裡的 <code>*.conf</code>')}。<code>B1</code> 只有前兩項有東西。`,
      { cite: [CF, 'zephyr_file(CONF_FILES ${APPLICATION_CONFIG_DIR} KCONF CONF_FILE NAMES "prj.conf" SUFFIX ${FILE_SUFFIX} REQUIRED)'] })
   .fig({
@@ -111,10 +111,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .code({
     file: KP, fn: 'def main():', end: 'err("Aborting due to Kconfig warnings")',
     from: 'kconf.warn_assign_undef = True',
-    skip: [['        # disable warnings about symbols being assigned more than once', 'print(kconf.load_config(config, replace=False))'],
+    skip: [['        # prj.conf may override settings from the board configuration, so', 'print(kconf.load_config(config, replace=False))'],
            ['        # Check that there are no assignments to promptless symbols, which', '        # when using an old configuration and updating Kconfig files.'],
-           ['        check_assigned_choice_values(kconf)', 'check_not_secure(kconf)'],
-           ['    # Hack: Force all symbols to be evaluated, to catch warnings generated', '    warn_only = r"warning:.*set more than once."']],
+           ['        check_assigned_choice_values(kconf)', '    warn_only = r"warning:.*set more than once."']],
     focus: {
       undef: { has: 'kconf.warn_assign_undef = True', refs: ['w-d'] },
       chk: { has: 'check_assigned_sym_values(kconf)', refs: ['w-b'] },
@@ -165,7 +164,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       num: { has: 'add("#define {}{} {}\\n"', refs: ['f-i'] },
     },
   })
-  .p(`布林值 ${r('f-y', '<code>y</code>')} 寫成 <code>#define CONFIG_X 1</code>；<code>n</code> 什麼都不寫，所以 <code>#ifdef</code> 和 <code>IS_ENABLED()</code> 都判斷得出來。` +
+  .p(`布林值 ${r('f-y', '<code>y</code>')} 寫成 <code>#define CONFIG_X 1</code>；<code>n</code> 什麼都不寫，所以 <code>#ifdef</code> 和 <code>IS_ENABLED()</code>（Zephyr 的巨集：符號有 <code>#define</code> 成 1 就得 1，否則得 0，可以寫在一般的 <code>if</code> 裡）都判斷得出來。` +
      `${r('f-s', '字串')}保留引號，${r('f-i', '整數和十六進位')}直接寫數字。看不見、也沒有值的符號（<code>_write_to_conf</code> 為假），兩個檔案都不寫。`)
   .fig({
     type: 'table', id: 'fmt',
@@ -188,15 +187,19 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     problem: '<code>autoconf.h</code> 只能影響「已經在編譯的 C 檔裡面」的內容。但「哪些 C 檔要編」是 CMake 決定的：<code>B1</code> 根本沒有 Ethernet 驅動的 <code>.o</code>。' +
       'CMake 不會讀 C 標頭檔，所以 <code>kconfig.cmake</code> 還要做一件事：<b>把 <code>.config</code> 讀回 CMake，變成一個個 CMake 變數</b>。' })
   .code({
-    file: EXT, fn: 'function(import_kconfig prefix kconfig_fragment)', end: '        unset("${CONF_VARIABLE_NAME}" PARENT_SCOPE)',
+    file: EXT, fn: 'function(import_kconfig prefix kconfig_fragment)', end: '  endwhile()',
+    to: '    endif()', toNear: 2765,
     from: '  while(dot_config_content)',
     skip: [['    # Match content to first newline', '    set(dot_config_content "${CMAKE_MATCH_2}")'],
            ['      # Matched a normal value assignment, like: CONFIG_NET_BUF=y', '      # and we only match the first character. This is to align with Kconfiglib.'],
-           ['    else()', '      if(DEFINED IMPORT_KCONFIG_TARGET)']],
+           ['    else()', '    # target property will be unset.', 2737],
+           ['      if(DEFINED IMPORT_KCONFIG_TARGET)', '      else()', 2746, 2748],
+           ['    # Otherwise, the variable/property will be set to the provided value.', '    else()', 2755, 2763]],
     focus: {
       eq: { has: 'if("${line}" MATCHES "^(${prefix}[^=]+)=([ymn]|.+$)")', refs: ['i-y'] },
       ns: { has: 'elseif("${line}" MATCHES "^# (${prefix}[^ ]+) is not set")', refs: ['i-n'] },
       un: { has: 'unset("${CONF_VARIABLE_NAME}" PARENT_SCOPE)', refs: ['i-n'] },
+      set: { has: 'set("${CONF_VARIABLE_NAME}" "${CONF_VARIABLE_VALUE}" PARENT_SCOPE)', refs: ['i-y'] },
     },
   })
   .p(`<code>import_kconfig(CONFIG_ .config)</code> 一行一行讀：${r('i-y', '<code>CONFIG_X=值</code>')} 變成 CMake 變數 <code>CONFIG_X</code>；${r('i-n', '<code>is not set</code>')} 被當成 <code>n</code>，對應的變數被 <code>unset</code>。` +

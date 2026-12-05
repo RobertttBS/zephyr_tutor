@@ -28,8 +28,8 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       '板子檔用 <code>#include</code> 引用晶片檔，晶片檔還用 <code>DT_FREQ_M(12)</code> 這種巨集。DTS 解析器不懂 <code>#include</code> 和巨集，所以猜得到：<b>先用 C 前處理器把所有東西展開成一個檔案</b>。' })
   .p('先看板子檔的開頭和它對 UART0 寫了什麼：')
   .code({
-    file: BDTS, fn: '/dts-v1/;', end: '&uart1 {',
-    skip: [['/ {', 'zephyr,bt-mon-uart = &uart2;']],
+    file: BDTS, fn: '/dts-v1/;', end: '&uart1 {', to: '};', toNear: 32,
+    skip: [['/ {', '};', 8, 27]],
     focus: {
       inc: { has: '#include <ti/lm3s6965.dtsi>', refs: ['p-soc'] },
       ref: { has: '&uart0 {', refs: ['p-brd'] },
@@ -129,10 +129,11 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .section('替每個節點找到它的說明書', {
     goal: 'UART0 的每個屬性都有型別：<code>current-speed</code> 是整數、<code>reg</code> 是陣列，沒寫的 <code>parity</code> 有預設值 <code>"none"</code>。',
     problem: 'dtlib 只看語法。對它來說 <code>current-speed = &lt;115200&gt;</code> 只是 4 個位元組，它不知道這是整數、是不是必填、有沒有預設值；寫錯成 <code>current-sped</code> 它也不會發現。' +
-      '這些規則屬於「這種裝置」，不屬於某一塊板子。Zephyr 把它們寫在 <b>binding</b>：一個 YAML 檔，用 <code>compatible</code> 字串對應到裝置種類。所以需要第二層 <code>edtlib</code>：<b>用每個節點的 <code>compatible</code> 去找 binding，照 binding 解讀屬性</b>。' })
+      '這些規則屬於「這種裝置」，不屬於某一塊板子。Zephyr 把它們寫在 <b>binding</b>：一個 YAML 檔（用縮排表示層次的純文字設定格式），用 <code>compatible</code> 字串對應到裝置種類。所以需要第二層 <code>edtlib</code>：<b>用每個節點的 <code>compatible</code> 去找 binding，照 binding 解讀屬性</b>。' })
   .p('UART0 的 <code>compatible</code> 是 <code>"ti,stellaris-uart"</code>。對應的 binding 很短，大部分規則來自它 include 的 <code>uart-controller.yaml</code>：')
   .code({
-    file: YU, fn: 'description: TI Stellaris UART', end: '  interrupts:',
+    file: YU, fn: 'description: TI Stellaris UART', end: '    required: true',
+    note: '檔案最後兩行同樣規定 <code>interrupts</code> 必填。',
     focus: {
       cp: { has: 'compatible: "ti,stellaris-uart"', refs: ['b-y'] },
       inc: { has: 'include: uart-controller.yaml', refs: ['b-cs', 'b-par'] },
@@ -150,7 +151,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .p('<code>edtlib</code> 先掃過 <code>dts/bindings</code> 底下所有 YAML，建一張「(<code>compatible</code>, bus) → binding」的表。之後每個節點依 <code>compatible</code> 的順序去查表：')
   .code({
     file: EDT, fn: '    def _init_binding(self) -> None:', end: '                        binding = self.edt._compat2binding[compat, None]',
-    skip: [['# When matching, respect the order', 'binding = None'], ['# Collect all available bindings', 'if binding_compat == compat']],
+    skip: [['# When matching, respect the order', '                ]']],
     focus: {
       loop: { has: 'for compat in self.compats:', refs: ['b-y'] },
       any: { has: 'binding = self.edt._compat2binding[compat, None]', refs: ['b-y'] },
@@ -204,10 +205,10 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     },
   })
   .p(`所以每 4×(1+1)=8 個位元組切一段：前 4 個是 ${r('r-a', '位址')}，後 4 個是 ${r('r-s', '大小')}。<code>_translate</code> 再看父節點的 <code>ranges</code>，<code>/soc</code> 寫的是空的 <code>ranges;</code>，代表位址原樣對應，<code>0x4000c000</code> 不變。` +
-     `中斷也一樣：<code>/soc</code> 的 <code>interrupt-parent</code> 指向 NVIC，NVIC 的 binding 用 <code>interrupt-cells</code> 把兩格命名為 ${r('r-irq', '<code>irq</code> 和 <code>priority</code>')}。`,
+     `中斷也一樣：<code>/soc</code> 的 <code>interrupt-parent</code> 指向 NVIC（Cortex-M 內建的中斷控制器），NVIC 的 binding 用 <code>interrupt-cells</code> 把兩格命名為 ${r('r-irq', '<code>irq</code> 和 <code>priority</code>')}。`,
      { cite: [NV, 'interrupt-cells:'] })
   .fig({
-    type: 'memory', id: 'reg', title: 'UART0 的 reg 和 interrupts 原始位元組（big-endian 格子）',
+    type: 'memory', id: 'reg', title: 'UART0 的 reg 和 interrupts 原始位元組（big-endian：高位元組在前，DTS 的存法）',
     regions: [
       { id: 'r-a', label: '0x4000c000', sub: 'addr', w: 4, cls: 'data' },
       { id: 'r-s', label: '0x0000004c', sub: 'size', w: 4, cls: 'meta' },

@@ -16,7 +16,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   // ── 1 ────────────────────────────────────────────────
   .section('把命令列參數翻成一條 cmake 指令', {
     goal: '<code>west build -b qemu_cortex_m3 zephyr/samples/hello_world -d build</code> 變成一條 CMake 看得懂的指令。',
-    problem: 'Zephyr 的建置系統是 <b>CMake</b>：一個「產生建置系統」的工具，它讀 <code>CMakeLists.txt</code>，寫出給 Ninja 用的 <code>build.ninja</code>，自己不編譯任何檔案。' +
+    problem: 'Zephyr 的建置系統是 <b>CMake</b>：一個「產生建置系統」的工具，它讀 <code>CMakeLists.txt</code>，寫出給 Ninja（真正逐一呼叫編譯器的建置執行器，只重編有變動的檔案）用的 <code>build.ninja</code>，自己不編譯任何檔案。' +
       'CMake 不認識 <code>-b</code>、<code>-d</code> 這些 west 的參數，它要的是：建置目錄在哪（<code>-B</code>）、原始碼在哪（<code>-S</code>）、產生哪一種建置檔（<code>-G</code>），以及板子是哪一塊（Zephyr 自己定義的變數 <code>BOARD</code>）。' +
       '所以你可以猜：west 要做的第一件事，就是<b>把自己的參數一一翻成 CMake 的 <code>-B</code>、<code>-S</code>、<code>-G</code>、<code>-D</code></b>。' })
   .p('翻譯發生在 <code>build.py</code> 的 <code>_run_cmake</code>：')
@@ -24,8 +24,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     file: BP, fn: 'def _run_cmake(self, board, origin):',
     end: 'run_cmake(final_cmake_args, dry_run=self.args.dry_run, env=cmake_env)',
     skip: [['if board is None and self.config.getboolean', "\"'west config build.board_warn false'\")"],
-           ['if self.args.snippets:', 'user_args = self.config.get'],
-           ['if user_args:', "cmake_env[\"APP_DIR\"] = str(self.source_dir)"],
+           ['if self.args.snippets:', '# self.args.sysbuild == False or config sysbuild False'],
            ['# Invoke CMake from the current working directory', '# west build -- -DOVERLAY_CONFIG=relative-path.conf'],
            ['properties = python_properties()', "final_cmake_args.extend([f'-DWEST_PYTHON_PROPERTIES"]],
     focus: {
@@ -86,8 +85,10 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
      `<code>_run_cmake</code> 一開頭就檢查 <code>run_cmake</code>，是 <code>False</code> 就直接返回；${r('f-bd', '<code>_run_build</code>')} 則每次都執行。`,
      { cite: ['zephyr/scripts/west_commands/build_helpers.py', 'def is_zephyr_build(path):'] })
   .code({
-    file: ZC, fn: 'def run_build(build_directory, **kwargs):', end: '    try:',
-    focus: { doc: { has: ':param build_directory: runs "cmake --build build_directory"', refs: ['f-bd'] } },
+    file: ZC, fn: 'def run_build(build_directory, **kwargs):', end: "return run_cmake(['--build', build_directory] + extra_args, env=cmake_env, **kwargs)",
+    skip: [['    try:', 'pass # Ignore']],
+    focus: { doc: { has: ':param build_directory: runs "cmake --build build_directory"', refs: ['f-bd'] },
+             run: { has: "return run_cmake(['--build', build_directory]", refs: ['f-bd'] } },
     note: '建置也透過 cmake：<code>cmake --build build</code> 再叫 Ninja 執行 <code>build.ninja</code>。',
   })
   .fig({
@@ -148,7 +149,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 
   // ── 4 ────────────────────────────────────────────────
   .section('按固定順序載入 Zephyr 的模組', {
-    goal: '板子、DTS、Kconfig、架構、SoC 這些設定步驟，每次都用同一個順序執行，DTS 一定在 Kconfig 之前。',
+    goal: '板子、DTS、Kconfig、架構、SoC（單晶片系統：CPU 和週邊做在同一顆晶片上）這些設定步驟，每次都用同一個順序執行，DTS 一定在 Kconfig 之前。',
     problem: '設定階段要做很多件事：認出板子、處理 DTS、處理 Kconfig、決定架構和 SoC。它們彼此有依賴：不知道板子，就找不到板子的 <code>.dts</code>；Kconfig 有些預設值要讀 DTS 的結果（第 5 回）。' +
       '如果每件事寫在不同地方、各自被 include，順序就很難保證。所以 <code>zephyr_default</code> 需要<b>一份有順序的清單，再用一個迴圈依序執行</b>。' })
   .code({

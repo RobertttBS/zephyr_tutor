@@ -7,6 +7,7 @@ Last meaningful update: 2026-12-05（依 Ch5 審查修正 7 項 P1、6 項 P2 �
 Current milestone: Ch7（核心同步與鎖機制）
 Last meaningful update (Ch6): 2026-12-05（依 Ch6 第二次審查修正 2 項 P1、5 項 P2；先前已修第一次審查 7 項 P1、5 項 P2 與 2 個新手卡關點；codestory 06 check.js 6 頁 0 fail 0 warn，codeviz 06 build ok，overview 改為 13 步）
 Last meaningful update (Ch2): 2026-12-04（Ch2 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough intro 8 步 + overview 14 步 build ok）
+Last meaningful update (Ch2 審查): 2026-12-05（依 Ch2 審查修正 9 項 P1 程式碼區塊截斷、6 項 P2，補 2 張新手表：第 5 回「Kconfig 求值順序」、第 6 回「兩條 DT 展開路線」；UART0 巨集改寫為 135 個 #define（157 行含引用）；codeviz layout 修 board→dtsi 連線與兩條穿框虛線；codestory 02 check.js 6 頁 0 fail 0 warn，codeviz 02 build ok，瀏覽器逐一確認修正的程式碼區塊與 overview 圖）
 Current blocking issue: 無
 Last meaningful update (Ch1): 2026-12-04（Ch1 完成：code-story 5 回 check.js 0 fail 0 warn；code-walkthrough intro/overview build ok）
 Last meaningful update (Ch5): 2026-12-05（Ch5 完成：code-story 6 回 check.js 0 fail 0 warn，每回截圖抽查；code-walkthrough intro 11 步 + overview 11 步 + ctz.html 17 步 run，build ok）

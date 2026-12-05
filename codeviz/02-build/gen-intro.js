@@ -32,7 +32,7 @@ st('右上兩個方框是兩個 <b>DTS</b> 檔：左邊是晶片 LM3S6965 的描
 });
 st('晶片檔宣告 UART0 存在，但把它關著；板子檔回頭指向同一個 UART0，把它打開。左上的 <b>C 前處理器</b>把兩個檔案拼成一個 <code>zephyr.dts.pre</code>。', {
   short: '拼起來', simple: '晶片說「有，但關著」，板子說「打開」，兩份先被接成一份。',
-  focus: ['cpp', 'pre'], active: ['p-inc', 'p-out'], add: { 'C 前處理器': '處理 #include 和巨集的工具，這裡借來處理 DTS' },
+  focus: ['cpp', 'pre'], active: ['p-rd', 'p-out'], add: { 'C 前處理器': '處理 #include 和巨集的工具，這裡借來處理 DTS' },
 });
 st('<b>dtlib</b> 讀這份檔案，建成一棵樹。同一個節點被寫兩次時，它找回原來那個節點，後寫的屬性蓋過先寫的。', {
   short: '解析', simple: '解析器把文字變成樹，同一個 UART 被提到兩次也只有一個節點。',
@@ -48,7 +48,7 @@ st('<b>gen_defines.py</b> 讀 <code>edt.pickle</code>，把每個值寫成一行
 });
 st('最後，編譯驅動 <code>uart_stellaris.c</code> 時，驅動寫的 <code>DT_INST_REG_ADDR(0)</code> 被展開成一個數字，成為 flash 裡一個唯讀結構的初值。執行時沒有人再讀 DTS。', {
   short: '變成常數', simple: '編譯驅動時，巨集變成一個數字，直接寫在唯讀記憶體裡；執行時不用再查。',
-  focus: ['gcc', 'cfg'], active: ['c-read', 'c-cfg'], add: { 'instance': '同一種型號的第幾個 okay 節點，驅動用它找節點' },
+  focus: ['gcc', 'cfg'], active: ['c-read', 'c-cfg'], add: { 'instance': '同一種型號的第幾個節點（okay 排前、disabled 排後），驅動用它找節點' },
 });
 st('先猜猜看：UART0 的 status 在晶片檔是 disabled，在板子檔是 okay。最後是哪一個？', {
   short: '問題 1', simple: '兩個檔案說法相反時，誰說了算？',

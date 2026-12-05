@@ -33,7 +33,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   })
   .code({
     file: KZ, fn: 'source "Kconfig.constants"', end: 'source "subsys/Kconfig"',
-    skip: [['# Include Kconfig.defconfig files first so that they can override defaults and', 'source "subsys/testsuite/Kconfig.defconfig"'], ['menu "Modules"', 'endmenu']],
+    skip: [['# Include Kconfig.defconfig files first so that they can override defaults and', 'endmenu']],
     focus: {
       dts: { has: 'source "dts/Kconfig"', refs: ['k-dts'] },
       why: { has: '# This should be sourced early since the autogen Kconfig.dts options', refs: ['k-dts'] },
@@ -88,7 +88,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   })
   .p('所以 <code>UART_STELLARIS</code> 的預設值實際上是「<code>y</code>，條件 <code>DT_HAS_TI_STELLARIS_UART_ENABLED &amp;&amp; SERIAL</code>」。算值時：')
   .code({
-    file: KL, fn: '    def tri_value(self):', near: 4475, end: '# Weak reverse dependencies are only considered if our',
+    file: KL, fn: '    def tri_value(self):', near: 4475, end: '# Weak reverse dependencies are only considered if our', to: 'break', toNear: 4519,
     from: '        vis = self.visibility',
     focus: {
       vis: { has: 'vis = self.visibility', refs: ['d-vis'] },
@@ -97,7 +97,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       min: { has: 'val = min(expr_value(default), dep_val)', refs: ['d-res'] },
     },
   })
-  .p(`先看${r('d-vis', '使用者能不能改、有沒有改')}：看得到又有使用者值，就用使用者值（但不超過可見度）。<code>UART_STELLARIS</code> 沒人指派，就走預設值：依序找第一個${r('d-def', '條件成立')}的 <code>default</code>，值取「預設值」和「條件值」中較小的（n &lt; y）。` +
+  .p(`先看${r('d-vis', '使用者能不能改、有沒有改')}：看得到又有使用者值，就用使用者值（但不超過可見度）。<code>UART_STELLARIS</code> 沒人指派，就走預設值：依序找第一個${r('d-def', '條件成立')}的 <code>default</code>，值取「預設值」和「條件值」中較小的（kconfiglib 把 n、m、y 存成整數 0、1、2，所以能直接用 <code>min</code>、<code>max</code> 比大小）。` +
      `<code>B1</code> 的 <code>SERIAL=y</code>、<code>DT_HAS_TI_STELLARIS_UART_ENABLED=y</code>，條件是 y，所以 ${r('d-res', '<code>UART_STELLARIS</code> = min(y, y) = y')}。`)
   .fig({
     type: 'table', id: 'calc',
@@ -162,6 +162,20 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { from: 's-has', to: 's-con', kind: 'data' },
     ],
     caption: 'UART_CONSOLE 依賴 SERIAL 和 SERIAL_HAS_DRIVER（SERIAL 那條線省略未畫）。上一回的實驗把 SERIAL 關掉，整條鏈都斷了，UART_CONSOLE 雖然被指派 y，結果仍是 n。',
+  })
+  .p('到這裡，決定一個 bool 符號值的四種力量都出現過了。<code>tri_value</code> 照固定順序套用它們，衝突時看下表就能預測誰贏：')
+  .fig({
+    type: 'table', id: 'prio',
+    title: 'Kconfig 求值順序（n=0、m=1、y=2）',
+    cols: ['順序', '力量', '怎麼併進 val', '受 depends on 壓制？'],
+    rows: [
+      { cells: ['0', '可見度 <code>vis</code>', '提示文字的條件 ∧ <code>depends on</code>；只當上限，不直接給值', '它本身就是 depends on'], cls: 'meta' },
+      { cells: ['1', '使用者值（片段裡的 <code>CONFIG_X=…</code>）', '只有 <code>vis</code> &gt; 0 才採用：<code>min(user_value, vis)</code>。採用了就跳過 2、3', '是：<code>vis</code>=0 時整個不看'] },
+      { cells: ['2', '第一個條件成立的 <code>default</code>', '<code>min(default, cond)</code>', '是：depends on 已 AND 進 cond'] },
+      { cells: ['3', '<code>imply</code>（<code>weak_rev_dep</code>）', '<code>depends on</code> 成立才用：<code>max(imply, val)</code>', '是'] },
+      { cells: ['4', '<code>select</code>（<code>rev_dep</code>）', '最後套、一定套：<code>max(rev_dep, val)</code>', '<b>否</b>：只發警告'], cls: 'hot' },
+    ],
+    caption: '兩個例子對照：上一回關掉 <code>SERIAL</code> 後，<code>UART_CONSOLE</code> 的 <code>vis</code> 變成 0，defconfig 的 <code>y</code> 在第 1 步就不被採用，第 2 步的條件也不成立，結果是 n。<code>SERIAL_HAS_DRIVER</code> 則在第 4 步被 <code>select</code> 拉成 y，不看自己的 depends on。最後 bool 符號若算出 m，會升成 y。',
   })
   .aside('<code>select</code> 會無視被選符號自己的 <code>depends on</code>：rev_dep 成立就是 y。依賴沒滿足時 kconfiglib 會發一個警告（<code>_warn_select_unsatisfied_deps</code>），但值照樣是 y。<code>SERIAL_HAS_DRIVER</code> 自己的依賴只有外層的 <code>if SERIAL</code>，<code>B1</code> 滿足，所以沒有警告。<br>' +
      '另有弱反向依賴 <code>imply</code>：它把預設值拉成 y，但使用者可以手動關掉，而且不會無視被選符號的 <code>depends on</code>。驗收裡的 <code>imply</code> 3 就是這種。',

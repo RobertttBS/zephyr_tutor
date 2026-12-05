@@ -48,7 +48,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
      '<br><code>main()</code> 先對所有節點算好 <code>z_path_id</code>，才開始寫任何巨集。原始碼註解說原因：寫某個節點的巨集時，可能要引用它的子節點的名字。',
      { kind: 'deep' })
   .conclude('gen_defines.py 把節點路徑的每一層接成 N_S_…，非法字元換成底線，UART0 的節點識別字是 DT_N_S_soc_S_uart_4000c000。',
-    { proof: '<code>devicetree_generated.h</code>：<code>#define DT_N_S_soc_S_uart_4000c000_PATH "/soc/uart@4000c000"</code>；以這個識別字開頭的 <code>#define</code> 共 157 行（<code>grep -c DT_N_S_soc_S_uart_4000c000</code>）' })
+    { proof: '<code>devicetree_generated.h</code>：<code>#define DT_N_S_soc_S_uart_4000c000_PATH "/soc/uart@4000c000"</code>；以這個識別字開頭的 <code>#define</code> 共 135 行（<code>grep -c \'^#define DT_N_S_soc_S_uart_4000c000\'</code>）；連同別名和其他巨集的引用，這個識別字共出現在 157 行' })
 
   // ── 2 ────────────────────────────────────────────────
   .section('把每個值寫成一行定義', {
@@ -57,7 +57,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       '規則必須機械化：<b>名字 = 節點識別字 + 這個值在節點裡的位置</b>，例如「第 0 段 reg 的位址」。這樣 C 那邊只要用同一套規則拼名字，就能找到值。' })
   .p('<code>main()</code> 依 <code>dep_ordinal</code> 的順序，對每個節點呼叫一串 <code>write_*</code>。看處理 <code>reg</code> 的那一個：')
   .code({
-    file: GD, fn: 'def write_regs(node: edtlib.Node) -> None:', end: '    for macro, val in name_vals:',
+    file: GD, fn: 'def write_regs(node: edtlib.Node) -> None:', end: '    for macro, val in name_vals:', to: 'out_dt_define(macro, val)', toNear: 480,
     focus: {
       ad: { has: 'idx_macro = f"{path_id}_REG_IDX_{i}_VAL_ADDRESS"', refs: ['v-ad'] },
       adv: { has: 'idx_vals.append((idx_macro, f"{reg.addr} /* {hex(reg.addr)} */"))', refs: ['v-ad'] },
@@ -105,7 +105,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .p(`每種別名都只是一行 <code>#define 別名 節點識別字</code>：板子 <code>aliases</code> 裡的 ${r('a-al', '<code>uart-0</code>')}、DTS 標籤 ${r('a-lb', '<code>uart0</code>')}、以及 ${r('a-in', '<b>instance 編號</b>')}。` +
      'instance 編號是節點在 <code>compat2nodes[compat]</code> 這個清單裡的位置。這個清單怎麼排，決定了「第 0 個」是誰：')
   .code({
-    file: EDT, fn: '    def _init_luts(self) -> None:', end: '        for compat, nodes in self.compat2notokay.items():',
+    file: EDT, fn: '    def _init_luts(self) -> None:', end: '        for nodeset in self.scc_order:', to: 'self.compat2nodes[compat].extend(nodes)', toNear: 2999,
     from: '        for node in self.nodes:',
     skip: [['            for label in node.labels:', '                self.label2node[label] = node'],
            ['                if compat in self.compat2vendor:', "f\"has unknown vendor prefix '{vendor}'\")"]],
@@ -126,7 +126,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       { id: 'a-al', cells: ['<code>DT_N_ALIAS_uart_0</code>', '<code>DT_N_S_soc_S_uart_4000c000</code>', '不變'] },
       { id: 'a-num', cells: ['<code>DT_FOREACH_OKAY_INST_ti_stellaris_uart(fn)</code>', '<code>fn(0) fn(1) fn(2)</code>', '<code>fn(0) fn(1)</code>'], cls: 'meta' },
     ],
-    caption: '第三欄是 scratchpad 實驗：加一個把 <code>&amp;uart0</code> 設成 <code>status = "disabled"</code> 的 overlay 重跑設定。instance 編號依「okay 在前、disabled 在後」重排，所以會位移：UART0 被排到 2 號。<code>FOREACH</code> 只列 okay 的 0、1，驅動不會為 UART0 建裝置。標籤和 alias 跟著節點走，不會位移。',
+    caption: '第三欄是 scratchpad 實驗：加一個把 <code>&amp;uart0</code> 設成 <code>status = "disabled"</code> 的 overlay（疊在板子 <code>.dts</code> 後面的補丁檔）重跑設定。instance 編號依「okay 在前、disabled 在後」重排，所以會位移：UART0 被排到 2 號。<code>FOREACH</code> 只列 okay 的 0、1，驅動不會為 UART0 建裝置。標籤和 alias 跟著節點走，不會位移。',
   })
   .aside('實務原則：<code>DT_INST_*</code> 是給驅動用的，驅動要走過「所有同型號的裝置」。應用程式要指定某一個硬體時，應該用 <code>DT_NODELABEL</code>、<code>DT_ALIAS</code> 或 <code>DT_CHOSEN</code>。這三種別名跟著節點走，overlay 開關別的節點時不會位移。', { kind: 'note' })
   .conclude('gen_defines.py 為每個節點寫出 alias、標籤、instance 三種別名；instance 編號讓 okay 的節點排在前面、disabled 的排在後面，B1 的 DT_N_INST_0_ti_stellaris_uart 指向 UART0。',
@@ -148,7 +148,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ],
     caption: '用 arm-zephyr-eabi-gcc -E -P 實跑的結果。下面的 DT_REG_ADDR_BY_IDX 就是外層，DT_CAT4 就是內層。',
   })
-  .p('驅動檔第一行先宣告自己是哪種裝置：<code>#define DT_DRV_COMPAT ti_stellaris_uart</code>（逗號已換成底線）。然後每個 instance 展開一次這個巨集：')
+  .p('驅動檔開頭先宣告自己是哪種裝置：<code>#define DT_DRV_COMPAT ti_stellaris_uart</code>（逗號已換成底線）。然後每個 instance 展開一次這個巨集：')
   .code({
     file: DRV, fn: '#define UART_STELLARIS_INIT(n)', end: 'DT_INST_FOREACH_STATUS_OKAY(UART_STELLARIS_INIT)',
     focus: {
@@ -196,7 +196,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       '<code>B1</code> 的 RAM 只有 64 KB。前一節已經看到，展開後的驅動原始碼裡只剩整數常數。所以猜得到：<b>編譯器會把這些常數直接寫進 flash 裡的 <code>const</code> 結構，執行期不需要任何查表</b>。' })
   .p('上一節的展開結果，<code>DT_INST_FOREACH_STATUS_OKAY</code> 為 3 個 okay 的 UART 各產生一份 <code>uart_stellaris_dev_cfg_&lt;n&gt;</code>，它們是 <code>static const</code>，連結器放在 flash 的 <code>rodata</code>。直接讀 <code>zephyr.elf</code>：')
   .fig({
-    type: 'memory', id: 'cfg', title: 'zephyr.elf 的 rodata，從 0x22b0 開始（每格 4 B，小端序已換回數值）',
+    type: 'memory', id: 'cfg', title: 'zephyr.elf 的 rodata，從 0x22b0 開始（每格 4 B；ARM 是小端序，低位元組在前，這裡已換回數值）',
     regions: [
       { id: 'c-2a', label: '0x4000e000', sub: 'cfg_2.uart', w: 4, cls: 'dim' },
       { id: 'c-2b', label: '12000000', sub: 'cfg_2.sys_clk_freq', w: 4, cls: 'dim' },
