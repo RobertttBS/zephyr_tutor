@@ -112,7 +112,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p('開機時，核心的 <code>bg_thread_main</code>（Ch3 第 5 回會細講）跑完 <code>APPLICATION</code> 這個 init level 之後，它呼叫 <code>z_init_static_threads()</code>。這個函式的前半段就是我們猜的迴圈：',
      { cite: [INIT, 'z_init_static_threads();', 307] })
   .code({
-    file: INIT, fn: 'static void z_init_static_threads(void)', to: 'thread_data->init_thread->init_data = thread_data;',
+    file: INIT, fn: 'static void z_init_static_threads(void)', title: 'z_init_static_threads（節錄）', to: 'thread_data->init_thread->init_data = thread_data;',
     focus: {
       each: { has: 'STRUCT_SECTION_FOREACH(_static_thread_data, thread_data) {', near: 69, refs: ['tobj'] },
       setup: { has: 'z_setup_new_thread(', refs: ['i-obj'] },
@@ -198,7 +198,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .code({
-    file: MAIN, fn: 'int main(void)', end: 'k_thread_name_set(&thread_a_data, "thread_a");',
+    file: MAIN, fn: 'int main(void)', title: 'main（節錄）', end: 'k_thread_name_set(&thread_a_data, "thread_a");',
     focus: {
       cr: { has: 'k_thread_create(&thread_a_data, thread_a_stack_area,', refs: ['a-obj', 'a-stk'] },
       fv: { has: 'PRIORITY, 0, K_FOREVER);', refs: ['a-s4'] },

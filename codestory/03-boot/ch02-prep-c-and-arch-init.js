@@ -159,7 +159,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      'NVIC 復位後，每個 IRQ 的優先級都是 <b>0</b>，比 0x20 還高，會直接穿過門檻。' +
      '<code>z_arm_interrupt_init</code> 就是把所有 IRQ 的優先級壓到門檻以下：')
   .code({
-    file: IRQ, fn: 'void z_arm_interrupt_init(void)',
+    file: IRQ, fn: 'void z_arm_interrupt_init(void)', title: 'z_arm_interrupt_init（節錄）',
     focus: {
       loop: { has: 'for (; irq < CONFIG_NUM_IRQS; irq++) {', refs: ['n-all'] },
       set:  { has: 'NVIC_SetPriority((IRQn_Type)irq, _IRQ_PRIO_OFFSET);', refs: ['n-after'] },

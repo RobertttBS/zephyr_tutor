@@ -20,7 +20,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       '如果「預設靜態配置」是真的，那這些物件也該在連結期就有位址，<b>整個 RAM 的用量在編譯完就能算出來</b>。最直接的檢查方式是把符號表按位址排一遍。' })
   .p('核心自己的物件，用的是跟 sample 一樣的寫法：普通的全域變數加上堆疊巨集。<code>init.c</code> 開頭就是：')
   .code({
-    file: INIT, fn: 'K_THREAD_STACK_DEFINE(z_main_stack, CONFIG_MAIN_STACK_SIZE);', end: 'CONFIG_IDLE_STACK_SIZE);',
+    file: INIT, fn: 'K_THREAD_STACK_DEFINE(z_main_stack, CONFIG_MAIN_STACK_SIZE);', title: 'z_main_stack 與 z_idle_stacks（節錄）', end: 'CONFIG_IDLE_STACK_SIZE);',
     focus: {
       ms: { has: 'K_THREAD_STACK_DEFINE(z_main_stack, CONFIG_MAIN_STACK_SIZE);', refs: ['c-ms'] },
       mt: { has: 'struct k_thread z_main_thread;', refs: ['c-mt'] },

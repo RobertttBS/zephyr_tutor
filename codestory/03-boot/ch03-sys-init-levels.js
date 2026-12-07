@@ -84,7 +84,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     problem: 'SYS_INIT 只涵蓋單純函式，裝置有自己的資料結構，要看它怎麼接上同一個機制。' })
   .p('<code>B1</code> 的 UART 驅動沒有寫 <code>SYS_INIT</code>，而是用 <code>DEVICE_DT_INST_DEFINE</code> 宣告裝置。這個巨集最後會展開到這裡：')
   .code({
-    file: DH, fn: '#define Z_DEVICE_INIT_ENTRY_DEFINE(node_id, dev_id, level, prio)',
+    file: DH, fn: '#define Z_DEVICE_INIT_ENTRY_DEFINE(node_id, dev_id, level, prio)', title: 'Z_DEVICE_INIT_ENTRY_DEFINE（節錄）',
     end: '.dev = (const struct device *)&DEVICE_NAME_GET(dev_id),',
     focus: {
       sec: { has: 'level, prio, Z_DEVICE_INIT_SUB_PRIO(node_id))' },

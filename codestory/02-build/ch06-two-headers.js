@@ -48,7 +48,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     problem: '<code>devicetree_generated.h</code> 有 3488 行，而且它本身只是一堆 <code>DT_N_…</code>，要配合 <code>devicetree.h</code> 的 <code>DT_INST_REG_ADDR</code>、<code>DT_CHOSEN</code> 這些「拼名字」的巨集才好用（第 3 回）。' +
       '所以它不需要像 autoconf.h 那樣塞給每個檔案，而是讓<b>想用 DT 巨集的檔案 include <code>devicetree.h</code> 時自動帶進來</b>。剩下的問題只是：產生的檔案在 build 目錄裡，編譯器要找得到它。' })
   .code({
-    file: DTH, fn: '#ifndef ZEPHYR_INCLUDE_DEVICETREE_H_', end: '#include <zephyr/devicetree_generated.h>',
+    file: DTH, fn: '#ifndef ZEPHYR_INCLUDE_DEVICETREE_H_', title: 'devicetree.h（節錄）', end: '#include <zephyr/devicetree_generated.h>',
     focus: { inc: { has: '#include <zephyr/devicetree_generated.h>', refs: ['g-dt'] } },
   })
   .p(`<code>devicetree.h</code> 的第一個 <code>#include</code> 就是 ${r('g-dt', '<code>&lt;zephyr/devicetree_generated.h&gt;</code>')}。這個檔案在 <code>build/zephyr/include/generated/zephyr/</code>，而每條編譯指令都有 ${r('g-inc', '<code>-I…/build/zephyr/include/generated</code>')}，所以 <code>&lt;zephyr/…&gt;</code> 在那裡找得到。` +

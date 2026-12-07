@@ -61,7 +61,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
      '在這個設定下，heap 的起點是 linker 符號 <code>_end</code>（已用 RAM 的結尾）往上對齊：',
      { cite: [[MAL, '#   define USED_RAM_END_ADDR   POINTER_TO_UINT(&_end)'], [MAL, 'ROUND_UP(USED_RAM_END_ADDR, HEAP_ALIGN)']] })
   .code({
-    file: MAL, fn: 'static int malloc_prepare(void)',
+    file: MAL, fn: 'static int malloc_prepare(void)', title: 'malloc_prepare（節錄）',
     from: '#ifdef ALLOCATE_HEAP_AT_STARTUP',
     skip: [['heap_size = k_mem_free_get();', '}', null, 202],
            ['/* Align size to power of two */', '}', null, 220],

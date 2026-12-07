@@ -37,7 +37,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .p(`${r('f-wake', '清掉 SLEEPING')} 之後，<code>z_sched_ready_locked</code>（就是 <code>sched.c</code> 的 <code>ready_thread</code>）${r('f-ready', '把它放進 ready queue')}，最後 ${r('f-res', '<code>z_reschedule_locked</code>')} 檢查要不要換人。` +
      '<code>ready_thread</code> 的內容很短：', { cite: [SCH, 'void z_sched_ready_locked(struct k_thread *thread) ALIAS_OF(ready_thread);'] })
   .code({
-    file: SCH, fn: 'static inline void ready_thread(struct k_thread *thread)',
+    file: SCH, fn: 'static inline void ready_thread(struct k_thread *thread)', title: 'ready_thread（節錄）',
     from: 'if (!z_is_thread_queued(thread) && z_is_thread_ready(thread)) {', skip: [['flag_ipi(', 'flag_ipi(']],
     focus: {
       chk: { has: 'if (!z_is_thread_queued(thread) && z_is_thread_ready(thread)) {' },

@@ -125,7 +125,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       '這兩樣跟 CPU 架構有關，放在通用的 <code>_thread_base</code> 裡不合適。' })
   .p('Zephyr 把它們放進架構自己定義的 <code>struct _thread_arch</code>：')
   .code({
-    file: ATH, fn: 'struct _thread_arch {',
+    file: ATH, fn: 'struct _thread_arch {', title: 'struct _thread_arch（節錄）',
     to: '#endif', toNear: 90,
     focus: {
       bp:  { has: 'uint32_t basepri;', refs: ['a-bp'] },

@@ -94,7 +94,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       '最簡單的答案是：整個系統<b>只有一個位址空間</b>，物件的位址在連結時就決定了，誰拿到這個位址，誰就能用。' })
   .p('看 sample 怎麼把 semaphore 交給兩個執行緒。<code>hello_loop</code> 收兩個指標，一個是自己要拿的，一個是要還給對方的：')
   .code({
-    file: MAIN, fn: 'void hello_loop(const char *my_name,',
+    file: MAIN, fn: 'void hello_loop(const char *my_name,', title: 'hello_loop（節錄）',
     from: 'void hello_loop(const char *my_name,', to: 'k_sem_take(my_sem, K_FOREVER);',
     focus: {
       sig: { has: 'struct k_sem *my_sem, struct k_sem *other_sem)', refs: ['m-a', 'm-b'] },
