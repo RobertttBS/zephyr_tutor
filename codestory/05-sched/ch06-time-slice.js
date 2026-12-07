@@ -53,7 +53,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       ret: { has: 'return slice_ticks;', near: 62, refs: ['z-yes'] },
     },
   })
-  .p(`${r('z-no', '不能跑的、idle、或時間片設成 0')}，回傳 0：不計時。${r('z-yes', '可搶佔、而且優先級不比 slice_max_prio 高')}（數字 ≥ 0），回傳 2。cooperative 的 <code>preempt</code> ≥ <code>0x80</code>，第一個條件就不成立。`)
+  .p(`${r('z-no', '不能跑的、idle、或時間片設成 0')}，回傳 0：不計時。${r('z-yes', '可搶佔、而且優先級不比 slice_max_prio 高')}（數字 ≥ 0），回傳 2。cooperative 的 <code>preempt</code> ≥ <code>0x80</code>，<code>thread_is_preemptible(thread)</code> 就是 0，<code>if</code> 的第一個條件不成立。`)
   .p('這個長度在哪裡用？第 2 回看過 <code>update_cache</code> 裡有一行 <code>z_time_slice_reset(thread)</code>：每當 cache 要換成另一個執行緒，就替新人重新開始計時。<code>slice_reset</code> 先取消舊的計時器，長度不是 0 才加入新的：',
      { cite: [SCH, 'z_time_slice_reset(thread);'] })
   .code({
@@ -90,7 +90,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   })
   .p(`到期只把 ${r('t-flag', '<code>slice_expired[0]</code> 設成 1')}（後半段的 IPI 是多核時通知另一顆 CPU 的中斷，單核用不到）。所有到期的計時器都處理完、計時器重新設定之後，<code>sys_clock_announce</code> 的最後才呼叫 ${r('t-call', '<code>z_time_slice()</code>')}：`)
   .code({
-    file: TO, fn: 'z_time_slice();', near: 431, end: '#endif /* CONFIG_TIMESLICING */',
+    file: TO, fn: '#ifdef CONFIG_TIMESLICING', near: 430, end: '#endif /* CONFIG_TIMESLICING */',
     title: 'sys_clock_announce_locked 的最後幾行',
     focus: { call: { has: 'z_time_slice();', near: 431, refs: ['t-call'] } },
   })
@@ -114,7 +114,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       '這格只有自己一個人時，移完還是自己，要重新開始計時；而換人不能在中斷裡直接搬暫存器（Ch4），只能請求 PendSV。' })
   .code({
     file: TS, fn: 'void z_time_slice(void)',
-    from: 'if (!z_is_thread_prevented_from_running(curr)) {', to: 'slice_reset(slice_size);',
+    from: 'if (!z_is_thread_prevented_from_running(curr)) {', to: '}', toNear: 210,
     skip: [['/* If the rotation kept curr at the front (no other', '*/']],
     focus: {
       mv:   { has: 'move_current_to_end_of_prio_q();', refs: ['r-b'] },
@@ -123,7 +123,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     },
   })
   .p(`${r('r-b', '<code>move_current_to_end_of_prio_q</code>')} 只有兩行：<code>runq_yield()</code>，再 <code>update_cache(1)</code>。MULTIQ 的 yield 是這樣：`,
-     { cite: [SCH, 'runq_yield();', 70] })
+     { cite: [SCH, 'runq_yield();', 71] })
   .code({
     file: PQ, fn: 'static ALWAYS_INLINE void z_priq_mq_yield(struct _priq_mq *pq)',
     focus: {

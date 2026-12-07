@@ -209,7 +209,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     spans: [ { id: 'c-flash', label: '全部在 flash（rodata 0x22ac 起）', from: 'c-2a', to: 'c-0b', side: 'bottom' } ],
     caption: '三份 config 各 8 B，緊緊排在一起。時脈 12000000 來自 <code>clocks = &lt;&amp;sysclk&gt;</code> 指到的 <code>/system-clock</code> 節點的 <code>clock-frequency</code>。',
   })
-  .p('驅動在執行期用的是 <code>dev-&gt;config-&gt;uart</code>：從 flash 讀一個指標，然後直接存取暫存器。整個 <code>zephyr.elf</code> 裡沒有 devicetree 解析器，也沒有 <code>edt.pickle</code> 的任何內容；唯一留下來的 DTS 字串是裝置名稱 <code>"uart@4000c000"</code>，它是 <code>struct device</code> 的 <code>name</code> 欄位，給 <code>device_get_binding()</code> 這類用名字找裝置的 API 用。',
+  .p('驅動在執行期用的是 <code>dev-&gt;config-&gt;uart</code>：從 flash 讀一個指標，然後直接存取暫存器。整個 <code>zephyr.elf</code> 裡沒有 devicetree 解析器，也沒有 <code>edt.pickle</code> 的任何內容；留下來的 DTS 字串只有 3 個啟用裝置的名稱：<code>"uart@4000c000"</code>、<code>"uart@4000d000"</code>、<code>"uart@4000e000"</code>。它們是 <code>struct device</code> 的 <code>name</code> 欄位，給 <code>device_get_binding()</code> 用名字找裝置。',
      { cite: ['zephyr/include/zephyr/device.h', 'DT_PROP_OR(node_id, label, DT_NODE_FULL_NAME(node_id))'] })
   .aside('鮑率 115200 不在 rodata：<code>uart_stellaris_dev_data_0</code> 不是 <code>const</code>，因為執行期可以改鮑率（<code>B1</code> 開了 <code>CONFIG_UART_USE_RUNTIME_CONFIGURE</code>）。它在 RAM 的 <code>datas</code> 區段 <code>0x20000024</code>，初值 <code>0x0001c200</code> 存在 flash，開機時被複製過去（Ch3 第 2 回）。',
      { kind: 'deep' })

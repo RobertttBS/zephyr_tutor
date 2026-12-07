@@ -28,8 +28,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p('參數依序是：名字、堆疊大小 1024、入口函式 <code>thread_b_entry_point</code>、三個傳給入口函式的參數（都是 <code>NULL</code>）、優先級 7、選項 0、延遲 0 ms。<code>K_THREAD_DEFINE</code> 本身分成兩步：')
   .code({
     file: K, fn: '#define K_THREAD_DEFINE(name, stack_size,', near: 1044,
-    end: 'Z_THREAD_COMMON_DEFINE(name, stack_size, entry, p1, p2, p3,',
-    note: '巨集的最後一行是 <code>prio, options, delay)</code>，把全部參數原樣傳給 <code>Z_THREAD_COMMON_DEFINE</code>。',
+    end: '       prio, options, delay)',
     focus: { stk: { has: 'K_THREAD_STACK_DEFINE(_k_thread_stack_##name, stack_size);', refs: ['t-stk'] }, cm: { has: 'Z_THREAD_COMMON_DEFINE(name, stack_size, entry, p1, p2, p3,', refs: ['t-obj', 't-data'] } },
   })
   .code({
@@ -65,7 +64,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     problem: '開機時，核心要替 thread_b 做的事，跟執行期呼叫 <code>k_thread_create(…)</code> 一樣，需要同一組參數。這組參數在編譯期就知道，而且之後不會變，放在 RAM 是浪費。' +
       '核心還得能找到「所有用 <code>K_THREAD_DEFINE</code> 定義的執行緒」，但它不可能知道使用者取了什麼名字。所以參數要放進一張<b>核心知道頭尾的清單</b>，而且這張清單只放在 flash。' })
   .code({
-    file: K, fn: '#define Z_THREAD_INITIALIZER(thread, stack, stack_size,', end: 'Z_THREAD_INIT_DELAY_INITIALIZER(delay)',
+    file: K, fn: '#define Z_THREAD_INITIALIZER(thread, stack, stack_size,', end: '	}',
     focus: {
       th: { has: '.init_thread = (thread),', refs: ['d-th'] },
       st: { has: '.init_stack = (stack),', refs: ['d-st'] },
@@ -157,7 +156,6 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p(`第二個迴圈被 ${r('q-lock', '<code>k_sched_lock</code> 和 <code>k_sched_unlock</code>')} 包住，這段期間不會換人。每一筆交給 <code>thread_schedule_new</code>，它依延遲決定怎麼做：`)
   .code({
     file: KT, fn: 'static inline void thread_schedule_new(struct k_thread *thread, k_timeout_t delay)',
-    to: '#else',
     focus: {
       now: { has: 'if (K_TIMEOUT_EQ(delay, K_NO_WAIT)) {', refs: ['q-st'] },
       st: { has: 'k_thread_start(thread);', near: 63, refs: ['q-st'] },
@@ -208,7 +206,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   })
   .p(`sample 自己宣告了 ${r('a-stk', '堆疊 <code>thread_a_stack_area</code>')} 和 ${r('a-obj', '<code>thread_a_data</code>')}，兩個都是全域變數，位址在連結期就固定。<code>k_thread_create</code> 只是把這兩個位址交給核心，<b>核心不配置任何東西</b>。` +
      `它的內部和開機時一樣：先 <code>z_setup_new_thread</code>，再 <code>thread_schedule_new</code>。延遲給的是 <code>K_FOREVER</code>，所以 thread_a ${r('a-s4', '停在 SLEEPING')}，直到 <code>main</code> 後面呼叫 <code>k_thread_start(&amp;thread_a_data)</code> 才進 ready queue。`,
-     { cite: [TH, 'z_setup_new_thread(new_thread, stack, stack_size, entry, p1, p2, p3,', 1063] })
+     { cite: [TH, 'z_setup_new_thread(new_thread, stack, stack_size, entry, p1, p2, p3,', 1062] })
   .fig({
     type: 'table', id: 'cmp',
     cols: ['', 'thread_b（<code>K_THREAD_DEFINE</code>）', 'thread_a（<code>k_thread_create</code>）'],

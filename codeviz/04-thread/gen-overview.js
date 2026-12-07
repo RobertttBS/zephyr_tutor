@@ -132,7 +132,7 @@ T.phase('③ PendSV：載入 idle');
 set({ 'kern.cur': '20000050', 'core.BASEPRI': '0x20（暫時）' });
 st('p.setcur', 'PendSV 先用 <code>BASEPRI_MAX</code> 擋住中斷，再讀 <code>ready_q.cache</code>，寫進 <code>current</code>：從這一刻起，目前執行緒是 idle。', {
   lane: 1, short: 'current = idle', simple: '把下一個執行緒記成目前執行緒。',
-  active: ['p-kern'], focus: ['kern.cur'], hw: ['kern.cur'],
+  active: ['p-kern'], focus: ['kern.cur'], hw: ['kern.cur', 'core.BASEPRI'],
   drill: { page: D, short: 'current = idle', label: '選人與鎖' },
 });
 set({ 'kern.tls': '20000C4C' });
@@ -144,7 +144,7 @@ st('p.tlsst', 'idle 的 <code>tls</code> 寫進 <code>z_arm_tls_ptr</code>，之
 set({ 'core.BASEPRI': '0', 'core.r411': '全 0' });
 st('p.ldm', 'BASEPRI 恢復成 idle 存的 0；<code>ldmia</code> 從 idle 的 <code>callee_saved</code> 載回 r4–r11 和 ip。', {
   lane: 1, short: 'ldmia 載回', simple: '把新執行緒存著的那一半暫存器和堆疊位置，一次載回 CPU。',
-  active: ['p-load'], focus: ['ith.cs', 'core.r411'], hw: ['core.r411'],
+  active: ['p-load'], focus: ['ith.cs', 'core.r411'], hw: ['core.r411', 'core.BASEPRI'],
   drill: { page: D, short: 'ldmia 載回', label: 'ldmia 載了什麼' },
 });
 set({ 'core.PSP': '20000C28' });
@@ -156,7 +156,7 @@ st('p.psp', '<code>msr PSP, ip</code>：PSP 指到 idle 堆疊上的初始 frame
 set({ pendsv: '', entry: '執行中', 'core.PSP': '20000C48', 'core.pc': '0x15c', 'istk.frame': '已彈出', 'scb.ICSR': 'PENDSVSET=0' });
 st('p.bx', '<code>bx lr</code> 以 EXC_RETURN 觸發例外返回：硬體從 idle 堆疊彈出 8 個字，pc = <code>0x15c</code>（<code>z_thread_entry</code>），r0 = <code>idle</code>。', {
   lane: 2, short: '例外返回', simple: '用例外返回離開，硬體從新執行緒的堆疊彈出另一半暫存器，CPU 就在新執行緒裡了。',
-  active: ['hw-pop', 'p-entry'], focus: ['istk.frame', 'entry'], hw: ['core.PSP', 'core.pc'],
+  active: ['hw-pop', 'p-entry'], focus: ['istk.frame', 'entry'], hw: ['core.PSP', 'core.pc', 'scb.ICSR', 'istk.frame'],
   drill: { page: D, short: '例外返回', label: '例外返回彈出了什麼' },
   ask: 'PSP 已經指到 idle 的初始 frame。bx lr 之後 CPU 會從哪裡開始執行？',
   answer: '<code>z_thread_entry</code>（<code>0x15c</code>）。那塊 frame 是建立 idle 時偽造的，返回位址那格寫的就是 <code>z_thread_entry</code>；r0 那格是 <code>idle</code>，成為它的第一個參數。',

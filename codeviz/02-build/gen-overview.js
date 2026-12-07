@@ -24,7 +24,7 @@ T.fn('board', { file: 'zephyr/boards/qemu/cortex_m3/qemu_cortex_m3.dts', name: '
  .fn('pp', { file: 'zephyr/cmake/modules/extensions.cmake', name: 'zephyr_dt_preprocess()', start: 5712, end: 5766 })
  .fn('pdt', { file: 'zephyr/scripts/dts/python-devicetree/src/devicetree/dtlib.py', name: 'DT._parse_dt()', start: 1180, end: 1229 })
  .fn('pas', { file: 'zephyr/scripts/dts/python-devicetree/src/devicetree/dtlib.py', name: 'DT._parse_assignment()', start: 1335, end: 1388 })
- .fn('bind', { file: 'zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py', name: 'Node._init_binding()', start: 1684, end: 1811 })
+ .fn('bind', { file: 'zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py', name: 'Node._init_binding()', start: 1684, end: 1723 })
  .fn('regs', { file: 'zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py', name: 'Node._init_regs()', start: 2233, end: 2267 })
  .fn('gedt', { file: 'zephyr/scripts/dts/gen_edt.py', name: 'gen_edt.py main()', start: 35, end: 65 })
  .fn('zid', { file: 'zephyr/scripts/dts/gen_defines.py', name: 'node_z_path_id()', start: 154, end: 170 })
@@ -135,7 +135,7 @@ st('gedt.pk', '<code>gen_edt.py</code> 建好整個 EDT 物件之後（24 個節
 // ── 產生巨集 ──────────────────────────────────────────
 T.phase('③ 產生巨集：每個值寫成一行 #define');
 set({ edtlib: '', gen: 'N_S_soc_S_uart_4000c000' });
-st('zid.ext', '<code>gen_defines.py</code> 載入 <code>edt.pickle</code>，先替每個節點取一個 C 認得的名字：根是 <code>N</code>，每多一層接 <code>S_</code> 加名字，<code>@</code>、<code>,</code> 這類字元換成底線。UART0 是 <code>DT_N_S_soc_S_uart_4000c000</code>。', {
+st('zid.ext', '<code>gen_defines.py</code> 載入 <code>edt.pickle</code>，先替每個節點取一個 C 認得的名字：根是 <code>N</code>，每多一層接 <code>S_</code> 加名字，<code>-</code>、<code>,</code>、<code>.</code>、<code>@</code>、<code>/</code>、<code>+</code>、<code>%</code> 這 7 個字元換成底線。UART0 是 <code>DT_N_S_soc_S_uart_4000c000</code>。', {
   lane: 2, short: '取名字', simple: '把節點在樹上的路徑改寫成只有字母、數字、底線的名字，當成所有巨集的開頭。',
   focus: ['gen'], active: ['g-read'],
 });

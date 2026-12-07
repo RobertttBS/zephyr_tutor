@@ -79,7 +79,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     problem: '第 3 回說過，編譯器讀 TLS 時從全域變數 <code>z_arm_tls_ptr</code> 拿位址。換了執行緒，這個變數也要跟著換，否則 idle 會讀到 main 的 TLS。' +
       '第 4 回 <code>arch_swap</code> 把「換下前的中斷遮罩」存進 <code>arch.basepri</code>；換上時要把它拿回來。' })
   .code({
-    ...PEND, from: '/* Grab the TLS pointer */', to: 'str r3, [r2, #_thread_offset_to_basepri]',
+    ...PEND, from: '#if defined(CONFIG_THREAD_LOCAL_STORAGE)', to: '#endif', toNear: 210,
     skip: [['/* Doing it this way since the offset to thread->arch.basepri can in', '* immediate offsets.']],
     focus: {
       tls:  { has: 'ldr r0, [r2, #_thread_offset_to_tls]', refs: ['t-tls'] },

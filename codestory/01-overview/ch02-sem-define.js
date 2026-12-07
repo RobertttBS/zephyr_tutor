@@ -29,7 +29,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       lim: { has: 'unsigned int limit;', refs: ['s-lim'] },
     },
   })
-  .p(`三個欄位正好對應問題裡的三樣東西。<code>Z_DECL_POLL_EVENT</code> 和 <code>obj_core</code> 只有開了 <code>CONFIG_POLL</code>、<code>CONFIG_OBJ_CORE_SEM</code> 才存在，<code>B7</code> 都沒開，所以 <code>B7</code> 的 <code>struct k_sem</code> 只有 16 B。接著看 <code>K_SEM_DEFINE</code> 本身：`)
+  .p(`三個欄位正好對應問題裡的三樣東西。<code>Z_DECL_POLL_EVENT</code> 和 <code>obj_core</code> 只有開了 <code>CONFIG_POLL</code>、<code>CONFIG_OBJ_CORE_SEM</code> 才存在，<code>B7</code> 都沒開，所以 <code>B7</code> 的 <code>struct k_sem</code> 只有 16 B。<code>CONFIG_OBJ_CORE_SEM</code> 不在 <code>.config</code> 裡，所以下方程式碼沒有把它反灰。接著看 <code>K_SEM_DEFINE</code> 本身：`)
   .code({
     file: K, fn: '#define K_SEM_DEFINE(name, initial_count, count_limit)', end: '((count_limit) <= K_SEM_MAX_LIMIT));',
     focus: {
@@ -40,7 +40,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   })
   .p(`第一行宣告一個名叫 <code>name</code> 的變數（<code>STRUCT_SECTION_ITERABLE</code> 是什麼，第 3 節再說，先把它當成 <code>struct k_sem name</code>）。等號右邊的 <code>Z_SEM_INITIALIZER</code> 就是初值：`)
   .code({
-    file: K, fn: '#define Z_SEM_INITIALIZER(obj, initial_count, count_limit)', end: 'Z_POLL_EVENT_OBJ_INIT(obj)',
+    file: K, fn: '#define Z_SEM_INITIALIZER(obj, initial_count, count_limit)', end: '	}',
     focus: {
       wq: { has: '.wait_q = Z_WAIT_Q_INIT(&(obj).wait_q),', refs: ['s-wq'] },
       cnt: { has: '.count = (initial_count),', refs: ['s-cnt'] },

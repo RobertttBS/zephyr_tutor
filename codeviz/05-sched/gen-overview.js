@@ -74,7 +74,7 @@ st('init.rq', '開機時 <code>z_sched_init</code> 呼叫 <code>_priq_run_init</
 set({ 'thr.main': '0x80', 'runq.q16': 'main', 'runq.bm': '0x10000', 'runq.ci': '16', evt: 'main 建立後 ready', add: '格號 16', 'kern.cache': 'main', 'kern.cur': 'main' });
 st('ready.q', 'main 執行緒變成能跑：<code>ready_thread</code> → <code>queue_thread</code> → <code>z_priq_mq_add</code>。prio 0 加 16 是第 16 格，第 16 位亮起，格號 31 → 16。', {
   short: 'main 進第 16 格', simple: '優先級加 16 就是格號，執行緒排到那一格的隊尾。',
-  active: ['a-q', 'a-bm'], focus: ['thr.main', 'add'], hw: ['runq.q16', 'runq.bm', 'runq.ci'],
+  active: ['a-q16', 'a-bm'], focus: ['thr.main', 'add'], hw: ['runq.q16', 'runq.bm', 'runq.ci'],
   deep: 'GDB：<code>bg_thread_main</code> 入口 bitmask = <code>0x10000</code>、格號 16、cache = current = main（<code>0x20000250</code>）。',
   drill: { page: D, short: 'main 進第 16 格', label: 'add：格號、點燈、更新格號' },
 });
@@ -128,7 +128,7 @@ T.phase('④ thread_b 去等、thread_a 跑到睡著');
 set({ 'thr.tb': '0x02', 'runq.q23': 'thread_a', evt: 'thread_b：k_sem_take', rem: '第 23 格還有人', next: 'thread_a', 'kern.cache': 'thread_a', 'kern.cur': 'thread_a' });
 st('unready.deq', 'thread_b 等 <code>thread_b_sem</code>（初值 0），<code>unready_thread</code> 把它移出 ready queue。queues[23] 還有 thread_a，所以<b>不清位元、不重算</b>；選出 thread_a。', {
   short: 'thread_b 去等', lane: 1, simple: '同一格還有人，燈就繼續亮著，什麼都不用重算。',
-  active: ['e-rem', 'r-q'], focus: ['thr.tb', 'rem'], hw: ['thr.tb', 'runq.q23', 'kern.cache'],
+  active: ['e-rem', 'r-q23'], focus: ['thr.tb', 'rem'], hw: ['thr.tb', 'runq.q23', 'kern.cache'],
   deep: 'GDB：<code>thread_a_entry_point</code>：bitmask = <code>0x800000</code>、格號 23、queues[23] = {thread_a}；thread_b <code>pended_on</code> = <code>0x20000050</code>（<code>thread_b_sem</code>）。',
 });
 set({ evt: 'SysTick：時間片到期', rem: '', next: 'thread_a' });

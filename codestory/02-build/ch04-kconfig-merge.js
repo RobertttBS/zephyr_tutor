@@ -134,7 +134,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     ],
     caption: '兩個實驗都在 scratchpad 用 <code>-DEXTRA_CONF_FILE</code> 跑 <code>--cmake-only</code>。第二個實驗裡，<code>UART_CONSOLE=y</code> 是板子 defconfig 指派的，它依賴的 <code>SERIAL</code> 被後面的片段關掉。',
   })
-  .aside('<code>B1</code> 沒有設 <code>KCONFIG_WARNING_AS_ERROR</code>。設了它，<code>kconfig.cmake</code> 會多傳 <code>--warning-as-error</code>，連「值沒設進去」這類 <code>warn()</code> 也會中止。<br>' +
+  .aside('<code>B1</code> 沒有設 <code>KCONFIG_WARNING_AS_ERROR</code>。設了它，<code>kconfig.cmake</code> 會多傳 <code>--warning-as-error</code>，連「值沒設進去」的 <code>warn()</code> 也會中止。<br>' +
      '<code>kconfig.py</code> 在真正寫檔之前，先對 <code>os.devnull</code> 呼叫一次 <code>write_config</code>，強迫每個符號都算一次值。原始碼註解說，目的是讓計算過程中產生的警告都先出現，有錯就一個輸出檔都不寫。',
      { kind: 'deep' })
   .conclude('指派到不存在的符號會進 kconf.warnings，kconfig.py 印出後以 Aborting due to Kconfig warnings 中止；值被依賴關掉只印警告，設定照樣完成。',

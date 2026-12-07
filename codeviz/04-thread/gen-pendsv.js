@@ -156,7 +156,7 @@ const st = (a, simple, text, o = {}) => T.step(a, text, { lane: o.lane ?? PSV, e
 T.phase('① arch_swap：留下兩個值、掛號');
 const key = 0;
 wr(MAIN + OFF.bp, key);
-st('swap.bp', '先記下這個執行緒被換下前，中斷是開著的。', `<code>key</code> 是 ${key}：main 在 <code>z_thread_halt</code> 鎖中斷前 BASEPRI 是 0。把它存進 <code>z_main_thread.arch.basepri</code>。`,
+st('swap.bp', '先記下這個執行緒被換下前，中斷是開著的。', `<code>key</code> 是 ${key}：main 在 <code>z_thread_halt</code> 鎖中斷前 BASEPRI 是 0。把它存進 <code>z_main_thread.arch.basepri</code>。pc 欄在第 1–3 步先顯示 <code>0xfce</code>，這是第 4 步被打斷的那條 <code>isb</code>，不是這三步各自的指令位址（未逐步量測）。`,
   { lane: MAINL, short: '存 key', hl: { at: 'swap', act: ['s-arch'], focus: ['mth.bp'], w: ['mth.bp'] } });
 wr(MAIN + OFF.ret, -11);
 st('swap.ret', '再放一個預設的回傳值，之後有人叫醒它時可以改掉。', '<code>swap_return_value</code> 設成 <code>-EAGAIN</code>（-11）。',
@@ -181,7 +181,7 @@ st('hwsf.size', '進入例外前，硬體自動把被打斷的那一半暫存器
   `CPU 接受 PendSV：把 r0–r3、r12、lr、返回位址、xPSR 共 32 B 推進 <b>PSP</b> 指的 main 堆疊，PSP 從 <code>0x20001018</code> 降到 <code>${hex(c.psp)}</code>。` +
   `接著 lr 設成 EXC_RETURN <code>0xfffffffd</code>，CPU 進入 handler 模式，改用 MSP。PendSV 的掛號位元也在進入時被硬體清掉。`,
   { lane: HW, exec: 'model', short: '硬體推 frame',
-    hl: { act: ['hw-push'], focus: ['mstk.frame', 'core.PSP'], w: ['mstk.frame', 'core.PSP', 'core.lr', 'scb.ICSR'], mw: pushed, rw: ['PSP', 'lr', 'pc'], dsf: ['ms'] },
+    hl: { act: ['hw-push'], focus: ['mstk.frame', 'core.PSP'], w: ['mstk.frame', 'core.PSP', 'core.lr', 'scb.ICSR'], mw: pushed, rw: ['PSP', 'lr', 'pc', 'xPSR'], dsf: ['ms'] },
     deep: '返回位址是 <code>0xfce</code>（<code>isb</code>），lr 那格 <code>0x12c9</code> 是 <code>z_swap_irqlock</code> 返回 <code>z_thread_halt</code> 的位址。GDB 在 PendSV 入口 <code>x/8wx $psp</code> 讀到的 8 個字和本頁一致；ICSR 讀到 <code>0x80e</code>：VECTACTIVE=14，bit 28（PENDSVSET）是 0。',
     cite: [CPU, '*      Total: 32 bytes', 44] });
 
@@ -265,7 +265,7 @@ st('p.bx', '用例外返回離開，硬體從新執行緒的堆疊彈出另一�
   `<code>bx lr</code>，lr 是 EXC_RETURN <code>0xfffffffd</code>：硬體從 PSP 彈出 8 個字，PSP 加 32 變成 <code>${hex(c.psp)}</code>。` +
   `pc = <code>${hex(c.pc)}</code>（<code>z_thread_entry</code>），r0 = <code>${hex(c.r[0])}</code>（<code>idle</code>），r1 = <code>${hex(c.r[1])}</code>（<code>&amp;_kernel</code>）。`,
   { lane: HW, exec: 'model', short: '例外返回',
-    hl: { at: 'entry', popped: true, act: ['hw-pop', 'p-entry'], focus: ['istk.frame', 'entry'], r: ['istk.frame'], w: ['core.PSP', 'core.pc', 'core.r03'],
+    hl: { at: 'entry', popped: true, act: ['hw-pop', 'p-entry'], focus: ['istk.frame', 'entry'], r: ['istk.frame'], w: ['core.PSP', 'core.pc', 'core.r03', 'core.lr', 'scb.ICSR'],
       mr: popAddr, rw: ['r0', 'r1', 'r2', 'r3', 'r12', 'lr', 'pc', 'xPSR', 'PSP'], dsf: ['is'] },
     deep: 'EXC_RETURN 的 bit 2（<code>_EXC_RETURN_SPSEL_Msk</code>）是 1，所以從 PSP 彈出並回到執行緒模式。r0 的最低位元 1 表示 Thumb；xPSR 的 bit 24 是 Thumb 位元。',
     cite: [CPU, '#define _EXC_RETURN_SPSEL_Msk (1 << 2)'] });

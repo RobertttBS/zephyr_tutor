@@ -108,7 +108,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   })
   .p(`條件有兩半：${r('x-7', '還沒在佇列上')}，而且能跑（上一節的判斷）。兩者都成立，才呼叫 <code>queue_thread</code>。`)
   .code({
-    file: RQ, fn: 'static ALWAYS_INLINE void queue_thread(struct k_thread *thread)', to: 'runq_add(thread);',
+    file: RQ, fn: 'static ALWAYS_INLINE void queue_thread(struct k_thread *thread)', to: 'runq_add(thread);', title: 'queue_thread（節錄）',
     focus: {
       mark: { has: 'z_mark_thread_as_queued(thread);', refs: ['x-7'] },
       add:  { has: 'runq_add(thread);' },
@@ -139,6 +139,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .code({
     file: SCH, fn: 'static void halt_thread(struct k_thread *thread, uint8_t new_state, k_spinlock_key_t *key)', near: 606,
     to: 'unpend_thread_no_timeout(thread);',
+    title: 'halt_thread（節錄）',
     focus: {
       set: { has: 'thread->base.thread_state |= new_state;', refs: ['x-3'], state: 'life:dead' },
       deq: { has: 'dequeue_thread(thread);', refs: ['x-7'], state: 'life:dead' },

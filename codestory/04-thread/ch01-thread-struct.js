@@ -126,7 +126,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .p('Zephyr 把它們放進架構自己定義的 <code>struct _thread_arch</code>：')
   .code({
     file: ATH, fn: 'struct _thread_arch {',
-    to: 'uint32_t swap_return_value;',
+    to: '#endif', toNear: 90,
     focus: {
       bp:  { has: 'uint32_t basepri;', refs: ['a-bp'] },
       ret: { has: 'uint32_t swap_return_value;', refs: ['a-ret'] },
@@ -155,7 +155,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     goal: '結構只包含 B1 開啟的功能需要的欄位，大小在編譯期就固定。',
     problem: '<code>struct k_thread</code> 要支援 userspace、SMP、FPU、執行緒名稱這些功能，全部欄位加起來很大。' +
       '但 <code>B1</code> 只是 hello_world，大部分功能沒開。每個執行緒都帶著用不到的欄位，記憶體就浪費了。' })
-  .p('看 <code>struct k_thread</code> 本體。每個可選功能都包在 <code>#if</code> 裡，<code>B1</code> 沒開的會灰掉：')
+  .p('看 <code>struct k_thread</code> 本體。每個可選功能都包在 <code>#if</code> 裡，<code>B1</code> 沒開的功能段落已略過：')
   .code({
     file: TH, fn: 'struct k_thread {',
     skip: [['#if defined(CONFIG_USERSPACE)', '#endif /* CONFIG_EVENTS */'],

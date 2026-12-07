@@ -134,7 +134,7 @@ st('main.call', '放開 <code>work_lock</code> 之後呼叫 <code>handler(work)<
   focus: ['hd'], active: ['t-h'],
 });
 set({ hd: '', 'wq.f': '0x1', 'work.f': '0x0' });
-st('main.clr', 'handler 返回後，sysworkq 清掉工作的 <code>RUNNING</code> 和佇列的 <code>BUSY</code>：<code>demo_work.flags</code> = 0x0、佇列 <code>flags</code> = 0x1，<code>queue</code> 仍是 <code>0x20000498</code>。這時還在 sysworkq 裡。這一步沒有單獨停下，值是在 thread_a 的 <code>k_sem_take</code> 返回後量到的。', {
+st('main.clr', 'handler 返回後，sysworkq 清掉工作的 <code>RUNNING</code>（work.c:781）和佇列的 <code>BUSY</code>（work.c:789）：<code>demo_work.flags</code> = 0x0、佇列 <code>flags</code> = 0x1，<code>queue</code> 仍是 <code>0x20000498</code>。這時還在 sysworkq 裡。這一步沒有單獨停下，值是在 thread_a 的 <code>k_sem_take</code> 返回後量到的。', {
   lane: 1, short: '清掉記號', simple: '做完後，工作執行緒清掉「正在做」的記號。',
   focus: ['work.f', 'wq.f'], hw: ['work.f'],
 });

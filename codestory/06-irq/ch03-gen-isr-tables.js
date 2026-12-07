@@ -30,7 +30,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   })
   .p('實際把兩次連結串起來的是這一條 CMake 規則：輸入是第一次連結的產物，輸出是 <code>isr_tables.c</code>。')
   .code({
-    file: CM, fn: '  add_custom_command(', near: 1507, end: 'COMMAND_EXPAND_LISTS',
+    file: CM, fn: '  add_custom_command(', near: 1507, end: '    )',
     focus: {
       out: { has: 'OUTPUT isr_tables.c isr_tables_vt.ld isr_tables_swi.ld', refs: ['f-c'] },
       py:  { has: '${ZEPHYR_BASE}/scripts/build/gen_isr_tables.py', refs: ['f-gen'] },

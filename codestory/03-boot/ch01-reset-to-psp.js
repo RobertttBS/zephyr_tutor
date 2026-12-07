@@ -76,9 +76,10 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     fn: 'SECTION_SUBSEC_FUNC(TEXT,_reset_section,z_arm_reset)',
     end: '* Note: Make sure that variables like z_sys_post_kernel',
     from: '#if defined(CONFIG_INIT_ARCH_HW_AT_BOOT)',
-    skip: [['/* Reset CONTROL register */', '#endif /* CONFIG_INIT_ARCH_HW_AT_BOOT */'],
-           ['* Temporarily set MSP to interrupt stack', 'bl arch_pm_s2ram_resume'],
-           ['* MSP needs to be set to main stack for following scenarios:', '* Since these scenarios cover most of the cases, we set MSP to']],
+    to: 'msr msp, r0', toNear: 148,
+    skip: [['/* Reset CONTROL register */', '#endif /* CONFIG_CPU_CORTEX_M_HAS_SPLIM */'],
+           ['#if defined(CONFIG_SOC_EARLY_RESET_HOOK)', '#endif /* CONFIG_PM_S2RAM */'],
+           ['/*', '*/', 129, 146]],
     focus: {
       ldr: { has: 'ldr r0, =z_main_stack + CONFIG_MAIN_STACK_SIZE', refs: ['m-main'] },
       msr: { has: 'msr msp, r0', refs: ['p-msp'], near: 148 },
@@ -115,7 +116,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     fn: 'SECTION_SUBSEC_FUNC(TEXT,_reset_section,z_arm_reset)',
     end: 'bl z_prep_c',
     from: '/* lock interrupts: will get unlocked when switch to main task */',
-    to: '#error Unknown ARM architecture',
+    to: '#endif', toNear: 187,
     focus: {
       cpsid: { has: 'cpsid i', refs: ['t-v6'] },
       prio:  { has: 'movs.n r0, #_EXC_IRQ_DEFAULT_PRIO', refs: ['t-v7'] },

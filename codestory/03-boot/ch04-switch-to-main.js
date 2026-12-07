@@ -125,7 +125,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     file: ATH, fn: 'void arch_new_thread(struct k_thread *thread, k_thread_stack_t *stack, char *stack_ptr,',
     from: 'void *entry_wrapper = z_thread_entry;',
     to: 'thread->arch.basepri = 0;',
-    skip: [['#ifdef CONFIG_USE_SWITCH', 'thread->arch.iciit_pc = 0;']],
+    to: '#endif', toNear: 178,
+    skip: [['thread->switch_handle = arm_m_new_stack', 'thread->arch.iciit_pc = 0;']],
     focus: {
       wrap:  { has: 'void *entry_wrapper = z_thread_entry;', refs: ['f-pc'] },
       frame: { has: 'struct __basic_sf *iframe = Z_STACK_PTR_TO_FRAME(struct __basic_sf, stack_ptr);', refs: ['k-frame'], state: 'stk:arch_new_thread 之後' },
@@ -222,9 +223,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
      '<code>B1</code> 開了 <code>ARCH_HAS_CUSTOM_SWAP_TO_MAIN</code>，所以 <code>switch_to_main_thread</code> 呼叫架構自己的版本：')
   .code({
     file: ATH, fn: 'void arch_switch_to_main_thread(struct k_thread *main_thread, char *stack_ptr,',
-    to: '"bx    r4\\n"',
-    skip: [['#if defined(CONFIG_THREAD_LOCAL_STORAGE)', '#ifdef CONFIG_ARM_PAC_PER_THREAD'],
-           ['* Set PSP to the highest address of the main stack', '* we do not intend to return after calling z_thread_entry.']],
+    skip: [['#if defined(CONFIG_THREAD_LOCAL_STORAGE)', '*/', null, 635]],
     focus: {
       cur:  { has: 'z_current_thread_set(main_thread);' },
       r4:   { has: '__asm__ volatile("mov   r4,  %0\\n" /* force _main to be stored in a register */' },

@@ -97,12 +97,13 @@ function snap(hl = {}) {
     { id: 'queues', shape: 'array', label: 'queues[16..31]', cells: qcells, index: idx, ptrs: s.ci >= 16 ? { ci: s.ci - 16 } : {} },
     { id: 'bits', shape: 'array', label: 'bitmask 第 16～31 位', cells: bcells, index: idx },
   ];
-  if (s.q[13].length) items.unshift({ id: 'q13', shape: 'array', label: 'queues[13]（X）', cells: [[qtxt(13), 'need hw']], index: ['13'] });
+  if (s.q[13].length) items.unshift({ id: 'q13', shape: 'array', label: 'queues[13]（X）', cells: [[qtxt(13), 'need hw']], index: ['13'], ptrs: s.ci === 13 ? { ci: 0 } : {} });
   return {
     map: { active: hl.active || [], focus: hl.focus || [], values },
     ds: { items, focus: hl.dsf || [] },
     kv: { bitmask: hex(s.bm), '二進位（第 23..16 位）': ((s.bm >>> 16) & 0xff).toString(2).padStart(8, '0'),
           'rbit(bitmask)': s.rbit === null ? '—' : hex(s.rbit), 'clz(…) = 格號': s.clz === null ? '—' : s.clz,
+          ...(s.q[13].length ? { '第 13 位': (s.bm >>> 13) & 1 } : {}),
           cached_queue_index: s.ci, 'queues[ci] 的排頭': best() || 'NULL', 'ready_q.cache': s.cache },
   };
 }
@@ -122,7 +123,7 @@ st('init.ci', `開機時 <code>z_priq_mq_init</code> 把 32 條串列都設成�
 s.evt = 'main 執行緒建立'; let p = addApp('main');
 st('add.app', `main 的 prio 是 0，<code>get_prio_info</code> 算出格號 ${p.off}（0 − (−16)）。<code>z_priq_mq_add</code> 把它接到 queues[${p.off}] 的尾端。`, {
   short: 'main 進第 16 格', simple: '優先級加 16 就是格號，執行緒排到那一格的隊尾。',
-  hl: { w: ['runq.q16'], active: ['a-q'], focus: ['thr.main'], cells: [16] },
+  hl: { w: ['runq.q16'], active: ['a-q16'], focus: ['thr.main'], cells: [16] },
   deep: `位元的編號：字 ${p.idx}、第 ${p.bit} 位（${p.off} ÷ 32、${p.off} mod 32）。`, cite: [PQ, 'ret.bit = ret.offset_prio % NBITS;'],
 });
 addBit(p);
@@ -189,7 +190,7 @@ st('rem.ci', `結果 ${s.ci} 寫進 <code>cached_queue_index</code>。從現在�
 s.cache = nextUp(); s.cur = s.cache;
 st('best.ci', `<code>next_up</code> 讀格號 ${s.ci}、取 queues[${s.ci}] 的排頭：${s.cache}。它比 thread_a 先排隊，所以先跑。`, {
   short: '選出 thread_b', simple: '選人只讀記下的位置，取那一格排第一的人。',
-  hl: { r: ['runq.ci', 'runq.q23'], w: ['kern.cache'], active: ['n-cache'], focus: ['kern.cache'] },
+  hl: { r: ['runq.ci', 'runq.q23'], w: ['kern.cache'], active: ['n-cache'], focus: ['kern.cache', 'kern.cur'] },
   ask: 'main 結束後，下一個跑的是 thread_a 還是 thread_b？',
   answer: `thread_b：cached_queue_index 是 ${s.ci}，queues[${s.ci}] 的排頭是 thread_b（它比 thread_a 先加入）。GDB 在 <code>thread_b_entry_point</code> 讀到 cache = <code>0x20000060</code>。`,
 });
@@ -200,7 +201,7 @@ s.evt = 'thread_b：k_sem_take'; rr = remove('thread_b');
 s.cache = nextUp(); s.cur = s.cache;
 st('rem.emp', `thread_b 去等 <code>thread_b_sem</code>，離開 queues[23]。這一格<b>還有</b> thread_a，所以不清位元、不重算：bitmask 仍是 ${hex(s.bm)}、格號仍是 ${s.ci}。下一個是 ${s.cache}。`, {
   short: 'thread_b 去等', simple: '同一格還有人，燈就繼續亮著，什麼都不用重算。',
-  hl: { w: ['runq.q23', 'kern.cache'], r: ['runq.bm'], active: ['r-q'], focus: ['thr.tb'], cells: [23] },
+  hl: { w: ['runq.q23', 'kern.cache'], r: ['runq.bm'], active: ['r-q23'], focus: ['thr.tb', 'kern.cur'], cells: [23] },
   ask: 'thread_b 離開後，bitmask 的第 23 位會被清掉嗎？',
   answer: `不會：拆下 thread_b 後 queues[23] 還有 thread_a，<code>sys_dlist_is_empty</code> 為假，跳過清位元。bitmask 仍是 ${hex(s.bm)}。`,
 });
@@ -213,7 +214,7 @@ st('bqi.none', `thread_a 去睡，queues[23] 空了，第 23 位清掉，bitmask
 s.cache = nextUp(); s.cur = s.cache;
 st('next.idle', `queues[31] 永遠是空的（只有 idle 是 prio 15，而 idle 不進佇列），<code>z_priq_mq_best</code> 回傳 NULL，<code>next_up</code> 換成 ${s.cache}。`, {
   short: '交給 idle', simple: '最後一格永遠沒人排，取不到人就交給閒置執行緒。',
-  hl: { r: ['runq.ci', 'runq.q31'], w: ['kern.cache'], active: ['n-cache'], focus: ['thr.idle', 'kern.cache'] },
+  hl: { r: ['runq.ci', 'runq.q31'], w: ['kern.cache'], active: ['n-cache'], focus: ['thr.idle', 'kern.cache', 'kern.cur'] },
   deep: 'GDB 停在 <code>idle</code>：bitmask = 0、格號 31、queues[31] 指回自己、cache = <code>0x200001b0</code>。',
 });
 

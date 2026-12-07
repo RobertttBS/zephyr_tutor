@@ -92,7 +92,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     problem: '能不能被搶，不只看優先級的正負。下一節會看到，一個 preemptible 執行緒也可以暫時「鎖住排程器」，在那段時間不被搶。' +
       '如果每次都要分別檢查「優先級是不是負的」和「有沒有上鎖」，就是兩次比較。能不能把兩個條件合成一個數字？' })
   .code({
-    file: TH, fn: 'union {', near: 76, end: 'uint16_t preempt;',
+    file: TH, fn: 'union {', near: 76,
     focus: {
       prio: { has: 'int8_t prio;', near: 82, refs: ['u-prio'] },
       lock: { has: 'uint8_t sched_locked;', near: 83, refs: ['u-lock'] },

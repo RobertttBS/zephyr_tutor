@@ -120,7 +120,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   })
   .p(`${r('q16', '拆掉節點')}之後，只有那一格變空才 ${r('bm', '清掉位元')}，並 ${r('ci', '重新算最好的格號')}（<code>z_priq_mq_best_queue_index</code>，第 5 回的主角）。格子還有人就什麼都不用改。<code>unlikely</code> 只是告訴編譯器這個條件很少成立，讓常見的路徑排在前面，不改變結果。`)
   .p('<code>B7</code> 依序發生兩次拿掉：main 返回後結束（Ch4 看過 <code>halt_thread</code> 移出佇列），第 16 格變空；thread_b 去等 <code>thread_b_sem</code>（<code>add_to_waitq_locked</code> 先呼叫 <code>unready_thread</code>），第 23 格還有 thread_a。',
-     { cite: ['zephyr/kernel/sched.c', 'unready_thread(thread);', 249] })
+     { cite: ['zephyr/kernel/sched.c', 'unready_thread(thread);', 268] })
   .fig({
     type: 'memory', id: 'rm', title: '兩次拿掉（GDB 實測）',
     states: [

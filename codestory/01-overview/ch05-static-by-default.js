@@ -50,7 +50,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: '沒有一個核心物件需要在執行期才決定位址。映像用到的 RAM 是 0x20000000–0x20001a18，共 6680 B，編譯完就印出來了。',
   })
-  .aside('表裡只列執行緒、堆疊、semaphore 和 <code>_kernel</code>。其餘 33 個小變數（timeout 佇列、時間片計數、UART 驅動資料）同樣在 <code>0x20000000</code>–<code>0x20000511</code> 之間，大小都在 32 B 以下。' +
+  .aside('表裡只列執行緒、堆疊、semaphore 和 <code>_kernel</code>。其餘 32 個小變數（timeout 佇列、時間片計數、UART 驅動資料）同樣在 <code>0x20000000</code>–<code>0x20000511</code> 之間，大小都在 32 B 以下。' +
      '<br><code>z_interrupt_stacks</code> 定義在架構相關的程式裡，Ch3 第 1、2 回會講它怎麼變成 MSP。',
      { kind: 'deep' })
   .conclude('B7 的 5 個執行緒結構（含 _thread_dummy）、5 塊堆疊、2 個 semaphore 和 _kernel 全部在連結期就有位址，映像用到的 RAM 結束在 _end = 0x20001a18。',
@@ -79,7 +79,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       c: { has: '#if (K_HEAP_MEM_POOL_SIZE > 0)', refs: ['h-mp'] },
       d: { has: 'K_HEAP_DEFINE(_system_heap, Z_HEAP_MIN_SIZE_FOR(K_HEAP_MEM_POOL_SIZE));', refs: ['h-mp'] },
     },
-    note: '這個 <code>#if</code> 一直延伸到 <code>k_malloc</code> 之後；條件不成立時只剩 <code>#define _SYSTEM_HEAP NULL</code>。',
+    note: '這個 <code>#if</code> 一直延伸到 <code>k_malloc</code> 之後；條件不成立時只剩 <code>#define _SYSTEM_HEAP NULL</code>。<code>K_HEAP_MEM_POOL_SIZE</code> 不在 <code>.config</code> 裡，所以這個區塊沒有被反灰。',
   })
   .p(`${r('h-mp', '<code>K_HEAP_MEM_POOL_SIZE</code>')} 不是 Kconfig 符號，而是 <code>kernel/CMakeLists.txt</code> 把 <code>CONFIG_HEAP_MEM_POOL_SIZE</code> 和各子系統用 <code>CONFIG_HEAP_MEM_POOL_ADD_SIZE_*</code> 要求的大小加總後，用 <code>-D</code> 傳給編譯器的。<code>B7</code> 兩者都是 0，所以 <b><code>k_malloc</code> 根本沒有被編譯</b>。`,
      { cite: [KCM, 'zephyr_compile_definitions(K_HEAP_MEM_POOL_SIZE=${final_heap_size})'] })
@@ -109,7 +109,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .p('負責的是 <code>malloc.c</code> 的 <code>malloc_prepare</code>。arena 大小是 -1 時，heap 的起點和大小這樣算：')
   .code({
     file: MALLOC, fn: '#   define USED_RAM_END_ADDR   POINTER_TO_UINT(&_end)', end: 'ROUND_DOWN(HEAP_AVAIL, HEAP_ALIGN)',
-    skip: [['defined(CONFIG_SOC_FAMILY_INTEL_ADSP))', '#   else']],
+    skip: [['defined(CONFIG_SOC_FAMILY_INTEL_ADSP))', '#   else'], ['#   endif /* else CONFIG_XTENSA */', '#   endif /* else CONFIG_XTENSA */']],
     focus: {
       end: { has: '#   define USED_RAM_END_ADDR   POINTER_TO_UINT(&_end)', refs: ['r-base'] },
       base: { has: 'ROUND_UP(USED_RAM_END_ADDR, HEAP_ALIGN)', refs: ['r-base'] },
@@ -156,7 +156,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     caption: 'Linux 欄是一般資料，本教材沒有引用 Linux 原始碼驗證；Zephyr 欄每一格都對應前面某一回的實測。',
   })
   .p('最關鍵的是第 4 列。Zephyr 沒有「行程」，只有執行緒，而且所有執行緒共用同一個映像、同一個位址空間。所以「開一條新的執行」不需要複製任何東西，也不需要載入任何東西，<b>只要給核心一塊已經存在的 <code>struct k_thread</code> 和一塊已經存在的堆疊</b>。不管是開機時的 <code>z_init_static_threads</code>，還是執行期的 <code>k_thread_create</code>，最後都是呼叫同一個 <code>z_setup_new_thread</code>。',
-     { cite: ['zephyr/kernel/thread.c', 'z_setup_new_thread(new_thread, stack, stack_size, entry, p1, p2, p3,', 1063] })
+     { cite: ['zephyr/kernel/thread.c', 'z_setup_new_thread(new_thread, stack, stack_size, entry, p1, p2, p3,', 1062] })
   .conclude('Zephyr 沒有 fork/exec 的對應物：程式在編譯時就和核心連在一起，新執行緒只是填好一個已經有位址的 struct k_thread，所以不需要執行期配置。',
     { proof: '第 4 回實測：thread_b 由 <code>z_init_static_threads</code>、thread_a 由 <code>z_impl_k_thread_create</code> 呼叫 <code>z_setup_new_thread</code>，兩者的 <code>new_thread</code> 參數（<code>0x20000060</code>、<code>0x20000100</code>）都是 <code>nm</code> 裡已有的位址' })
 

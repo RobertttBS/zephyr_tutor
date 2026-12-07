@@ -2,9 +2,10 @@
 
 ## Current state
 
-Status: Ch1–Ch6 已完成。下一章 Ch7（核心同步與鎖機制），尚未寫回目表。
-Last meaningful update: 2026-12-05（依 Ch5 審查修正 7 項 P1、6 項 P2 與新手補強；codestory 05 check.js 6 頁 0 fail 0 warn，codeviz 05 build ok）
+Status: Ch1–Ch6 已完成並完成全教材唯讀審查（2026-12-07）；下一章 Ch7（核心同步與鎖機制）尚未寫回目表。
+Last meaningful update: 2026-12-07（完成 Ch1–Ch6 全面審查，報告見 `~/.gemini/antigravity/brain/4a7809c3-6f5b-4d16-8801-e7babba8c18f/ch01-06-review-report.md`；`check.js` 34 頁 codestory + 14 頁 codeviz 全過，查出 5 項高嚴重度 P1 與 20+ 處程式碼區塊截斷／孤立 `#if`）
 Current milestone: Ch7（核心同步與鎖機制）
+Last meaningful update (審查修正): 2026-12-08（依 ch01-06 審查報告修 P1 程式碼區塊截斷／孤立 #if、Ch2 UART 字串、Ch4 MPU_GUARD 誤匹配、Ch5 codeviz 連線與 cite、Ch6 work.c 括號；6 章 codestory check.js 0 fail 0 warn，codeviz 14 頁 ok。未做：新手術語與對照表、gen-lib `undef`、check.js 括號檢查；已駁回：STKALIGN 前提、Ch5 rbit/clz 與 cache 殘留、Ch6 w-wk 步驟 7。未確認：新連線與 hw 高亮的畫面）
 Last meaningful update (Ch6): 2026-12-05（依 Ch6 第二次審查修正 2 項 P1、5 項 P2；先前已修第一次審查 7 項 P1、5 項 P2 與 2 個新手卡關點；codestory 06 check.js 6 頁 0 fail 0 warn，codeviz 06 build ok，overview 改為 13 步）
 Last meaningful update (Ch2): 2026-12-04（Ch2 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough intro 8 步 + overview 14 步 build ok）
 Last meaningful update (Ch2 審查): 2026-12-05（依 Ch2 審查修正 9 項 P1 程式碼區塊截斷、6 項 P2，補 2 張新手表：第 5 回「Kconfig 求值順序」、第 6 回「兩條 DT 展開路線」；UART0 巨集改寫為 135 個 #define（157 行含引用）；codeviz layout 修 board→dtsi 連線與兩條穿框虛線；codestory 02 check.js 6 頁 0 fail 0 warn，codeviz 02 build ok，瀏覽器逐一確認修正的程式碼區塊與 overview 圖）
@@ -316,9 +317,12 @@ Verification: code-walkthrough build.js：3 頁 ok；overview、ctz、intro 各�
   Priority: 3
   Next action: 讀 `zephyr/kernel/userspace/userspace.c`。
 
+- TODO: 依 2026-12-07 Ch1–Ch6 全教材審查報告修正 P1／P2（報告：`~/.gemini/antigravity/brain/4a7809c3-6f5b-4d16-8801-e7babba8c18f/ch01-06-review-report.md`）。
+  Priority: 1
+  Next action: 等使用者確認修復範圍：第一批 5 項高嚴重度 P1（Ch4 `MPU_GUARD_ALIGN_AND_SIZE` 前綴誤匹配、Ch5 `codeviz` `a-q`/`r-q` 錯位、Ch2 UART 字串數、Ch4 反灰敘述、Ch5 2 處 `cite` 行號）；第二批 Ch1–Ch6 程式碼區塊截斷與孤立 `#if` 清理；第三批工具補強與新手表。
 - TODO: Ch1–Ch4 外部審查的 P2 精確度修正與其餘新手可讀性補強（4 個高槓桿段落已做，見決策 2026-12-05 Update 2）（報告在 `~/.gemini/antigravity/brain/9a5d9a0f-07e8-4cbb-9640-cf6efc1e41f7/ch01-04-review-report.md` 第二、三部分；第一部分已修，見決策 2026-12-05）。
   Priority: 2
-  Next action: 使用者決定範圍後，逐項對原始碼核對再改。
+  Next action: 已整合進 2026-12-07 全教材審查報告，由使用者決定範圍後一併處理。
 
 ## Resolved debug summaries
 
@@ -327,7 +331,7 @@ Verification: code-walkthrough build.js：3 頁 ok；overview、ctz、intro 各�
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 開始 Ch7（回目表待寫）。Ch6 已完成（`B8`、`B9`，決策見「Ch6 回目表（6 回）並改用 `B8`、`B9`」，實測值在 Durable project facts 的 B8／B9 兩則）。Ch5、Ch4、Ch3、Ch2、Ch1 已完成。`SPEC.md` 的 B8／B9 兩列與使用者自己的修改一起留在工作區，未 commit。
+Current priority: 等待使用者決定先修 2026-12-07 Ch1–Ch6 審查報告中的 P1（5 項高嚴重度 + 20+ 處程式碼區塊截斷），還是直接開始 Ch7（回目表待寫）。Ch1–Ch6 已完成。`AGENTS.md`、`SPEC.md` 尚有未 commit 的本機修改。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 Next action: 寫 Ch7 回目表給使用者確認。沿用作法：先用 GDB 一次量完需要的值，再逐回寫；cite/focus 子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行，可以用 `*/` 或 `}`；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素（fromNear、toNear）指定行號。
 

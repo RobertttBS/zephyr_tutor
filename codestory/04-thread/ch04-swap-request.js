@@ -59,7 +59,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
      { cite: [SCH, 'update_cache(1);', 672] })
   .code({
     file: SCH, fn: 'static ALWAYS_INLINE void update_cache(int preempt_ok)', near: 76,
-    skip: [['#ifdef CONFIG_SMP', '#else']],
+    skip: [['There is no ready queue cache on SMP', 'z_smp_swap_ok_set(preempt_ok);']],
     focus: {
       next:  { has: 'struct k_thread *thread = next_up();', refs: ['q-cache'] },
       ok:    { has: 'if (should_preempt(thread, preempt_ok)) {' },
@@ -89,6 +89,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       '另外，Zephyr 有兩套換人機制（<code>USE_SWITCH</code> 和舊的 <code>arch_swap</code>），要看 <code>B1</code> 走哪一套。' })
   .code({
     file: SCH, fn: 'void z_thread_halt(struct k_thread *thread, k_spinlock_key_t key,',
+    title: 'z_thread_halt（節錄）',
     from: 'halt_thread(thread, terminate ? _THREAD_DEAD : _THREAD_SUSPENDED, &key);', to: '__ASSERT(!terminate, "aborted _current back from dead");',
     focus: {
       halt: { has: 'halt_thread(thread, terminate ? _THREAD_DEAD : _THREAD_SUSPENDED, &key);' },

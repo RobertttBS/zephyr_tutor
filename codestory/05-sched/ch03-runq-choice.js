@@ -22,7 +22,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       '不同的資料結構做這四件事的代價不同。如果 <code>sched.c</code> 直接呼叫某一種的函式，換結構就得改排程器。' })
   .p('Zephyr 的做法是用巨集取一組統一的名字 <code>_priq_run_*</code>，在 <code>priority_q.h</code> 依照 Kconfig 接到三組實作之一。<code>B7</code> 編進的是 MULTIQ 那一組：')
   .code({
-    file: PQ, fn: '#elif defined(CONFIG_SCHED_MULTIQ)', end: 'z_priq_mq_best',
+    file: PQ, fn: '#elif defined(CONFIG_SCHED_MULTIQ)', end: '#endif',
     focus: {
       add:  { has: 'z_priq_mq_add', refs: ['i-add'] },
       rem:  { has: 'z_priq_mq_remove', refs: ['i-rem'] },

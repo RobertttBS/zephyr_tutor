@@ -13,7 +13,7 @@ module.exports = {
       fields: [['29', '&uart0 {', 'ref'], ['31', 'status', 'st']] },
     { id: 'pre', kind: 'mem', label: 'zephyr.dts.pre', at: [4.8, 2.4], span: [3.4, 1.9],
       fields: [['110', 'uart0 節點', 'a'], ['214', '&uart0 補丁', 'b']] },
-    { id: 'yaml', kind: 'mem', label: 'ti,stellaris-uart.yaml', at: [8.6, 2.4], span: [3.4, 1.9],
+    { id: 'yaml', kind: 'mem', label: 'ti,stellaris-uart.yaml（含 include）', at: [8.6, 2.4], span: [3.4, 1.9],
       fields: [['cs', 'current-speed', 'cs'], ['par', 'parity', 'par']] },
     { id: 'node', kind: 'struct', label: 'edt.pickle：/soc/uart@4000c000', at: [4.8, 5.0], span: [4.2, 2.8],
       fields: [['status', 'status', 'st'], ['regs', 'reg[0] addr / size', 'reg'], ['prop', 'current-speed', 'cs'], ['ord', 'dep_ordinal', 'ord']] },

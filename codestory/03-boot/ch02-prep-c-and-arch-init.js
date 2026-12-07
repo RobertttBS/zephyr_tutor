@@ -197,6 +197,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .code({
     file: INIT, fn: 'FUNC_NORETURN void z_cstart(void)',
     to: 'arch_kernel_init();',
+    title: 'z_cstart（前半）',
     focus: {
       early: { has: 'z_sys_init_run_level(INIT_LEVEL_EARLY);' },
       arch:  { has: 'arch_kernel_init();' },
@@ -220,6 +221,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .code({
     file: STK, fn: 'static ALWAYS_INLINE void z_arm_interrupt_stack_setup(void)',
     to: '__set_MSP(msp);',
+    title: 'z_arm_interrupt_stack_setup（前半）',
     focus: {
       calc: { has: 'uint32_t msp = (uint32_t)(K_KERNEL_STACK_BUFFER(z_interrupt_stacks[0])) +', refs: ['r-isr'] },
       set:  { has: '__set_MSP(msp);', refs: ['q-msp'], state: 'msp:arch_kernel_init 之後' },
@@ -253,8 +255,10 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .p('MSP 之後，<code>arch_kernel_init</code> 還呼叫了 <code>z_arm_exc_setup</code> 和 <code>z_arm_fault_init</code>。先看第一個的前半段：')
   .code({
     file: EXH, fn: 'static ALWAYS_INLINE void z_arm_exc_setup(void)',
-    to: 'SCB_SHCSR_USGFAULTENA_Msk | SCB_SHCSR_MEMFAULTENA_Msk | SCB_SHCSR_BUSFAULTENA_Msk;',
-    skip: [['#if defined(CONFIG_CORTEX_M_DEBUG_MONITOR_HOOK)', '#endif /* CONFIG_ARM_SECURE_FIRMWARE */']],
+    to: '#endif /* CONFIG_CPU_CORTEX_M_HAS_PROGRAMMABLE_FAULT_PRIOS */',
+    title: 'z_arm_exc_setup（前半）',
+    skip: [['#if defined(CONFIG_CORTEX_M_DEBUG_MONITOR_HOOK)', '#endif /* CONFIG_ARM_SECURE_FIRMWARE */'],
+           ['#if defined(CONFIG_ARM_SECURE_FIRMWARE)', '#endif /* CONFIG_ARM_SECURE_FIRMWARE */', 175, 180]],
     focus: {
       pendsv: { has: 'NVIC_SetPriority(PendSV_IRQn, _EXC_PENDSV_PRIO);', refs: ['x-pendsv'] },
       svc:    { has: 'NVIC_SetPriority(SVCall_IRQn, _EXC_SVC_PRIO);', refs: ['x-svc'] },

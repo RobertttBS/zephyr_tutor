@@ -62,9 +62,10 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
      { cite: [[MAL, '#   define USED_RAM_END_ADDR   POINTER_TO_UINT(&_end)'], [MAL, 'ROUND_UP(USED_RAM_END_ADDR, HEAP_ALIGN)']] })
   .code({
     file: MAL, fn: 'static int malloc_prepare(void)',
-    from: '#else',
-    to: 'z_malloc_heap_end = POINTER_TO_UINT(heap_base) + heap_size;',
-    skip: [['#if Z_MALLOC_PARTITION_EXISTS && !defined(HEAP_STATIC)', 'z_malloc_partition.attr = K_MEM_PARTITION_P_RW_U_RW;']],
+    from: '#ifdef ALLOCATE_HEAP_AT_STARTUP',
+    skip: [['heap_size = k_mem_free_get();', '}', null, 202],
+           ['/* Align size to power of two */', '}', null, 220],
+           ['#if Z_MALLOC_PARTITION_EXISTS && !defined(HEAP_STATIC)', '#endif', null, 235]],
     focus: {
       base: { has: 'heap_base = UINT_TO_POINTER(HEAP_BASE);', refs: ['h-heap'] },
       size: { has: 'heap_size = HEAP_SIZE;', refs: ['h-heap'] },
@@ -141,8 +142,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .code({
     file: INIT, fn: 'static void bg_thread_main(void *unused1, void *unused2, void *unused3)',
     from: '#ifdef CONFIG_BOOTARGS',
-    to: 'z_thread_essential_clear(&z_main_thread);',
-    skip: [['#ifdef CONFIG_BOOTARGS', '#else']],
+    to: '#endif', toNear: 342,
+    skip: [['extern int main(int argc', '(void)main(argc, argv);']],
     focus: {
       call: { has: '(void)main();', refs: ['x-ret'] },
       ess:  { has: 'z_thread_essential_clear(&z_main_thread);', refs: ['x-ess'] },

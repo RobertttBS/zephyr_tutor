@@ -79,10 +79,11 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       '有 MPU（記憶體保護單元）的晶片，可以把堆疊最底下一小段設成「不能寫」，一寫就觸發例外。這一小段要先從堆疊物件裡預留出來。' })
   .p('Cortex-M 的 <code>arch.h</code> 決定這段保護區的大小。注意上方的註解圖：保護區在堆疊物件的最底部，API 拿到的緩衝區從它上面開始。')
   .code({
-    file: AH, fn: '* |        ...          |', near: 196, end: '#define MPU_GUARD_ALIGN_AND_SIZE 0',
+    file: AH, fn: '* |        ...          |', near: 196, end: 'that is using the Floating Point services.',
+    to: '#endif', toNear: 213,
     focus: {
       guard: { has: '* |  MPU Guard,         |', refs: ['g-guard'] },
-      zero:  { has: '#define MPU_GUARD_ALIGN_AND_SIZE 0', refs: ['g-guard'] },
+      zero:  { has: '#define MPU_GUARD_ALIGN_AND_SIZE 0', near: 212, refs: ['g-guard'] },
     },
   })
   .p(`<code>B1</code> 沒有 <code>CONFIG_MPU_STACK_GUARD</code>，所以走最後的 <code>#else</code>：${r('g-guard', '保護區大小是 0')}。` +

@@ -90,7 +90,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .section('讓每個執行緒用同一個位址找到同一個物件', {
     goal: 'thread_a 和 thread_b 用同一個數字 0x20000040 存取同一個 semaphore，中間沒有任何位址轉換。',
     problem: '在 Linux 上，每個行程有自己的虛擬位址空間，同一個位址在兩個行程裡可以是兩塊不同的記憶體，要靠 MMU（把虛擬位址轉成實體位址的硬體）轉換。' +
-      '<code>B7</code> 的 CPU 是 Cortex-M3，lm3s6965 沒有 MMU，也沒有 MPU（限制每段記憶體誰能讀寫的硬體）。那兩個執行緒要怎麼共用一個 semaphore？' +
+      '<code>B7</code> 的 CPU 是 Cortex-M3，lm3s6965 沒有 MMU，<code>B7</code> 也沒有啟用 MPU（限制每段記憶體誰能讀寫的硬體）。那兩個執行緒要怎麼共用一個 semaphore？' +
       '最簡單的答案是：整個系統<b>只有一個位址空間</b>，物件的位址在連結時就決定了，誰拿到這個位址，誰就能用。' })
   .p('看 sample 怎麼把 semaphore 交給兩個執行緒。<code>hello_loop</code> 收兩個指標，一個是自己要拿的，一個是要還給對方的：')
   .code({
@@ -127,7 +127,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     ],
     caption: '兩個執行緒的 SP 各在自己的堆疊裡，但它們存取 semaphore 用的是同一個絕對位址。',
   })
-  .aside('lm3s6965 的 SoC Kconfig 只 select 了 <code>CPU_CORTEX_M3</code> 和 <code>CPU_CORTEX_M_HAS_DWT</code>，沒有 <code>CPU_HAS_ARM_MPU</code>，所以 <code>B7</code> 連 MPU 都沒有，任何執行緒都能讀寫任何位址。Ch10 換到有 MPU 的 <code>mps2/an385</code>，才會看到執行緒之間的隔離。' +
+  .aside('lm3s6965 的 SoC Kconfig 只 select 了 <code>CPU_CORTEX_M3</code> 和 <code>CPU_CORTEX_M_HAS_DWT</code>，沒有 <code>CPU_HAS_ARM_MPU</code>，所以 <code>B7</code> 沒有啟用 MPU，任何執行緒都能讀寫任何位址。Ch10 換到有 MPU 的 <code>mps2/an385</code>，才會看到執行緒之間的隔離。' +
      '<br>ELF 的 program header 也看得出這件事：4 個 <code>LOAD</code> 段裡，程式碼段的 VirtAddr 和 PhysAddr 都是 <code>0x00000000</code>，bss 段都是 <code>0x20000060</code>。只有 data 段的 PhysAddr（<code>0x2e04</code>，flash）和 VirtAddr（<code>0x20000000</code>，RAM）不同，那是開機時要從 flash 複製到 RAM 的初值，第 3 回會講。',
      { kind: 'deep' })
   .conclude('B7 只有一個位址空間：thread_a 和 thread_b 用同一個 0x20000040 存取 thread_a_sem，各自的 SP 則在自己的堆疊裡。',

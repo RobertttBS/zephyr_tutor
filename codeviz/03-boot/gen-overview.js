@@ -92,7 +92,7 @@ st('reset.bp', '<code>B1</code> 是 ARMv7-M，所以用 <code>BASEPRI</code> 而
 set({ 'core.PSP': '0x20000b58', 'core.CONTROL': '0x2', 'ram.isr': 'PSP 借用', reset: '' , prepc: '執行中' });
 st('reset.psp', '把 <code>PSP</code> 指到 <code>z_interrupt_stacks</code> 頂端，設定 <code>CONTROL.SPSEL</code>，之後的程式改用 PSP，然後 <code>bl z_prep_c</code>。', {
   short: '切 PSP', simple: '開機程式改用另一個堆疊指標，讓原本那個空出來，之後專門給中斷用。',
-  active: ['rs-core', 'rs-pc'], focus: ['core.PSP', 'core.CONTROL', 'ram.isr'], hw: ['core.PSP', 'core.CONTROL'],
+  active: ['rs-core', 'rs-pc'], focus: ['core.PSP', 'core.CONTROL', 'ram.isr'], hw: ['core.PSP', 'core.CONTROL', 'ram.isr'],
   deep: 'C 程式借用中斷堆疊是安全的，因為中斷在切到 main 執行緒之前都是關的（init.c 的註解）。GDB 在 <code>z_prep_c</code>：<code>psp 0x20000b58</code>、<code>control 0x2</code>。',
   cite: ['zephyr/kernel/init.c', '* Note: This area is used as the system stack during kernel initialization,'],
 });
@@ -128,7 +128,7 @@ st('cstart.early', '<code>z_cstart</code> 先跑 EARLY 等級。<code>B1</code> 
 set({ 'core.MSP': '0x20000b58', 'ram.mstk': '沒人用', 'ram.isr': 'PSP 借用 + MSP 登記' });
 st('akinit.msp', '<code>arch_kernel_init</code> 第一行 <code>z_arm_interrupt_stack_setup</code> 把 <code>MSP</code> 設成 <code>z_interrupt_stacks</code> 頂端。之後任何例外都會用這塊堆疊。', {
   short: 'MSP 交給中斷', simple: '把留給中斷用的堆疊指標正式指向中斷專用的那塊記憶體。',
-  active: ['cs-core'], focus: ['core.MSP', 'ram.isr'], hw: ['core.MSP'],
+  active: ['cs-core'], focus: ['core.MSP', 'ram.isr'], hw: ['core.MSP', 'ram.isr'],
   deep: 'GDB：<code>z_cstart</code> 開頭 <code>msp 0x20001058</code>、<code>psp 0x20000b50</code>；<code>arch_kernel_init</code> 之後 <code>msp 0x20000b58</code>、<code>psp 0x20000b30</code>。',
 });
 set({ 'scb.SHPR3': 'PendSV 0xe0', 'scb.SHCSR': '0x00070000' });
@@ -167,7 +167,7 @@ T.phase('④ 建立執行緒並切換');
 set({ 'kern.cache': 'z_main_thread', 'kern.bm': '0x10000', 'ram.mstk': 'main 堆疊（已填 frame）', cstart: '', sched: '建 main', runlvl: '', drv: '' });
 st('prepmt.main', '<code>prepare_multithreading</code> 用 <code>z_main_stack</code> 建立 <code>z_main_thread</code>（入口 <code>bg_thread_main</code>、優先級 0），清掉 SLEEPING 後放進 ready queue。', {
   short: '建 main', simple: '造出第一個真正的執行緒，借用開機最早用過的那塊堆疊，並排進待執行名單。',
-  active: ['cs-sch', 'sch-kern'], focus: ['kern.cache', 'kern.bm', 'ram.mstk'], hw: ['kern.cache', 'kern.bm'],
+  active: ['cs-sch', 'sch-kern'], focus: ['kern.cache', 'kern.bm', 'ram.mstk'], hw: ['kern.cache', 'kern.bm', 'ram.mstk'],
   deep: 'MULTIQ 的位元 = 優先級 − K_HIGHEST_THREAD_PRIO（−16），所以優先級 0 是第 16 位元：0x10000。初始 stack_ptr = 0x20001048（頂端保留 16 B 給 TLS）。',
   cite: ['zephyr/kernel/include/priority_q.h', 'ret.offset_prio = old_prio - K_HIGHEST_THREAD_PRIO;'],
 });
@@ -182,7 +182,7 @@ st('prepmt.idle', '<code>z_init_cpu(0)</code> 建立 idle 執行緒，但沒有�
 set({ 'core.PSP': '0x20001048', 'core.BASEPRI': '0x0', 'kern.cur': 'z_main_thread', 'ram.isr': '只給 MSP', 'ram.mstk': 'main 的堆疊', sched: '', bgmain: '執行中' });
 st('sw.psp', '<code>arch_switch_to_main_thread</code> 把 <code>_current</code> 換成 main，<code>PSP</code> 直接設成 main 的 stack_ptr，呼叫 <code>arch_irq_unlock_outlined</code> 把 <code>BASEPRI</code> 歸 0，再 <code>bx</code> 進 <code>z_thread_entry(bg_thread_main)</code>。', {
   short: '切進 main', simple: '把堆疊換成新執行緒的、打開中斷，然後直接跳進去，開機程式從此消失。',
-  active: ['sch-core', 'sch-bg'], focus: ['core.PSP', 'core.BASEPRI', 'kern.cur'], hw: ['core.PSP', 'core.BASEPRI', 'kern.cur'],
+  active: ['sch-core', 'sch-bg'], focus: ['core.PSP', 'core.BASEPRI', 'kern.cur'], hw: ['core.PSP', 'core.BASEPRI', 'kern.cur', 'ram.isr', 'ram.mstk'],
   deep: '這次切換不經過 PendSV。<code>arch_new_thread</code> 在 0x20001028 做好的初始 frame 沒被用到。GDB 在 <code>z_thread_entry</code>：<code>psp 0x20001048</code>、<code>msp 0x20000b58</code>、<code>basepri 0x0</code>。',
   drill: { page: 'stack-swap.html', short: 'MSP/PSP 交換', label: '兩塊堆疊的角色交換' },
 });

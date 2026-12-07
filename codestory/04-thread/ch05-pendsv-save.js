@@ -107,7 +107,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: 'objdump 把兩個 offset 顯示成立即數：current 在 _kernel 的 offset 8，callee_saved 在 k_thread 的 offset 48（0x30）。',
   })
-  .aside('組語檔的 <code>#if</code> 不會被灰掉，要自己對 <code>.config</code>：這段裡的 <code>CONFIG_INSTRUMENT_THREAD_SWITCHING</code>、<code>CONFIG_SLOW_FLASH_DATA</code>、<code>CONFIG_ARM_STORE_EXC_RETURN</code> 在 <code>B1</code> 都沒開。開了 <code>ARM_STORE_EXC_RETURN</code> 時，這裡會多一條 <code>strb lr, ...</code>，把 EXC_RETURN 的低位元組存進執行緒。', { kind: 'deep' })
+  .aside('這段裡的 <code>CONFIG_SLOW_FLASH_DATA</code>、<code>CONFIG_ARM_STORE_EXC_RETURN</code> 沒有列在 <code>B1</code> 的 <code>.config</code>，產生器判為未知而不灰掉，兩者在 <code>B1</code> 都沒開。開了 <code>ARM_STORE_EXC_RETURN</code> 時，這裡會多一條 <code>strb lr, ...</code>，把 EXC_RETURN 的低位元組存進執行緒。', { kind: 'deep' })
   .conclude('PendSV 從 _kernel.cpus[0].current 取得被換下的執行緒，再加上 offset 48，得到它的 callee_saved 位址。',
     { proof: 'objdump：<code>0x80a ldr r2, [r1, #8]</code>、<code>0x80c mov.w r0, #48</code>、<code>0x810 add r0, r2</code>；停在 <code>z_arm_pendsv</code> 時 <code>p/x _kernel.cpus[0].current</code> → <code>0x200000d0</code>' })
 
@@ -118,7 +118,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       'PSP 也要存：它現在指著剛剛那塊硬體 frame，沒有它，之後找不回 r0–r3 那一半。' })
   .code({
     file: SWH, fn: 'SECTION_FUNC(TEXT, z_arm_pendsv)', end: 'bx lr',
-    from: '/* save callee-saved + psp in thread */', to: '#error Unknown ARM architecture',
+    from: '/* save callee-saved + psp in thread */', to: '#endif /* CONFIG_ARMV6_M_ARMV8_M_BASELINE */', toNear: 116,
     skip: [['#ifdef CONFIG_FPU_SHARING', '#endif /* CONFIG_FPU_SHARING */']],
     focus: {
       mrs:  { has: 'mrs ip, PSP', refs: ['s-psp'] },

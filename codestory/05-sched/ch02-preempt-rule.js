@@ -38,7 +38,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      '<code>ready_thread</code> 的內容很短：', { cite: [SCH, 'void z_sched_ready_locked(struct k_thread *thread) ALIAS_OF(ready_thread);'] })
   .code({
     file: SCH, fn: 'static inline void ready_thread(struct k_thread *thread)',
-    from: 'if (!z_is_thread_queued(thread) && z_is_thread_ready(thread)) {', to: 'update_cache(0);',
+    from: 'if (!z_is_thread_queued(thread) && z_is_thread_ready(thread)) {', skip: [['flag_ipi(', 'flag_ipi(']],
     focus: {
       chk: { has: 'if (!z_is_thread_queued(thread) && z_is_thread_ready(thread)) {' },
       q:   { has: 'queue_thread(thread);', refs: ['f-ready'] },
@@ -94,7 +94,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       '所以挑人之後還要一道關卡，而關卡要看兩件事：呼叫者是不是主動讓出（<code>preempt_ok</code>）、目前的執行緒能不能被搶（上回的 <code>preempt</code>）。' })
   .code({
     file: SCH, fn: 'static ALWAYS_INLINE void update_cache(int preempt_ok)', near: 76,
-    skip: [['#ifdef CONFIG_SMP', '#else']],
+    skip: [['/* There is no ready queue cache on SMP', 'z_smp_swap_ok_set(preempt_ok);']],
     focus: {
       next: { has: 'struct k_thread *thread = next_up();' },
       ok:   { has: 'if (should_preempt(thread, preempt_ok)) {', refs: ['g-r1'] },
@@ -106,7 +106,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .p(`${r('g-r1', '<code>should_preempt</code>')} 說可以，cache 就寫 ${r('g-yes', 'next_up 的人')}；說不行，cache ${r('g-no', '留在目前的執行緒')}。中間的 <code>z_time_slice_reset</code> 是第 6 回的時間片，先略過。關卡本身：`)
   .code({
     file: KT, fn: 'static ALWAYS_INLINE bool should_preempt(const struct k_thread *thread,',
-    from: 'if (preempt_ok != 0) {', to: 'return false;', skip: [['/* Edge case on ARM where a thread can be pended out of an', '}']],
+    skip: [['/* Edge case on ARM where a thread can be pended out of an', '}']],
     focus: {
       ok:   { has: 'if (preempt_ok != 0) {', refs: ['g-r1'] },
       prev: { has: 'if (z_is_thread_prevented_from_running(_current)) {', refs: ['g-r2'] },
@@ -115,7 +115,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     },
   })
   .p(`依序四條：${r('g-r1', '① 呼叫者明說可以換')}（例如 <code>k_yield</code> 傳 1）；${r('g-r2', '② 目前的執行緒自己已經不能跑')}（睡了、在等、死了）；` +
-     `${r('g-r3', '③ 目前的執行緒是 preemptible')}，或新人是 Meta-IRQ；${r('g-r4', '④ 都不是就不換')}。中間一段只在 <code>SWAP_NONATOMIC</code> 時有效的判斷略過。`)
+     `${r('g-r3', '③ 目前的執行緒是 preemptible')}，或新人是 Meta-IRQ；${r('g-r4', '④ 都不是就不換')}。中間一段略過：它要 <code>CONFIG_SWAP_NONATOMIC</code>（<code>B7</code> 有開）而且新人有 active timeout 才成立；上面第 ③ 條已先回傳，這個例子走不到這一段。`)
   .p('套進 main 啟動 thread_a 的情況：<code>preempt_ok</code> 是 0，main 能跑，但 main 的 <code>preempt</code> 是 <code>0x0000</code>，第 ③ 條成立，回傳 true，cache 寫 next_up 的人。next_up 的人就是 main 自己，所以 <b>cache 不變</b>。')
   .fig({
     type: 'flow', id: 'gate', title: 'should_preempt 的四條規則',

@@ -54,7 +54,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .section('讓 ISR 函式本身能被硬體直接呼叫', {
     goal: 'isr1 被 CPU 直接呼叫時，堆疊對齊和返回都正確，呼叫堆疊上沒有 _isr_wrapper。',
     problem: '<code>_isr_wrapper</code> 原本替 ISR 做了一些事。現在 CPU 直接跳進 <code>isr1</code>，這些事得由 <code>isr1</code> 自己做。' +
-      '其中一件是堆疊對齊：ARM 的呼叫慣例要求呼叫函式時 SP 是 8 的倍數，但例外發生時 SP 可能只是 4 的倍數。<code>isr1</code> 裡還要呼叫 <code>printk</code>，所以它一進來就得先對齊。' })
+      '其中一件是堆疊對齊：ARM 的呼叫慣例要求呼叫函式時 SP 是 8 的倍數。<code>isr1</code> 裡還要呼叫 <code>printk</code>，所以進入 <code>isr1</code> 時 SP 必須是 8 的倍數。' })
   .code({
     file: AIRQ, fn: '#define ARCH_ISR_DIRECT_DECLARE(name) \\', end: '#if defined(CONFIG_DYNAMIC_DIRECT_INTERRUPTS)', to: 'static inline int name##_body(void)', toNear: 252,
     focus: {
@@ -65,7 +65,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     },
   })
   .p(`<code>ISR_DIRECT_DECLARE(isr1)</code> 展開後產生兩個函式。巨集的最後一行是 ${r('b-body', '<code>static inline int isr1_body(void)</code>')}，後面沒有分號，所以使用者接著寫的大括號就成了 <code>isr1_body</code> 的函式本體，回傳一個 int；真正放進向量表的 <code>isr1</code> 包在外面，前後是 header 和 footer。` +
-     `${r('b-al', '<code>__attribute__((interrupt("IRQ")))</code>')} 告訴 GCC 這個函式會被硬體直接呼叫，GCC 會在開頭補上對齊 SP 的指令。測試裡的 <code>isr1</code>：`)
+     `${r('b-al', '<code>__attribute__((interrupt("IRQ")))</code>')} 告訴 GCC 這個函式會被硬體直接呼叫，GCC 會在開頭補上對齊 SP 的指令。<code>B8</code> 開了 <code>CONFIG_STACK_ALIGN_DOUBLE_WORD</code>，開機時 <code>z_arm_interrupt_stack_setup</code> 已設定 <code>CCR.STKALIGN</code>，硬體進入例外時就會對齊 SP；GCC 補上的指令是另一道保險，下表看得到。測試裡的 <code>isr1</code>：`,
+     { cite: ['zephyr/arch/arm/include/cortex_m/stack.h', 'SCB->CCR |= SCB_CCR_STKALIGN_Msk;'] })
   .code({
     file: TEST, fn: 'ISR_DIRECT_DECLARE(isr1)', end: '}',
     focus: { r0: { has: 'return 0;', near: 175, refs: ['b-ret'] } },
@@ -90,6 +91,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       '如果 ISR 根本沒有喚醒任何執行緒，這一步就是白做。所以 Zephyr 把決定權交給 ISR：它最清楚自己有沒有喚醒別人。' })
   .code({
     file: AIRQ, fn: 'static inline void arch_isr_direct_footer(int maybe_swap)',
+    note: '<code>B8</code> 沒開 <code>CONFIG_TRACING</code>，所以 <code>CONFIG_TRACING_ISR</code> 沒有定義，兩段 <code>sys_trace_isr_*</code> 都不編譯。<code>.config</code> 沒有列出這個符號，所以上面沒有反灰。',
     focus: {
       chk: { has: 'if (maybe_swap != 0) {', refs: ['c-ret'] },
       ex:  { has: 'z_arm_int_exit();', near: 226, refs: ['c-exit'] },
@@ -128,7 +130,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
      '這個判斷用在三個地方。第一，會等待的 API 一開頭就檢查：',
      { cite: ['zephyr/kernel/thread.c', 'return arch_is_in_isr();'] })
   .code({
-    file: SEM, fn: 'int z_impl_k_sem_take(struct k_sem *sem, k_timeout_t timeout)', to: '}', toNear: 172,
+    file: SEM, fn: 'int z_impl_k_sem_take(struct k_sem *sem, k_timeout_t timeout)', to: '}', toNear: 182,
     focus: {
       as: { has: 'K_TIMEOUT_EQ(timeout, K_NO_WAIT)), "");', refs: ['d-ast'] },
       eb: 'ret = -EBUSY;',
@@ -137,8 +139,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .p(`${r('d-ast', '<code>__ASSERT</code>')} 的條件是「不在 ISR 裡，或者 timeout 是 <code>K_NO_WAIT</code>」。在 ISR 裡用 <code>K_NO_WAIT</code> 是可以的：拿得到就拿，拿不到就走 <code>K_NO_WAIT</code> 那一支，馬上回傳 <code>-EBUSY</code>，不會等。` +
      '<code>B8</code> 開了 <code>CONFIG_ASSERT</code>，違反時會停下來；沒開 ASSERT 的 build 這行是空的。所以第二道防線放在真正讓執行緒睡著的地方，不管有沒有開 ASSERT 都檢查：')
   .code({
-    file: SCHED, fn: 'int z_pend_curr(struct k_spinlock *lock, k_spinlock_key_t key,', to: '}', toNear: 360,
-    skip: [['/* A blocking pend from ISR context is a programming error with no', '*/']],
+    file: SCHED, fn: 'int z_pend_curr(struct k_spinlock *lock, k_spinlock_key_t key,', to: '}', toNear: 381,
+    skip: [['/* A blocking pend from ISR context is a programming error with no', '*/'], ['/* We do a "lock swap"', '*/']],
     focus: { pn: { has: 'k_panic();', refs: ['d-pend'] } },
   })
   .p(`${r('d-pend', '<code>k_panic()</code>')} 直接讓系統進入致命錯誤，因為這種錯誤沒有安全的退路。第三個地方相反，它不是擋錯，而是讓 ISR 裡合法的 API 不要當場換人：`)

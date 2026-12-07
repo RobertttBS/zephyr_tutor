@@ -23,7 +23,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   })
   .p(`在 lm3s6965 的 QEMU 上，${r('t-pend', '<code>NVIC_SetPendingIRQ</code>')} 把 <code>ISPR</code>（Interrupt Set-Pending Register，寫 1 讓那一號中斷變成「待處理」）暫存器裡第 39 號的位元設 1（註解說 QEMU 不模擬另一種寫法 <code>STIR</code>）。測試程式在 <code>test_irq</code> 裡呼叫它，接著用兩道屏障指令等中斷生效（屏障指令讓 CPU 先把前面的寫入做完，再往下執行）：`)
   .code({
-    file: TEST, fn: 'int test_irq(int offset)', from: 'trigger_irq(IRQ_LINE(offset));', to: 'barrier_isync_fence_full();',
+    file: TEST, fn: 'int test_irq(int offset)', from: 'trigger_irq(IRQ_LINE(offset));', to: '#endif',
     focus: { trig: { has: 'trigger_irq(IRQ_LINE(offset));', refs: ['t-pend'] }, dsb: { has: 'barrier_dsync_fence_full();', refs: ['t-frame'] } },
   })
   .p(`中斷在 <code>barrier_dsync_fence_full</code>（一條 <code>dsb</code> 指令）那裡生效。CPU 接手時，硬體自動做三件事（Ch3 第 4 回講過這個「存檔」，Ch4 第 5、6 回看過 EXC_RETURN）：把 8 個暫存器${r('t-frame', '推到目前執行緒的堆疊 PSP 上')}、改用 MSP 也就是中斷堆疊、把 LR 設成一個特殊值 <code>EXC_RETURN</code>。然後讀第 16 + 39 = 55 格，跳到 <code>_isr_wrapper</code>。`)

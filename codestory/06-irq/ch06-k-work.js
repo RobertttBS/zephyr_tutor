@@ -76,7 +76,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   })
   .p(`最前面的 ${r('q-t', '<code>thread</code>')} 就是 sysworkq 這個執行緒的結構，<code>thread_id</code> 指回它，所以兩者位址相同。${r('q-pend', '<code>pending</code>')} 是排隊的工作串列，${r('q-nq', '<code>notifyq</code>')} 是一個等待佇列（<code>_wait_q_t</code>），空閒的工作執行緒就睡在這裡。執行緒的主迴圈每一圈先看 <code>pending</code>，拿不到工作時這樣睡：`)
   .code({
-    file: WORK, fn: 'static void work_queue_main(void *workq_ptr, void *p2, void *p3)', from: 'if (work == NULL) {', to: 'continue;',
+    file: WORK, fn: 'static void work_queue_main(void *workq_ptr, void *p2, void *p3)', from: 'if (work == NULL) {', to: '}', toNear: 744,
     skip: [["/* Nothing's had a chance to add work since we took", '*/']],
     focus: { w: { has: '(void)z_sched_wait(&work_lock, key, &queue->notifyq,', refs: ['q-st', 'q-nq'] } },
   })
@@ -104,8 +104,8 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     focus: { s: { has: 'int ret = z_work_submit_to_queue(&k_sys_work_q, work);', refs: ['s-q'] } } })
   .p(`<code>k_work_submit</code> 就是「送到 ${r('s-q', '<code>k_sys_work_q</code>')}」。<code>B9</code> 沒開 TRACING，前後兩行是空的。往下一層，<code>submit_to_queue_locked</code> 先看工作的狀態：`)
   .code({
-    file: WORK, fn: 'static int submit_to_queue_locked(struct k_work *work,', from: '} else if (!flag_test(&work->flags, K_WORK_QUEUED_BIT)) {', to: 'work->queue = *queuep;',
-    skip: [['/* If no queue specified resubmit to last queue.', '}'], ['/* If the work is currently running we have to use the', '}']],
+    file: WORK, fn: 'static int submit_to_queue_locked(struct k_work *work,', from: 'if (flag_test(&work->flags, K_WORK_CANCELING_BIT)) {', to: '}', toNear: 358,
+    skip: [['/* Disallowed */', 'ret = -EBUSY;'], ['/* If no queue specified resubmit to last queue.', '}'], ['/* If the work is currently running we have to use the', '}']],
     focus: {
       chk: { has: '} else if (!flag_test(&work->flags, K_WORK_QUEUED_BIT)) {', refs: ['s-f'] },
       sub: { has: 'int rc = queue_submit_locked(*queuep, work);', refs: ['s-pend'] },
@@ -115,7 +115,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   })
   .p(`${r('s-f', '只有 <code>QUEUED</code> 還沒設')}才真的送出；已經在排隊就什麼都不做，回傳 0。送出成功後設 <code>QUEUED</code>、把 ${r('s-q', '<code>queue</code>')} 記成 <code>k_sys_work_q</code>。中間略過的兩段處理「沒指定佇列」和「工作正在執行」的情況。真正接上串列的是 <code>queue_submit_locked</code>：`)
   .code({
-    file: WORK, fn: 'static inline int queue_submit_locked(struct k_work_q *queue,', from: 'if (!flag_test(&queue->flags, K_WORK_QUEUE_STARTED_BIT)) {', to: '(void)notify_queue_locked(queue);',
+    file: WORK, fn: 'static inline int queue_submit_locked(struct k_work_q *queue,', from: 'if (!flag_test(&queue->flags, K_WORK_QUEUE_STARTED_BIT)) {', to: '}', toNear: 289,
     focus: {
       ap: { has: 'sys_slist_append(&queue->pending, &work->node);', refs: ['s-pend'] },
       nt: { has: '(void)notify_queue_locked(queue);', refs: ['s-st'] },
@@ -144,15 +144,15 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     goal: 'thread_a 還在 k_work_submit 裡，sysworkq 就搶到 CPU，取出 demo_work、設 RUNNING、呼叫 handler。',
     problem: '上一節結束時，比較重要的 sysworkq 已經能跑，CPU 卻還在 <code>thread_a</code>。要有人檢查「該不該換人」，然後 sysworkq 要從 <code>z_sched_wait</code> 醒來，拿到那件工作。' })
   .code({
-    file: WORK, fn: 'int z_work_submit_to_queue(struct k_work_q *queue,', from: 'int ret = submit_to_queue_locked(work, &queue);', to: 'z_reschedule(&work_lock, key);',
+    file: WORK, fn: 'int z_work_submit_to_queue(struct k_work_q *queue,', from: 'int ret = submit_to_queue_locked(work, &queue);', to: '}', toNear: 393,
     focus: { rs: { has: 'z_reschedule(&work_lock, key);', refs: ['h-sw'] } },
   })
   .p(`送出成功（<code>ret</code> = 1）就呼叫 ${r('h-sw', '<code>z_reschedule</code>')}。上回看過它裡面的 <code>resched</code>：不在 ISR 裡、中斷沒鎖，而且 cache ≠ current，所以呼叫 <code>z_swap</code>，經過 Ch4 的 PendSV 換成 sysworkq。` +
      'sysworkq 從 <code>z_sched_wait</code> 返回，<code>continue</code> 回到迴圈開頭：',
      { cite: [SCHED, 'if (resched(key.key) && need_swap()) {'] })
   .code({
-    file: WORK, fn: 'static void work_queue_main(void *workq_ptr, void *p2, void *p3)', from: 'node = sys_slist_get(&queue->pending);', to: 'handler = work->handler;',
-    skip: [['/* Mark that there\'s some work active that\'s', '*/'], ['/* Static code analysis tool can raise a false-positive violation', '*/']],
+    file: WORK, fn: 'static void work_queue_main(void *workq_ptr, void *p2, void *p3)', from: 'node = sys_slist_get(&queue->pending);', to: '}', toNear: 732,
+    skip: [['} else if (flag_test_and_clear(&queue->flags,', ';', 709, 731], ['/* Mark that there\'s some work active that\'s', '*/'], ['/* Static code analysis tool can raise a false-positive violation', '*/']],
     focus: {
       g:  { has: 'node = sys_slist_get(&queue->pending);', refs: ['h-pend'] },
       b:  { has: 'flag_set(&queue->flags, K_WORK_QUEUE_BUSY_BIT);', refs: ['h-qf'] },
@@ -160,7 +160,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       cq: { has: 'flag_clear(&work->flags, K_WORK_QUEUED_BIT);', refs: ['h-f'] },
     },
   })
-  .p(`${r('h-pend', '<code>sys_slist_get</code>')} 從串列頭拿出 <code>demo_work.node</code>；<code>CONTAINER_OF</code> 從 <code>node</code> 的位址算回整個 <code>struct k_work</code>（<code>node</code> 是第一個欄位，所以位址相同）。接著${r('h-f', '設 <code>RUNNING</code>、清 <code>QUEUED</code>')}，佇列也${r('h-qf', '設 <code>BUSY</code>')}。放開鎖之後才呼叫 handler：`)
+  .p(`${r('h-pend', '<code>sys_slist_get</code>')} 從串列頭拿出 <code>demo_work.node</code>；<code>CONTAINER_OF</code> 從 <code>node</code> 的位址算回整個 <code>struct k_work</code>（<code>node</code> 是第一個欄位，所以位址相同）。接著${r('h-f', '設 <code>RUNNING</code>、清 <code>QUEUED</code>')}，佇列也${r('h-qf', '設 <code>BUSY</code>')}。略過的是佇列正在排空或要停止時走的分支。放開鎖之後才呼叫 handler：`)
   .code({
     file: WORK, fn: 'static void work_queue_main(void *workq_ptr, void *p2, void *p3)', from: '__ASSERT_NO_MSG(handler != NULL);', to: 'SYS_PORT_TRACING_OBJ_FUNC_EXIT(k_work, handler, work);',
     focus: { c: { has: 'handler(work);', refs: ['h-bt'] } },
