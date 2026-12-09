@@ -119,6 +119,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
         { id: 'n-st', label: 'status', sub: '"okay"', w: 3, cls: 'hot' } ],
         spans: [ { id: 'n-node', label: '/soc/uart@4000c000', from: 'n-c', to: 'n-st', side: 'bottom' } ] },
     ],
+    caption: '切換 before / after 按鈕：同名屬性 status 不會存兩份，而是被移到清單尾巴、清掉舊值再寫進 "okay"。',
   })
   .aside('「找到已有的節點」同樣適用於直接寫路徑的情況：板子檔裡寫 <code>/ { chosen { … }; };</code>，<code>_parse_node</code> 先用 <code>node.nodes.get(名字)</code> 看子節點是否已存在，存在就接著往裡面寫，所以晶片檔和板子檔的 <code>/</code> 是同一個根節點。<code>/delete-node/</code>、<code>/delete-property/</code> 是另外兩種覆蓋方式，<code>B1</code> 沒用到。',
      { kind: 'deep' })
@@ -238,18 +239,18 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       pk: { has: 'write_pickled_edt(edt, args.edt_pickle_out)', refs: ['o-pk'] },
     },
   })
-  .p(`${r('o-edt', '<code>edtlib.EDT(…)</code>')} 一口氣做完前兩節和這一節之前的所有事：dtlib 解析、binding 配對、屬性型別、<code>reg</code> 和中斷，再加上一張依賴圖（子節點依賴父節點、用 phandle 引用別人的依賴被引用者），依它替每個節點排一個序號 <code>dep_ordinal</code>。` +
-     `然後 ${r('o-dts', '<code>zephyr.dts</code>')} 寫出合併後的樹，每個屬性後面附上「來自哪個檔案第幾行」；${r('o-pk', '<code>edt.pickle</code>')} 用 Python 的 <code>pickle</code> 把整個 EDT 物件存起來。`,
+  .p(`${r('o-edt', '<code>edtlib.EDT(…)</code>')} 一口氣做完前兩節和這一節之前的所有事：dtlib 解析、binding 配對、屬性型別、<code>reg</code> 和中斷，再加上一張依賴圖（子節點依賴父節點、用 <b>phandle</b> 跨節點引用別人的依賴被引用者；phandle 是 DTS 裡指向另一個節點的參考編號，例如 <code>clocks = &lt;&amp;sysclk&gt;</code>），依它替每個節點排一個序號 <code>dep_ordinal</code>。` +
+     `然後 ${r('o-dts', '<code>zephyr.dts</code>')} 寫出合併後的樹，每個屬性後面附上「來自哪個檔案第幾行」；${r('o-pk', '<code>edt.pickle</code>')} 用 Python 內建的 <b>pickle</b>（把記憶體裡的 Python 物件原封不動存成二進位檔、下次直接載回的機制）把整個 EDT 物件存起來。`,
      { cite: [EDT, '            # A Node always depends on its parent.'] })
   .fig({
     type: 'flow', id: 'out',
     nodes: [
-      { id: 'o-pre', label: 'zephyr.dts.pre', sub: '266 行 · 4980 B', kind: 'mem', col: 1, row: 1 },
-      { id: 'o-edt', label: 'edtlib.EDT', sub: 'dtlib + binding', kind: 'code', col: 2, row: 1 },
-      { id: 'o-dts', label: 'zephyr.dts', sub: '給人看 · 12712 B', kind: 'mem', col: 3, row: 1 },
-      { id: 'o-pk', label: 'edt.pickle', sub: '給程式讀 · 711005 B', kind: 'mem', col: 3, row: 2 },
-      { id: 'o-gd', label: 'gen_defines.py', sub: '第 3 回', kind: 'code', col: 2, row: 3 },
-      { id: 'o-kc', label: 'kconfigfunctions.py', sub: '第 5 回', kind: 'code', col: 3, row: 3 },
+      { id: 'o-pre', label: 'zephyr.dts.pre', sub: '266 行 · 4980 B', kind: 'mem', col: 0, row: 0 },
+      { id: 'o-edt', label: 'edtlib.EDT', sub: 'dtlib + binding', kind: 'code', col: 1, row: 0 },
+      { id: 'o-dts', label: 'zephyr.dts', sub: '給人看 · 12712 B', kind: 'mem', col: 2, row: 0 },
+      { id: 'o-pk', label: 'edt.pickle', sub: '給程式讀 · 711005 B', kind: 'mem', col: 2, row: 1 },
+      { id: 'o-gd', label: 'gen_defines.py', sub: '第 3 回', kind: 'code', col: 1, row: 2 },
+      { id: 'o-kc', label: 'kconfigfunctions.py', sub: '第 5 回', kind: 'code', col: 2, row: 2 },
     ],
     edges: [
       { from: 'o-pre', to: 'o-edt', kind: 'data' },

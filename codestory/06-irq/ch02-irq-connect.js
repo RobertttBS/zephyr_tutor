@@ -46,6 +46,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { id: 'h-prio', cells: ['<code>z_arm_irq_priority_set</code>', '執行時', '把優先級寫進 NVIC（本回 §4）'] },
       { id: 'h-en', cells: ['<code>irq_enable</code>', '執行時', '在 NVIC 打開 39 號中斷（本回 §4）'] },
     ],
+    caption: '同一個巨集把「填哪張表、帶什麼參數」留在編譯期的 ELF 紀錄裡，只把「寫硬體 NVIC 暫存器」留到執行期。',
   })
   .p(`${r('h-chk', '前兩行')}是編譯時的檢查，不產生任何指令。${r('h-decl', '<code>Z_ISR_DECLARE</code>')} 是這一回的主角，它也不產生指令，只產生資料。${r('h-prio', '設定優先級')}才是真的會在執行時跑的程式。`)
   .conclude('IRQ_CONNECT 展開後，Z_ISR_DECLARE 在編譯時留下紀錄、z_arm_irq_priority_set 在執行時設定 NVIC 優先級；開關中斷另由 irq_enable 負責。',
@@ -88,6 +89,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { id: 'l-sec', name: '所在 section', val: '.intList', cls: 'info' },
       { id: 'l-name', name: '變數名稱', val: '__isr_isr4_irq_3', note: '3 是 __COUNTER__ 當下的值（nm 實測）', cls: 'info' },
     ],
+    caption: '最後兩列是編譯器給這個靜態變數的存放區段與唯一名稱，實際占用的 16 B 只有前四個欄位。',
   })
   .aside('<code>sw_isr_table.h</code> 裡有兩個版本的 <code>Z_ISR_DECLARE</code>。另一個版本給 <code>CONFIG_ISR_TABLES_LOCAL_DECLARATION=y</code> 用：紀錄裡改存「表格那一格要放進哪個 section 的名字」，由 linker 直接把 {arg, isr} 放到位。<code>B8</code> 沒開這個選項，所以用上面這個 4 欄的版本，<code>.config</code> 裡是 <code># CONFIG_ISR_TABLES_LOCAL_DECLARATION is not set</code>。',
     { kind: 'deep', title: '進階（可跳過）：另一種登記方式' })
@@ -160,7 +162,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     caption: '優先級位元組的值是「優先級 × 0x20」：lm3s6965 的 NVIC 只用每個位元組的高 3 位。IRQ_CONNECT 給 1，加位移 1 變 2，寫成 0x40；IRQ_DIRECT_CONNECT 給 0，加 1 變 1，寫成 0x20。',
   })
   .p(`${r('n-ser', '<code>ISER1</code>')} 的第 n − 32 位對應 IRQ n，<code>0x780</code> 是第 7–10 位，也就是 IRQ 39–42。開機時所有中斷的優先級位元組已經是 <code>0x20</code>（Ch3 第 2 回看過 <code>z_arm_interrupt_init</code> 把它們都設成預設值）。`)
-  .aside('<code>_EXCEPTION_RESERVED_PRIO</code> 在 <code>CONFIG_CPU_CORTEX_M_HAS_PROGRAMMABLE_FAULT_PRIOS=y</code> 時是 1；<code>_EXC_SVC_PRIO</code> 在沒開 zero-latency IRQ 時是 0。所以 <code>B8</code> 的 <code>_IRQ_PRIO_OFFSET</code> = 1。lm3s6965 的 devicetree 寫 <code>arm,num-irq-priority-bits = &lt;3&gt;</code>，CMSIS 的 <code>NVIC_SetPriority</code> 把值左移 8 − 3 = 5 位再寫進位元組，所以 2 寫成 <code>0x40</code>。',
+  .aside('<code>_EXCEPTION_RESERVED_PRIO</code> 在 <code>CONFIG_CPU_CORTEX_M_HAS_PROGRAMMABLE_FAULT_PRIOS=y</code> 時是 1；<code>_EXC_SVC_PRIO</code> 在沒開 zero-latency IRQ（零延遲中斷：優先級高過一般 <code>irq_lock</code> 遮罩、連臨界區都不會擋住它的緊急中斷）時是 0。所以 <code>B8</code> 的 <code>_IRQ_PRIO_OFFSET</code> = 1。lm3s6965 的 devicetree 寫 <code>arm,num-irq-priority-bits = &lt;3&gt;</code>，CMSIS 的 <code>NVIC_SetPriority</code> 把值左移 8 − 3 = 5 位再寫進位元組，所以 2 寫成 <code>0x40</code>。',
     { kind: 'deep', title: '進階（可跳過）：位移 1 和 0x40 怎麼算' })
   .conclude('IRQ_CONNECT 的優先級和 irq_enable 的開關都在執行時寫進 NVIC：IRQ 39 的優先級位元組從 0x20 變 0x40，ISER1 的第 7 位變 1。',
     { proof: '<code>isr4</code> 斷點：<code>x/4bx 0xE000E427</code> → <code>0x40 0x40 0x20 0x20</code>（IRQ 39–42）；<code>x/wx 0xE000E104</code> → <code>0x00000780</code>' })

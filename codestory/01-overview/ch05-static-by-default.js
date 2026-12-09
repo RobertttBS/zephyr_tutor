@@ -28,8 +28,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       is: { has: 'static K_KERNEL_STACK_ARRAY_DEFINE(z_idle_stacks,', refs: ['c-is'] },
     },
   })
-  .p(`${r('c-mt', '<code>z_main_thread</code>')} 和 ${r('c-it', '<code>z_idle_threads</code>')} 就是普通的 <code>struct k_thread</code> 全域變數，跟上一回的 <code>thread_a_data</code> 沒有兩樣；陣列大小 <code>CONFIG_MP_MAX_NUM_CPUS</code> 在 <code>B7</code> 是 1。` +
-     `${r('c-ms', '<code>z_main_stack</code>')} 和 ${r('c-is', '<code>z_idle_stacks</code>')} 也是編譯期定好大小的陣列。把 <code>B7</code> 的符號表按位址排序，所有核心物件如下：`)
+  .p(`${r('c-mt', '<code>z_main_thread</code>')} 和 ${r('c-it', '<code>z_idle_threads</code>')} 就是普通的 <code>struct k_thread</code> 全域變數（<code>B7</code> 開啟 <code>CONFIG_MULTITHREADING=y</code>，所以這段條件編譯生效、不會灰掉），跟上一回的 <code>thread_a_data</code> 沒有兩樣；陣列大小 <code>CONFIG_MP_MAX_NUM_CPUS</code> 在 <code>B7</code> 是 1。` +
+     `${r('c-ms', '<code>z_main_stack</code>')} 和 ${r('c-is', '<code>z_idle_stacks</code>')} 也是編譯期定好大小的陣列。另外，Cortex-M 硬體把堆疊指標分成兩個：一般執行緒有各自的堆疊，中斷與例外則共用另一支<b>主堆疊指標</b>（<code>MSP</code>，Main Stack Pointer，Ch3 第 1 回會細講），指向 ${r('c-isr', '<code>z_interrupt_stacks</code>')}。把 <code>B7</code> 的符號表按位址排序，所有核心物件如下：`)
   .fig({
     type: 'table', id: 'census',
     cols: ['位址', '符號', '大小', '是什麼', '誰定義'],
@@ -106,7 +106,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     goal: '說明 B7 的 RAM 在 _end 之後的 58856 B 去了哪裡：它被準備成 libc 的 malloc heap，但 malloc 本身沒有被連結。',
     problem: '<code>B7</code> 的 RAM 有 64 KB，映像只用了 6680 B。剩下的部分是空著，還是有人拿去用？' +
       '核心沒有 heap，但 C 函式庫（<code>B7</code> 用 picolibc，<code>malloc</code> 由 Zephyr 的 <code>common</code> libc 提供）可能有自己的。<code>B7</code> 的 <code>CONFIG_COMMON_LIBC_MALLOC_ARENA_SIZE=-1</code>，意思是「把剩下的 RAM 都給 malloc」。那開機時一定有人去設定這塊 heap。' })
-  .p('負責的是 <code>malloc.c</code> 的 <code>malloc_prepare</code>。arena 大小是 -1 時，heap 的起點和大小這樣算：')
+  .p('負責的是 <code>malloc.c</code> 的 <code>malloc_prepare</code>。這裡的 <b>arena</b> 是 C 函式庫預留給 <code>malloc</code> 切分管理的一整塊連續記憶體池；設定值 <code>-1</code> 時，heap 的起點和大小這樣算：')
   .code({
     file: MALLOC, fn: '#   define USED_RAM_END_ADDR   POINTER_TO_UINT(&_end)', end: 'ROUND_DOWN(HEAP_AVAIL, HEAP_ALIGN)',
     skip: [['defined(CONFIG_SOC_FAMILY_INTEL_ADSP))', '#   else'], ['#   endif /* else CONFIG_XTENSA */', '#   endif /* else CONFIG_XTENSA */']],
@@ -155,7 +155,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: 'Linux 欄是一般資料，本教材沒有引用 Linux 原始碼驗證；Zephyr 欄每一格都對應前面某一回的實測。',
   })
-  .p('最關鍵的是第 4 列。Zephyr 沒有「行程」，只有執行緒，而且所有執行緒共用同一個映像、同一個位址空間。所以「開一條新的執行」不需要複製任何東西，也不需要載入任何東西，<b>只要給核心一塊已經存在的 <code>struct k_thread</code> 和一塊已經存在的堆疊</b>。不管是開機時的 <code>z_init_static_threads</code>，還是執行期的 <code>k_thread_create</code>，最後都是呼叫同一個 <code>z_setup_new_thread</code>。',
+  .p(`最關鍵的是第 4 列 ${r('x-new', '「開一條新的執行」')}。因為 ${r('x-img', '程式在編譯時就連成單一映像')}、${r('x-as', '所有執行緒共用同一個位址空間')}，${r('x-call', '呼叫核心只是一條普通函式呼叫')}，${r('x-obj', '核心物件也在編譯期就排好位址')}——所以開一條新的執行緒不需要複製行程，也不需要從檔案載入任何東西，<b>只要給核心一塊已經存在的 <code>struct k_thread</code> 和一塊已經存在的堆疊</b>。不管是開機時的 <code>z_init_static_threads</code>，還是執行期的 <code>k_thread_create</code>，最後都是呼叫同一個 <code>z_setup_new_thread</code>。`,
      { cite: ['zephyr/kernel/thread.c', 'z_setup_new_thread(new_thread, stack, stack_size, entry, p1, p2, p3,', 1062] })
   .conclude('Zephyr 沒有 fork/exec 的對應物：程式在編譯時就和核心連在一起，新執行緒只是填好一個已經有位址的 struct k_thread，所以不需要執行期配置。',
     { proof: '第 4 回實測：thread_b 由 <code>z_init_static_threads</code>、thread_a 由 <code>z_impl_k_thread_create</code> 呼叫 <code>z_setup_new_thread</code>，兩者的 <code>new_thread</code> 參數（<code>0x20000060</code>、<code>0x20000100</code>）都是 <code>nm</code> 裡已有的位址' })
@@ -168,13 +168,13 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .fig({
     type: 'flow', id: 'path',
     nodes: [
-      { id: 'p-def', label: 'K_SEM_DEFINE', sub: '編譯期 · 第 2 回', kind: 'code', col: 1, row: 1 },
-      { id: 'p-sec', label: '.o 裡的區段', sub: '16 B · 第 2 回', kind: 'mem', col: 2, row: 1 },
-      { id: 'p-link', label: 'k_sem_area', sub: '連結期 · 第 3 回', kind: 'mem', col: 3, row: 1 },
-      { id: 'p-copy', label: 'arch_data_copy', sub: '開機 · 第 3 回', kind: 'hw', col: 3, row: 2 },
-      { id: 'p-use', label: 'k_sem_take', sub: '執行期 · 第 1 回', kind: 'ok', col: 2, row: 2 },
-      { id: 'p-td', label: 'K_THREAD_DEFINE', sub: '編譯期 · 第 4 回', kind: 'code', col: 1, row: 3 },
-      { id: 'p-init', label: '建立 thread_b', sub: '開機 · 第 4 回', kind: 'hw', col: 2, row: 3 },
+      { id: 'p-def', label: 'K_SEM_DEFINE', sub: '編譯期 · 第 2 回', kind: 'code', col: 0, row: 0 },
+      { id: 'p-sec', label: '.o 裡的區段', sub: '16 B · 第 2 回', kind: 'mem', col: 1, row: 0 },
+      { id: 'p-link', label: 'k_sem_area', sub: '連結期 · 第 3 回', kind: 'mem', col: 2, row: 0 },
+      { id: 'p-copy', label: 'arch_data_copy', sub: '開機 · 第 3 回', kind: 'hw', col: 2, row: 1 },
+      { id: 'p-use', label: 'k_sem_take', sub: '執行期 · 第 1 回', kind: 'ok', col: 1, row: 1 },
+      { id: 'p-td', label: 'K_THREAD_DEFINE', sub: '編譯期 · 第 4 回', kind: 'code', col: 0, row: 2 },
+      { id: 'p-init', label: '建立 thread_b', sub: '開機 · 第 4 回', kind: 'hw', col: 1, row: 2 },
     ],
     edges: [
       { from: 'p-def', to: 'p-sec', kind: 'data' },

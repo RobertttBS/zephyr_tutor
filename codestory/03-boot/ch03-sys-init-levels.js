@@ -94,7 +94,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   })
   .p(`跟 <code>SYS_INIT</code> 比，有兩個差別。第一，欄位反過來：<code>init_fn</code> 是 NULL，<code>dev</code> 指向裝置。` +
      `裝置自己的 init 函式存在 <code>struct device</code> 裡，不在 init_entry 裡。`)
-  .p(`第二，sub_prio 不是 0，而是 <code>Z_DEVICE_INIT_SUB_PRIO(node_id)</code>。它取的是 devicetree 節點的<b>相依序號</b>，補成 5 位數字串，例如 <code>00018</code>。` +
+  .p(`第二，sub_prio 不是 0，而是 <code>Z_DEVICE_INIT_SUB_PRIO(node_id)</code>。它取的是 devicetree 節點的<b>相依序號</b>，補成 5 位數字串，例如 UART0 的 ${r('d-row', '<code>00018</code>')}。` +
      '這個序號是 devicetree 工具排好的：被依賴的節點序號比較小。',
      { cite: [[DH, '(DT_DEP_ORD_STR_SORTABLE(node_id)), (0))'], ['zephyr/include/zephyr/devicetree/ordinals.h', '#define DT_DEP_ORD_STR_SORTABLE(node_id) DT_CAT(node_id, _ORD_STR_SORTABLE)']] })
   .code({

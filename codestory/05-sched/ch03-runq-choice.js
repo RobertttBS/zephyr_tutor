@@ -31,7 +31,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     },
     note: '前面還有 <code>CONFIG_SCHED_SIMPLE</code> 和 <code>CONFIG_SCHED_SCALABLE</code> 兩段，形狀完全一樣，只是接到 <code>z_priq_simple_*</code> 和 <code>z_priq_rb_*</code>。',
   })
-  .p('第 2 回看過的 <code>runq_best()</code> 就是呼叫 <code>_priq_run_best</code>；放進和拿掉也一樣，經過 <code>runq_add</code>、<code>runq_remove</code>。',
+  .p(`第 2 回看過的 <code>runq_best()</code> 就是呼叫 ${r('i-best', '<code>_priq_run_best</code>')}；放進、拿掉與同級讓位也一樣，分別經過 <code>runq_add</code> → ${r('i-add', '<code>_priq_run_add</code>')}、<code>runq_remove</code> → ${r('i-rem', '<code>_priq_run_remove</code>')}、<code>runq_yield</code> → ${r('i-yld', '<code>_priq_run_yield</code>')}。`,
      { cite: ['zephyr/kernel/include/run_q.h', 'return _priq_run_best(curr_cpu_runq());'] })
   .fig({
     type: 'table', id: 'ops', title: '四個操作與三組實作',
@@ -100,6 +100,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       { id: 'r-prio', cells: ['<code>prio</code>（小的先）', '', ''] },
       { id: 'r-ord', cells: ['', '<code>order_key</code>（先來的小）', '樹最左邊的節點'], cls: 'hot' },
     ],
+    caption: '紅黑樹靠 (prio, order_key) 這組雙重鍵值保持唯一順序，讓同優先級也能維持先來先排。',
   })
   .aside('<code>next_order_key</code> 繞回 0 時，<code>z_priq_rb_add</code> 會把樹裡所有執行緒重新編號一次；樹變空時歸零。這兩件事在一般系統幾乎不會碰到，原始碼註解也這樣說。',
      { kind: 'deep', title: '進階（可跳過）：order_key 用完怎麼辦' })
@@ -149,24 +150,25 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     file: KC, fn: 'choice SCHED_ALGORITHM', end: 'default SCHED_SIMPLE',
     focus: { def: { has: 'default SCHED_SIMPLE', refs: ['k-def'] } },
   })
-  .p(`${r('k-def', 'Kconfig 預設')}是 SIMPLE，但 board 的 defconfig 會覆蓋預設值。<code>qemu_cortex_m3</code> 的 defconfig 有這一行：`)
+  .p(`${r('k-def', 'Kconfig 預設')}是 SIMPLE，但 board 的 defconfig（板子出廠預設開啟的 Kconfig 設定檔）會覆蓋預設值。<code>qemu_cortex_m3</code> 的 defconfig 有這一行：`)
   .code({
     file: DEF, fn: 'CONFIG_SCHED_MULTIQ=y', end: 'CONFIG_SCHED_MULTIQ=y',
     focus: { mq: { has: 'CONFIG_SCHED_MULTIQ=y', refs: ['k-board'] } },
   })
-  .p('所以 <code>B1</code>、<code>B7</code>（同一塊 board）都是 MULTIQ。另外，MULTIQ <code>depends on !SCHED_DEADLINE</code>：要用 deadline 排程就不能選它。',
+  .p(`所以 <code>B1</code>、<code>B7</code>（同一塊 board）最終產出的 ${r('k-out', '<code>.config</code>')} 都是 MULTIQ。另外，MULTIQ <code>depends on !SCHED_DEADLINE</code>：要用 deadline 排程就不能選它。`,
      { cite: [KC, 'depends on !SCHED_DEADLINE'] })
   .fig({
     type: 'flow', id: 'who', title: '誰決定了 B7 的 ready queue',
     nodes: [
-      { id: 'k-def', label: 'kernel/Kconfig', sub: 'default SCHED_SIMPLE', kind: 'note', col: 1, row: 1 },
-      { id: 'k-board', label: 'qemu_cortex_m3_defconfig', sub: 'CONFIG_SCHED_MULTIQ=y', kind: 'code', col: 2, row: 1 },
-      { id: 'k-out', label: '.config', sub: 'SCHED_MULTIQ=y', kind: 'ok', col: 3, row: 1 },
+      { id: 'k-def', label: 'kernel/Kconfig', sub: 'default SCHED_SIMPLE', kind: 'note', col: 0, row: 0 },
+      { id: 'k-board', label: 'qemu_cortex_m3_defconfig', sub: 'CONFIG_SCHED_MULTIQ=y', kind: 'code', col: 1, row: 0 },
+      { id: 'k-out', label: '.config', sub: 'SCHED_MULTIQ=y', kind: 'ok', col: 2, row: 0 },
     ],
     edges: [
       { from: 'k-def', to: 'k-board', kind: 'pass', label: '被覆蓋' },
       { from: 'k-board', to: 'k-out', kind: 'data' },
     ],
+    caption: '由左到右是 Kconfig 的覆蓋順序：板子的 defconfig 蓋掉核心預設的 SIMPLE，最終在 .config 選定 MULTIQ。',
   })
   .aside('OUTLINE 原本寫「預設 SIMPLE」。這句對 Kconfig 成立，對 <code>B1</code>、<code>B7</code> 不成立。', { kind: 'warn', title: '和一般說法不同' })
   .conclude('Kconfig 預設是 SCHED_SIMPLE，但 qemu_cortex_m3 的 defconfig 選了 SCHED_MULTIQ，所以 B7 的 ready queue 是 MULTIQ。',

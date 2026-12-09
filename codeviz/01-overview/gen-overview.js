@@ -20,22 +20,24 @@ const T = trace({
 });
 
 T.fn('main', { file: 'zephyr/samples/synchronization/src/main.c', name: 'samples/synchronization/src/main.c', start: 69, end: 100 })
- .fn('ksem', { file: 'zephyr/include/zephyr/kernel.h', name: 'Z_SEM_INITIALIZER / K_SEM_DEFINE', start: 4036, end: 4156 })
+ .fn('zsem', { file: 'zephyr/include/zephyr/kernel.h', name: 'Z_SEM_INITIALIZER', start: 4036, end: 4042 })
+ .fn('ksem', { file: 'zephyr/include/zephyr/kernel.h', name: 'K_SEM_DEFINE', start: 4151, end: 4156 })
  .fn('tsi', { file: 'zephyr/include/zephyr/sys/iterable_sections.h', name: 'TYPE_SECTION_ITERABLE', start: 50, end: 52 })
  .fn('gcc', { file: 'zephyr/include/zephyr/toolchain/gcc.h', name: '___in_section', start: 219, end: 223 })
- .fn('lit', { file: 'zephyr/include/zephyr/linker/iterable_sections.h', name: 'Z_LINK_ITERABLE_GC_ALLOWED / ITERABLE_SECTION_RAM_GC_ALLOWED', start: 35, end: 153 })
+ .fn('lit_gc', { file: 'zephyr/include/zephyr/linker/iterable_sections.h', name: 'Z_LINK_ITERABLE_GC_ALLOWED', start: 35, end: 38 })
+ .fn('lit_ram', { file: 'zephyr/include/zephyr/linker/iterable_sections.h', name: 'ITERABLE_SECTION_RAM_GC_ALLOWED', start: 149, end: 153 })
  .fn('xip', { file: 'zephyr/arch/common/xip.c', name: 'arch_data_copy()', start: 27 })
  .fn('sys', { file: 'build-sync/zephyr/include/generated/zephyr/syscalls/kernel.h', name: 'k_sem_take()（產生的包裝）', start: 1099 })
  .fn('take', { file: 'zephyr/kernel/sem.c', name: 'z_impl_k_sem_take()', start: 149 });
 
 T.anchors({
   'main.def':   ['main', 71, 'K_SEM_DEFINE(thread_a_sem, 1, 1);'],
-  'ksem.init':  ['ksem', 4039, '.count = (initial_count),'],
+  'ksem.init':  ['zsem', 4039, '.count = (initial_count),'],
   'ksem.chk':   ['ksem', 4154, 'BUILD_ASSERT(((count_limit) != 0) &&'],
   'tsi.sec':    ['tsi', 52, '__in_section(_##secname, static, _CONCAT(section_postfix, _)) __used __noasan'],
   'gcc.sec':    ['gcc', 220, '__attribute__((section("." Z_STRINGIFY(a)'],
-  'lit.sort':   ['lit', 37, '*(SORT_BY_NAME(._##struct_type.static.*));'],
-  'lit.grp':    ['lit', 153, '} GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)'],
+  'lit.sort':   ['lit_gc', 37, '*(SORT_BY_NAME(._##struct_type.static.*));'],
+  'lit.grp':    ['lit_ram', 153, '} GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)'],
   'xip.copy':   ['xip', 29, 'arch_early_memcpy(&__data_region_start, &__data_region_load_start,'],
   'main.use':   ['main', 82, 'hello_loop(__func__, &thread_a_sem, &thread_b_sem);'],
   'sys.call':   ['sys', 1109, 'return z_impl_k_sem_take(sem, timeout);'],
@@ -102,7 +104,7 @@ st('lit.sort', 'linker script 的 <code>*(SORT_BY_NAME(._k_sem.static.*))</code>
   answer: 'thread_a_sem 在前（<code>0x20000040</code>），因為規則是 <code>SORT_BY_NAME</code>：<code>thread_a_sem_</code> 的名字比 <code>thread_b_sem_</code> 小，跟 .o 裡的順序無關。',
   deep: '這一排沒有包 <code>KEEP</code>（巨集名字裡的 <code>GC_ALLOWED</code>），沒人引用的 semaphore 會被 <code>--gc-sections</code> 丟掉。<code>.map</code>：<code>k_sem_area 0x20000040 0x20</code>。',
 });
-set({ ld: '> RAM AT > FLASH', 'ram.a': '0（復位時）', 'ram.b': '0（復位時）', 'flash.a': '初值', 'flash.b': '初值' });
+set({ ld: '> RAM AT > FLASH', 'ram.a': '0 (復位)', 'ram.b': '0 (復位)', 'flash.a': '初值', 'flash.b': '初值' });
 st('lit.grp', '<code>GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)</code> 在 <code>B7</code> 展開成 <code>&gt; RAM AT &gt; FLASH</code>：執行時的位址（VMA）在 RAM 的 <code>0x20000040</code>，初值的存放位址（LMA）在 flash 的 <code>0x2e44</code>。連結器只決定位址，不會寫 RAM，所以復位時 RAM 這兩格還是 0。', {
   lane: 1, short: 'VMA / LMA', simple: '同一份資料拿到兩個位址：執行時用的在可以改寫的記憶體，初值則存在斷電不會消失的記憶體。',
   active: ['l-lma'], focus: ['flash.a', 'ram.a'], hw: ['flash.a', 'flash.b', 'ram.a', 'ram.b'],
@@ -113,7 +115,7 @@ st('lit.grp', '<code>GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)</code> �
 
 // ── 開機 ────────────────────────────────────────────
 T.phase('③ 開機：把初值搬進 RAM');
-set({ ld: '', copy: '執行中', 'flash.a': '有值', 'ram.a': '已複製', 'ram.b': '已複製', 'sem.head': '20000040', 'sem.tail': '20000040', 'sem.count': '1', 'sem.limit': '1' });
+set({ ld: '', copy: '執行中', 'flash.a': '初值', 'ram.a': '已複製', 'ram.b': '已複製', 'sem.head': '20000040', 'sem.tail': '20000040', 'sem.count': '1', 'sem.limit': '1' });
 st('xip.copy', '復位時，flash 的 <code>0x2e44</code> 已經是 <code>{0x20000040, 0x20000040, 1, 1}</code>，RAM 的 <code>0x20000040</code> 還是 0。<code>z_prep_c</code> 呼叫 <code>arch_data_copy</code>，把整段 data 區從 flash 複製到 RAM，<code>k_sem_area</code> 跟著被搬過去。<code>CONFIG_ARCH_HAS_NOCACHE_MEMORY_SUPPORT</code> 和 <code>CONFIG_USERSPACE</code> 不在 <code>.config</code> 裡，所以這些分支沒有反灰，但 <code>B7</code> 沒有編譯它們。', {
   lane: 2, short: '開機複製', simple: '開機時，一段通用的程式把所有初值從不會消失的記憶體整批搬到可以改寫的記憶體。',
   active: ['d-r', 'd-w'], focus: ['copy', 'flash.a', 'ram.a'], hw: ['ram.a', 'ram.b', 'sem.head', 'sem.tail', 'sem.count', 'sem.limit'],

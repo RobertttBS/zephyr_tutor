@@ -43,7 +43,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
      '<code>z_main_stack</code> 是 <code>kernel/init.c</code> 定義的一塊陣列，加上它的大小就是<b>這塊陣列的頂端</b>。' +
      'ARM 的堆疊往低位址長，所以頂端就是空堆疊的起點。', { cite: [INIT, 'K_THREAD_STACK_DEFINE(z_main_stack, CONFIG_MAIN_STACK_SIZE);'] })
   .p(`第二，${r('v-reset', '<code>.word z_arm_reset</code>')} 是第 1 格，也就是 Reset 向量。CPU 讀完它就跳過去執行。` +
-     '後面的格子是 NMI、HardFault、其他系統例外和各個 IRQ 的入口，要等例外發生才會用到。')
+     '後面的格子是 <b>NMI</b>（不可遮罩的緊急中斷）、<b>HardFault</b>（嚴重硬體錯誤例外）、其他系統例外和各個 <b>IRQ</b>（外部週邊裝置發出的中斷請求）的入口，要等例外發生才會用到。')
   .fig({
     type: 'memory', id: 'vt', title: 'Flash 位址 0x00000000 起的向量表（B1）',
     regions: [
@@ -124,8 +124,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     },
     title: 'reset.S：鎖中斷',
   })
-  .p(`${r('t-v6', 'ARMv6-M / ARMv8-M Baseline')} 沒有 BASEPRI 暫存器，只能用 <code>cpsid i</code> 把 PRIMASK 設成 1，擋掉所有可設定優先級的中斷。` +
-     `${r('t-v7', 'ARMv7-M / ARMv8-M Mainline')} 走另一條路：把 <code>_EXC_IRQ_DEFAULT_PRIO</code> 寫進 <b>BASEPRI</b>。` +
+  .p(`${r('t-v6', 'ARMv6-M / ARMv8-M Baseline')} 沒有 BASEPRI 暫存器，只能用 <code>cpsid i</code> 把 <b>PRIMASK</b>（1 位元的總中斷遮罩暫存器，設成 1 就一刀切擋掉所有可設定優先級的中斷）設成 1。` +
+     `${r('t-v7', 'ARMv7-M / ARMv8-M Mainline')} 走另一條路：把 <code>_EXC_IRQ_DEFAULT_PRIO</code> 寫進 <b>BASEPRI</b>，只擋低於門檻的中斷，配合 <b>NVIC</b>（Nested Vectored Interrupt Controller，Cortex-M 內建的中斷控制器，管理每個外部 IRQ 的開關與優先級）分級控管。` +
      '<code>B1</code> 是 Cortex-M3，<code>.config</code> 裡是 <code>CONFIG_ARMV7_M_ARMV8_M_MAINLINE=y</code>，所以走 BASEPRI。')
   .p('BASEPRI 的意思是「寫入非零值時，優先級數值大於或等於這個值的例外全部擋住」（寫 0 代表關閉遮罩、全部放行）。B1 寫進去的值是 <b>0x20</b>（最小的非零門檻），所以一般中斷都進不來。' +
      '可設定優先級的 fault 放在優先級 0，不受影響。',
@@ -152,8 +152,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   // ── 4 ────────────────────────────────────────────────
   .section('把 MSP 空出來給中斷用', {
     goal: '開機的 C 程式改用 PSP 當堆疊，MSP 空出來。',
-    problem: 'Cortex-M 有兩個堆疊指標：<b>MSP</b> 和 <b>PSP</b>。例外發生時，硬體<b>一律用 MSP</b>。' +
-     'Zephyr 之後要讓 MSP 專門指向中斷堆疊，但 C 程式現在正在用 MSP，沒辦法改它。' +
+    problem: 'Cortex-M 有兩個堆疊指標：<b>MSP</b>（主堆疊指標）和 <b>PSP</b>（Process Stack Pointer，行程／執行緒堆疊指標，一般執行緒跑程式時用它）。例外發生時，硬體<b>一律切去用 MSP</b>。' +
+     'Zephyr 之後要讓 MSP 專門指向中斷堆疊，但 C 程式現在正在用 MSP，沒辦法直接改它。' +
      '所以要先讓 C 程式改用 PSP，這由 <code>CONTROL</code> 暫存器的 SPSEL 位元決定。' })
   .p('<code>reset.S</code> 在跳進 C 之前這樣做：', { cite: [RS, '* We want to use the process stack pointer (PSP) instead of the MSP, since the'] })
   .code({
@@ -176,10 +176,10 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   })
   .p('一行一行看：')
   .p(`第一，前三行算出 ${r('m-isr', '<code>z_interrupt_stacks</code> 的頂端')}：起點加上 <code>CONFIG_ISR_STACK_SIZE</code>（<code>B1</code> 是 2048）。` +
-     '<code>B1</code> 沒有 MPU guard，所以 <code>MPU_GUARD_ALIGN_AND_SIZE</code> 是 0。')
+     '<code>B1</code> 沒有 <b>MPU guard</b>（用記憶體保護單元在堆疊底部設一塊禁區來抓溢位），所以 <code>MPU_GUARD_ALIGN_AND_SIZE</code> 是 0。')
   .p(`第二，${st('ram2:切換後', '<code>msr PSP, r0</code>')} 把這個頂端寫進 PSP。`)
   .p('第三，讀出 <code>CONTROL</code>，OR 上 2（SPSEL 位元），再寫回去。從這一刻起，一般程式的 <code>sp</code> 就是 PSP。' +
-     '<code>B1</code> 沒有 PAC/BTI，那兩個遮罩都是 0。')
+     '<code>B1</code> 沒有 <b>PAC/BTI</b>（ARMv8.1-M 新架構才有的指標簽章與分支目標保護），那兩個遮罩都是 0。')
   .p('第四，<code>isb</code> 確保後面的指令用新的堆疊指標。最後 <code>bl z_prep_c</code> 進入 C。')
   .fig({
     type: 'memory', id: 'ram2', title: '切換前後，兩個堆疊指標指哪裡',
@@ -196,8 +196,19 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   })
   .p('這裡有個看起來反過來的安排：中斷堆疊被一般程式借去用了。為什麼可以？' +
      '<code>kernel/init.c</code> 在定義 <code>z_interrupt_stacks</code> 的地方寫了理由：' +
-     '核心還沒有自己的堆疊時，這塊區域就當作系統堆疊；因為中斷在切到 main 執行緒之前都是關的，所以<b>一物兩用是安全的</b>。',
+     '核心還沒有自己的堆疊時，這塊區域就當作系統堆疊；因為中斷在切到 main 執行緒之前都是關的，所以<b>一物兩用是安全的</b>。先看一眼這兩支指標在整個開機四步的交接路線，後面兩回就不會迷路：',
      { cite: [INIT, '* Note: This area is used as the system stack during kernel initialization,'] })
+  .fig({
+    type: 'table', id: 'plan', title: '預告：開機四步的 MSP / PSP 堆疊交接路線',
+    cols: ['階段', 'MSP 指哪裡', 'PSP 指哪裡', '誰正在跑'],
+    rows: [
+      { cells: ['① 復位當下（本回 §1）', '<code>z_main_stack</code> 頂端（使用中）', '<code>0x0</code>（未用）', '<code>reset.S</code> 前半'] },
+      { cells: ['② 切 PSP 後（本回結尾）', '<code>z_main_stack</code> 頂端（空出來）', '<code>z_interrupt_stacks</code> 頂端（借用中）', '<code>z_prep_c</code> → <code>z_cstart</code>'], cls: 'hot' },
+      { cells: ['③ <code>arch_kernel_init</code>（第 2 回）', '<code>z_interrupt_stacks</code> 頂端（登記好）', '<code>z_interrupt_stacks</code>（繼續借用）', '<code>PRE_KERNEL</code> 初始化'] },
+      { cells: ['④ 切進 main 執行緒（第 4 回）', '<code>z_interrupt_stacks</code> 頂端（中斷專用）', '<code>z_main_stack</code>（main 專用）', '<code>bg_thread_main</code> → <code>main()</code>'], cls: 'ok' },
+    ],
+    caption: '兩塊堆疊在開機期間做了一次交叉換手：本回完成第 ② 步，先用 PSP 借站到中斷堆疊，才能在下一回安全改寫 MSP。',
+  })
   .aside('停在 <code>z_prep_c</code> 第一行：' +
      '<br><code>info registers sp msp psp control</code> → <code>sp 0x20000b58</code>、<code>msp 0x20001058</code>、<code>psp 0x20000b58</code>、<code>control 0x2</code>' +
      '<br><code>p/x &amp;z_interrupt_stacks</code> → <code>0x20000358</code>，加 2048 正好是 <code>0x20000b58</code>。',

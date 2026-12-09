@@ -35,6 +35,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'b-chk', cells: ['<code>0x800000</code>', '…<b>1</b>000 0000 0000 0000 0000 0000', '第 23 位', '<b>23</b>（thread_a、thread_b）'], cls: 'hot' },
       { id: 'b-none', cells: ['<code>0x0</code>', '全 0', '沒有', '<b>31</b>（空格，交給 idle）'] },
     ],
+    caption: '二進位左邊是高位（第 31 位）、右邊是低位（第 0 位）；越靠右邊的 1 格號越小、優先級越高。',
   })
   .conclude('z_priq_mq_best_queue_index 回傳 bitmask 最低的 1 所在的位元，就是最重要的格號；全 0 時回傳 31。B7 看到的三個值是 16、23、31。',
     { proof: 'GDB：bitmask <code>0x810000</code> 時 <code>cached_queue_index</code> = 16；main 結束後 <code>0x800000</code> → 23；idle 入口 <code>0x0</code> → 31' })
@@ -50,7 +51,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   })
   .p('<code>__builtin_ctz</code> 是 GCC 的內建函式，不是真的函式呼叫：編譯器直接換成目標 CPU 最好的指令。<code>x == 0</code> 要先擋掉，因為 <code>__builtin_ctz(0)</code> 的結果沒有定義。')
   .p(`Cortex-M3 沒有 ctz 指令，但有兩條可以組出來：${r('i-rbit', '<code>rbit</code>')}（reverse bits）把 32 個位元前後顛倒，最低位變最高位；${r('i-clz', '<code>clz</code>')}（count leading zeros）數最高位往下有幾個 0。` +
-     '先顛倒、再數前面的 0，就等於數原本後面的 0。下面是 <code>B7</code> 實際的機器碼，是 main 結束、第 16 格清空時跑的那一段：')
+     '先顛倒、再數前面的 0，就等於數原本後面的 0。下面是 <code>B7</code> 實際的機器碼，編譯器把 <code>z_priq_mq_remove</code> 直接內聯（inline，把被呼叫函式的指令展開貼進呼叫處、省去跳轉）進 <code>z_sched_halt_thread_locked</code>，在 main 結束、第 16 格清空時跑這一段：')
   .fig({
     type: 'table', id: 'asm', title: 'objdump：z_sched_halt_thread_locked 裡內聯的 remove（B7）',
     cols: ['位址', '指令', '做什麼', '對應原始碼'],
@@ -97,6 +98,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       head: { has: 'sys_dnode_t *n = sys_dlist_peek_head(&pq->queues[index]);', refs: ['c-head'] },
       ret:  { has: 'return CONTAINER_OF(n, struct k_thread, base.qnode_dlist);', refs: ['c-ret'] },
     },
+    note: '<code>#ifndef CONFIG_SMP</code> 在單核的 <code>B7</code> 成立，直接讀 <code>cached_queue_index</code>，不編譯 <code>#else</code> 的每次重算分支。',
   })
   .p(`單核時（<code>B7</code> 沒有 <code>CONFIG_SMP</code>）直接讀 ${r('c-ci', '<code>cached_queue_index</code>')}，取那一格的 ${r('c-head', '串列頭')}。` +
      `串列頭是嵌在 <code>struct k_thread</code> 裡的 <code>qnode_dlist</code>，用 ${r('c-ret', '<code>CONTAINER_OF</code>')} 減掉它在結構裡的位置，就回到執行緒本身。SMP 時沒有快取，每次都呼叫 <code>z_priq_mq_best_queue_index</code>。`)
@@ -107,6 +109,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'c-head', name: 'queues[23].head', val: '0x20000060', note: '串列第一個節點' },
       { id: 'c-ret', name: 'CONTAINER_OF(…)', val: '0x20000060 &lt;_k_thread_obj_thread_b&gt;', note: 'qnode_dlist 在 k_thread 開頭，位址相同', cls: 'hot' },
     ],
+    caption: '單核選人固定三步：讀快取格號 → 看該格串列頭 → 換回 k_thread 位址，完全不必掃描 32 條串列。',
   })
   .p('同一格有兩個人時取第一個：thread_b 比 thread_a 先放進第 23 格，所以先選 thread_b。這就是第 1 回說的「同優先級先來先跑」。')
   .conclude('z_priq_mq_best 讀 cached_queue_index、取那一格的串列頭，再用 CONTAINER_OF 換回執行緒；thread_b 入口時它回傳 thread_b，ready_q.cache 也是 thread_b。',

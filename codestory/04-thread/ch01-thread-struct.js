@@ -38,9 +38,9 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
      '原因是兩種情況都會讓它達到 <code>0x0080</code>：cooperative 執行緒的 <code>prio</code> 是負數，當成無號數是 <code>0x80</code>–<code>0xff</code>；鎖住排程器時，高位元組 <code>sched_locked</code> 不是 0。',
      { cite: [TH, 'looked at the value as unsigned.'] })
   .p(`最後是 ${r('b-state', '<code>thread_state</code>')}：一個位元組的狀態 bitmask，下一回整回都在講它。` +
-     `中間的 ${r('b-pend', '<code>pended_on</code>')} 記住執行緒正在等哪一個 wait queue，${r('b-opt', '<code>user_options</code>')} 存建立時給的選項（例如 <code>K_ESSENTIAL</code>）。`)
+     `中間的 ${r('b-pend', '<code>pended_on</code>')} 記住執行緒正在等哪一個 <b>wait queue</b>（等待佇列：拿不到資源的執行緒排隊睡覺的地方，Ch7 細講），${r('b-opt', '<code>user_options</code>')} 存建立時給的選項（例如 <code>K_ESSENTIAL</code>）。`)
   .aside('灰掉的 <code>CONFIG_SCHED_DEADLINE</code>、<code>CONFIG_SCHED_SCALABLE</code>、<code>CONFIG_WAITQ_SCALABLE</code> 在 <code>B1</code> 都沒有開，所以 <code>B1</code> 沒有 <code>prio_deadline</code>、<code>order_key</code> 這兩個欄位。' +
-     '<code>B1</code> 是 little endian，所以 <code>prio</code> 在低位元組、<code>sched_locked</code> 在高位元組。', { kind: 'deep' })
+     '<code>B1</code> 是 <b>little endian</b>（小端序：多位元組整數的低位元組放在較低位址），所以偏移 14 的 <code>prio</code> 是 16 位元 <code>preempt</code> 的低位元組、偏移 15 的 <code>sched_locked</code> 是高位元組。', { kind: 'deep' })
   .fig({
     type: 'struct', id: 'base', name: 'z_main_thread.base 前半（GDB：停在 main）',
     fields: [
@@ -70,7 +70,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       to:   { has: 'struct _timeout timeout;', refs: ['w-to'] },
     },
   })
-  .p(`${r('w-to', '<code>timeout</code>')} 是一個計時節點。執行緒要睡 10 ms，核心就把這個節點掛進全系統的 timeout 佇列，時間到了再由核心把它叫醒（Ch11 細講）。` +
+  .p(`${r('w-to', '<code>timeout</code>')} 是一個計時節點（<code>B1</code> 開啟 <code>CONFIG_SYS_CLOCK_EXISTS=y</code>，所以這個欄位存在且不會反灰）。執行緒要睡 10 ms，核心就把這個節點掛進全系統的 timeout 佇列，時間到了再由核心把它叫醒（Ch11 細講）。` +
      `${r('w-data', '<code>swap_data</code>')} 是一個指標，讓叫醒它的一方把資料交給它。例如在 message queue 上等訊息的執行緒，先把自己的緩衝區位址放在這裡，送訊息的一方直接把訊息複製進去。`,
      { cite: ['zephyr/kernel/msg_q.c', '(void)memcpy(pending_thread->base.swap_data, data,'] })
   .p('等一個物件時，執行緒會被串進那個物件的 wait queue，並把物件記在上一節的 <code>pended_on</code>。' +
@@ -145,8 +145,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     ],
     caption: '這兩格只在換人前後有意義；執行緒正在跑時，它們的值不會被讀。',
   })
-  .aside('<code>_thread_arch</code> 後面還有 <code>CONFIG_FPU_SHARING</code>、<code>CONFIG_ARM_STORE_EXC_RETURN</code>、<code>CONFIG_USERSPACE</code> 的欄位，<code>B1</code> 都沒開，所以 <code>B1</code> 的 <code>arch</code> 只有 8 B。' +
-     '有開 <code>ARM_STORE_EXC_RETURN</code> 時，PendSV 還會把 EXC_RETURN 的低位元組存進 <code>mode_exc_return</code>。', { kind: 'deep' })
+  .aside('<code>_thread_arch</code> 後面還有 <code>CONFIG_FPU_SHARING</code>、<code>CONFIG_ARM_STORE_EXC_RETURN</code>、<code>CONFIG_USERSPACE</code> 的欄位（上方看到的 <code>CONFIG_USERSPACE</code> 未列在 <code>B1</code> 的 <code>.config</code>，所以沒有灰掉），<code>B1</code> 都沒開，<code>arch</code> 只有 8 B。' +
+     '有開 <code>ARM_STORE_EXC_RETURN</code> 時，PendSV 還會把例外返回代碼（<code>EXC_RETURN</code>，硬體進入例外時放在 <code>lr</code> 的特殊返回票，第 5 回細講）的低位元組存進 <code>mode_exc_return</code>。', { kind: 'deep' })
   .conclude('中斷鎖狀態和換人回傳值放在 struct k_thread 最後的 arch 裡，B1 只有這兩格、共 8 B。',
     { proof: '<code>ptype/o</code>：<code>arch</code> 在 offset 120，大小 8；main 換下前 <code>p/x z_main_thread.arch.basepri</code> → <code>0x0</code>，<code>swap_return_value</code> → <code>0xfffffff5</code>（-11）' })
 

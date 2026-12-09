@@ -35,6 +35,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { id: 't-msp', name: 'MSP（現在用的 SP）', val: '0x200012d0', note: 'z_interrupt_stacks（0x20000ad0，2048 B）的頂端' },
       { id: 't-frame', name: 'PSP 上的 8 個字', val: 'r0=0xa r1=0x80 r2=0xe000e100 r3=0x41 r12=0x11d9 lr=0x358d pc=0x272 xpsr=0x01000000', note: 'pc 0x272 = test_irq+50，返回後從這裡繼續' },
     ],
+    caption: '硬體自動把被中斷執行緒的 8 個暫存器存進 PSP，並切到 MSP 跑 _isr_wrapper，LR 則換成返回暗號 0xfffffffd。',
   })
   .conclude('NVIC 的 pending 位元被設起後，CPU 存好 8 個暫存器、改用中斷堆疊，跳到第 55 格的 _isr_wrapper，此時 IPSR = 55。',
     { proof: '<code>_isr_wrapper</code> 斷點：<code>p/x $xpsr &amp; 0x1ff</code> → <code>0x37</code>；<code>$lr</code> = <code>0xfffffffd</code>；<code>$msp</code> = <code>0x200012d0</code>；<code>x/8wx $psp</code> 第 7 個字 <code>0x272</code> → <code>test_irq + 50</code>' })
@@ -69,6 +70,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { cells: ['<code>10f2</code>', '<code>ldmia.w sp!, {r3, lr}</code>', '取回 LR'] },
       { id: 'd-exit', cells: ['<code>10f6</code>', '<code>b.w z_arm_exc_exit</code>', '直接跳去收尾'] },
     ],
+    caption: '從 10dc 到 10f6 共 10 條指令：先由 IPSR 減 16 算出第幾格，左移 3 位（×8）取出 arg 與 isr 呼叫，最後尾端跳轉到 z_arm_exc_exit。',
   })
   .conclude('_isr_wrapper 用一條 mrs 讀出 IPSR，減 16 得到 IRQ 號碼；B8 觸發 IRQ 39 時讀到 55，減 16 是 39。',
     { proof: '單步到 <code>0x10e4</code>（<code>subs</code> 之前）：<code>p/x $r3</code> → <code>0x37</code>；之後 r0、r1 取到的正是第 39 格的內容（下一節）' })
@@ -99,6 +101,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { id: 'k-base', label: 'r2 = 0x2000003c', at: 'k-0' },
       { id: 'k-r1', label: 'r1 = r2 + 39 × 8 = 0x20000174', at: 'k-arg' },
     ],
+    caption: '每格 8 B（arg 在 +0、isr 在 +4），所以第 39 格起點就是表頭 0x2000003c 加上 39 × 8 = 0x20000174。',
   })
   .conclude('_isr_wrapper 把 _sw_isr_table[39] 的 arg 放進 r0、isr 放進 r1 再 blx r1；isr4 收到的參數是 0xca55e77e。',
     { proof: '單步到 <code>blx r1</code> 前：<code>$r0</code> = <code>0xca55e77e</code>、<code>$r1</code> = <code>0x125</code>（<code>isr4 + 1</code>）；<code>isr4</code> 斷點 <code>bt</code>：<code>#1 0x000010f2 in _isr_wrapper () at isr_wrapper.c:81</code>，<code>#2 &lt;signal handler called&gt;</code>' })
@@ -128,6 +131,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { id: 'x-icsr', name: 'ICSR', val: '0x0400f837', note: '第 28 位 PENDSVSET = 0：不換人', cls: 'ok' },
       { id: 'x-lr', name: 'LR', val: '0xfffffffd', note: 'bx lr 時回到 test_irq + 50' },
     ],
+    caption: '只要 ISR 沒有喚醒更高優先級的執行緒，ready_q.cache 就仍等於 current，PENDSVSET 維持 0，bx lr 直接回到被中斷的那一行。',
   })
   .aside('第一次在 <code>z_arm_exc_exit</code> 停下時，IPSR 是 15 而不是 55，呼叫者是 <code>sys_clock_isr</code>：<code>isr4</code> 正在 <code>printk</code> 時，SysTick 到期並打斷了它。SysTick 的優先級位元組比 IRQ 39 的 <code>0x40</code> 小，比較重要，所以可以插隊，這就是巢狀中斷。' +
     '這也是 <code>z_arm_exc_exit</code> 只設 PendSV、不直接換人的原因：SysTick 的那一次收尾時，底下還壓著 <code>isr4</code>。',

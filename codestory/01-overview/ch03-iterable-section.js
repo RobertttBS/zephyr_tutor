@@ -84,8 +84,11 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     focus: { grp: { has: '} GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)', near: 152, refs: ['v-ram', 'v-rom'] } },
   })
   .p(`重點在最後的 <code>GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)</code>。<code>B7</code> 是從 flash 直接執行程式（<code>CONFIG_XIP=y</code>），所以它展開成 <code>&gt; RAM AT &gt; FLASH</code>：` +
-     `<code>&gt; RAM</code> 是 ${r('v-ram', '執行時的位址（VMA）')} 放在 RAM，<code>AT &gt; FLASH</code> 是 ${r('v-rom', '初值的存放位址（LMA）')} 放在 flash。上面 <code>linker.cmd</code> 那一行結尾的 <code>&gt; RAM AT &gt; FLASH</code> 就是它。`,
+     `<code>&gt; RAM</code> 是 ${r('v-ram', '執行時的位址（VMA，Virtual Memory Address）')} 放在 RAM，<code>AT &gt; FLASH</code> 是 ${r('v-rom', '載入初值的存放位址（LMA，Load Memory Address）')} 放在 flash。上面 <code>linker.cmd</code> 那一行結尾的 <code>&gt; RAM AT &gt; FLASH</code> 就是它。`,
      { cite: [TOOL, '#define GROUP_DATA_LINK_IN(vregion, lregion) > vregion AT > lregion', 143] })
+  .aside('可以把 flash 裡的 <b>LMA</b> 想成「出廠唯讀備份格」，把 RAM 裡的 <b>VMA</b> 想成「開機後真正讀寫的工作桌」。程式裡寫 <code>&amp;thread_a_sem</code> 拿到的永遠是工作桌位址 VMA（<code>0x20000040</code>）；備份格位址 LMA（<code>0x2e44</code>）只有燒錄器和開機搬運程式會看。',
+     { kind: 'analogy', title: '雙位址直覺：出廠備份格 vs 開機工作桌',
+       limit: '不像一般備份可以隨時還原：開機複製完不會自動同步回 flash，斷電重開機才會再從 flash 搬一次初值；而且沒有 MMU 時，「Virtual」只是 ELF 沿用的欄位名稱，實際就是實體 RAM 位址。' })
   .p('搬家的工作在開機時做（Ch3 第 2 回會細講）：<code>z_prep_c</code> 呼叫 <code>arch_data_copy()</code>，把整段 data 區從 <code>__data_region_load_start</code>（flash）複製到 <code>__data_region_start</code>（RAM）。<code>k_sem_area</code> 就在這段 data 區裡，所以它跟著被複製，不需要任何 semaphore 專用的程式。',
      { cite: ['zephyr/arch/common/xip.c', 'arch_early_memcpy(&__data_region_start, &__data_region_load_start,'] })
   .fig({

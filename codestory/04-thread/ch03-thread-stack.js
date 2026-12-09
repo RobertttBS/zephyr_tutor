@@ -54,7 +54,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       al:  { has: 'ARCH_STACK_PTR_ALIGN', near: 106 },
     },
   })
-  .p('長度是「大小向上取整到 <code>ARCH_STACK_PTR_ALIGN</code>，再加上保留區 <code>K_KERNEL_STACK_RESERVED</code>」。<code>B1</code> 開了 <code>CONFIG_STACK_ALIGN_DOUBLE_WORD</code>，所以 <code>ARCH_STACK_PTR_ALIGN</code> 是 8；保留區是多少，下一節看。',
+  .p(`長度是「大小向上取整到 <code>ARCH_STACK_PTR_ALIGN</code>，再加上保留區 <code>K_KERNEL_STACK_RESERVED</code>」。<code>B1</code> 開了 <code>CONFIG_STACK_ALIGN_DOUBLE_WORD</code>，所以 <code>ARCH_STACK_PTR_ALIGN</code> 是 8（<code>Z_KERNEL_STACK_OBJ_ALIGN</code> 預設也是它）；保留區是多少，下一節看。在 <code>B1</code> 的 RAM 裡，${r('s-irq', '中斷堆疊')}、${r('s-idle', 'idle 堆疊')} 與 ${r('s-main', 'main 堆疊')} 三塊緊緊排在一起：`,
      { cite: [AH, '#define ARCH_STACK_PTR_ALIGN 8'] })
   .fig({
     type: 'memory', id: 'ram', title: 'B1 RAM 中的三塊堆疊（低位址在左，寬度是示意）',
@@ -207,8 +207,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   })
   .p('這會造成什麼後果？我們在 GDB 裡模擬一次：停在 <code>main</code>，只把 idle 初始 frame 裡 pc 那一格（<code>0x20000c40</code>，原本是 <code>z_thread_entry</code> 的 <code>0x15c</code>）改成 0，再繼續執行。')
   .aside('<code>main()</code> 照常印出 Hello World 並返回。main 結束、CPU 換到 idle 的那一刻，QEMU 輸出：<br>' +
-     '<code>***** USAGE FAULT *****</code>、<code>Illegal use of the EPSR</code>、<code>Faulting instruction address (r15/pc): 0x00000000</code>、<code>Current thread: 0x20000050</code>、<code>Halting system</code>。<br>' +
-     'GDB 停在 <code>z_arm_fault</code> 時，<code>p/x *(unsigned int*)0xE000ED28</code>（CFSR）→ <code>0x20000</code>。', { kind: 'note', title: 'GDB 實測' })
+     '<code>***** USAGE FAULT *****</code>、<code>Illegal use of the EPSR</code>（<code>EPSR</code> 是 <code>xPSR</code> 裡記錄 Thumb 執行狀態的子暫存器；跳往偶數 <code>0x0</code> 時因非法狀態觸發錯誤）、<code>Faulting instruction address (r15/pc): 0x00000000</code>、<code>Current thread: 0x20000050</code>、<code>Halting system</code>。<br>' +
+     'GDB 停在 <code>z_arm_fault</code> 時，讀錯誤狀態暫存器 <code>CFSR</code>（Configurable Fault Status Register，<code>p/x *(unsigned int*)0xE000ED28</code>）→ <code>0x20000</code>。', { kind: 'note', title: 'GDB 實測' })
   .conclude('B1 沒有任何堆疊溢位檢查；main 溢位會先蓋掉 idle 的 TLS 和初始 frame，等到切換到 idle 時才出錯。',
     { proof: '改掉 <code>0x20000c40</code> 一個字之後，切換到 idle 時觸發 UsageFault（CFSR=<code>0x20000</code>），<code>Current thread: 0x20000050</code>（idle），系統停止' })
 

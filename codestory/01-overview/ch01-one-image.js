@@ -37,17 +37,17 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .fig({
     type: 'flow', id: 'link',
     nodes: [
-      { id: 'f-app', label: 'libapp.a', sub: 'app/main.c.obj', kind: 'code', col: 1, row: 1 },
-      { id: 'f-kernel', label: 'libkernel.a', sub: 'sem.c.obj · sched.c.obj …', kind: 'code', col: 2, row: 1 },
-      { id: 'f-arch', label: '架構與驅動的 .a', sub: 'cortex_m · uart …', kind: 'code', col: 3, row: 1 },
-      { id: 'f-zephyr', label: 'zephyr.elf', sub: '一個映像 · 燒進 flash', kind: 'ok', col: 2, row: 2 },
+      { id: 'f-app', label: 'libapp.a', sub: 'app/main.c.obj', kind: 'code', col: 0, row: 0 },
+      { id: 'f-kernel', label: 'libkernel.a', sub: 'sem.c.obj · sched.c.obj', kind: 'code', col: 1, row: 0 },
+      { id: 'f-arch', label: '架構與驅動的 .a', sub: 'cortex_m · uart', kind: 'code', col: 2, row: 0 },
+      { id: 'f-zephyr', label: 'zephyr.elf', sub: '一個映像 · 燒進 flash', kind: 'ok', col: 1, row: 1 },
     ],
     edges: [
       { from: 'f-app', to: 'f-zephyr', kind: 'data', route: 'vh' },
       { from: 'f-kernel', to: 'f-zephyr', kind: 'data' },
       { from: 'f-arch', to: 'f-zephyr', kind: 'data', route: 'vh' },
     ],
-    caption: '應用程式只是眾多靜態函式庫中的一個。連結器不分誰是應用程式、誰是核心。',
+    caption: '應用程式只是眾多靜態函式庫中的一個。連結器不分誰是應用程式、誰是核心，全部連成同一個 zephyr.elf。',
   })
   .aside('核心用的是一般連結還是 whole-archive，由 <code>CONFIG_KERNEL_WHOLE_ARCHIVE</code> 決定；<code>B7</code> 沒有開，所以 <code>libkernel.a</code> 裡沒被用到的 .o 不會被拉進來。這一點第 5 回會用到：沒有人呼叫的核心功能，不會出現在映像裡。',
      { kind: 'deep' })
@@ -108,7 +108,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     },
   })
   .p(`<code>&amp;thread_a_sem</code> 是一個在連結時就固定的數字。thread_a 把 ${r('m-a', '<code>&amp;thread_a_sem</code>')} 當作自己的 <code>my_sem</code>，thread_b 把同一個數字當作 <code>other_sem</code>。兩個執行緒拿到的是<b>同一個位址</b>，指向 RAM 裡同一塊 16 B。` +
-     '兩個執行緒各自的堆疊也在同一個位址空間裡，只是位置不同。')
+     '兩個執行緒各自的堆疊也在同一個位址空間裡，只是位置不同：CPU 的<b>堆疊指標暫存器</b>（<code>SP</code>，Stack Pointer，用來記住目前執行緒的堆疊頂端用到哪裡）在輪到誰跑時，就指進誰自己的那塊 1024 B 堆疊。')
   .fig({
     type: 'memory', id: 'ram', title: 'B7 的 RAM 片段（從 0x20000040 的 k_sem_area 起，寬度示意）',
     regions: [

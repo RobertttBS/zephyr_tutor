@@ -89,7 +89,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       clr:  { has: 'str r3, [r2, #_thread_offset_to_basepri]', refs: ['t-bp'] },
     },
   })
-  .p(`前三條：讀 idle 的 ${r('t-tls', '<code>tls</code>')} 欄位，寫進 ${r('t-ptr', '<code>z_arm_tls_ptr</code>')}。註解說明了原因：Cortex-M 沒有可以存執行緒指標的暫存器，所以用一個全域變數代替。`)
+  .p(`前三條（<code>B1</code> 開啟 <code>CONFIG_THREAD_LOCAL_STORAGE=y</code>，走 <code>#else</code> 的 ARMv7-M 分支）：讀 idle 的 ${r('t-tls', '<code>tls</code>')} 欄位，寫進 ${r('t-ptr', '<code>z_arm_tls_ptr</code>')}。註解說明了原因：Cortex-M 沒有可以存執行緒指標的暫存器，所以用一個全域變數代替。`)
   .p(`後三條：把 ${r('t-bp', 'idle 的 <code>arch.basepri</code>')} 讀進 r0，然後把那一格清成 0。r0 現在還只是暫存器裡的值，下一節才寫進 BASEPRI。`)
   .fig({
     type: 'struct', id: 'tb', name: 'idle 的兩格與 z_arm_tls_ptr（GDB）',
@@ -124,7 +124,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
      '第三，PendSV 正在執行時不會再進一次；中斷若又掛號 PendSV，要等這次結束才進來。' +
      '以上是依 ARMv7-M 的例外規則和呼叫慣例推論，<code>swap_helper.S</code> 沒有註解說明這一點。', { kind: 'deep', title: '為什麼可以在 ldmia 之前放寬' })
   .p(`<code>ldmia</code> 是 <code>stmia</code> 的相反：從 r0 指的位址連續<b>載入</b>多個暫存器。r0 = idle + 48，載入 ${r('l-r', 'r4–r11')} 和 ip。最後 ${r('l-psp', '<code>msr PSP, ip</code>')} 把 ip 寫進 PSP。`)
-  .aside('被略過的 70 多行全是 <code>B1</code> 沒開的功能：<code>CONFIG_FPU_SHARING</code>（換 s16–s31）、<code>CONFIG_MPU_STACK_GUARD</code> 或 <code>CONFIG_USERSPACE</code>（重新設定 MPU、恢復 CONTROL.nPRIV）、<code>CONFIG_ARM_PAC_PER_THREAD</code>（換 PAC 金鑰）。所以 <code>B1</code> 的 PendSV 只有 24 條指令（objdump <code>0x808</code>–<code>0x848</code>）。',
+  .aside('被略過的 70 多行全是 <code>B1</code> 沒開的功能：<code>CONFIG_FPU_SHARING</code>（換浮點暫存器 s16–s31）、<code>CONFIG_MPU_STACK_GUARD</code> 或 <code>CONFIG_USERSPACE</code>（重新設定 MPU、恢復決定特權／非特權模式的 <code>CONTROL.nPRIV</code> 位元）、<code>CONFIG_ARM_PAC_PER_THREAD</code>（換指標簽章保護 PAC 金鑰）。所以 <code>B1</code> 的 PendSV 只有 24 條指令（objdump <code>0x808</code>–<code>0x848</code>）。',
      { kind: 'deep' })
   .fig({
     type: 'struct', id: 'ld', name: 'ldmia 之後的 CPU 暫存器（GDB：停在 bx lr）',
@@ -166,7 +166,18 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .p(`彈出之後，pc = ${r('i-pc', '<code>0x15c</code>')}（<code>z_thread_entry</code>），r0 = ${r('i-r0', '<code>0x1e0b</code>')}。依照函式呼叫慣例，r0–r3 是前 4 個參數，所以 CPU 就像執行了 <code>z_thread_entry(idle, &amp;_kernel, NULL, NULL)</code>。` +
      '<code>z_thread_entry</code> 再呼叫 <code>idle(&amp;_kernel, NULL, NULL)</code>，和 <code>init_idle_thread</code> 建立 idle 時給的參數一致。',
      { cite: [ATH, 'iframe->a1 = (uint32_t)entry;'] })
-  .aside('如果被換上的是曾經跑過的執行緒（例如一個呼叫 <code>k_sleep</code> 被換下的執行緒），frame 就是它當初被 PendSV 打斷時硬體推的那一塊，pc 會指回 <code>arch_swap</code> 裡的 <code>isb</code> 附近，接著執行 <code>arch_swap</code> 的最後一行。PendSV 的程式完全一樣，差別只在 frame 的內容。', { kind: 'note' })
+  .p('把 Ch3 第 4 回的「建立新執行緒」和上一回的「存下舊執行緒」放進同一張表，就會發現 PendSV 的精妙之處——<b>同一條 <code>bx lr</code> 同時處理「第一次啟動」與「睡醒恢復」兩種執行緒，組語一行都不用分分支</b>：')
+  .fig({
+    type: 'table', id: 'twokinds', title: '同一條 bx lr：首次啟動 vs 睡眠喚醒的堆疊 frame 對照',
+    cols: ['比較項目', '首次被換上的執行緒（如本回的 idle）', '曾被換下再喚醒的執行緒（如呼叫 k_sleep 後醒來）'],
+    rows: [
+      { cells: ['堆疊上的 32 B frame 是誰寫的', '建立時 <code>arch_new_thread</code> <b>軟體事先偽造</b>（Ch3 第 4 回）', '上次被換下進入 PendSV 時 <b>硬體自動推入</b>（本章第 5 回）'] },
+      { cells: ['frame 裡的 <code>pc</code> 指哪裡', '共用入口 <code>z_thread_entry</code>（<code>0x15c</code>）', '當初被打斷的位置（<code>arch_swap</code> 裡的 <code>isb</code> <code>0xfce</code>）'], cls: 'hot' },
+      { cells: ['frame 裡的 <code>r0–r3</code> 是什麼', '真正的入口函式與 3 個參數（<code>idle, &amp;_kernel, 0, 0</code>）', '當初被打斷瞬間的暫存器值'] },
+      { cells: ['<code>bx lr</code> 彈出後發生的事', '像剛呼叫 <code>z_thread_entry(idle, …)</code>，從頭開始執行', '繼續執行 <code>arch_swap</code> 最後一行：讀出並回傳 <code>swap_return_value</code>'], cls: 'ok' },
+    ],
+    caption: '因為 arch_new_thread 偽造的格式和硬體推入的格式一模一樣，PendSV 不必知道新執行緒是不是第一次跑。',
+  })
   .conclude('bx lr 以 EXC_RETURN 觸發例外返回，硬體從 idle 堆疊彈出偽造的 frame，CPU 進入 z_thread_entry(idle)。',
     { proof: '停在 <code>z_thread_entry</code>（第二次）：<code>r0 0x1e0b</code>、<code>r1 0x2000021c</code>、<code>pc 0x15c</code>、<code>psp 0x20000c48</code>、<code>control 0x2</code>（執行緒模式、用 PSP）' })
 
@@ -202,14 +213,14 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .fig({
     type: 'flow', id: 'all', title: 'B1 唯一的一次換人（main → idle）',
     nodes: [
-      { id: 'a-ret', label: 'main() 返回', sub: 'z_thread_entry', kind: 'code', col: 1, row: 1 },
-      { id: 'a-halt', label: 'halt_thread', sub: 'DEAD · cache = idle', kind: 'code', col: 2, row: 1 },
-      { id: 'a-swap', label: 'arch_swap', sub: '存 key · 掛號 PendSV', kind: 'code', col: 3, row: 1 },
-      { id: 'a-hw1', label: '硬體推 8 格', sub: '到 main 堆疊', kind: 'hw', col: 3, row: 2 },
-      { id: 'a-save', label: 'PendSV：存', sub: 'stmia → main.callee_saved', kind: 'mem', col: 2, row: 2 },
-      { id: 'a-load', label: 'PendSV：載', sub: 'current · TLS · ldmia', kind: 'mem', col: 1, row: 2 },
-      { id: 'a-hw2', label: '硬體彈 8 格', sub: 'bx lr · 從 idle 堆疊', kind: 'hw', col: 1, row: 3 },
-      { id: 'a-idle', label: 'z_thread_entry(idle)', sub: 'idle 開始執行', kind: 'ok', col: 2, row: 3 },
+      { id: 'a-ret', label: 'main() 返回', sub: 'z_thread_entry', kind: 'code', col: 0, row: 0 },
+      { id: 'a-halt', label: 'halt_thread', sub: 'DEAD · cache = idle', kind: 'code', col: 1, row: 0 },
+      { id: 'a-swap', label: 'arch_swap', sub: '存 key · 掛號 PendSV', kind: 'code', col: 2, row: 0 },
+      { id: 'a-hw1', label: '硬體推 8 格', sub: '到 main 堆疊', kind: 'hw', col: 2, row: 1 },
+      { id: 'a-save', label: 'PendSV：存', sub: 'stmia → main.callee_saved', kind: 'mem', col: 1, row: 1 },
+      { id: 'a-load', label: 'PendSV：載', sub: 'current · TLS · ldmia', kind: 'mem', col: 0, row: 1 },
+      { id: 'a-hw2', label: '硬體彈 8 格', sub: 'bx lr · 從 idle 堆疊', kind: 'hw', col: 0, row: 2 },
+      { id: 'a-idle', label: 'z_thread_entry(idle)', sub: 'idle 開始執行', kind: 'ok', col: 1, row: 2 },
     ],
     edges: [
       { from: 'a-ret', to: 'a-halt', kind: 'call' },

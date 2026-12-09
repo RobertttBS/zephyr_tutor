@@ -82,7 +82,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       rest: { has: 'print(kconf.load_config(config, replace=False))', refs: ['o-a'], state: 'ov:merged' },
     },
   })
-  .p('第一份片段用預設的 <code>replace=True</code>：先把所有符號標成「沒被設定過」，再讀。其餘的用 <code>replace=False</code>：不清除，直接把讀到的值設上去。同一個符號被設兩次，後設的值就是它的「使用者值」。kconfiglib 的說明寫得很直接：載入一行 <code>CONFIG_FOO=…</code> 等於對 <code>FOO</code> 呼叫一次 <code>set_value()</code>。',
+  .p(`第一份片段用預設的 <code>replace=True</code>：先把所有符號標成「沒被設定過」，再讀入 ${r('o-def', '<code>SERIAL</code>')} 與 ${r('o-con', '<code>CONSOLE</code>')}。其餘的用 <code>replace=False</code>：不清除，直接把讀到的值設上去，例如實驗裡把 ${r('o-a', '<code>MAIN_STACK_SIZE</code> 改成 2048')}。同一個符號被設兩次，後設的值就是它的「使用者值」。kconfiglib 的說明寫得很直接：載入一行 <code>CONFIG_FOO=…</code> 等於對 <code>FOO</code> 呼叫一次 <code>set_value()</code>。`,
      { cite: [KL, 'Loads symbol values from a file in the .config format. Equivalent to'] })
   .fig({
     type: 'memory', id: 'ov', title: '3 個符號的使用者值（scratchpad 實驗：多加一個 a.conf）',
@@ -98,7 +98,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     ],
     caption: '<code>B1</code> 本身的 prj.conf 是空的，所以這裡用實驗多加一個只有 <code>CONFIG_MAIN_STACK_SIZE=2048</code> 的 a.conf，看後面的片段怎麼蓋過預設值。',
   })
-  .aside('第二次設定（build 目錄已有 <code>.config</code>）通常不會重新合併：<code>kconfig.cmake</code> 把所有片段和所有 Kconfig 檔的 MD5 串起來存在 <code>.cmake.dotconfig.checksum</code>，沒變就把 <code>input_configs</code> 換成 <code>.config</code> 自己。第 1 回重跑 <code>--cmake-only</code> 時 log 印的是 <code>Loaded configuration \'…/build/zephyr/.config\'</code> 和 <code>No change to configuration</code>，就是這條路。這也代表：你用 menuconfig 改過的 <code>.config</code>，只要片段沒變，就不會被片段蓋掉。',
+  .aside('第二次設定（build 目錄已有 <code>.config</code>）通常不會重新合併：<code>kconfig.cmake</code> 把所有片段和所有 Kconfig 檔的 <b>MD5</b>（檔案內容的雜湊指紋，改一個字指紋就會變）串起來存在 <code>.cmake.dotconfig.checksum</code>，沒變就把 <code>input_configs</code> 換成 <code>.config</code> 自己。第 1 回重跑 <code>--cmake-only</code> 時 log 印的是 <code>Loaded configuration \'…/build/zephyr/.config\'</code> 和 <code>No change to configuration</code>，就是這條路。這也代表：你用 <b>menuconfig</b>（在終端機裡用互動選單勾選 Kconfig 設定的工具）改過的 <code>.config</code>，只要片段沒變，就不會被片段蓋掉。',
      { kind: 'deep' })
   .conclude('kconfig.py 先用 replace=True 載入第一份片段，其餘用 replace=False 疊加，同一個符號後設的值生效；多加 a.conf 後 MAIN_STACK_SIZE 從 1024 變成 2048。',
     { proof: 'scratchpad 實驗 <code>west build … --cmake-only -- -DEXTRA_CONF_FILE=a.conf</code>：log 依序 <code>Loaded configuration \'…/qemu_cortex_m3_defconfig\'</code>、<code>Merged configuration \'…/prj.conf\'</code>、<code>Merged configuration \'…/a.conf\'</code>；<code>.config</code> 得到 <code>CONFIG_MAIN_STACK_SIZE=2048</code>，<code>.config-trace.json</code> 記錄來源 <code>[\'assign\', [\'…/a.conf\', 1]]</code>（<code>B1</code> 本身是 <code>[\'default\', [\'…/kernel/Kconfig\', 144]]</code>）' })
@@ -211,11 +211,11 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .fig({
     type: 'flow', id: 'imp',
     nodes: [
-      { id: 'i-cfg', label: '.config', sub: '284 值 · 422 n', kind: 'mem', col: 1, row: 1 },
-      { id: 'i-y', label: 'UART_STELLARIS', sub: 'CMake 變數 = y', kind: 'code', col: 2, row: 1 },
-      { id: 'i-n', label: 'ETH_STELLARIS', sub: '沒有這個變數', kind: 'note', col: 2, row: 2 },
-      { id: 'i-src', label: 'uart_stellaris.c', sub: '加進 drivers__serial', kind: 'ok', col: 3, row: 1 },
-      { id: 'i-skip', label: 'eth_stellaris.c', sub: '不編', kind: 'bad', col: 3, row: 2 },
+      { id: 'i-cfg', label: '.config', sub: '284 值 · 422 n', kind: 'mem', col: 0, row: 0 },
+      { id: 'i-y', label: 'UART_STELLARIS', sub: 'CMake 變數 = y', kind: 'code', col: 1, row: 0 },
+      { id: 'i-n', label: 'ETH_STELLARIS', sub: '沒有這個變數', kind: 'note', col: 1, row: 1 },
+      { id: 'i-src', label: 'uart_stellaris.c', sub: '加進 drivers__serial', kind: 'ok', col: 2, row: 0 },
+      { id: 'i-skip', label: 'eth_stellaris.c', sub: '不編', kind: 'bad', col: 2, row: 1 },
     ],
     edges: [
       { from: 'i-cfg', to: 'i-y', kind: 'data' },

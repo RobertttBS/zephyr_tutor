@@ -13,8 +13,8 @@
         "label": "優先級數字",
         "sub": "-16 … 15",
         "kind": "note",
-        "col": 1,
-        "row": 1,
+        "col": 0,
+        "row": 0,
         "ch": 1
       },
       {
@@ -22,8 +22,8 @@
         "label": "能不能搶",
         "sub": "should_preempt",
         "kind": "code",
-        "col": 2,
-        "row": 1,
+        "col": 1,
+        "row": 0,
         "ch": 2
       },
       {
@@ -31,8 +31,8 @@
         "label": "三種 ready queue",
         "sub": "SIMPLE · SCALABLE · MULTIQ",
         "kind": "note",
-        "col": 3,
-        "row": 1,
+        "col": 2,
+        "row": 0,
         "ch": 3
       },
       {
@@ -40,8 +40,8 @@
         "label": "放進那一格",
         "sub": "queues[] · bitmask",
         "kind": "mem",
-        "col": 3,
-        "row": 2,
+        "col": 2,
+        "row": 1,
         "ch": 4
       },
       {
@@ -49,8 +49,8 @@
         "label": "O(1) 選人",
         "sub": "rbit + clz",
         "kind": "code",
-        "col": 2,
-        "row": 2,
+        "col": 1,
+        "row": 1,
         "ch": 5
       },
       {
@@ -58,8 +58,8 @@
         "label": "同級輪流",
         "sub": "時間片",
         "kind": "ok",
-        "col": 1,
-        "row": 2,
+        "col": 0,
+        "row": 1,
         "ch": 6
       }
     ],
@@ -89,7 +89,8 @@
         "to": "slice",
         "kind": "call"
       }
-    ]
+    ],
+    "caption": "點任何一格可直接跳到該回；由左而右再折返讀完優先級、搶佔關卡、MULTIQ 位元圖與時間片輪轉。"
   },
   "chapters": [
     {
@@ -114,7 +115,7 @@
       "goal": "每次有執行緒變成能跑時，核心馬上決定下一個要跑的是誰，並寫進 ready_q.cache。",
       "done": "update_cache 用 next_up 挑人、用 should_preempt 決定能不能換；main 啟動 thread_a 之後 cache 仍是 main；cooperative 執行緒和 sched_lock 會讓 cache 留在目前執行緒；Meta-IRQ 是唯一例外，B7 沒有開。",
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "k_thread_start 清掉 thread_a 的 SLEEPING、把它放進 ready queue，並呼叫 update_cache(0) 重新決定下一個執行緒。",
         "next_up 從 ready queue 取最好的執行緒，佇列空時改用 idle；main 在跑時也留在佇列裡，所以 thread_a 加入後 next_up 仍回傳 main。",
@@ -146,7 +147,7 @@
       "goal": "讓每個能跑的執行緒，都排在它那個優先級的串列尾端，而且 bitmask 對應的位元是 1。",
       "done": "get_prio_info 把優先級減去 -16 得到格號；main 在 queues[16]、thread_b 和 thread_a 在 queues[23]，bitmask 是 0x810000；main 結束時 queues[16] 變空，位元 16 被清掉，bitmask 變成 0x800000。",
       "status": "written",
-      "minutes": 9,
+      "minutes": 10,
       "conclusions": [
         "z_priq_mq_init 讓 32 條串列都指回自己、bitmask 為 0、cached_queue_index 為 31。",
         "get_prio_info 把優先級加 16 得到格號，除以 32 和取餘數得到字和位元；main 是第 16 格，thread_a、thread_b 是第 23 格。",

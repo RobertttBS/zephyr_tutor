@@ -150,8 +150,9 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       { name: '[40]', fields: [{ id: 'e-40a', name: 'arg', val: '0xb01dface' }, { id: 'e-40', name: 'isr', val: '0x101 → isr3', cls: 'hot' }] },
       { name: '[41]、[42]、[0]–[38]', fields: [{ id: 'e-41', name: 'arg', val: '0x0' }, { id: 'e-sp', name: 'isr', val: '0x34e1 → z_irq_spurious', cls: 'dim' }] },
     ],
+    caption: '索引就是外部中斷號碼（不加 16）；只有走 _isr_wrapper 的中斷才會讀這張表，direct ISR 的格子保留預設的 z_irq_spurious。',
   })
-  .p(`第 ${r('e-isr', '39')}、${r('e-40', '40')} 格是測試程式用 <code>IRQ_CONNECT</code> 登記的 <code>isr4</code>、<code>isr3</code>，參數是測試程式選的兩個好認的數字。其他格子都是 ${r('e-sp', '<code>z_irq_spurious</code>')}：沒有人登記的中斷如果真的發生，它會報錯。` +
+  .p(`第 ${r('e-isr', '39')}、${r('e-40', '40')} 格是測試程式用 <code>IRQ_CONNECT</code> 登記的 <code>isr4</code>、<code>isr3</code>，參數是測試程式選的兩個好認的數字。其他格子都是 ${r('e-sp', '<code>z_irq_spurious</code>')}（未預期中斷攔截函式：沒人登記的中斷如果誤觸發，它會印出錯誤並停機）。` +
      `注意第 ${r('e-41', '41、42 格')} 也是 spurious：這兩個中斷的向量直接指向 ISR，根本不會來查這張表。`,
      { cite: [SWT, 'void z_irq_spurious(const void *unused);'] })
   .aside('<code>B1</code> 的 <code>_sw_isr_table</code> 是 <code>const</code>，放在 flash（<code>nm</code> 標 <code>R</code>，<code>0x2140</code>）。<code>B8</code> 的測試程式開了 <code>CONFIG_DYNAMIC_INTERRUPTS</code>（執行期也能登記 ISR），它會 select <code>CONFIG_SRAM_SW_ISR_TABLE</code>，表就改放 RAM（<code>0x2000003c</code>），' +
@@ -167,12 +168,12 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .fig({
     type: 'flow', id: 'paths', title: 'B8 的兩條路',
     nodes: [
-      { id: 'hw', label: '外部中斷 n', sub: 'NVIC 送進 CPU', kind: 'hw', col: 1, row: 1 },
-      { id: 'vec', label: '向量表第 16 + n 格', sub: '0x40 + 4n', kind: 'mem', col: 2, row: 1 },
-      { id: 'wrap', label: '_isr_wrapper', sub: 'IRQ 0–40 的共用入口', kind: 'code', col: 3, row: 1 },
-      { id: 'swt', label: '_sw_isr_table[n]', sub: '{arg, isr}', kind: 'mem', col: 4, row: 1 },
-      { id: 'reg', label: 'isr4(0xca55e77e)', sub: 'IRQ 39 · IRQ_CONNECT', kind: 'ok', col: 4, row: 2 },
-      { id: 'dir', label: 'isr1()', sub: 'IRQ 41、42 · direct', kind: 'ok', col: 3, row: 2 },
+      { id: 'hw', label: '外部中斷 n', sub: 'NVIC 送進 CPU', kind: 'hw', col: 0, row: 0 },
+      { id: 'vec', label: '向量表第 16 + n 格', sub: '0x40 + 4n', kind: 'mem', col: 1, row: 0 },
+      { id: 'wrap', label: '_isr_wrapper', sub: 'IRQ 0–40 的共用入口', kind: 'code', col: 2, row: 0 },
+      { id: 'swt', label: '_sw_isr_table[n]', sub: '{arg, isr}', kind: 'mem', col: 3, row: 0 },
+      { id: 'reg', label: 'isr4(0xca55e77e)', sub: 'IRQ 39 · IRQ_CONNECT', kind: 'ok', col: 3, row: 1 },
+      { id: 'dir', label: 'isr1()', sub: 'IRQ 41、42 · direct', kind: 'ok', col: 2, row: 1 },
     ],
     edges: [
       { from: 'hw', to: 'vec', kind: 'data' },
@@ -183,7 +184,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     ],
     caption: '上面那條路多跑一個共用入口和一次查表，換來每個 ISR 都能帶參數；下面那條路少了這些步驟，ISR 沒有參數（第 5 回）。',
   })
-  .p('<b>NVIC</b>（Nested Vectored Interrupt Controller）是 Cortex-M 內建的中斷控制器，負責記錄哪些外部中斷開著、優先級多少、目前有沒有在等。它決定讓哪個中斷進 CPU；進來之後，就是上面兩條路之一。')
+  .p(`<b>NVIC</b>（Nested Vectored Interrupt Controller）是 Cortex-M 內建的中斷控制器，負責記錄哪些${r('hw', '外部中斷')}開著、優先級多少、目前有沒有在等。它決定讓哪個中斷進 CPU；進來之後先讀${r('vec', '向量表第 16 + n 格')}，再分流走 ${r('wrap', '<code>_isr_wrapper</code>')} → ${r('swt', '<code>_sw_isr_table[n]</code>')} → ${r('reg', '帶參數的 ISR')}，或直接跳進 ${r('dir', 'direct ISR')}。`)
   .conclude('外部中斷有兩條路：向量指向 _isr_wrapper 的，查 _sw_isr_table 呼叫帶參數的 ISR；向量直接指向 ISR 的，跳過查表。B8 的 IRQ 39、40 走前者，41、42 走後者。',
     { proof: '<code>_irq_vector_table[39]</code> = <code>0x10dd</code>（<code>_isr_wrapper</code>+1）且 <code>_sw_isr_table[39].isr</code> = <code>isr4</code>+1；<code>_irq_vector_table[42]</code> = <code>0x219</code>（<code>isr1</code>+1）且 <code>_sw_isr_table[42]</code> = spurious' })
 

@@ -7,23 +7,24 @@
   "map": {
     "type": "flow",
     "id": "map",
+    "caption": "點方框可跳到該回。注意第 2 回產生的 edt.pickle 一分為二：一邊在設定階段產生 DT_* 巨集（第 3 回），另一邊餵給 Kconfig 決定驅動開關（第 5 回），最後兩份標頭檔在編譯時會合（第 6 回）。",
     "nodes": [
       {
         "id": "west",
         "label": "west build",
         "sub": "組出 cmake 指令",
         "kind": "code",
-        "col": 1,
-        "row": 1,
+        "col": 0,
+        "row": 0,
         "ch": 1
       },
       {
         "id": "mods",
         "label": "CMake 模組清單",
-        "sub": "dts → kconfig → …",
+        "sub": "dts → kconfig",
         "kind": "stack",
-        "col": 2,
-        "row": 1,
+        "col": 1,
+        "row": 0,
         "ch": 1
       },
       {
@@ -31,8 +32,8 @@
         "label": "DTS → edt.pickle",
         "sub": "疊成一棵有型別的樹",
         "kind": "mem",
-        "col": 3,
-        "row": 1,
+        "col": 2,
+        "row": 0,
         "ch": 2
       },
       {
@@ -40,8 +41,8 @@
         "label": "DT 巨集標頭",
         "sub": "devicetree_generated.h",
         "kind": "mem",
-        "col": 3,
-        "row": 2,
+        "col": 2,
+        "row": 1,
         "ch": 3
       },
       {
@@ -49,8 +50,8 @@
         "label": "Kconfig 片段合併",
         "sub": "defconfig + prj.conf",
         "kind": "code",
-        "col": 2,
-        "row": 2,
+        "col": 1,
+        "row": 1,
         "ch": 4
       },
       {
@@ -58,8 +59,8 @@
         "label": ".config / autoconf.h",
         "sub": "每個符號一個值",
         "kind": "mem",
-        "col": 1,
-        "row": 2,
+        "col": 0,
+        "row": 1,
         "ch": 5
       },
       {
@@ -67,8 +68,8 @@
         "label": "gcc 編譯",
         "sub": "-imacros · -I → zephyr.elf",
         "kind": "ok",
-        "col": 1,
-        "row": 3,
+        "col": 0,
+        "row": 2,
         "ch": 6
       }
     ],
@@ -135,7 +136,7 @@
       "goal": "讓 SoC 的 .dtsi 和板子的 .dts 疊成一棵樹，每個節點配上 binding，屬性都有型別。",
       "done": "C 前處理器把 lm3s6965.dtsi 併進來，dtlib 讓 &uart0 的 status 從 disabled 改成 okay，edtlib 用 compatible 找到 ti,stellaris-uart.yaml，reg 被切成 addr 0x4000c000、size 0x4c；結果存成 zephyr.dts 和 edt.pickle。",
       "status": "written",
-      "minutes": 19,
+      "minutes": 20,
       "conclusions": [
         "C 前處理器把 qemu_cortex_m3.dts、lm3s6965.dtsi、armv7-m.dtsi 和 freq.h 展開成一個 266 行的 zephyr.dts.pre；UART0 在裡面出現兩次，第一次是 disabled。",
         "dtlib 用 &uart0 找回晶片檔建好的節點，同名屬性清掉舊值再寫新值；UART0 最後只有一個 status = \"okay\"，排在屬性清單最後。",

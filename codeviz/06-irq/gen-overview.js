@@ -102,14 +102,14 @@ st('qsl.app', '<code>queue_submit_locked</code> 確認佇列已啟動、沒有�
   deep: '<code>node</code> 是 <code>struct k_work</code> 的第一個欄位，所以 <code>&amp;demo_work.node</code> 和 <code>&amp;demo_work</code> 是同一個位址。',
 });
 set({ sch: 'z_sched_wake', 'wq.nq': '空', wt: 'QUEUED（0x80）', 'kern.cache': 'sysworkq' });
-st('nq.wake', '<code>notify_queue_locked</code> 呼叫 <code>z_sched_wake(&amp;queue-&gt;notifyq)</code>：取出睡在 <code>notifyq</code> 上的 sysworkq，放進 ready queue。它的優先級 -1 比 thread_a 的 7 重要，所以 <code>ready_q.cache</code> 變成 sysworkq。這一步沒有單獨停下，值是在 work.c:390 量到的（thread_state 0x80、<code>pended_on</code> 0x0、cache <code>0x20000498</code>）。', {
+st('nq.wake', '<code>notify_queue_locked</code> 呼叫 <code>z_sched_wake(&amp;queue-&gt;notifyq)</code>：取出睡在 <code>notifyq</code> 上的 sysworkq，放進 ready queue。它的優先級 -1 比 thread_a 的 7 重要，所以 <code>ready_q.cache</code> 變成 sysworkq（此時還在 <code>work_lock</code> 鎖內，<code>demo_work</code> 的 <code>QUEUED</code> 與 <code>queue</code> 下一步返回後才填上）。這一步沒有單獨停下，值是在 work.c:390 量到的（thread_state 0x80、<code>pended_on</code> 0x0、cache <code>0x20000498</code>）。', {
   short: '叫醒工作執行緒', simple: '把睡著的工作執行緒叫醒；因為它比較重要，它成了下一個該跑的人。',
-  focus: ['wq.nq', 'kern.cache'], active: ['s-w', 'w-wk', 'w-c'], hw: ['kern.cache'],
+  focus: ['wq.nq', 'kern.cache'], active: ['w-wk', 'w-c'], hw: ['wq.nq', 'kern.cache'],
 });
 set({ sub: 'submit_to_queue_locked', sch: '', 'work.f': '0x4', 'work.q': '0x20000498' });
 st('stq.set', '回到 <code>submit_to_queue_locked</code>：送出成功，設 <code>QUEUED</code>，<code>flags</code> = 0x4；<code>queue</code> 記成 <code>k_sys_work_q</code>。這時 CPU 還在 thread_a：<code>current</code> = thread_a，<code>cache</code> = sysworkq。', {
   short: '記下 QUEUED', simple: '在工作身上記下「排隊中」和「排在哪個佇列」。',
-  focus: ['work.f', 'work.q'], active: ['s-f'], hw: ['work.f'],
+  focus: ['work.f', 'work.q'], active: ['s-f'], hw: ['work.f', 'work.q'],
 });
 
 // ── ③ 換人與執行 ────────────────────────────────────
@@ -117,7 +117,7 @@ T.phase('③ 換成 sysworkq，執行 handler');
 set({ sub: 'z_work_submit_to_queue', sch: 'z_reschedule' });
 st('zws.rs', '<code>z_work_submit_to_queue</code> 收到回傳 1，呼叫 <code>z_reschedule</code>。不在 ISR 裡、中斷沒鎖，而且 <code>cache</code> ≠ <code>current</code>，所以呼叫 <code>z_swap</code>，經過 PendSV 換成 sysworkq。thread_a 停在 <code>k_work_submit</code> 裡面，還沒返回。', {
   short: '換人', simple: '送出的一方發現有更重要的人能跑了，就把處理器讓給它。',
-  focus: ['kern.cur', 'kern.cache'], active: ['w-wk'],
+  focus: ['kern.cur', 'kern.cache'], active: ['w-sw'],
   ask: '如果 sysworkq 的優先級是 10（比 thread_a 的 7 不重要），z_reschedule 會換人嗎？handler 什麼時候執行？',
   answer: '<b>不會換人</b>：<code>z_sched_wake</code> 之後 <code>cache</code> 仍是 thread_a，<code>cache</code> = <code>current</code>。<code>k_work_submit</code> 先返回；等 thread_a 自己去等待（例如 <code>k_sem_take</code>）時，sysworkq 才有機會被選上。',
 });
@@ -125,7 +125,7 @@ set({ ta: '被換下', sub: '', sch: '', wt: '執行中', 'kern.cur': 'sysworkq'
       'wq.pend': '空', 'work.f': '0x1', 'wq.f': '0x3' });
 st('main.get', 'sysworkq 從 <code>z_sched_wait</code> 返回，回到迴圈開頭：<code>sys_slist_get</code> 取出 <code>demo_work.node</code>，佇列設 <code>BUSY</code>（<code>flags</code> 0x3），工作設 <code>RUNNING</code>、清 <code>QUEUED</code>（<code>flags</code> 0x1）。值在 <code>demo_work_handler</code> 斷點量到。', {
   lane: 1, short: '取出工作', simple: '工作執行緒醒來，從清單拿走這件工作，記下「正在做」。',
-  focus: ['wq.pend', 'work.f', 'wq.f'], active: ['t-p'], hw: ['work.f'],
+  focus: ['wq.pend', 'work.f', 'wq.f'], active: ['t-p'], hw: ['kern.cur', 'wq.pend', 'work.f', 'wq.f'],
   deep: '<code>CONTAINER_OF(node, struct k_work, node)</code> 從 <code>node</code> 的位址算回整個 <code>struct k_work</code>；偏移是 0，位址不變。',
 });
 set({ hd: '執行中，IPSR = 0' });
@@ -136,12 +136,12 @@ st('main.call', '放開 <code>work_lock</code> 之後呼叫 <code>handler(work)<
 set({ hd: '', 'wq.f': '0x1', 'work.f': '0x0' });
 st('main.clr', 'handler 返回後，sysworkq 清掉工作的 <code>RUNNING</code>（work.c:781）和佇列的 <code>BUSY</code>（work.c:789）：<code>demo_work.flags</code> = 0x0、佇列 <code>flags</code> = 0x1，<code>queue</code> 仍是 <code>0x20000498</code>。這時還在 sysworkq 裡。這一步沒有單獨停下，值是在 thread_a 的 <code>k_sem_take</code> 返回後量到的。', {
   lane: 1, short: '清掉記號', simple: '做完後，工作執行緒清掉「正在做」的記號。',
-  focus: ['work.f', 'wq.f'], hw: ['work.f'],
+  focus: ['work.f', 'wq.f'], hw: ['work.f', 'wq.f'],
 });
 set({ wt: 'PENDING（0x2）', 'wq.nq': 'sysworkq', ta: '執行中', 'kern.cur': 'thread_a', 'kern.cache': 'thread_a' });
 st('main.wait', '迴圈回到開頭，<code>pending</code> 空了，sysworkq 又呼叫 <code>z_sched_wait</code> 睡回 <code>notifyq</code>，排程器換回 thread_a；thread_a 從 <code>k_work_submit</code> 返回，回傳 1。在 <code>k_sem_take</code> 返回後量到：sysworkq thread_state 0x2、<code>pended_on</code> = <code>0x2000055c</code>、<code>current</code> = thread_a。', {
   lane: 1, short: '再睡回去', simple: '沒有工作了，工作執行緒回去睡，處理器還給送出的一方。',
-  focus: ['wq.nq', 'wt', 'kern.cur'], hw: ['wq.nq'],
+  focus: ['wq.nq', 'wt', 'kern.cur'], hw: ['wq.nq', 'kern.cur', 'kern.cache'],
 });
 
 T.emit(__dirname + '/overview.html');

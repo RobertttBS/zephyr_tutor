@@ -99,14 +99,15 @@ function snap(hl = {}) {
   const m = (a) => (MEM.has(a) ? hex(MEM.get(a)) : '—');
   // 只列非 0 的暫存器，避免值太長
   const nz = (vals) => { const t = vals.map((x, i) => (x ? `r${4 + i}=${hex(x)}` : '')).filter(Boolean); return t.length ? t.join(' ') + ' 其餘 0' : '全 0'; };
-  const short = (vals) => { const t = vals.map((x, i) => (x ? 'r' + (4 + i) : '')).filter(Boolean); return t.length ? t.join('、') + ' 非 0' : '全 0'; };
+  const short = (vals) => { const t = vals.map((x, i) => (x ? 'r' + (4 + i) : '')).filter(Boolean); return !t.length ? '全 0' : (t.length <= 3 ? t.join(',') + ' 非 0' : `${t.length} 格非 0`); };
+  const short03 = (vals) => { const t = vals.map((x, i) => (x ? 'r' + i : '')).filter(Boolean); return !t.length ? '全 0' : (t.length <= 3 ? t.join(',') + ' 非 0' : `${t.length} 格非 0`); };
   const csTxt = (b) => short(Array.from({ length: 8 }, (_, i) => MEM.get(b + OFF.cs + 4 * i) || 0));
-  const r411 = nz(c.r.slice(4, 12));
+  const r411 = short(c.r.slice(4, 12));
   const values = {
     'kern.cache': f('kern.cache', m(KERNEL + OFF.cache)), 'kern.cur': f('kern.cur', m(KERNEL + OFF.cur)), 'kern.tls': f('kern.tls', m(TLSPTR)),
-    'scb.ICSR': f('scb.ICSR', c.pendsv ? 'PENDSVSET=1' : (c.mode === 'handler' ? 'PendSV 處理中' : 'PENDSVSET=0')),
+    'scb.ICSR': f('scb.ICSR', c.pendsv ? 'PENDSVSET=1' : (c.mode === 'handler' ? 'PendSV 中' : 'PENDSVSET=0')),
     'core.BASEPRI': f('core.BASEPRI', hex(c.basepri)), 'core.PSP': f('core.PSP', hex(c.psp)),
-    'core.r411': f('core.r411', r411), 'core.r03': f('core.r03', c.r.slice(0, 4).map((x) => (x ? hex(x) : '0')).join(' ')),
+    'core.r411': f('core.r411', r411), 'core.r03': f('core.r03', short03(c.r.slice(0, 4))),
     'core.lr': f('core.lr', hex(c.lr)), 'core.pc': f('core.pc', hex(c.pc)),
     'mth.st': '0x08 DEAD', 'mth.cs': f('mth.cs', csTxt(MAIN)), 'mth.psp': f('mth.psp', m(MAIN + OFF.psp)),
     'mth.bp': f('mth.bp', m(MAIN + OFF.bp)), 'mth.ret': f('mth.ret', MEM.has(MAIN + OFF.ret) ? String(MEM.get(MAIN + OFF.ret) | 0) : '—'),

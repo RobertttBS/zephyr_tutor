@@ -33,7 +33,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .p('一行一行看：')
   .p(`第一，${r('b-flag', '<code>z_sys_post_kernel = true</code>')}。這個旗標告訴其他程式：核心已經進入 POST_KERNEL 階段，可以使用核心服務了。`)
   .p(`第二，${r('b-hook', '<code>k_kernel_init_post_entry</code>')} 是核心子系統的後置初始化。註解說：它們在 POST_KERNEL 裝置初始化之前跑，讓那些驅動可以使用它們，例如送工作給系統 work queue。` +
-     '<code>B1</code> 沒有連進任何這類子系統：這個區段的起點和終點都是 <code>0x2298</code>，迴圈一次都不跑。',
+     '<code>B1</code> 沒有連進任何登記在此區段的子系統：這個區段的起點和終點都是 <code>0x2298</code>，迴圈一次都不跑（前後未列在 <code>.config</code> 的條件編譯在 <code>B1</code> 也都沒開）。',
      { cite: [INIT, '* drivers initialized there may use them (e.g. submit to the system'] })
   .p(`第三，${r('b-post', '<code>z_sys_init_run_level(INIT_LEVEL_POST_KERNEL)</code>')}，就是第 3 回那個 for 迴圈。<code>B1</code> 在這一級只有一個項目：<code>malloc_prepare</code>。`)
   .fig({
@@ -45,6 +45,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'b-post', cells: ['POST_KERNEL', '1 項：<code>malloc_prepare</code>（P_35）', 'map：<code>.z_init_POST_KERNEL_P_35_SUB_0_</code>'], cls: 'hot' },
       { id: 'b-late', cells: ['<code>soc_late_init_hook</code>、<code>board_late_init_hook</code>', '空巨集', '<code>B1</code> 沒開對應的 Kconfig'], cls: 'dim' },
     ],
+    caption: '進到 bg_thread_main 代表排程與核心服務已經就緒；B1 在 POST_KERNEL 等級只執行一項 malloc_prepare。',
   })
   .p('為什麼 POST_KERNEL 要等到 main 執行緒裡才跑？Zephyr 的驅動文件說得很清楚：PRE_KERNEL_1 和 PRE_KERNEL_2 的裝置不能使用任何核心服務，' +
      '而且它們<b>在中斷堆疊上執行</b>；POST_KERNEL 給需要核心服務的裝置用，在核心 main 執行緒的 context 裡執行。' +
@@ -73,7 +74,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       end:  { has: 'z_malloc_heap_end = POINTER_TO_UINT(heap_base) + heap_size;', refs: ['h-end'] },
     },
   })
-  .p(`前兩行取 <code>HEAP_BASE</code> 和 <code>HEAP_SIZE</code>，然後 ${r('h-heap', '<code>sys_heap_init</code>')} 把這段記憶體初始化成一個 <code>sys_heap</code>。` +
+  .p(`前兩行取 <code>HEAP_BASE</code> 和 <code>HEAP_SIZE</code>（<code>malloc.c</code> 在檔案前段自行 <code>#define ALLOCATE_HEAP_AT_STARTUP</code>，所以這段條件成立並被編譯），然後 ${r('h-heap', '<code>sys_heap_init</code>')} 把這段記憶體初始化成一個 <code>sys_heap</code>。` +
      `最後記下 ${r('h-end', 'heap 的結尾')}。大小如果小於最小值，會印警告並跳過，<code>B1</code> 不會走到那裡。<code>sys_heap</code> 本身怎麼切記憶體，是 Ch9 的主題。`)
   .fig({
     type: 'memory', id: 'heap', title: 'B1 的整塊 SRAM（0x20000000–0x20010000，64 KB，寬度示意）',
@@ -125,6 +126,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'a-bb', cells: ['APPLICATION', '<code>boot_banner</code>（<code>.z_init_APPLICATION_P_0_SUB_0_</code>）', '序列埠印出 <code>*** Booting Zephyr OS build v4.5.0-5778-gf6d6c71e94a3 ***</code>'], cls: 'hot' },
       { id: 'a-st', cells: ['靜態執行緒', '無', '區段為空（0x2298–0x2298）'], cls: 'dim' },
     ],
+    caption: 'APPLICATION 是進入使用者 main() 之前的最後一級初始化；開機訊息 banner 就是這裡用普通 SYS_INIT 印出來的。',
   })
   .conclude('APPLICATION 等級在 B1 只有 boot_banner，它是一個普通的 SYS_INIT 項目，用 printk 印出開機 banner；B1 沒有靜態執行緒要啟動。',
     { proof: '序列埠印出 <code>*** Booting Zephyr OS build v4.5.0-5778-gf6d6c71e94a3 ***</code>；靜態執行緒區段為空（<code>0x2298–0x2298</code>）' })
@@ -149,7 +151,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       ess:  { has: 'z_thread_essential_clear(&z_main_thread);', refs: ['x-ess'] },
     },
   })
-  .p(`<code>main()</code> 的回傳值被 <code>(void)</code> 丟掉。接著 ${r('x-ess', '<code>z_thread_essential_clear</code>')} 拿掉 main 執行緒的 <code>K_ESSENTIAL</code>，註解說：main() 已經沒有工作了。` +
+  .p(`<code>main()</code> 的回傳值被 <code>(void)</code> 丟掉（<code>B1</code> 沒有開 <code>CONFIG_BOOTARGS</code>，走的是無參數的 <code>#else</code> 分支）。接著 ${r('x-ess', '<code>z_thread_essential_clear</code>')} 拿掉 main 執行緒的 <code>K_ESSENTIAL</code>，註解說：main() 已經沒有工作了。` +
      '然後 <code>bg_thread_main</code> 返回，回到第 4 回的 <code>z_thread_entry</code>，它呼叫 <code>k_thread_abort</code> 結束自己。')
   .p('main 執行緒被 abort 之後，ready queue 是空的。排程器的 <code>next_up</code> 選不到人，就回傳 idle。從此 CPU 在 idle 的迴圈裡等中斷。',
      { cite: [SCH, 'return (thread != NULL) ? thread : _current_cpu->idle_thread;'] })
@@ -181,16 +183,16 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .fig({
     type: 'flow', id: 'all', title: 'B1 開機全景（時間由上往下）',
     nodes: [
-      { id: 'n-vt', label: '向量表', sub: 'MSP=0x20001058', kind: 'hw', col: 1, row: 1 },
-      { id: 'n-rs', label: 'z_arm_reset', sub: 'BASEPRI=0x20 · 切 PSP', kind: 'code', col: 2, row: 1, ch: 1 },
-      { id: 'n-pc', label: 'z_prep_c', sub: 'VTOR · .bss · .data · NVIC', kind: 'code', col: 3, row: 1, ch: 2 },
-      { id: 'n-ak', label: 'z_cstart', sub: 'EARLY · arch_kernel_init', kind: 'code', col: 3, row: 2, ch: 2 },
-      { id: 'n-pk', label: 'PRE_KERNEL_1/2', sub: '6 個 init_entry', kind: 'mem', col: 2, row: 2, ch: 3 },
-      { id: 'n-mt', label: 'prepare_multithreading', sub: 'main 進 queue · idle 不進', kind: 'stack', col: 1, row: 2, ch: 4 },
-      { id: 'n-sw', label: 'switch_to_main_thread', sub: 'PSP 換堆疊 · BASEPRI=0', kind: 'stack', col: 1, row: 3, ch: 4 },
-      { id: 'n-bg', label: 'bg_thread_main', sub: 'POST_KERNEL · APPLICATION', kind: 'code', col: 2, row: 3, ch: 5 },
-      { id: 'n-mn', label: 'main()', sub: 'Hello World!', kind: 'ok', col: 3, row: 3, ch: 5 },
-      { id: 'n-id', label: 'idle', sub: 'main 返回之後', kind: 'note', col: 3, row: 4 },
+      { id: 'n-vt', label: '向量表', sub: 'MSP=0x20001058', kind: 'hw', col: 0, row: 0 },
+      { id: 'n-rs', label: 'z_arm_reset', sub: 'BASEPRI=0x20 · 切 PSP', kind: 'code', col: 1, row: 0, ch: 1 },
+      { id: 'n-pc', label: 'z_prep_c', sub: 'VTOR · .bss · .data · NVIC', kind: 'code', col: 2, row: 0, ch: 2 },
+      { id: 'n-ak', label: 'z_cstart', sub: 'EARLY · arch_kernel_init', kind: 'code', col: 2, row: 1, ch: 2 },
+      { id: 'n-pk', label: 'PRE_KERNEL_1/2', sub: '6 個 init_entry', kind: 'mem', col: 1, row: 1, ch: 3 },
+      { id: 'n-mt', label: 'prepare_multithreading', sub: 'main 進 queue · idle 不進', kind: 'stack', col: 0, row: 1, ch: 4 },
+      { id: 'n-sw', label: 'switch_to_main_thread', sub: 'PSP 換堆疊 · BASEPRI=0', kind: 'stack', col: 0, row: 2, ch: 4 },
+      { id: 'n-bg', label: 'bg_thread_main', sub: 'POST_KERNEL · APPLICATION', kind: 'code', col: 1, row: 2, ch: 5 },
+      { id: 'n-mn', label: 'main()', sub: 'Hello World!', kind: 'ok', col: 2, row: 2, ch: 5 },
+      { id: 'n-id', label: 'idle', sub: 'main 返回之後', kind: 'note', col: 2, row: 3 },
     ],
     edges: [
       { from: 'n-vt', to: 'n-rs', kind: 'call', label: '硬體' },

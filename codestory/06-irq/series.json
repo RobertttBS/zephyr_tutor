@@ -13,8 +13,8 @@
         "label": "兩張表",
         "sub": "向量表 · _sw_isr_table",
         "kind": "mem",
-        "col": 1,
-        "row": 1,
+        "col": 0,
+        "row": 0,
         "ch": 1
       },
       {
@@ -22,8 +22,8 @@
         "label": "IRQ_CONNECT",
         "sub": ".intList 紀錄",
         "kind": "code",
-        "col": 2,
-        "row": 1,
+        "col": 1,
+        "row": 0,
         "ch": 2
       },
       {
@@ -31,8 +31,8 @@
         "label": "gen_isr_tables.py",
         "sub": "第二次連結前產表",
         "kind": "code",
-        "col": 3,
-        "row": 1,
+        "col": 2,
+        "row": 0,
         "ch": 3
       },
       {
@@ -40,8 +40,8 @@
         "label": "_isr_wrapper",
         "sub": "IPSR → 查表 → ISR(arg)",
         "kind": "code",
-        "col": 3,
-        "row": 2,
+        "col": 2,
+        "row": 1,
         "ch": 4
       },
       {
@@ -49,8 +49,8 @@
         "label": "direct ISR",
         "sub": "向量直達 · ISR 的限制",
         "kind": "note",
-        "col": 2,
-        "row": 2,
+        "col": 1,
+        "row": 1,
         "ch": 5
       },
       {
@@ -58,8 +58,8 @@
         "label": "k_work",
         "sub": "交給 workqueue 執行緒",
         "kind": "ok",
-        "col": 1,
-        "row": 2,
+        "col": 0,
+        "row": 1,
         "ch": 6
       }
     ],
@@ -89,7 +89,8 @@
         "to": "work",
         "kind": "call"
       }
-    ]
+    ],
+    "caption": "點任何一格可直接跳到該回；由左而右再折返讀完兩張表、編譯期紀錄、產表腳本、共用入口、direct ISR 與 k_work。"
   },
   "chapters": [
     {
@@ -99,7 +100,7 @@
       "goal": "知道 Cortex-M 怎麼用中斷號碼找到要執行的程式，以及 Zephyr 為什麼準備兩張表。",
       "done": "向量表前 16 格是系統例外、後 43 格是外部中斷，硬體只認這張表；B8 第 0–40 格指向 _isr_wrapper、第 41、42 格直接指向 isr2、isr1；_sw_isr_table 每格是 8 B 的 {arg, isr}，第 39、40 格是 isr4、isr3 和它們的參數。",
       "status": "written",
-      "minutes": 11,
+      "minutes": 12,
       "conclusions": [
         "向量表第 n 格放例外 n 的處理函式位址；CPU 收到例外 n 時讀 VTOR + 4 × n，跳到那個位址。",
         "_irq_vector_table 的 43 格由 linker 接在 16 格系統例外後面，從 0x40 開始；IRQ n 在第 16 + n 格。",
@@ -174,7 +175,7 @@
       "goal": "讓 ISR（或任何人）把一件工作排進佇列，由 workqueue 執行緒稍後執行。",
       "done": "k_work_submit 把 work 接到 k_sys_work_q 的 pending 串列、設 QUEUED、喚醒等在 notifyq 上的 workqueue 執行緒；work_queue_main 取出 work、設 RUNNING、呼叫 handler；B9 的 sysworkq 優先級 -1，所以 thread_a 呼叫 k_work_submit 還沒返回，handler 就已經跑完。",
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "K_WORK_DEFINE 產生一個 16 B 的 struct k_work，handler 欄位指向 demo_work_handler，其他欄位都是 0。",
         "開機時 sys_work_q_init 建立優先級 -1 的 sysworkq；沒有工作時它在 work_queue_main 裡呼叫 z_sched_wait，睡在 notifyq 上。",

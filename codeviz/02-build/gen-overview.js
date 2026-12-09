@@ -74,12 +74,12 @@ function st(anchor, text, o) {
 
 // ── 前處理 ────────────────────────────────────────────
 T.phase('① 前處理：把晶片檔和板子檔拼成一個檔案');
-set({ 'board.ref': '&uart0 {', 'board.st': '"okay"' });
+set({ 'board.ref': '&uart0', 'board.st': '"okay"' });
 st('board.inc', '設定階段的 <code>dts</code> 模組找到板子檔 <code>qemu_cortex_m3.dts</code>。它第一件事是 <code>#include &lt;ti/lm3s6965.dtsi&gt;</code>：晶片有哪些週邊，寫在晶片自己的檔案裡；板子只寫「我打開了哪些」。', {
   short: '板子檔', simple: '板子的描述只寫自己打開了什麼，晶片有哪些零件要去另一個檔案找。',
   focus: ['board'], active: ['p-inc'],
 });
-set({ 'dtsi.node': '@4000c000', 'dtsi.st': '"disabled"' });
+set({ 'dtsi.node': 'uart@4000c000', 'dtsi.st': '"disabled"' });
 st('dtsi.off', '晶片檔宣告了節點 <code>uart0: uart@4000c000</code>：<code>reg = &lt;0x4000c000 0x4c&gt;</code>、<code>interrupts = &lt;5 3&gt;</code>，但 <code>status = "disabled"</code>。不是每塊板子都會接這個 UART，所以晶片檔預設把它關著。', {
   short: '晶片的預設', simple: '晶片的描述說：這裡有一個 UART，但預設是關著的。',
   focus: ['dtsi.node', 'dtsi.st'], hw: ['dtsi.st'],

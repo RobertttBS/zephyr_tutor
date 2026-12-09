@@ -38,7 +38,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       cur:   { has: 'z_current_thread_set(dummy_thread);', refs: ['d-cur'] },
     },
   })
-  .p(`第一，把 ${r('d-state', '<code>thread_state</code>')} 設成 <code>_THREAD_DUMMY</code>。這是狀態 bitmask 的第 0 位元。`)
+  .p(`第一，把 ${r('d-state', '<code>thread_state</code>')} 設成 <code>_THREAD_DUMMY</code>。這是狀態 <b>bitmask</b>（位元遮罩：用一個整數裡的每一個二進位位元各自代表一個獨立開關）的第 0 位元。`)
   .p(`第二，${r('d-opt', '<code>K_ESSENTIAL</code>')}：標成必要的執行緒。` +
      `第三，${r('d-cur', '<code>z_current_thread_set</code>')} 把它設成目前 CPU 的 <code>current</code>。`)
   .aside('<code>z_dummy_thread_init</code> 中間那些 <code>#if</code> 在 <code>B1</code> 大多沒開，<code>Z_MUTEX_PI_ENABLED</code> 那段例外。', { kind: 'deep' })
@@ -169,6 +169,18 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { id: 'f-pc', name: 'pc', val: '0x0000015c', note: 'z_thread_entry（最低位元已清掉）', cls: 'hot' },
       { id: 'f-xpsr', name: 'xPSR', val: '0x01000000', note: 'Thumb 位元' },
     ],
+    caption: '這 8 個 32 位元字（共 32 B）由 arch_new_thread 預先寫在堆疊頂端；注意 r0 的最低位元是 1，而 pc 的最低位元已清成 0。',
+  })
+  .p('讀到這裡已經看過三種「指令位址最低位元（LSB）要不要加 1」的情況，放在一起比就不會搞混：')
+  .fig({
+    type: 'table', id: 'lsb', title: 'Cortex-M Thumb 指令位址的三種寫法',
+    cols: ['出現的地方', 'B1 實測值', '最低位元（bit 0）', '原因'],
+    rows: [
+      { cells: ['向量表格子（第 1 回 Reset）', '<code>0x000006cd</code>', '<b>必須是 1</b>', '硬體讀向量表跳轉時，靠 bit 0 = 1 進入 Thumb 狀態'] },
+      { cells: ['C 函式指標 / <code>bx</code>、<code>blx</code> 暫存器（如上圖 <code>r0</code>）', '<code>0x00000d05</code>', '<b>必須是 1</b>', '<code>z_thread_entry</code> 最後用 <code>blx r5</code> 呼叫它，bit 0 為 0 會觸發 UsageFault'] },
+      { cells: ['例外 stack frame 的 <code>pc</code>（上圖 <code>iframe-&gt;pc</code>）', '<code>0x0000015c</code>', '<b>必須是 0</b>', '存的是真實偶數指令位址；例外返回時硬體改讀同一份 frame 的 <code>xPSR</code> bit 24（<code>0x01000000</code>）決定 Thumb 狀態'], cls: 'hot' },
+    ],
+    caption: '口訣：跳轉指標（向量表、函式指標）用 bit 0 帶 Thumb 旗標；被中斷當下的 PC 暫存器存真實偶數位址，Thumb 旗標另外存在 xPSR。',
   })
   .p('<code>stack_ptr</code> 為什麼是 <code>0x20001048</code> 而不是頂端 <code>0x20001058</code>？<code>reserve_stack_headroom</code> 在開了 <code>THREAD_LOCAL_STORAGE</code> 時，先在最頂端保留 TLS 區域。' +
      '<code>B1</code> 的 <code>.config</code> 有 <code>CONFIG_THREAD_LOCAL_STORAGE=y</code>，GDB 看到保留了 16 位元組。',
@@ -236,7 +248,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .p('一行一行看：')
-  .p(`第一，<code>z_current_thread_set(main_thread)</code>：_current 從 dummy 換成 main。原始碼註解提醒：ready queue 的 cache 已經是 main。` +
+  .p(`第一，<code>z_current_thread_set(main_thread)</code>：_current 從 dummy 換成 main（程式開頭的 <code>CONFIG_INSTRUMENT_THREAD_SWITCHING</code> 不在 <code>B1</code> 的 <code>.config</code> 裡，沒有被編譯）。原始碼註解提醒：ready queue 的 cache 已經是 main。` +
      '<code>B1</code> 開了 <code>THREAD_LOCAL_STORAGE</code>，所以接著還會執行一行被省略的 <code>z_arm_tls_ptr = main_thread->tls;</code>：Cortex-M 用這個全域指標指向目前執行緒的 TLS 區。',
      { cite: [ATH, 'z_arm_tls_ptr = main_thread->tls;'] })
   .p(`第二，組語先把入口 <code>_main</code>（也就是 <code>bg_thread_main</code>）存進 r4，再 ${st('fin:z_thread_entry 第一行', '<code>msr PSP, stack_ptr</code>')}。` +
@@ -284,7 +296,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       abort: { has: 'k_thread_abort(k_current_get());', refs: ['t-abort'] },
     },
   })
-  .p('<code>B1</code> 開了 <code>CONFIG_CURRENT_THREAD_USE_TLS</code>，所以它做三件事。' +
+  .p('<code>B1</code> 開了 <code>CONFIG_CURRENT_THREAD_USE_TLS=y</code>（所以 <code>#ifdef</code> 區段生效、沒有反灰），它依序做三件事。' +
      '第一，把目前執行緒存進 TLS 變數 <code>z_tls_current</code>。之後 <code>k_current_get()</code> 直接讀這個變數。',
      { cite: ['zephyr/include/zephyr/kernel.h', '/* Thread-local cache of current thread ID, set in z_thread_entry() */'] })
   .p('這個寫入落在 main 自己的 TLS 區。第 5 節的 <code>z_arm_tls_ptr = main_thread->tls;</code> 已經先指好，Cortex-M 的 <code>__aeabi_read_tp</code> 就是讀這個指標。',
@@ -305,6 +317,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { id: 'c4', fn: 'bg_thread_main()', depth: 4, note: '下一回', cls: 'ok' },
       { id: 't-abort', fn: 'k_thread_abort(_current)', depth: 4, note: '入口返回後才會走到', cls: 'dim' },
     ],
+    caption: '開機程式最後用 bx 單向跳進 z_thread_entry，由這層共用外殼呼叫 bg_thread_main；若入口函式返回，外殼負責呼叫 k_thread_abort 收尾。',
   })
   .p('<code>bg_thread_main</code> 最後呼叫 <code>main()</code>。<code>main()</code> 返回後，<code>bg_thread_main</code> 先把 main 執行緒的 <code>K_ESSENTIAL</code> 拿掉，再返回 <code>z_thread_entry</code>，' +
      '然後 main 執行緒被 abort。排程器在執行緒 abort 自己時會檢查：如果它還是 essential，就呼叫 <code>k_panic()</code>。',

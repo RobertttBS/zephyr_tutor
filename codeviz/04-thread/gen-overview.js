@@ -53,10 +53,10 @@ T.panel({ id: 'map', type: 'diagram', title: '誰寫了哪一格', layout: LAYOU
 const D = 'pendsv.html';
 const v = {
   'kern.cache': '200000D0', 'kern.cur': '200000D0', 'kern.tls': '2000104C', 'scb.ICSR': 'PENDSVSET=0',
-  'core.BASEPRI': '0', 'core.PSP': '20001040', 'core.r411': 'r4=2000104C r5=D05 r9=8 其餘 0', 'core.pc': '在 C 程式',
+  'core.BASEPRI': '0', 'core.PSP': '20001040', 'core.r411': 'r4,r5,r9 非 0', 'core.pc': '在 C 程式',
   'mth.st': '0x80 QUEUED', 'mth.cs': '全 0', 'mth.psp': '20001028', 'mth.bp': '—', 'mth.ret': '—',
   'mstk.frame': '?', 'ith.st': '0x00', 'ith.cs': '全 0', 'ith.psp': '20000C28', 'ith.tls': '20000C4C', 'ith.bp': '0',
-  'istk.frame': '初始 frame',
+  'istk.frame': '8 字',
   halt: '', swap: '', pendsv: '', entry: '',
 };
 const set = (o) => Object.assign(v, o);
@@ -93,7 +93,7 @@ set({ halt: '', swap: '執行中' });
 st('zhalt.swap', '停掉的是自己、而且不在中斷裡，<code>K_ESSENTIAL</code> 也已清掉，所以 <code>z_thread_halt</code> 呼叫 <code>z_swap_locked</code>。<code>B1</code> 沒開 <code>USE_SWITCH</code>，一路走到 <code>arch_swap</code>。', {
   short: '呼叫 arch_swap', simple: '停掉的是自己，所以馬上走進換人的函式。', active: ['h-swap'], focus: ['swap'],
 });
-set({ 'mth.bp': '0', 'mth.ret': '-11', 'core.PSP': '20001018', 'core.r411': 'r5=200000D0 r9=8 其餘 0' });
+set({ 'mth.bp': '0', 'mth.ret': '-11', 'core.PSP': '20001018', 'core.r411': 'r5, r9 非 0' });
 st('swap.bp', '<code>arch_swap</code> 把 <code>key</code>（0）存進 main 的 <code>arch.basepri</code>，<code>swap_return_value</code> 預設成 <code>-EAGAIN</code>。', {
   short: '存 key', simple: '先記下這個執行緒被換下前，中斷是開著的。',
   active: ['s-arch'], focus: ['mth.bp', 'mth.ret'], hw: ['mth.bp', 'mth.ret'],
@@ -114,7 +114,7 @@ st('swap.unlock', '<code>irq_unlock(0)</code> 把 BASEPRI 寫成 0。PendSV 立�
 
 // ── ② 硬體與 PendSV：存 ──────────────────────────────────────────
 T.phase('② PendSV：存下 main');
-set({ swap: '', pendsv: '執行中', 'core.PSP': '20000FF8', 'mstk.frame': '8 字', 'scb.ICSR': 'PendSV 處理中', 'core.pc': '0x808' });
+set({ swap: '', pendsv: '執行中', 'core.PSP': '20000FF8', 'mstk.frame': '8 字', 'scb.ICSR': 'PendSV 中', 'core.pc': '0x808' });
 st('hwsf.size', '硬體把 main 的 r0–r3、r12、lr、返回位址、xPSR 推進 main 堆疊，PSP 從 <code>0x20001018</code> 降到 <code>0x20000ff8</code>，lr 變成 EXC_RETURN <code>0xfffffffd</code>。', {
   lane: 1, short: '硬體推 frame', simple: '進入例外前，硬體自動把被打斷的那一半暫存器推進執行緒自己的堆疊。',
   active: ['hw-push'], focus: ['mstk.frame', 'core.PSP'], hw: ['mstk.frame', 'core.PSP'],

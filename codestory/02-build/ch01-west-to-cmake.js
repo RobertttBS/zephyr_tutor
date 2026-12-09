@@ -94,9 +94,9 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .fig({
     type: 'flow', id: 'gate',
     nodes: [
-      { id: 'f-q', label: '要重跑設定嗎？', sub: '第一次 · -p always · 多給參數', kind: 'note', col: 1, row: 1 },
-      { id: 'f-cm', label: '_run_cmake', sub: 'cmake -B -S -G -D…', kind: 'code', col: 2, row: 1 },
-      { id: 'f-bd', label: '_run_build', sub: 'cmake --build build', kind: 'ok', col: 2, row: 2 },
+      { id: 'f-q', label: '要重跑設定嗎？', sub: '第一次 · -p always · 多給參數', kind: 'note', col: 0, row: 0 },
+      { id: 'f-cm', label: '_run_cmake', sub: 'cmake -B -S -G -D…', kind: 'code', col: 1, row: 0 },
+      { id: 'f-bd', label: '_run_build', sub: 'cmake --build build', kind: 'ok', col: 1, row: 1 },
     ],
     edges: [
       { from: 'f-q', to: 'f-cm', kind: 'call', label: '是' },
@@ -140,6 +140,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       { id: 'c-pr', fn: 'project(hello_world)', file: 'CMakeLists.txt', depth: 1, cls: 'dim', note: 'find_package 結束後才執行' },
       { id: 'c-ts', fn: 'target_sources(app … main.c)', file: 'CMakeLists.txt', depth: 1 },
     ],
+    caption: '由上往下是實際執行順序：find_package(Zephyr) 把整套 Zephyr 模組載完之後，才回到 hello_world 的最後兩行。',
   })
   .aside('<code>find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})</code> 的 <code>HINTS</code> 只是提示：環境變數 <code>ZEPHYR_BASE</code> 有設，就先去那裡找。<code>B1</code> 的應用程式本身就在 <code>zephyr/</code> 樹裡，ZephyrConfig.cmake 發現「專案在 Zephyr repository 裡」，直接把 <code>ZEPHYR_BASE</code> 設成這棵樹。',
      { kind: 'deep' })

@@ -46,6 +46,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'a-flag', cells: ['41', '<b>1</b>', '<code>0x1ed</code>（isr2）', '<code>0</code>', '第 57 格 = <code>0x1ed</code>'] },
       { id: 'a-42', cells: ['42', '<b>1</b>', '<code>0x219</code>（isr1）', '<code>0</code>', '第 58 格 = <code>0x219</code>'], cls: 'hot' },
     ],
+    caption: '比較 flags = 0 與 flags = 1：direct ISR 不經過 _isr_wrapper，函式位址直接寫進硬體向量表第 16 + n 格。',
   })
   .conclude('IRQ_DIRECT_CONNECT 在 .intList 留下 flags = 1、param = NULL 的紀錄；腳本據此把 isr1 的位址直接寫進向量表第 58 格。',
     { proof: '<code>objdump -s -j .intList zephyr_pre0.elf</code> 最後一筆 <code>{42, 1, 0x219, 0}</code>；最後的 <code>zephyr.elf</code> 裡 <code>_irq_vector_table[42]</code> = <code>0x219</code>，<code>[41]</code> = <code>0x1ed</code>' })
@@ -65,7 +66,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     },
   })
   .p(`<code>ISR_DIRECT_DECLARE(isr1)</code> 展開後產生兩個函式。巨集的最後一行是 ${r('b-body', '<code>static inline int isr1_body(void)</code>')}，後面沒有分號，所以使用者接著寫的大括號就成了 <code>isr1_body</code> 的函式本體，回傳一個 int；真正放進向量表的 <code>isr1</code> 包在外面，前後是 header 和 footer。` +
-     `${r('b-al', '<code>__attribute__((interrupt("IRQ")))</code>')} 告訴 GCC 這個函式會被硬體直接呼叫，GCC 會在開頭補上對齊 SP 的指令。<code>B8</code> 開了 <code>CONFIG_STACK_ALIGN_DOUBLE_WORD</code>，開機時 <code>z_arm_interrupt_stack_setup</code> 已設定 <code>CCR.STKALIGN</code>，硬體進入例外時就會對齊 SP；GCC 補上的指令是另一道保險，下表看得到。測試裡的 <code>isr1</code>：`,
+     `${r('b-al', '<code>__attribute__((interrupt("IRQ")))</code>')} 告訴 GCC 這個函式會被硬體直接呼叫，GCC 會在開頭補上對齊 SP 的指令。<code>B8</code> 開了 <code>CONFIG_STACK_ALIGN_DOUBLE_WORD</code>，開機時 <code>z_arm_interrupt_stack_setup</code> 已設定 <code>CCR.STKALIGN</code>，Cortex-M3 硬體進入例外時本來就會把 SP 對齊到 8 B；GCC 處理 <code>interrupt("IRQ")</code> 屬性時仍依通用 ARM 呼叫慣例在開頭產生對齊指令，下表看得到。測試裡的 <code>isr1</code>：`,
      { cite: ['zephyr/arch/arm/include/cortex_m/stack.h', 'SCB->CCR |= SCB_CCR_STKALIGN_Msk;'] })
   .code({
     file: TEST, fn: 'ISR_DIRECT_DECLARE(isr1)', end: '}',
@@ -80,6 +81,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'b-body', cells: ['<code>bl printk</code>；計數器加 1', '<code>isr1_body</code> 被內嵌在這裡'] },
       { id: 'b-ret', cells: ['<code>ldmia sp!, {r0, lr}</code>；<code>mov sp, r0</code>；<code>bx lr</code>', '回傳值是 0，footer 不呼叫任何東西；還原 SP，用 EXC_RETURN 返回'] },
     ],
+    caption: 'isr1_body 回傳 0，編譯器展開時直接省掉 z_arm_int_exit 呼叫，跑完主體還原 SP 就立刻 bx lr 返回。',
   })
   .conclude('ISR_DIRECT_DECLARE 用 interrupt 屬性讓 GCC 補上 SP 對齊，再把使用者的函式本體包在 header 和 footer 之間；CPU 直接跳進 isr1，IPSR = 58，呼叫堆疊上沒有 _isr_wrapper。',
     { proof: '<code>isr1</code> 斷點：<code>p/x $xpsr &amp; 0x1ff</code> → <code>0x3a</code>（58）、<code>$lr</code> = <code>0xfffffffd</code>；<code>bt</code>：<code>#0 isr1</code>、<code>#1 &lt;signal handler called&gt;</code>、<code>#2 test_irq</code>' })
@@ -114,6 +116,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'c-cur', name: '_kernel.cpus[0].current', val: '0x20000250（ztest_thread）' },
       { id: 'c-icsr', name: 'ICSR', val: '0x0400f839', note: 'bit 28 PENDSVSET = 0：不換人', cls: 'ok' },
     ],
+    caption: 'isr2_body 回傳 1，結束前多走一趟 z_arm_int_exit；但因 cache 仍等於 current，檢查後同樣不發動 PendSV。',
   })
   .conclude('footer 只在 _body 回傳非 0 時呼叫 z_arm_int_exit；isr2 回傳 1，在 IPSR 57 時進入 z_arm_int_exit，但 cache = current，所以不設 PendSV。',
     { proof: '<code>z_arm_exc_exit</code> 斷點第一次停在 <code>isr2</code> 裡：IPSR <code>0x39</code>、<code>cache</code> = <code>current</code> = <code>0x20000250</code>、<code>ICSR</code> = <code>0x0400f839</code>；objdump：<code>isr1</code> 裡沒有 <code>bl z_arm_exc_exit</code>' })
@@ -157,6 +160,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'd-pend', name: '_current', val: '0x20000250（ztest_thread）', note: '被打斷的執行緒，不是 ISR' },
       { id: 'd-stk', name: '使用中的堆疊', val: 'MSP（z_interrupt_stacks）', note: '上回在 _isr_wrapper 量到 MSP 在它的頂端' },
     ],
+    caption: 'ISR 沒有自己的 k_thread：執行 isr2 時堆疊已換成 MSP，_current 卻仍指著被打斷的 ztest_thread，這就是 ISR 不能睡眠等待的根本原因。',
   })
   .conclude('arch_is_in_isr 用 IPSR 是否為 0 判斷是否在 ISR 裡；k_sem_take 只允許 ISR 用 K_NO_WAIT，z_pend_curr 在 ISR 裡直接 k_panic，resched 讓 ISR 裡不當場換人。在 isr2 裡 k_is_in_isr() 是 true，_current 仍是 ztest_thread。',
     { proof: '<code>isr2</code> 斷點：<code>p k_is_in_isr()</code> → <code>true</code>；<code>p/x $xpsr &amp; 0x1ff</code> → <code>0x39</code>；同一次中斷裡，<code>z_arm_int_exit</code> 斷點讀到 <code>_kernel.cpus[0].current</code> = <code>0x20000250</code>' })
@@ -173,6 +177,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
         { cells: ['結束時檢查換人', '每次（<code>z_arm_exc_exit</code>）', '只有回傳非 0 時（isr2 有、isr1 沒有）'], cls: 'hot' },
         { cells: ['ISR 裡能不能等待', '不能', '不能'] },
       ],
+      caption: '兩條路只差在「誰幫你傳參數與收尾」；進入例外後同樣借用中斷堆疊、同樣受限於不能睡眠等待。',
     } })
   .next('到這裡，ISR 的兩條路都走完了，也知道 ISR 裡不能等待。可是真的驅動常常有「收到中斷後要做一大堆事，而且中間需要等待」的情況。下回看 Zephyr 的答案：ISR 只做最少的事，把剩下的工作交給一個執行緒。這是 <code>k_work</code> 和系統工作佇列。')
   .emit();

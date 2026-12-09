@@ -81,8 +81,9 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       { id: 'h-pre', cells: ['0 … 14', 'preemptible', '立刻換人', 'main（0）、thread_a、thread_b（7）'], cls: 'hot' },
       { id: 'h-idle', cells: ['15', 'preemptible（只給 idle）', '立刻換人', 'idle'] },
     ],
+    caption: '負數區（cooperative）一旦上場就只能主動讓出；0 以上（preemptible）隨時會被數字更小的執行緒搶下。',
   })
-  .aside('「cooperative 不會被搶」有一個例外：Meta-IRQ 執行緒可以搶 cooperative 執行緒。<code>B7</code> 的 <code>NUM_METAIRQ_PRIORITIES=0</code>，沒有這種執行緒，第 2 回再說明。', { kind: 'note' })
+  .aside('「cooperative 不會被搶」有一個例外：Meta-IRQ（超優先驅動執行緒：優先級排在數線最左端、專門替中斷做下半部急事的執行緒）可以搶 cooperative 執行緒。<code>B7</code> 的 <code>NUM_METAIRQ_PRIORITIES=0</code>，沒有這種執行緒，第 2 回再說明。', { kind: 'note' })
   .conclude('優先級的正負號決定種類：負數是 cooperative，不會被搶；0 以上是 preemptible；B7 的三個應用執行緒都是 preemptible。',
     { proof: 'GDB：<code>z_main_thread.base.prio</code> → <code>0</code>、<code>thread_b</code> → <code>7</code>，都 ≥ 0；<code>.config</code>：<code>CONFIG_MAIN_THREAD_PRIORITY=0</code>' })
 
@@ -98,7 +99,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       lock: { has: 'uint8_t sched_locked;', near: 83, refs: ['u-lock'] },
       all:  { has: 'uint16_t preempt;', refs: ['u-all'] },
     },
-    note: '<code>B7</code>（Cortex-M3）是 little endian（低位元組放在較低的位址），所以走 <code>#else</code> 分支。',
+    note: '<code>B7</code>（Cortex-M3）是 little endian（低位元組放在較低的位址），<code>.config</code> 沒有出現 <code>CONFIG_BIG_ENDIAN</code> 字樣（因此兩個分支都保持亮色），實際編譯走 <code>#else</code> 分支。',
   })
   .p(`<code>union</code> 讓三個名字共用同一塊記憶體。${r('u-prio', '<code>prio</code>')} 是低位元組，${r('u-lock', '<code>sched_locked</code>')} 是高位元組，兩個合起來讀就是 16 位元的 ${r('u-all', '<code>preempt</code>')}。` +
      '原始碼的註解說明了這樣排的用意：')
@@ -150,6 +151,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       { id: 'l-lock', name: 'sched_locked', val: '0 → 255 → 0', note: '上鎖前 → 上鎖後 → 解鎖後', cls: 'hot' },
       { id: 'l-all', name: 'preempt', val: '0x0000 → 0xff00 → 0x0000', note: '0xff00 &gt; 0x7f：不能被搶' },
     ],
+    caption: 'k_sched_lock 只改高位元組 sched_locked，不動低位元組 prio，所以上鎖與解鎖都不必搬動 ready queue。',
   })
   .fig({
     type: 'table', id: 'pre5', title: 'preempt 的 5 種狀態，一次比較就分得出來',

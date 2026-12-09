@@ -47,7 +47,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       cst:   { has: 'z_cstart();', refs: ['c-cstart'] },
     },
   })
-  .p('標色的行之外，其他 <code>#if</code> 區塊在 <code>B1</code> 都沒有編譯進去。<code>soc_prep_hook()</code> 在 <code>B1</code> 是空巨集，所以實際的工作依序是四件事：')
+  .p(`標色的行之外，其他 <code>#if</code> 區塊在 <code>B1</code> 都沒有編譯進去。${r('c-hook', '<code>soc_prep_hook()</code>')} 在 <code>B1</code> 是空巨集，所以實際的工作依序是四件事：${r('c-vtor', '設 VTOR')}、${r('c-bss', '清零 <code>.bss</code>')}、${r('c-data', '複製 <code>.data</code>')}、${r('c-nvic', '降 NVIC 優先級')}，最後單向進入 ${r('c-cstart', '<code>z_cstart()</code>')}：`)
   .fig({
     type: 'chain', id: 'prep', title: 'z_prep_c 在 B1 實際做的事',
     items: [
@@ -59,6 +59,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { id: 'c-nvic',  fn: 'z_arm_interrupt_init()', depth: 1, note: '43 個 IRQ 的優先級' },
       { id: 'c-cstart', fn: 'z_cstart()', file: 'kernel/init.c', depth: 1, note: '進入與架構無關的核心，不再回來' },
     ],
+    caption: '由上往下就是本回前四節的順序；走進最後一項 z_cstart() 後不會再返回。',
   })
   .p('注意最後的 <code>CODE_UNREACHABLE</code>。<code>z_prep_c</code> 和 <code>z_cstart</code> 都標了 <code>FUNC_NORETURN</code>，' +
      '它們一路往下走，<b>不會再回到 reset.S</b>。')
@@ -72,7 +73,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .section('讓例外能找到向量表', {
     goal: '讓 CPU 之後發生例外時，一定去我們指定的向量表找入口。',
     problem: '復位時硬體固定讀位址 0，但之後的例外是讀 VTOR 指向的位置。VTOR 要由軟體明確設定。' })
-  .p('上一回說硬體復位時從位址 0 讀向量表。但之後發生例外時，CPU 是到 <b>VTOR（向量表偏移暫存器）</b>指的位置去找。' +
+  .p('上一回說硬體復位時從位址 0 讀向量表。但之後發生例外時，CPU 是到 <b>SCB</b>（System Control Block，系統控制區塊：Cortex-M 核心內建在固定位址 <code>0xE000ED00</code> 起的控制暫存器群）裡的 <b>VTOR（向量表偏移暫存器）</b>指的位置去找。' +
      '<code>relocate_vector_table</code> 有兩個版本，<code>B1</code> 有 <code>CONFIG_CPU_CORTEX_M_HAS_VTOR=y</code>，所以用第一個：')
   .code({
     file: PC,
@@ -83,7 +84,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       dsb:  { has: 'barrier_dsync_fence_full();', near: 67 },
     },
   })
-  .p('<code>B1</code> 的向量表不搬到 RAM，所以直接把 <code>_vector_start</code> 寫進 VTOR。' +
+  .p(`<code>B1</code> 的向量表不搬到 RAM，所以直接把 ${r('s-vstart', '<code>_vector_start</code>')} 寫進 ${r('s-vtor2', 'VTOR')}。` +
      '後面兩個 barrier 確保這次寫入生效之後，後面的指令才執行。',
      { cite: [PC, '#define VECTOR_ADDRESS ((uintptr_t)_vector_start)'] })
   .aside('向量表搬不搬到 RAM，由 <code>SRAM_VECTOR_TABLE</code> 決定，<code>B1</code> 沒開。' +
@@ -227,7 +228,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       set:  { has: '__set_MSP(msp);', refs: ['q-msp'], state: 'msp:arch_kernel_init 之後' },
     },
   })
-  .p('算出 <code>z_interrupt_stacks[0]</code> 的頂端，寫進 MSP。註解說：在 Cortex-M 上，中斷堆疊就是登記在 MSP 裡，例外發生時硬體自動切過去。' +
+  .p(`算出 <code>z_interrupt_stacks[0]</code> 的頂端，寫進 ${r('q-msp', 'MSP')}（這時開機 C 程式的 ${r('q-psp', 'PSP')} 也在同一塊堆疊裡；另外 <code>kernel_arch_func.h</code> 裡的 <code>CONFIG_MPU_STACK_GUARD</code> 在 <code>B1</code> 沒開，不編譯那段保護設定）。註解說：在 Cortex-M 上，中斷堆疊就是登記在 MSP 裡，例外發生時硬體自動切過去。` +
      '從這一刻起，任何例外進來都會用 <code>z_interrupt_stacks</code>。',
      { cite: [STK, '* On Cortex-M, the interrupt stack is registered in the MSP (main stack'] })
   .fig({
@@ -266,12 +267,12 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       ena:    { has: 'SCB->SHCSR |=', refs: ['x-shcsr'] },
     },
   })
-  .p(`${r('x-pendsv', 'PendSV')} 設成 <code>_EXC_PENDSV_PRIO</code>（0xff），也就是最低優先級。註解說：不管用不用，PendSV 一律設成最低。` +
-     `${r('x-svc', 'SVCall')} 設成 <code>_EXC_SVC_PRIO</code>，在 <code>B1</code> 是 0。` +
-     `三種 ${r('x-fault', 'fault')} 都設成 <code>_EXC_FAULT_PRIO</code>，也是 0。`,
+  .p(`${r('x-pendsv', '<b>PendSV</b>')}（Pendable Service Call，可懸置的系統服務例外，Zephyr 用它做執行緒切換）設成 <code>_EXC_PENDSV_PRIO</code>（0xff），也就是最低優先級。註解說：不管用不用，PendSV 一律設成最低。` +
+     `${r('x-svc', '<b>SVCall</b>')}（Supervisor Call，<code>svc</code> 指令觸發的系統呼叫例外）設成 <code>_EXC_SVC_PRIO</code>，在 <code>B1</code> 是 0。` +
+     `三種 ${r('x-fault', 'fault')} 都設成 <code>_EXC_FAULT_PRIO</code>，也是 0（這些系統例外的優先級存放在 SCB 的 <b>SHPR1–SHPR3</b> 暫存器）。`,
      { cite: [EXC, '#define _EXC_PENDSV_PRIO      0xff'] })
-  .p(`最後一行把 SHCSR 的三個 enable 位元打開，註解寫的是「Enable Usage, Mem, &amp; Bus Faults」。GDB 看到 ${r('x-shcsr', 'SHCSR')} 從 0 變成 0x00070000。`)
-  .p('接著 <code>z_arm_fault_init</code> 在 ARMv7-M 上設定 <code>SCB->CCR</code> 的 <code>DIV_0_TRP</code>，讓除以零觸發 UsageFault。',
+  .p(`最後一行把 SCB 的 <b>SHCSR</b>（系統處理常式控制與狀態暫存器）裡三個 enable 位元打開，註解寫的是「Enable Usage, Mem, &amp; Bus Faults」。GDB 看到 ${r('x-shcsr', 'SHCSR')} 從 0 變成 0x00070000。`)
+  .p('接著 <code>z_arm_fault_init</code> 在 ARMv7-M 上設定 <code>SCB->CCR</code>（組態與控制暫存器）的 <code>DIV_0_TRP</code>，讓除以零觸發 UsageFault。',
      { cite: [FLT, 'SCB->CCR |= SCB_CCR_DIV_0_TRP_Msk;'] })
   .aside('SVCall 的優先級是 0，因為 <code>B1</code> 沒開 <code>ZERO_LATENCY_IRQS</code>。' +
      '<code>B1</code> 也沒開 <code>TRAP_UNALIGNED_ACCESS</code>，所以 <code>z_arm_fault_init</code> 清掉 <code>UNALIGN_TRP</code>。' +

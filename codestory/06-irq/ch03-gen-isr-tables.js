@@ -28,7 +28,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       isr:  { has: '# - ISR tables must be generated (CONFIG_GEN_ISR_TABLES=y)', refs: ['f-gen'] },
     },
   })
-  .p('實際把兩次連結串起來的是這一條 CMake 規則：輸入是第一次連結的產物，輸出是 <code>isr_tables.c</code>。')
+  .p(`實際把兩次連結串起來的是這一條 CMake 規則：第一次連結先把${r('f-obj', '所有 <code>.o</code>')} 和${r('f-ph', '佔位表函式庫 <code>libisr_tables.a</code>')} 連成 <code>zephyr_pre0.elf</code>，腳本讀出裡面的 <code>.intList</code> 寫成 <code>isr_tables.c</code>，最後再連成真正的 ${r('f-fin', '<code>zephyr.elf</code>')}。`)
   .code({
     file: CM, fn: '  add_custom_command(', near: 1507, end: '    )',
     focus: {
@@ -41,12 +41,12 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .fig({
     type: 'flow', id: 'stages', title: 'B8 的兩次連結',
     nodes: [
-      { id: 'f-ph', label: 'libisr_tables.a', sub: '佔位表（§2）', kind: 'mem', col: 2, row: 1 },
-      { id: 'f-obj', label: '所有 .o', sub: '含 .intList 紀錄', kind: 'mem', col: 1, row: 2 },
-      { id: 'f-pre0', label: 'zephyr_pre0.elf', sub: '第一次連結', kind: 'stack', col: 2, row: 2 },
-      { id: 'f-gen', label: 'gen_isr_tables.py', sub: '讀 .intList（§3）', kind: 'code', col: 3, row: 2 },
-      { id: 'f-c', label: 'isr_tables.c', sub: '真正的表（§4）', kind: 'mem', col: 3, row: 3 },
-      { id: 'f-fin', label: 'zephyr.elf', sub: '最後一次連結', kind: 'ok', col: 2, row: 3 },
+      { id: 'f-ph', label: 'libisr_tables.a', sub: '佔位表（§2）', kind: 'mem', col: 1, row: 0 },
+      { id: 'f-obj', label: '所有 .o', sub: '含 .intList 紀錄', kind: 'mem', col: 0, row: 1 },
+      { id: 'f-pre0', label: 'zephyr_pre0.elf', sub: '第一次連結', kind: 'stack', col: 1, row: 1 },
+      { id: 'f-gen', label: 'gen_isr_tables.py', sub: '讀 .intList（§3）', kind: 'code', col: 2, row: 1 },
+      { id: 'f-c', label: 'isr_tables.c', sub: '真正的表（§4）', kind: 'mem', col: 2, row: 2 },
+      { id: 'f-fin', label: 'zephyr.elf', sub: '最後一次連結', kind: 'ok', col: 1, row: 2 },
     ],
     edges: [
       { from: 'f-ph', to: 'f-pre0', kind: 'data' },
@@ -95,6 +95,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       { cells: ['<code>isr1</code>', '<code>0x218</code>', '<code>0x218</code>', '<code>main.c</code>'] },
       { cells: ['<code>_isr_wrapper</code>', '<code>0x10dc</code>', '<code>0x10dc</code>', '<code>isr_wrapper.c</code>'] },
     ],
+    caption: '佔位表與正式表的陣列長度、型別與所在 section 完全相同，因此換表重連後所有函式與表格的位址一字不差。',
   })
   .conclude('arch/common/isr_tables.c 提供同樣大小的佔位表，只在第一次連結被用到；換成產生的表後，B8 兩張表和所有 ISR 的位址都沒有變。',
     { proof: '<code>nm zephyr_pre0.elf</code> 與 <code>nm zephyr.elf</code>：<code>_irq_vector_table</code> 0x40、<code>_sw_isr_table</code> 0x2000003c、<code>isr4</code> 0x124、<code>isr1</code> 0x218 完全相同；<code>.map</code> 的來源分別是 <code>libisr_tables.a</code> 和 <code>zephyr_final.dir/isr_tables.c.obj</code>' })
@@ -103,7 +104,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .section('把每筆紀錄放進它號碼的那一格', {
     goal: '腳本讀完 .intList 後，手上有兩個長度 43 的陣列：direct 的紀錄放進向量表陣列，一般的紀錄放進 software ISR 表陣列。',
     problem: '紀錄在 <code>.intList</code> 裡是照連結順序排的，不是照 IRQ 號碼。腳本要依每筆的 <code>flags</code> 決定放哪張表，依 <code>irq</code> 決定放第幾格；兩個驅動登記同一號時要報錯，而不是默默蓋掉。' })
-  .p('<code>gen_isr_tables.py</code> 的 <code>main</code> 用 <code>elftools</code> 打開 <code>zephyr_pre0.elf</code>、取出 <code>.intList</code> 的位元組，交給 parser；<code>B8</code> 沒開 <code>ISR_TABLES_LOCAL_DECLARATION</code>，所以用 <code>gen_isr_tables_parser_carrays.py</code>。parser 先把表頭和每 16 B 拆成 (irq, flags, func, param)，再跑這個迴圈：',
+  .p('<code>gen_isr_tables.py</code> 的 <code>main</code> 用 <code>elftools</code>（用來解析 ELF 區段與符號表的 Python 套件）打開 <code>zephyr_pre0.elf</code>、取出 <code>.intList</code> 的位元組，交給 parser；<code>B8</code> 沒開 <code>ISR_TABLES_LOCAL_DECLARATION</code>，所以用 <code>gen_isr_tables_parser_carrays.py</code>。parser 先把表頭和每 16 B 拆成 (irq, flags, func, param)，再跑這個迴圈：',
      { cite: [[GEN, 'return irq - offset'], [GEN, 'intlist_data = read_intList_sect(kernel, config.get_intlist_snames())'], [GEN, "parser_module = importlib.import_module('gen_isr_tables_parser_carrays')"], [PAR, 'intlist_entry_fmt = prefix + "iiII"']] })
   .code({
     file: PAR, fn: '        # Process intlist and write to the tables created', end: 'swt[table_index].append((param, func))',
@@ -131,6 +132,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       { id: 'a-42', cells: ['(42, 1, <code>0x219</code>, 0)', '<code>vt[42]</code>', '<code>0x219</code>'] },
       { cells: ['其他 39 個號碼', '—', '<code>vt</code> 是 <code>None</code>、<code>swt</code> 是空串列'], cls: 'dim' },
     ],
+    caption: 'flags 的第 0 位（ISR_FLAG_DIRECT）決定去向：1 進硬體向量表陣列 vt，0 進軟體查表陣列 swt。',
   })
   .aside('腳本怎麼知道 <code>B8</code> 開了哪些 Kconfig？它讀 <code>zephyr_pre0.elf</code> 的符號表：Zephyr 把每個 <code>CONFIG_*</code> 都放成一個絕對位址符號，值就是設定值（<code>nm</code> 看到 <code>00000001 A CONFIG_GEN_SW_ISR_TABLE</code>）。<code>gen_isr_config</code> 的 <code>check_sym</code> 就是查這張符號表。',
     { kind: 'deep', title: '進階（可跳過）：腳本從哪裡讀 Kconfig' })
@@ -174,6 +176,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       { id: 'w-39', name: '_sw_isr_table[39]', val: '{(const void *)0xca55e77e, (ISR)0x125}', cls: 'hot' },
       { id: 'w-const', name: '_sw_isr_table 的宣告', val: 'struct _isr_table_entry __sw_isr_table _sw_isr_table[43]', note: '沒有 const（DYNAMIC_INTERRUPTS=y）' },
     ],
+    caption: '產出的 C 檔混合兩種寫法：預設入口寫符號名稱（&_isr_wrapper），登記過的 ISR 直接寫第一次連結算出的數字位址。',
   })
   .p('第 37、38 格在這個檔案裡也是 spurious；第 1 回的進階提過，它們是 dynamic 測試在執行時才填的。')
   .conclude('gen_isr_tables.py 把向量表空格填 _isr_wrapper、software ISR 表空格填 {0, z_irq_spurious}，登記過的格子直接寫位址數字，輸出 isr_tables.c 給最後一次連結。',

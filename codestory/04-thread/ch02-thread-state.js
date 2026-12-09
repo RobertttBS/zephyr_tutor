@@ -25,7 +25,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 
   // ── 1 ────────────────────────────────────────────────
   .section('讓一個執行緒能同時處在好幾種狀態', {
-    goal: '一個位元組可以同時表示「在睡覺」和「被暫停」這類可以並存的狀態。',
+    goal: '一個位元組可以同時表示「在睡覺」和「被暫停」兩種可以並存的狀態。',
     problem: '如果狀態只用一個數字（1 = 睡覺、2 = 暫停），那一個在睡覺的執行緒又被別人暫停時，就只能記一個，另一個會被蓋掉。' +
       '這兩件事彼此獨立：睡覺時間到了，它還是被暫停；解除暫停了，它還是在睡覺。所以每一種狀態需要<b>各自一個開關</b>。' })
   .p('先看一個巨集：<code>BIT(n)</code> 就是 <code>1 &lt;&lt; n</code>，只有第 n 個位元是 1 的數。Zephyr 用它給每一種狀態一個位元：')
@@ -42,7 +42,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       q:     { has: '#define _THREAD_QUEUED (BIT(7))', refs: ['x-7'] },
     },
   })
-  .p('8 個位元剛好用完一個位元組。設定一個狀態用 <code>|=</code>，清掉用 <code>&amp;= ~</code>，互不干擾。例如 <code>kthread.h</code> 裡標成睡覺、解除睡覺的兩個函式，各只有一行：',
+  .p(`8 個位元剛好用完一個位元組（例如 ${r('x-2', 'bit 2 是 SLEEPING')}、${r('x-4', 'bit 4 是 SUSPENDED')}、${r('x-7', 'bit 7 是 QUEUED')}）。設定一個狀態用 <code>|=</code>，清掉用 <code>&amp;= ~</code>，互不干擾。例如 <code>kthread.h</code> 裡標成睡覺、解除睡覺的兩個函式，各只有一行：`,
      { cite: [[KT, 'thread->base.thread_state |= _THREAD_SLEEPING;'], [KT, 'thread->base.thread_state &= ~_THREAD_SLEEPING;']] })
   .fig({
     type: 'memory', id: 'bits', title: 'thread_state 的 8 個位元（左邊是 bit 7）',
@@ -50,7 +50,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     caption: '每一格是一個獨立的開關。下面幾節會看到 main 的這個位元組怎麼一格一格變化。',
   })
   .aside('原始碼註解寫「common uses low bits, arch-specific use high bits」，意思是低位元給通用狀態、高位元留給架構。在這個版本裡 8 個位元都由通用程式定義，Cortex-M 沒有另外使用。', { kind: 'deep' })
-  .conclude('thread_state 用 8 個各自獨立的位元表示狀態，所以睡覺和暫停這類狀態可以同時成立，互不覆蓋。',
+  .conclude('thread_state 用 8 個各自獨立的位元表示狀態，所以睡覺和暫停兩種狀態可以同時成立，互不覆蓋。',
     { proof: '<code>_THREAD_DUMMY</code> 是 <code>BIT(0)</code>，<code>_THREAD_QUEUED</code> 是 <code>BIT(7)</code>；Ch3 量到 <code>_thread_dummy.base.thread_state</code> = <code>0x1</code>' })
 
   // ── 2 ────────────────────────────────────────────────
@@ -106,7 +106,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       cache: { has: 'update_cache(0);' },
     },
   })
-  .p(`條件有兩半：${r('x-7', '還沒在佇列上')}，而且能跑（上一節的判斷）。兩者都成立，才呼叫 <code>queue_thread</code>。`)
+  .p(`條件有兩半：${r('x-7', '還沒在佇列上')}，而且能跑（上一節的判斷；開頭的 <code>CONFIG_KERNEL_COHERENCE</code> 未列在 <code>B1</code> 的 <code>.config</code>，<code>B1</code> 不編譯那行檢查）。兩者都成立，才呼叫 <code>queue_thread</code>。`)
   .code({
     file: RQ, fn: 'static ALWAYS_INLINE void queue_thread(struct k_thread *thread)', to: 'runq_add(thread);', title: 'queue_thread（節錄）',
     focus: {

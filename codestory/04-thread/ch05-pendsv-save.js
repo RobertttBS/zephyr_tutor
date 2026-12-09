@@ -59,7 +59,19 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: 'pc 那一格是 0xfce：上一回看到的 isb 指令。lr 那一格是 0x12c9：arch_swap 返回後要回到 z_thread_halt 的位址。',
   })
-  .p('PendSV 自己用的是 MSP（Ch3 第 2 回設好的中斷堆疊）。硬體同時把一個特殊值放進 lr，叫做 EXC_RETURN，記錄「返回時要回到哪一種模式、用哪一個堆疊」。進入 PendSV 時 lr 是 <code>0xfffffffd</code>。' +
+  .p('這裡要先看懂兩個堆疊指標在 PendSV 期間的分工，才會明白為什麼後面的組語怎麼跑都不會弄亂執行緒的堆疊：')
+  .fig({
+    type: 'table', id: 'spmap', title: 'PendSV 換人時的 MSP vs PSP 分工',
+    cols: ['時間點', '用哪支堆疊指標', '指在哪裡', '為什麼不會踩到對方'],
+    rows: [
+      { cells: ['① 被打斷前（Thread mode）', '<b>PSP</b>', '舊執行緒（main）堆疊 <code>0x20001018</code>', '一般執行緒固定用 PSP'] },
+      { cells: ['② 硬體進入 PendSV', '硬體推入 <b>PSP</b>，再切去 <b>MSP</b>', 'PSP 降到 <code>0x20000ff8</code>；MSP 在 <code>0x20000b58</code>', '8 個暫存器留在舊執行緒自己的堆疊頂'], cls: 'hot' },
+      { cells: ['③ PendSV 執行期間（Handler mode）', '<b>MSP</b>（<code>z_interrupt_stacks</code>）', 'MSP 供例外或巢狀中斷使用', '<b>PSP 完全靜止不動</b>：第 3 節讀出的 PSP 必是 ② 剛推完的位置'] },
+      { cells: ['④ <code>msr PSP, ip</code> → <code>bx lr</code>', '硬體從新 <b>PSP</b> 彈出，切回 Thread mode', '新執行緒（idle）堆疊 <code>0x20000c28</code> → <code>0x20000c48</code>', '依 <code>EXC_RETURN</code> bit 2 = 1 選新 PSP 彈出 8 格'] },
+    ],
+    caption: '口訣：PendSV 自己站在 MSP 上工作，把 PSP 當成純粹的資料指標——先讀出舊執行緒的 PSP 存好，再換成新執行緒的 PSP。',
+  })
+  .p('硬體在 ② 切去 MSP 的同時，還把一個特殊值放進 lr，叫做 EXC_RETURN，記錄「返回時要回到哪一種模式、用哪一個堆疊」。進入 PendSV 時 lr 是 <code>0xfffffffd</code>。' +
      '把它想成一張「返回票」：它長得像位址，但不是程式位址。之後 <code>bx lr</code> 跳向它時，CPU 認出這張票，就做例外返回（彈出 8 個字），而不是跳到那個位址。',
      { cite: [['zephyr/arch/arm/include/cortex_m/exception.h', '* It is used to perform an exception return and to detect possible state'], ['zephyr/arch/arm/include/cortex_m/exception.h', '#define EXC_RETURN_INDICATOR_PREFIX            (0xFFU << 24)']] })
   .fig({
@@ -96,7 +108,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   })
   .p(`r1 = ${r('g-k', '<code>_kernel</code> 的位址')}；r2 = ${r('g-cur', '<code>_kernel.cpus[0].current</code>')}，也就是 <code>&amp;z_main_thread</code>。` +
      `接著 r0 = r2 + ${r('g-cs', '<code>callee_saved</code> 在 <code>struct k_thread</code> 裡的 offset')}。第 1 回量過，這個 offset 是 48。`)
-  .p('<code>_kernel_offset_to_current</code> 這類常數是 build 時從 C 結構算出來、再給組語用的，所以組語不必自己知道結構長什麼樣子。',
+  .p('<code>_kernel_offset_to_current</code> 與 <code>_thread_offset_to_callee_saved</code> 這些偏移常數是 build 時從 C 結構算出來、再給組語用的，所以組語不必自己知道結構長什麼樣子。',
      { cite: [OFS, '#define _kernel_offset_to_current \\'] })
   .fig({
     type: 'struct', id: 'reg', name: 'PendSV 前 4 條指令之後的暫存器（objdump 對照）',
@@ -127,7 +139,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   })
   .p(`<code>mrs ip, PSP</code>：<code>mrs</code> 是「讀特殊暫存器」，把 ${r('s-psp', 'PSP')} 的值讀進 ip（就是 r12）。PendSV 在 MSP 上跑，PSP 不會被它改到，所以讀到的正好是 main 推完 frame 之後的位置。`)
   .p(`<code>stmia r0, {r4-r11, ip}</code>：<code>stmia</code> 是「從 r0 指的位址開始，一次存多個暫存器，位址遞增」。9 個暫存器依序寫進 ${r('s-r', '<code>v1</code>…<code>v8</code>')} 和 <code>psp</code>，正好是第 1 回看過的 <code>struct _callee_saved</code> 的順序。`)
-  .p('<code>B1</code> 是 ARMv7-M（Cortex-M3），走中間的 <code>CONFIG_ARMV7_M_ARMV8_M_MAINLINE</code> 分支，只有這一條指令。上面的 ARMv6-M 分支（<code>B1</code> 不會編譯）要拆成好幾條：先存 r4–r7，再把 r8–r12 搬到 r3–r7 才能存。',
+  .p('<code>B1</code> 是 ARMv7-M（Cortex-M3），<code>.config</code> 有 <code>CONFIG_ARMV7_M_ARMV8_M_MAINLINE=y</code>，所以走下方的 <code>#elif</code> 分支（上方 ARMv6-M 分支已灰掉，<code>B1</code> 不編譯），只有這一條指令。ARMv6-M 分支則要拆成好幾條：先存 r4–r7，再把 r8–r12 搬到 r3–r7 才能存。',
      { cite: [SWH, '/* Store current r4-r7 */'] })
   .fig({
     type: 'struct', id: 'cs', name: 'z_main_thread.callee_saved（GDB：stmia 執行後）',

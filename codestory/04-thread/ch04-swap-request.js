@@ -44,6 +44,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { id: 'c-ab', fn: 'z_thread_abort()', file: 'kernel/thread.c', depth: 3 },
       { id: 'c-halt', fn: 'z_thread_halt(thread=&z_main_thread, terminate=true)', file: 'kernel/sched.c', depth: 4, cls: 'hot' },
     ],
+    caption: '由上往下是呼叫順序（與 GDB bt 由下往上的編號相反）：從共用外殼 z_thread_entry 出發，第 5 層進入排程器的 z_thread_halt。',
   })
   .p('中間的 <code>z_impl_k_thread_abort</code> 是 Cortex-M 自己提供的版本（<code>B1</code> 有 <code>CONFIG_ARCH_HAS_THREAD_ABORT=y</code>）。它只多處理「在中斷裡 abort 目前執行緒」的情況；main 不在中斷裡，所以直接呼叫通用的 <code>z_thread_abort</code>。',
      { cite: [TAB, 'z_thread_abort(thread);'] })
@@ -67,7 +68,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       keep:  { has: '_kernel.ready_q.cache = _current;' },
     },
   })
-  .p(`<code>next_up()</code> 從 ready queue 挑最好的；main 剛被移出，佇列空了，所以它回傳 idle（第 2 回第 5 節）。` +
+  .p(`<code>next_up()</code> 從 ready queue 挑最好的（<code>B1</code> 單核，沒有開 <code>CONFIG_SMP</code>，所以走這段 <code>#else</code>）；main 剛被移出，佇列空了，所以它回傳 idle（第 2 回第 5 節）。` +
      `<code>should_preempt</code> 的第一個判斷是「<code>preempt_ok</code> 不是 0 就換」，這裡傳的是 1，所以 ${r('q-cache', '<code>_kernel.ready_q.cache</code>')} 被改成 idle。`,
      { cite: [KT, 'if (preempt_ok != 0) {'] })
   .p('這一格 <code>ready_q.cache</code> 就是 C 和組語之間的約定：第 6 回會看到，PendSV 只讀它，不碰 ready queue。')
@@ -121,6 +122,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { id: 'k-swap', fn: 'z_swap_locked() → z_swap() → z_swap_irqlock()', file: 'kernel/include/kswap.h', depth: 1 },
       { id: 'k-arch', fn: 'arch_swap(key=0)', file: 'arch/arm/include/cortex_m/kernel_arch_func.h', depth: 2, cls: 'hot' },
     ],
+    caption: '確認不是 K_ESSENTIAL 之後，三層薄包裝把中斷鎖 key 一路傳進 Cortex-M 的 arch_swap。',
   })
   .aside('一般資料說 Cortex-M 用 PendSV 換人，這在 <code>B1</code> 成立；但 Cortex-M 其實也支援 <code>USE_SWITCH</code>（<code>arch/arm/core/cortex_m/Kconfig</code>），那時換人走 <code>arm-m-switch.c</code>，<code>z_swap</code> 改走 <code>do_swap</code> → <code>z_swap_switch</code>。<code>B1</code> 只有 <code>USE_SWITCH_SUPPORTED=y</code>，沒有 <code>USE_SWITCH=y</code>。',
      { kind: 'warn', title: '和一般說法不同' })
@@ -187,7 +189,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p(`它比較第 2 節那兩格：${r('v-isr', '<code>cache</code> 和 <code>current</code> 不同，就掛號 PendSV')}。中斷返回後，若沒有其他中斷要處理，PendSV 就接著進來換人。` +
      '所以 PendSV 是<b>唯一</b>搬暫存器的地方，不論換人是執行緒自己讓出，還是被中斷搶走。<code>swap_helper.S</code> 開頭的註解也這樣說。',
      { cite: [SWH, 'The PendSV exception is the only execution context in the system that can'] })
-  .p('SVC 呢？<code>svc.S</code> 的註解列出它的三種用途：irq_offload、核心執行期例外（<code>k_panic</code>、<code>k_oops</code>）、userspace 的系統呼叫。換人不在其中。',
+  .p('SVC 呢？<code>svc.S</code> 的註解列出它的三種用途：<code>irq_offload</code>（測試框架把一個函式丟進軟體觸發的中斷環境裡執行的機制）、核心執行期例外（<code>k_panic</code>、<code>k_oops</code>）、userspace 的系統呼叫。換人不在其中。',
      { cite: [SVC, '* The service call (svc) is used in the following occasions:'] })
   .fig({
     type: 'table', id: 'cmp', title: 'B1 裡 PendSV 與 SVC 的分工',

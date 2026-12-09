@@ -43,6 +43,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       { id: 'i-uart', fn: 'N_S_soc_S_uart_4000c000', file: '+ S_uart_4000c000', depth: 3 },
       { id: 'i-dt', fn: 'DT_N_S_soc_S_uart_4000c000', file: 'out_dt_define 補 DT_', depth: 4, cls: 'hot', note: '後面所有巨集都以它開頭' },
     ],
+    caption: '由上往下把路徑每一層拆開、把特殊字元換成底線，最後補上 DT_ 前綴，成為 UART0 所有巨集的共同開頭。',
   })
   .aside('這個轉換不是一對一的：<code>foo-bar</code> 和 <code>foo_bar</code> 會得到同一個名字。原始碼沒有檢查這種碰撞，本教材不推測它會怎麼處理。<code>B1</code> 的 24 個節點沒有這種情況。' +
      '<br><code>main()</code> 先對所有節點算好 <code>z_path_id</code>，才開始寫任何巨集。原始碼註解說原因：寫某個節點的巨集時，可能要引用它的子節點的名字。',
@@ -148,7 +149,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ],
     caption: '用 arm-zephyr-eabi-gcc -E -P 實跑的結果。下面的 DT_REG_ADDR_BY_IDX 就是外層，DT_CAT4 就是內層。',
   })
-  .p('驅動檔開頭先宣告自己是哪種裝置：<code>#define DT_DRV_COMPAT ti_stellaris_uart</code>（逗號已換成底線）。然後每個 instance 展開一次這個巨集：')
+  .p('驅動檔開頭先宣告自己是哪種裝置：<code>#define DT_DRV_COMPAT ti_stellaris_uart</code>（逗號已換成底線）。然後每個 instance 展開一次這個巨集（其中 <code>volatile</code> 告訴 C 編譯器「這個位址連著硬體暫存器，每次讀寫都必須真的發出指令，不得快取或省略」）：')
   .code({
     file: DRV, fn: '#define UART_STELLARIS_INIT(n)', end: 'DT_INST_FOREACH_STATUS_OKAY(UART_STELLARIS_INIT)',
     focus: {
@@ -179,6 +180,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       { id: 'x-4', fn: 'DT_N_S_soc_S_uart_4000c000 ## _REG_IDX_ ## 0 ## _VAL_ADDRESS', file: 'DT_CAT4', depth: 4 },
       { id: 'x-5', fn: '1073790976U', file: 'DT_U32_C 補 U', depth: 5, cls: 'hot', note: '0x4000c000' },
     ],
+    caption: '前處理器在進入編譯前就把這 6 層文字代換做完了；C 編譯器真正看到的只有最後一行的無號整數 1073790976U。',
   })
   .p(`${r('x-2', '<code>DT_INST(0, ti_stellaris_uart)</code>')} 拼出上一節的 instance 別名，它再展開成 ${r('x-3', '節點識別字')}；` +
      `${r('x-4', '<code>DT_CAT4</code>')} 把節點識別字、<code>_REG_IDX_</code>、<code>0</code>、<code>_VAL_ADDRESS</code> 黏成第 2 節的那個巨集名，前處理器再把它換成 ${r('x-5', '數字')}。整個過程只在前處理器裡發生，編譯器看到的只是一個整數常數。`,
@@ -209,7 +211,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     spans: [ { id: 'c-flash', label: '全部在 flash（rodata 0x22ac 起）', from: 'c-2a', to: 'c-0b', side: 'bottom' } ],
     caption: '三份 config 各 8 B，緊緊排在一起。時脈 12000000 來自 <code>clocks = &lt;&amp;sysclk&gt;</code> 指到的 <code>/system-clock</code> 節點的 <code>clock-frequency</code>。',
   })
-  .p('驅動在執行期用的是 <code>dev-&gt;config-&gt;uart</code>：從 flash 讀一個指標，然後直接存取暫存器。整個 <code>zephyr.elf</code> 裡沒有 devicetree 解析器，也沒有 <code>edt.pickle</code> 的任何內容；留下來的 DTS 字串只有 3 個啟用裝置的名稱：<code>"uart@4000c000"</code>、<code>"uart@4000d000"</code>、<code>"uart@4000e000"</code>。它們是 <code>struct device</code> 的 <code>name</code> 欄位，給 <code>device_get_binding()</code> 用名字找裝置。',
+  .p(`驅動在執行期用的是 <code>dev-&gt;config-&gt;uart</code>：從 flash 的 ${r('c-0a', '<code>0x22c0</code> 讀出指標 <code>0x4000c000</code>')}（旁邊 ${r('c-0b', '<code>0x22c4</code> 是時脈 <code>12000000</code>')}），然後直接存取暫存器。整個 <code>zephyr.elf</code> 裡沒有 devicetree 解析器，也沒有 <code>edt.pickle</code> 的任何內容；留下來的 DTS 字串只有 3 個啟用裝置的名稱：<code>"uart@4000c000"</code>、<code>"uart@4000d000"</code>、<code>"uart@4000e000"</code>。它們是 <code>struct device</code> 的 <code>name</code> 欄位，給 <code>device_get_binding()</code> 用名字找裝置。`,
      { cite: ['zephyr/include/zephyr/device.h', 'DT_PROP_OR(node_id, label, DT_NODE_FULL_NAME(node_id))'] })
   .aside('鮑率 115200 不在 rodata：<code>uart_stellaris_dev_data_0</code> 不是 <code>const</code>，因為執行期可以改鮑率（<code>B1</code> 開了 <code>CONFIG_UART_USE_RUNTIME_CONFIGURE</code>）。它在 RAM 的 <code>datas</code> 區段 <code>0x20000024</code>，初值 <code>0x0001c200</code> 存在 flash，開機時被複製過去（Ch3 第 2 回）。',
      { kind: 'deep' })

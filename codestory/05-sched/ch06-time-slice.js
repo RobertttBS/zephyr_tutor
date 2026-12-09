@@ -35,6 +35,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 's-ticks', name: 'slice_ticks', type: 'int', val: '2', note: '20 ms × 100 Hz', cls: 'hot' },
       { id: 's-prio', name: 'slice_max_prio', type: 'int', val: '0', note: '優先級數值 ≥ 0（不比 0 高）才輪流' },
     ],
+    caption: 'slice_ticks 決定每次最多連續跑幾個 tick；slice_max_prio 是時間片輪轉的天花板，優先級比它更高的執行緒不會被時間片打斷。',
   })
   .conclude('B7 的時間片是 2 個 tick（20 ms），只對優先級不高於 0 的執行緒生效。',
     { proof: 'GDB：<code>p slice_ticks</code> → <code>2</code>、<code>p slice_max_prio</code> → <code>0</code>；<code>.config</code>：<code>CONFIG_TIMESLICE_SIZE=20</code>、<code>CONFIG_SYS_CLOCK_TICKS_PER_SEC=100</code>' })
@@ -53,7 +54,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       ret: { has: 'return slice_ticks;', near: 62, refs: ['z-yes'] },
     },
   })
-  .p(`${r('z-no', '不能跑的、idle、或時間片設成 0')}，回傳 0：不計時。${r('z-yes', '可搶佔、而且優先級不比 slice_max_prio 高')}（數字 ≥ 0），回傳 2。cooperative 的 <code>preempt</code> ≥ <code>0x80</code>，<code>thread_is_preemptible(thread)</code> 就是 0，<code>if</code> 的第一個條件不成立。`)
+  .p(`${r('z-no', '不能跑的、idle、或時間片設成 0')}，回傳 0：不計時。${r('z-yes', '可搶佔、而且優先級不比 slice_max_prio 高')}（數字 ≥ 0），回傳 2。cooperative 的 <code>preempt</code> ≥ <code>0x80</code>，第二個 <code>if</code> 的第一個條件 <code>thread_is_preemptible(thread)</code> 為 0，不會進入回傳 <code>slice_ticks</code> 的分支，最後落到底部回傳 0。`)
   .p('這個長度在哪裡用？第 2 回看過 <code>update_cache</code> 裡有一行 <code>z_time_slice_reset(thread)</code>：每當 cache 要換成另一個執行緒，就替新人重新開始計時。<code>slice_reset</code> 先取消舊的計時器，長度不是 0 才加入新的：',
      { cite: [SCH, 'z_time_slice_reset(thread);'] })
   .code({
@@ -103,6 +104,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 't-flag', fn: 'slice_timeout()', file: 'kernel/timeslicing.c', depth: 3, cls: 'hot', note: 'slice_expired[0] = 1' },
       { id: 't-call', fn: 'z_time_slice()', file: 'kernel/timeslicing.c', depth: 3, note: '同一個函式的最後（另一次停下時的 bt）' },
     ],
+    caption: '同一次 SysTick 中斷分成前後兩段：計時器回呼 slice_timeout 只立旗子，等所有到期計時器跑完後才由 z_time_slice 統一轉動佇列。',
   })
   .conclude('時間片到期時，slice_timeout 只把 slice_expired[0] 設成 1；同一次 SysTick 中斷的最後，sys_clock_announce 呼叫 z_time_slice 處理它。',
     { proof: '停在 <code>slice_timeout</code>：<code>bt</code> = <code>sys_clock_isr</code> → <code>timer_core_announce_from</code> → <code>sys_clock_announce_locked</code>（<code>timeout.c:417</code>）；停在 <code>z_time_slice</code>：上一層是 <code>timeout.c:431</code>，<code>slice_expired</code> = <code>{1}</code>' })
@@ -147,9 +149,10 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
         { id: 'r-b', label: 'thread_b', sub: '0x20000060', w: 6, cls: 'data' },
       ], ptrs: [ { id: 'r-head', label: 'head', at: 'r-a' } ] },
     ],
+    caption: '點上方按鈕切換「到期前 / 到期後」看 head 指標：yield 只把排頭拆下改接到同一格尾端，bitmask 與格號都不必動。',
   })
   .aside('<code>B7</code> 正常執行時看不到輪轉：thread_b 一開始跑就去等 <code>thread_b_sem</code>，用不到 2 個 tick。我們在 thread_b 入口用 GDB 停住再繼續，下一次 SysTick 中斷就發現 thread_b 的時間片已到期，才看到上圖。' +
-     'GDB 暫停為什麼會讓 QEMU 的 tick 往前走，本章未確認。另一方面，thread_a 在 <code>k_busy_wait(100000)</code> 期間時間片到期了 4 次，但當時 queues[23] 只有它自己，移完還是排頭，所以沒有換人，只重新計時。',
+     'GDB 暫停為什麼會讓 QEMU 的 tick 往前走，本章未確認。另一方面，thread_a 在 <code>k_busy_wait(100000)</code>（讓 CPU 原地空轉 100,000 微秒、不讓出處理器的忙等函式）期間時間片到期了 4 次，但當時 queues[23] 只有它自己，移完還是排頭，所以沒有換人，只重新計時。',
      { kind: 'warn', title: '這個輪轉是 GDB 讓它發生的' })
   .conclude('時間片到期時，z_time_slice 用 z_priq_mq_yield 把 thread_b 從 queues[23] 的排頭移到隊尾，update_cache(1) 把 cache 換成 thread_a；只有自己一個人時不換，只重新計時。',
     { proof: '停在 thread_b 入口後繼續：<code>z_time_slice</code> 第 1 次時 <code>queues[23]</code> head = thread_b、tail = thread_a；第 2 次時 head = thread_a、tail = thread_b；到 thread_a 入口時 thread_b state = <code>0x80</code>（仍在佇列）。正常執行時 thread_a 忙等期間 4 次到期，<code>queues[23]</code> 始終只有 thread_a' })
@@ -158,17 +161,17 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .section('把整條選人路徑串起來', {
     goal: '從一個執行緒變成能跑，到 CPU 換上下一個執行緒，每一步用到哪個資料、在哪一回講過，都能指出來。',
     problem: '這一章拆成了六塊：優先級數字、搶不搶、資料結構、放進拿掉、選人、輪流。每一塊單看都很短，但讀者需要知道它們怎麼接在一起，以及哪些步驟和執行緒數量無關。' })
-  .p('任何讓執行緒變成能跑的事件（<code>k_thread_start</code>、信號量 give、睡醒、時間片到期）最後都走同一條路：')
+  .p(`任何讓執行緒狀態改變的${r('a-ev', '事件')}（<code>k_thread_start</code>、信號量 give、睡醒、時間片到期）最後都走同一條路：先透過 ${r('a-add', '<code>add</code> / <code>remove</code> / <code>yield</code>')} 更新串列與 ${r('a-bm', '<code>bitmask</code>、快取格號')}，再由 ${r('a-next', '<code>next_up()</code>')} 取出排頭、經 ${r('a-pre', '<code>should_preempt</code>')} 寫入 ${r('a-cache', '<code>ready_q.cache</code>')}，有變動時交給 ${r('a-sw', '<code>z_swap</code> / PendSV')} 換人：`)
   .fig({
     type: 'flow', id: 'all', title: 'B7 的一次選人（括號是回數）',
     nodes: [
-      { id: 'a-ev', label: '事件', sub: '啟動 · 睡醒 · 時間片', kind: 'note', col: 1, row: 1 },
-      { id: 'a-add', label: 'add · remove · yield', sub: '格號 = prio + 16（4）', kind: 'mem', col: 2, row: 1, ch: 4 },
-      { id: 'a-bm', label: 'bitmask · 格號', sub: 'rbit + clz（5）', kind: 'mem', col: 3, row: 1, ch: 5 },
-      { id: 'a-next', label: 'next_up()', sub: '取排頭，空則 idle（5）', kind: 'code', col: 3, row: 2, ch: 5 },
-      { id: 'a-pre', label: 'should_preempt', sub: 'preempt ≤ 0x7f？（1、2）', kind: 'code', col: 2, row: 2, ch: 2 },
-      { id: 'a-cache', label: 'ready_q.cache', sub: '+ 重新計時（6）', kind: 'ok', col: 1, row: 2, ch: 6 },
-      { id: 'a-sw', label: 'z_swap / PendSV', sub: 'Ch4', kind: 'hw', col: 1, row: 3 },
+      { id: 'a-ev', label: '事件', sub: '啟動 · 睡醒 · 時間片', kind: 'note', col: 0, row: 0 },
+      { id: 'a-add', label: 'add · remove · yield', sub: '格號 = prio + 16（4）', kind: 'mem', col: 1, row: 0, ch: 4 },
+      { id: 'a-bm', label: 'bitmask · 格號', sub: 'rbit + clz（5）', kind: 'mem', col: 2, row: 0, ch: 5 },
+      { id: 'a-next', label: 'next_up()', sub: '取排頭，空則 idle（5）', kind: 'code', col: 2, row: 1, ch: 5 },
+      { id: 'a-pre', label: 'should_preempt', sub: 'preempt ≤ 0x7f？（1、2）', kind: 'code', col: 1, row: 1, ch: 2 },
+      { id: 'a-cache', label: 'ready_q.cache', sub: '+ 重新計時（6）', kind: 'ok', col: 0, row: 1, ch: 6 },
+      { id: 'a-sw', label: 'z_swap / PendSV', sub: 'Ch4', kind: 'hw', col: 0, row: 2 },
     ],
     edges: [
       { from: 'a-ev', to: 'a-add', kind: 'call' },

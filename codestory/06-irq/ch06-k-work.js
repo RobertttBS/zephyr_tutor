@@ -49,6 +49,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 'w-q', name: 'queue', val: '0x0', note: '還沒送出過' },
       { id: 'w-f', name: 'flags', val: '0x0', note: '不在排隊，也沒在執行' },
     ],
+    caption: '靜態定義剛完成時只有 handler 填好函式位址（+1 為 Thumb 標記），其餘排隊指標與狀態旗標都是 0。',
   })
   .conclude('K_WORK_DEFINE 產生一個 16 B 的 struct k_work，handler 欄位指向 demo_work_handler，其他欄位都是 0。',
     { proof: '<code>run_tracing_workload</code> 斷點：<code>p/x demo_work</code> → <code>{node = {next = 0x0}, handler = 0xed, queue = 0x0, flags = 0x0}</code>；<code>sizeof(struct k_work)</code> = 16' })
@@ -91,6 +92,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 'q-pend', name: 'pending', val: '{head = 0x0, tail = 0x0}', note: '沒有工作' },
       { id: 'q-f', name: 'flags', val: '0x1', note: 'bit 0 STARTED' },
     ],
+    caption: 'struct k_work_q 開頭直接內嵌 struct k_thread，因此佇列位址 0x20000498 同時也是 sysworkq 執行緒本身的位址。',
   })
   .conclude('開機時 sys_work_q_init 建立優先級 -1 的 sysworkq；沒有工作時它在 work_queue_main 裡呼叫 z_sched_wait，睡在 notifyq 上。',
     { proof: '<code>run_tracing_workload</code> 斷點：<code>k_sys_work_q.thread.base.thread_state</code> = <code>0x2</code>、<code>pended_on</code> = <code>0x2000055c</code>（<code>&amp;k_sys_work_q.notifyq</code>）、<code>pending</code> 為空、<code>flags</code> = <code>0x1</code>、<code>prio</code> = -1' })
@@ -135,6 +137,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 's-c', name: '_kernel.ready_q.cache', val: '0x20000498（sysworkq）' },
       { id: 's-cur', name: '_kernel.cpus[0].current', val: '0x200000d0（thread_a，prio 7）' },
     ],
+    caption: '這是呼叫 z_reschedule 前一刻的快照：sysworkq 已被喚醒並寫進 ready_q.cache，但處理器還在低優先級的 thread_a 手上。',
   })
   .conclude('submit_to_queue_locked 設 QUEUED、queue_submit_locked 把 demo_work 接到 pending 尾端並叫醒 sysworkq；這時 sysworkq 已在 ready queue，cache 指向它，但 CPU 還在 thread_a。',
     { proof: '<code>work.c:390</code> 斷點：<code>demo_work.flags</code> = <code>0x4</code>、<code>pending</code> = <code>{0x20000008, 0x20000008}</code>、sysworkq <code>thread_state</code> = <code>0x80</code>、<code>pended_on</code> = <code>0x0</code>、<code>cache</code> = <code>0x20000498</code>、<code>current</code> = <code>0x200000d0</code>' })
@@ -175,6 +178,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 'h-qf', name: 'k_sys_work_q.flags', val: '0x3', note: 'STARTED | BUSY' },
       { id: 'h-bt', name: 'IPSR', val: '0', note: '執行緒模式，不是 ISR' },
     ],
+    caption: '換上 sysworkq 後，IPSR 為 0（一般執行緒模式），demo_work 已從 pending 取下並改標 RUNNING，handler 內可以安全呼叫會等待的 API。',
   })
   .conclude('z_reschedule 讓優先級 -1 的 sysworkq 搶到 CPU；work_queue_main 取出 demo_work、設 RUNNING、清 QUEUED，在執行緒模式呼叫 demo_work_handler。',
     { proof: '<code>demo_work_handler</code> 斷點：<code>demo_work.flags</code> = <code>0x1</code>、<code>pending</code> 為空、<code>k_sys_work_q.flags</code> = <code>0x3</code>、IPSR = 0、<code>current</code> = <code>0x20000498</code>；<code>bt</code>：<code>demo_work_handler</code> ← <code>work_queue_main (work.c:754)</code> ← <code>z_thread_entry</code>' })
@@ -187,8 +191,8 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     file: WORK, fn: 'static inline int queue_submit_locked(struct k_work_q *queue,', from: 'bool chained = (_current == queue->thread_id) && !k_is_in_isr();', to: 'bool chained = (_current == queue->thread_id) && !k_is_in_isr();',
     focus: { ch: { has: 'bool chained = (_current == queue->thread_id) && !k_is_in_isr();', refs: ['f-isr'] } },
   })
-  .p(`工作佇列的程式碼本身就考慮到 ISR：判斷「是不是工作執行緒自己送的」時，要先排除 ${r('f-isr', '<code>k_is_in_isr()</code>')}，因為 ISR 執行時 <code>_current</code> 是被打斷的執行緒，可能剛好就是工作執行緒。` +
-     '<code>k_work_submit</code> 這條路上只有 spinlock（一種很短的鎖：拿鎖時關中斷，拿不到也不會睡著），沒有任何等待，所以 ISR 可以呼叫它。上回看過，<code>resched</code> 在 ISR 裡回傳 false，<code>z_reschedule</code> 不當場換人；ISR 結束時 <code>z_arm_exc_exit</code> 看到 cache ≠ current，設 PendSV，等所有 ISR 返回後才換成工作執行緒。')
+  .p(`工作佇列的程式碼本身就考慮到 ISR：判斷「是不是工作執行緒自己送的」時，要先排除 ${r('f-isr', '<code>k_is_in_isr()</code>')}，因為${r('f-hw', '硬體中斷')}經${r('f-vt', '向量表')}與 ${r('f-wr', '<code>_isr_wrapper</code>')} 進來執行 ISR 時，<code>_current</code> 是被打斷的執行緒，可能剛好就是工作執行緒。` +
+     `<code>k_work_submit</code> 這條路上只有 spinlock（一種很短的鎖：拿鎖時關中斷，拿不到也不會睡著），沒有任何等待，所以 ISR 可以呼叫它。上回看過，<code>resched</code> 在 ISR 裡回傳 false，<code>z_reschedule</code> 不當場換人；ISR 結束時 ${r('f-ex', '<code>z_arm_exc_exit</code>')} 看到 cache ≠ current，設 PendSV，等所有 ISR 返回後才換成 ${r('f-wq', '<code>sysworkq</code>')} 呼叫 ${r('f-h', '<code>handler(work)</code>')}。`)
   .fig({
     type: 'table', id: 'cmp', title: '同一個 k_work_submit，從執行緒送和從 ISR 送',
     cols: ['', 'thread_a 送出（B9 實測）', 'ISR 送出（只讀原始碼，未確認）'],
@@ -199,17 +203,18 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { cells: ['誰讓工作執行緒上場', '<code>z_swap</code>', 'ISR 收尾的 <code>z_arm_exc_exit</code>：cache ≠ current 時設 PendSV'], cls: 'hot' },
       { cells: ['handler 什麼時候跑', '<code>k_work_submit</code> 返回之前', '所有 ISR 都返回之後'] },
     ],
+    caption: '執行緒送出時當場透過 z_swap 讓位；ISR 送出時只改好 ready_q.cache，把真正的換人留給中斷收尾的 PendSV。',
   })
   .fig({
     type: 'flow', id: 'all', title: '一個中斷的後續工作怎麼被執行（第 1–6 回）',
     nodes: [
-      { id: 'f-hw', label: 'IRQ n 發生', sub: 'NVIC pending', kind: 'hw', col: 1, row: 1 },
-      { id: 'f-vt', label: '向量表第 16+n 格', sub: '第 1–3 回', kind: 'mem', col: 2, row: 1 },
-      { id: 'f-wr', label: '_isr_wrapper', sub: '查 _sw_isr_table（第 4 回）', kind: 'code', col: 3, row: 1 },
-      { id: 'f-isr', label: 'ISR', sub: 'k_work_submit；不能等待', kind: 'code', col: 3, row: 2 },
-      { id: 'f-ex', label: 'z_arm_exc_exit', sub: 'cache ≠ current → PendSV', kind: 'code', col: 2, row: 2 },
-      { id: 'f-wq', label: 'sysworkq', sub: 'work_queue_main 取出 work', kind: 'code', col: 1, row: 2 },
-      { id: 'f-h', label: 'handler(work)', sub: '執行緒模式，可以等待', kind: 'ok', col: 1, row: 3 },
+      { id: 'f-hw', label: 'IRQ n 發生', sub: 'NVIC pending', kind: 'hw', col: 0, row: 0 },
+      { id: 'f-vt', label: '向量表第 16+n 格', sub: '第 1–3 回', kind: 'mem', col: 1, row: 0 },
+      { id: 'f-wr', label: '_isr_wrapper', sub: '查 _sw_isr_table（第 4 回）', kind: 'code', col: 2, row: 0 },
+      { id: 'f-isr', label: 'ISR', sub: 'k_work_submit；不能等待', kind: 'code', col: 2, row: 1 },
+      { id: 'f-ex', label: 'z_arm_exc_exit', sub: 'cache ≠ current → PendSV', kind: 'code', col: 1, row: 1 },
+      { id: 'f-wq', label: 'sysworkq', sub: 'work_queue_main 取出 work', kind: 'code', col: 0, row: 1 },
+      { id: 'f-h', label: 'handler(work)', sub: '執行緒模式，可以等待', kind: 'ok', col: 0, row: 2 },
     ],
     edges: [
       { from: 'f-hw', to: 'f-vt', kind: 'pass' },
@@ -219,6 +224,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { from: 'f-ex', to: 'f-wq', kind: 'pass' },
       { from: 'f-wq', to: 'f-h', kind: 'call' },
     ],
+    caption: '上半部（前四格）在中斷模式快速收尾，下半部（後兩格）切回執行緒模式慢慢做完可等待的工作。',
   })
   .conclude('ISR 只做讀硬體和 k_work_submit；submit 不會等待，ISR 裡也不當場換人，而是由 z_arm_exc_exit 設 PendSV，返回後由工作執行緒呼叫 handler。',
     { proof: '未確認：本章沒有量測「從 ISR 送出」這條路（<code>B9</code> 從 thread_a 送出）。確認方法：寫一個在 ISR 裡呼叫 <code>k_work_submit</code> 的測試程式，在 <code>z_arm_exc_exit</code> 斷點讀 <code>ICSR</code> bit 28（PENDSVSET）應為 1，接著 <code>demo_work_handler</code> 斷點的 IPSR 應為 0' })

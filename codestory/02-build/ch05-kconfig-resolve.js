@@ -54,6 +54,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'k-ser', fn: 'drivers/serial/Kconfig', file: 'source', depth: 3, note: 'menuconfig SERIAL · if SERIAL' },
       { id: 'k-stl', fn: 'drivers/serial/Kconfig.stellaris', file: 'rsource', depth: 4, cls: 'hot', note: 'config UART_STELLARIS' },
     ],
+    caption: '縮排代表 source 載入層次；被包在 if SERIAL 底下的 Kconfig.stellaris 會自動繼承 SERIAL 這個依賴條件。',
   })
   .aside('Kconfig 檔的位置在樹裡有意義：被接在 <code>if SERIAL … endif</code> 之間的所有符號，都自動多一個依賴 <code>SERIAL</code>（第 2 節會看到這個效果）。<br>' +
      '<code>Kconfig.zephyr</code> 註解提到，各層的 <code>Kconfig.defconfig</code>（板子、SoC）要先被接進來，因為同一個符號可以在多處定義，kconfiglib 採用「第一個條件成立的 <code>default</code>」。<code>B1</code> 的 <code>CONFIG_NUM_IRQS=43</code> 就是 <code>soc/ti/lm3s6965/Kconfig.defconfig</code> 先定的預設值。',
@@ -97,17 +98,18 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       min: { has: 'val = min(expr_value(default), dep_val)', refs: ['d-res'] },
     },
   })
-  .p(`先看${r('d-vis', '使用者能不能改、有沒有改')}：看得到又有使用者值，就用使用者值（但不超過可見度）。<code>UART_STELLARIS</code> 沒人指派，就走預設值：依序找第一個${r('d-def', '條件成立')}的 <code>default</code>，值取「預設值」和「條件值」中較小的（kconfiglib 把 n、m、y 存成整數 0、1、2，所以能直接用 <code>min</code>、<code>max</code> 比大小）。` +
+  .p(`先看${r('d-vis', '使用者能不能改、有沒有改')}：看得到又有使用者值，就用使用者值（但不超過可見度）。<code>UART_STELLARIS</code> 沒人指派，就走預設值：依序找第一個${r('d-def', '條件成立')}的 <code>default</code>，值取「預設值」和「條件值」中較小的（kconfiglib 源自 Linux，把 <code>n</code> 關閉、<code>m</code> 獨立模組、<code>y</code> 編入映像這三態存成整數 <code>0</code>、<code>1</code>、<code>2</code>；Zephyr 一般只用 <code>n</code> 和 <code>y</code>，但沿用這套 <code>min</code>、<code>max</code> 比大小運算）。` +
      `<code>B1</code> 的 <code>SERIAL=y</code>、<code>DT_HAS_TI_STELLARIS_UART_ENABLED=y</code>，條件是 y，所以 ${r('d-res', '<code>UART_STELLARIS</code> = min(y, y) = y')}。`)
   .fig({
     type: 'table', id: 'calc',
     cols: ['步驟', 'UART_STELLARIS', '說明'],
     rows: [
       { id: 'd-vis', cells: ['使用者值？', '沒有', '2 個片段都沒提到它'], cls: 'dim' },
-      { id: 'd-dep', cells: ['依賴（含 <code>if SERIAL</code>）', '<code>DT_HAS_…_UART_ENABLED</code>=y ∧ <code>SERIAL</code>=y → y', 'SERIAL 來自板子 defconfig；DT_HAS 來自 DTS（第 4 節）'] },
+      { id: 'd-dep', cells: ['依賴（含 <code>if SERIAL</code>）', '<code>DT_HAS_…_UART_ENABLED</code>=y <code>&amp;&amp;</code> <code>SERIAL</code>=y → y', 'SERIAL 來自板子 defconfig；DT_HAS 來自 DTS（第 4 節）'] },
       { id: 'd-def', cells: ['第一個成立的 default', '<code>default y</code> if y', '條件已含依賴'] },
       { id: 'd-res', cells: ['結果', '<b>y</b>', '<code>.config-trace.json</code>：<code>default</code>，<code>Kconfig.stellaris:5</code>'], cls: 'hot' },
     ],
+    caption: 'kconfiglib 由上往下依序求值：沒有使用者指派時，取第一個條件（含外層 if 與 depends on）成立的 default。',
   })
   .aside('「可見度」是提示文字的條件值，同樣 AND 了依賴。依賴不成立時可見度是 n，這時就算使用者寫了 <code>=y</code> 也會被 <code>min(user_value, vis)</code> 壓成 n，這正是上一回 <code>UART_CONSOLE</code> 實驗「assigned y but got n」的原因。<br>' +
      '<code>tri_value</code> 的結果會被快取在 <code>_cached_tri_val</code>，某個符號的值改變時，kconfiglib 會把依賴它的符號的快取清掉（<code>_rec_invalidate</code>）。',
@@ -141,7 +143,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     },
   })
   .p(`${r('s-has', '<code>rev_dep</code>')} 是所有「誰 select 了我、在什麼條件下」的 OR。算值時它<b>優先於預設值</b>：結果取兩者較大的。` +
-     `所以 ${r('s-has', '<code>SERIAL_HAS_DRIVER</code>')} = max(<code>UART_STELLARIS ∧ DT_HAS… ∧ SERIAL</code>, n) = y。接著 console 的條件就成立了：`)
+     `所以 ${r('s-has', '<code>SERIAL_HAS_DRIVER</code>')} = max(<code>UART_STELLARIS &amp;&amp; DT_HAS… &amp;&amp; SERIAL</code>, n) = y。接著 console 的條件就成立了：`)
   .code({
     file: CON, fn: 'config UART_CONSOLE', near: 42, end: 'select CONSOLE_HAS_DRIVER',
     focus: { dep: { has: 'depends on SERIAL && SERIAL_HAS_DRIVER', refs: ['s-con'] } },
@@ -149,11 +151,11 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .fig({
     type: 'flow', id: 'sel',
     nodes: [
-      { id: 's-ser', label: 'SERIAL', sub: 'y（defconfig）', kind: 'note', col: 1, row: 1 },
-      { id: 's-dts', label: 'DT_HAS_…_UART', sub: 'y（DTS）', kind: 'note', col: 1, row: 2 },
-      { id: 's-stl', label: 'UART_STELLARIS', sub: 'default y', kind: 'code', col: 2, row: 1 },
-      { id: 's-has', label: 'SERIAL_HAS_DRIVER', sub: 'rev_dep 成立 → y', kind: 'mem', col: 3, row: 1 },
-      { id: 's-con', label: 'UART_CONSOLE', sub: 'y（defconfig）', kind: 'ok', col: 3, row: 2 },
+      { id: 's-ser', label: 'SERIAL', sub: 'y（defconfig）', kind: 'note', col: 0, row: 0 },
+      { id: 's-dts', label: 'DT_HAS_…_UART', sub: 'y（DTS）', kind: 'note', col: 0, row: 1 },
+      { id: 's-stl', label: 'UART_STELLARIS', sub: 'default y', kind: 'code', col: 1, row: 0 },
+      { id: 's-has', label: 'SERIAL_HAS_DRIVER', sub: 'rev_dep 成立 → y', kind: 'mem', col: 2, row: 0 },
+      { id: 's-con', label: 'UART_CONSOLE', sub: 'y（defconfig）', kind: 'ok', col: 2, row: 1 },
     ],
     edges: [
       { from: 's-ser', to: 's-stl', kind: 'data' },
@@ -163,17 +165,20 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: 'UART_CONSOLE 依賴 SERIAL 和 SERIAL_HAS_DRIVER（SERIAL 那條線省略未畫）。上一回的實驗把 SERIAL 關掉，整條鏈都斷了，UART_CONSOLE 雖然被指派 y，結果仍是 n。',
   })
-  .p('到這裡，決定一個 bool 符號值的四種力量都出現過了。<code>tri_value</code> 照固定順序套用它們，衝突時看下表就能預測誰贏：')
+  .p('到這裡，決定一個 bool 符號值的五種力量都出現過了。先用一個<b>三層心智模型</b>記住它們的角色：' +
+     '第一層是<b>天花板</b>（<code>depends on</code> 與可見度 <code>vis</code>），天花板為 0 時，使用者寫 <code>=y</code> 或 <code>default y</code> 都會被壓回 <code>n</code>；' +
+     '第二層是<b>基本盤</b>（使用者指派優先，沒指派才看第一個條件成立的 <code>default</code>）；' +
+     '第三層是<b>別人往上拉</b>（<code>imply</code> 是尊重天花板的建議，<code>select</code> 則是無視天花板直接拉成 <code>y</code>）。<code>tri_value</code> 實際套用的順序如下表：')
   .fig({
     type: 'table', id: 'prio',
     title: 'Kconfig 求值順序（n=0、m=1、y=2）',
     cols: ['順序', '力量', '怎麼併進 val', '受 depends on 壓制？'],
     rows: [
-      { cells: ['0', '可見度 <code>vis</code>', '提示文字的條件 ∧ <code>depends on</code>；只當上限，不直接給值', '它本身就是 depends on'], cls: 'meta' },
+      { cells: ['0', '可見度 <code>vis</code>（天花板）', '提示文字的條件 <code>&amp;&amp;</code> <code>depends on</code>；只當上限，不直接給值', '它本身就是 depends on'], cls: 'meta' },
       { cells: ['1', '使用者值（片段裡的 <code>CONFIG_X=…</code>）', '只有 <code>vis</code> &gt; 0 才採用：<code>min(user_value, vis)</code>。採用了就跳過 2、3', '是：<code>vis</code>=0 時整個不看'] },
       { cells: ['2', '第一個條件成立的 <code>default</code>', '<code>min(default, cond)</code>', '是：depends on 已 AND 進 cond'] },
-      { cells: ['3', '<code>imply</code>（<code>weak_rev_dep</code>）', '<code>depends on</code> 成立才用：<code>max(imply, val)</code>', '是'] },
-      { cells: ['4', '<code>select</code>（<code>rev_dep</code>）', '最後套、一定套：<code>max(rev_dep, val)</code>', '<b>否</b>：只發警告'], cls: 'hot' },
+      { cells: ['3', '<code>imply</code>（<code>weak_rev_dep</code>，弱建議）', '<code>depends on</code> 成立才用：<code>max(imply, val)</code>', '是'] },
+      { cells: ['4', '<code>select</code>（<code>rev_dep</code>，強制拉起）', '最後套、一定套：<code>max(rev_dep, val)</code>', '<b>否</b>：只發警告'], cls: 'hot' },
     ],
     caption: '兩個例子對照：上一回關掉 <code>SERIAL</code> 後，<code>UART_CONSOLE</code> 的 <code>vis</code> 變成 0，defconfig 的 <code>y</code> 在第 1 步就不被採用，第 2 步的條件也不成立，結果是 n。<code>SERIAL_HAS_DRIVER</code> 則在第 4 步被 <code>select</code> 拉成 y，不看自己的 depends on。最後 bool 符號若算出 m，會升成 y。',
   })
@@ -215,10 +220,10 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .fig({
     type: 'flow', id: 'dtk',
     nodes: [
-      { id: 't-pk', label: 'edt.pickle', sub: '第 2 回', kind: 'mem', col: 1, row: 1 },
-      { id: 't-gen', label: 'Kconfig.dts', sub: '4160 個 DT_HAS_*', kind: 'mem', col: 1, row: 2 },
-      { id: 't-fn', label: 'dt_compat_enabled', sub: 'compat2okay 查表', kind: 'code', col: 2, row: 1 },
-      { id: 't-has', label: 'DT_HAS_…_UART_ENABLED', sub: 'y · 11 個是 y', kind: 'ok', col: 3, row: 1 },
+      { id: 't-pk', label: 'edt.pickle', sub: '第 2 回', kind: 'mem', col: 0, row: 0 },
+      { id: 't-gen', label: 'Kconfig.dts', sub: '4160 個 DT_HAS_*', kind: 'mem', col: 0, row: 1 },
+      { id: 't-fn', label: 'dt_compat_enabled', sub: 'compat2okay 查表', kind: 'code', col: 1, row: 0 },
+      { id: 't-has', label: 'DT_HAS_…_UART_ENABLED', sub: 'y · 11 個是 y', kind: 'ok', col: 2, row: 0 },
     ],
     edges: [
       { from: 't-pk', to: 't-fn', kind: 'data' },

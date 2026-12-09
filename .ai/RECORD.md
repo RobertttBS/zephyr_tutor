@@ -2,10 +2,10 @@
 
 ## Current state
 
-Status: Ch1–Ch6 已完成並完成全教材唯讀審查（2026-12-07）；下一章 Ch7（核心同步與鎖機制）尚未寫回目表。
-Last meaningful update: 2026-12-07（完成 Ch1–Ch6 全面審查，報告見 `~/.gemini/antigravity/brain/4a7809c3-6f5b-4d16-8801-e7babba8c18f/ch01-06-review-report.md`；`check.js` 34 頁 codestory + 14 頁 codeviz 全過，查出 5 項高嚴重度 P1 與 20+ 處程式碼區塊截斷／孤立 `#if`）
+Status: Ch1–Ch6 已完成，並完成全教材圖例幾何、讀圖提示、對照表與說明流暢度優化（2026-12-09）；下一章 Ch7（核心同步與鎖機制）尚未寫回目表。
+Last meaningful update: 2026-12-09（完成 Ch1–Ch6 全部 34 篇 `codestory`、6 頁目錄與 14 頁 `codeviz` 圖例與說明優化：23 張 `flow` 圖改為 0-based `col`/`row` 消除空白列欄與節點截斷；補齊全部圖例 `caption` 讀圖提示與 `data-ref` 互動連動；調整 Ch1–Ch6 `codeviz` `layout.js` 與步驟標記，消除欄位重疊、連線膠囊重疊與 120 行過寬程式碼視窗；新增 7 組新手對照表／心智模型並補齊首見術語白話、清除開放列舉詞；6 章 `codestory` `check.js` 0 fail 0 warn，6 章 `codeviz` `build: ok`，全部關鍵步驟經 headless Chrome 截圖目視驗證）
 Current milestone: Ch7（核心同步與鎖機制）
-Last meaningful update (審查修正): 2026-12-08（依 ch01-06 審查報告修 P1 程式碼區塊截斷／孤立 #if、Ch2 UART 字串、Ch4 MPU_GUARD 誤匹配、Ch5 codeviz 連線與 cite、Ch6 work.c 括號；6 章 codestory check.js 0 fail 0 warn，codeviz 14 頁 ok。未做：新手術語與對照表、gen-lib `undef`、check.js 括號檢查；已駁回：STKALIGN 前提、Ch5 rbit/clz 與 cache 殘留、Ch6 w-wk 步驟 7。未確認：新連線與 hw 高亮的畫面）
+Last meaningful update (審查修正): 2026-12-08（依 ch01-06 審查報告修 P1 程式碼區塊截斷／孤立 #if、Ch2 UART 字串、Ch4 MPU_GUARD 誤匹配、Ch5 codeviz 連線與 cite、Ch6 work.c 括號；6 章 codestory check.js 0 fail 0 warn，codeviz 14 頁 ok）
 Last meaningful update (Ch6): 2026-12-05（依 Ch6 第二次審查修正 2 項 P1、5 項 P2；先前已修第一次審查 7 項 P1、5 項 P2 與 2 個新手卡關點；codestory 06 check.js 6 頁 0 fail 0 warn，codeviz 06 build ok，overview 改為 13 步）
 Last meaningful update (Ch2): 2026-12-04（Ch2 完成：code-story 6 回 check.js 0 fail 0 warn；code-walkthrough intro 8 步 + overview 14 步 build ok）
 Last meaningful update (Ch2 審查): 2026-12-05（依 Ch2 審查修正 9 項 P1 程式碼區塊截斷、6 項 P2，補 2 張新手表：第 5 回「Kconfig 求值順序」、第 6 回「兩條 DT 展開路線」；UART0 巨集改寫為 135 個 #define（157 行含引用）；codeviz layout 修 board→dtsi 連線與兩條穿框虛線；codestory 02 check.js 6 頁 0 fail 0 warn，codeviz 02 build ok，瀏覽器逐一確認修正的程式碼區塊與 overview 圖）
@@ -172,6 +172,11 @@ Update 2026-12-05（2）: 依使用者選擇補 4 個高槓桿新手段落（SPE
 
 ## Recent completed work
 
+- 2026-12-09 Ch1–Ch6 全教材圖例與說明流暢度優化（已驗證：6 章 `codestory` `check.js` 共 34 頁 0 fail 0 warn，6 章 `codeviz` 共 14 頁 `build: ok`，並以幾何稽核腳本與 headless Chrome 截圖逐章目視確認 0 截斷、0 重疊）：
+  - `codestory` 流程圖座標與互動：將 Ch1–Ch6 全部 23 張 `flow` 圖（含 6 個 `series.json#map`）從 1-based `col`/`row` 改為 0-based（`story.template.html` 的 `drawFlow` 以 `max + 1` 計算欄列數），消除左／上空白欄列並放大節點寬度，解決全部長標籤截斷；補齊 Ch1–Ch6 所有缺漏的圖例 `caption` 讀圖提示與正文 `data-ref` 互動高亮。
+  - `codeviz` 視覺與視窗優化：Ch1 拆開 `K_SEM_DEFINE` 與 `linker-defs.h` 兩個 120 行程式碼視窗為 4–7 行精準函式並加寬 `obj`/`ram`/`sem`；Ch2 加寬 `dtsi`/`board`/`node`/`hdr`/`cfg` 並精簡重複欄位名；Ch3 加寬 `ram`、內縮 `runlvl` 讓 `[函式呼叫]` 膠囊避開方框；Ch4 加寬中右欄走廊與 `mth`/`ith`，並將圖上 `r4–r11`/`r0–r3` 改為精簡摘要（完整值保留在下方 `regs` 面板）；Ch5 拉開中右欄走廊至 2.2 欄並加高 `z_priq_mq_add` 讓 `a-q16`/`a-q`/`a-bm` 成為平行直達水平箭頭，補上 `ctz.html` 的 `kern.cur` 寫入高亮並把第 17 步連線縮為 2 條；Ch6 拆開 `w-wk`（`叫醒 sysworkq`）與 `w-sw`（`PendSV 換人`），拉開 `sch` 與 `kern` 間距使 `[CPU 寫 RAM · 寫 cache]` 不再蓋住 `_kernel` 標題列，並補註第 7 步 `work_lock` 內填旗標的時序。
+  - 新手心智模型與行文流暢度：新增 Ch1 VMA/LMA「出廠備份格 vs 開機工作桌」對照與 `K_SEM_DEFINE` vs `K_THREAD_DEFINE` 對照表、Ch2 Kconfig「天花板／基本盤／往上拉」三層心智模型、Ch3 四階段 MSP/PSP 交棒預告表與 Thumb 最低位元 3 情境表、Ch4 PendSV 的 MSP/PSP 分工表與首次啟動 vs 睡眠喚醒雙路徑 `bx lr` 對照表、Ch5 排程器四角色分工表與優先級→格號→低位元銜接句；補齊 Ch1–Ch6 首見術語白話與未反灰 `#if` 說明，並清除正文中殘留的開放列舉詞。
+
 - 2026-12-05 Ch5 審查修正（已驗證：build/check 通過，第 1、2、5、6 回改動段落已截圖抽查）：
   - P1：ch02 `should_preempt` 與 ch06 `slice_reset`、`z_time_slice` 的 skip 範圍；ch06 `bt` 圖 `z_time_slice` depth 3；「六塊」；`ctz.html` 改成每行 C 一個子函式（addApp/addBit/addCi、remDeq/remClr/bestIndex），第 2–4、8–11 步的狀態逐步變化；notes「前 15 步」。
   - P2：「優先級數值 ≥ 0」、z_time_slice 補重設的原因（`sched.c:89` 只在 `thread != _current` 重設）、layout 標明偏移從 `_kernel` 起算、remove 任何一格變空都重算、`0xff00` 以 main 為例、「三個部分」。
@@ -317,12 +322,9 @@ Verification: code-walkthrough build.js：3 頁 ok；overview、ctz、intro 各�
   Priority: 3
   Next action: 讀 `zephyr/kernel/userspace/userspace.c`。
 
-- TODO: 依 2026-12-07 Ch1–Ch6 全教材審查報告修正 P1／P2（報告：`~/.gemini/antigravity/brain/4a7809c3-6f5b-4d16-8801-e7babba8c18f/ch01-06-review-report.md`）。
-  Priority: 1
-  Next action: 等使用者確認修復範圍：第一批 5 項高嚴重度 P1（Ch4 `MPU_GUARD_ALIGN_AND_SIZE` 前綴誤匹配、Ch5 `codeviz` `a-q`/`r-q` 錯位、Ch2 UART 字串數、Ch4 反灰敘述、Ch5 2 處 `cite` 行號）；第二批 Ch1–Ch6 程式碼區塊截斷與孤立 `#if` 清理；第三批工具補強與新手表。
-- TODO: Ch1–Ch4 外部審查的 P2 精確度修正與其餘新手可讀性補強（4 個高槓桿段落已做，見決策 2026-12-05 Update 2）（報告在 `~/.gemini/antigravity/brain/9a5d9a0f-07e8-4cbb-9640-cf6efc1e41f7/ch01-04-review-report.md` 第二、三部分；第一部分已修，見決策 2026-12-05）。
-  Priority: 2
-  Next action: 已整合進 2026-12-07 全教材審查報告，由使用者決定範圍後一併處理。
+- TODO: 工具端可選增強（審查報告第三批剩餘項目）：`code-walkthrough` 的 `undef` 未定義符號反灰、`code-story` `check.js` 程式碼區塊大括號／`#if` 配對檢查。
+  Priority: 3
+  Next action: 目前 Ch1–Ch6 所有頁面已逐一核對無截斷，後續寫新章節若有需要再擴充工具腳本。
 
 ## Resolved debug summaries
 
@@ -331,7 +333,7 @@ Verification: code-walkthrough build.js：3 頁 ok；overview、ctz、intro 各�
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 等待使用者決定先修 2026-12-07 Ch1–Ch6 審查報告中的 P1（5 項高嚴重度 + 20+ 處程式碼區塊截斷），還是直接開始 Ch7（回目表待寫）。Ch1–Ch6 已完成。`AGENTS.md`、`SPEC.md` 尚有未 commit 的本機修改。
+Current priority: Ch1–Ch6 已完成並通過審查修正（2026-12-08）與全教材圖例／說明流暢度優化（2026-12-09）。最優先待辦為 Ch7（核心同步與鎖機制）：先寫 `codestory/07-*/series.json` 回目表給使用者確認。`AGENTS.md`、`SPEC.md` 尚有先前留下的本機未 commit 修改，提交教材改動時不要覆蓋或混入。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 Next action: 寫 Ch7 回目表給使用者確認。沿用作法：先用 GDB 一次量完需要的值，再逐回寫；cite/focus 子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行，可以用 `*/` 或 `}`；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素（fromNear、toNear）指定行號。
 

@@ -48,7 +48,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     },
   })
   .p(`${r('s-cnt', '<code>count</code>')} 和 ${r('s-lim', '<code>limit</code>')} 直接填巨集參數。比較有意思的是 ${r('s-wq', '<code>wait_q</code>')}：<code>B7</code> 的等待佇列是一個雙向串列，<code>Z_WAIT_Q_INIT</code> 把串列的 head 和 tail 都填成<b>串列自己的位址</b>。` +
-     '在 Zephyr 的 <code>sys_dlist</code> 裡，head 和 tail 都指向自己，就代表「空串列」。這個位址 <code>&amp;thread_a_sem.wait_q</code> 是編譯器在連結時就能算出的常數，所以它也能當初值。',
+     '在 Zephyr 的 <code>sys_dlist</code> 裡，head 和 tail 都指向自己，就代表「空串列」。這個位址 <code>&amp;thread_a_sem.wait_q</code> 是編譯器在連結時就能算出的常數，所以它也能當初值。在 32 位元 ARM 上，一個指標或 <code>unsigned int</code> 各佔 4 B（稱為一個 <b>word</b>），所以整個結構剛好是 4 個 word（16 B）。',
      { cite: [KS, '#define Z_WAIT_Q_INIT(wait_q) { SYS_DLIST_STATIC_INIT(&(wait_q)->waitq) }'] })
   .fig({
     type: 'struct', id: 'sem', name: 'thread_a_sem 的初值（K_SEM_DEFINE(thread_a_sem, 1, 1)）',
@@ -64,7 +64,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      '<br><code>SYS_DLIST_STATIC_INIT(ptr)</code> 展開成 <code>{ {(ptr)}, {(ptr)} }</code>：第一個大括號是 head／next，第二個是 tail／prev，兩者都填 <code>ptr</code>。',
      { kind: 'deep' })
   .conclude('K_SEM_DEFINE 宣告一個帶初值的全域 struct k_sem；thread_a_sem 的四個 word 在燒進 flash 的映像裡就已經是 {0x20000040, 0x20000040, 1, 1}。',
-    { proof: 'GDB 停在 <code>z_arm_reset</code>（第一條指令，任何程式都還沒跑）：<code>x/4wx 0x2e44</code> → <code>0x20000040 0x20000040 0x00000001 0x00000001</code>（flash 裡的初值；為什麼在 <code>0x2e44</code>，下一回講）' })
+    { proof: 'GDB 停在 <code>z_arm_reset</code>（第一條指令，任何程式都還沒跑），用 <code>x/4wx 0x2e44</code>（印出 4 個 4-byte 十六進位 word）→ <code>0x20000040 0x20000040 0x00000001 0x00000001</code>（flash 裡的初值；為什麼在 <code>0x2e44</code>，下一回講）' })
 
   // ── 2 ────────────────────────────────────────────────
   .section('讓不合理的初值在編譯時就被擋下', {
@@ -81,7 +81,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       c: { has: '((count_limit) <= K_SEM_MAX_LIMIT));', refs: ['b-2'] },
     },
   })
-  .p('<code>BUILD_ASSERT(條件)</code> 是編譯期的 assert：條件為假，<b>編譯就失敗</b>；條件為真，它不產生任何程式碼，也不佔任何記憶體。<code>B7</code> 用的 GCC 支援 C11，所以它展開成 C11 的 <code>_Static_assert</code>：')
+  .p(`<code>BUILD_ASSERT(條件)</code> 是編譯期的 assert：條件為假，<b>編譯就失敗</b>；條件為真，它不產生任何程式碼，也不佔任何記憶體。這裡一口氣檢查三件事：${r('b-0', '上限不能為 0')}、${r('b-1', '初值不能超過上限')}、${r('b-2', '上限不能超過型別極限')}。<code>B7</code> 用的 GCC 支援 C11，所以它展開成 C11 的 <code>_Static_assert</code>：`)
   .code({
     file: GCC, fn: '#define BUILD_ASSERT(EXPR, MSG...) _Static_assert((EXPR), "" MSG)', near: 87,
     end: '#define BUILD_ASSERT(EXPR, MSG...) _Static_assert((EXPR), "" MSG)',
@@ -134,6 +134,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { id: 'n-var', fn: 'TYPE_SECTION_ITERABLE(struct k_sem, thread_a_sem, k_sem, thread_a_sem)', file: 'iterable_sections.h', depth: 3 },
       { id: 'n-1', fn: '__attribute__((section("._k_sem.static.thread_a_sem_")))', file: 'gcc.h', depth: 4, cls: 'hot', note: '最後交給編譯器的是這個' },
     ],
+    caption: '從上到下一層包一層展開：寫程式的人只寫最上面那一行，最後編譯器真正看到的是最下面那一行的 section 屬性。',
   })
   .aside('想看完整展開，可以拿 <code>compile_commands.json</code> 裡 <code>main.c</code> 的編譯指令，把 <code>-c</code> 換成 <code>-E -P</code>。<code>B7</code> 的結果（節錄）：' +
      '<br><code>__attribute__((__aligned__(__alignof(struct k_sem)))) struct k_sem thread_a_sem __attribute__((section("." "_k_sem" "." "static" "." "thread_a_sem_"))) __attribute__((__used__)) = { .wait_q = { { {(&amp;(&amp;(thread_a_sem).wait_q)-&gt;waitq)}, {(&amp;(&amp;(thread_a_sem).wait_q)-&gt;waitq)} } }, .count = (1), .limit = (1), }; _Static_assert(…);</code>' +

@@ -7,14 +7,15 @@
   "map": {
     "type": "flow",
     "id": "map",
+    "caption": "點方框可跳到該回。上排（第 1–3 回）看執行緒的結構、狀態位元與堆疊；下排（第 4–6 回）跟著 B1 唯一的一次換人，從 C 程式掛號 PendSV 追到例外返回進入 idle。",
     "nodes": [
       {
         "id": "kt",
         "label": "struct k_thread",
         "sub": "128 B 的身分證",
         "kind": "mem",
-        "col": 1,
-        "row": 1,
+        "col": 0,
+        "row": 0,
         "ch": 1
       },
       {
@@ -22,8 +23,8 @@
         "label": "thread_state",
         "sub": "8 個狀態位元",
         "kind": "note",
-        "col": 2,
-        "row": 1,
+        "col": 1,
+        "row": 0,
         "ch": 2
       },
       {
@@ -31,8 +32,8 @@
         "label": "執行緒堆疊",
         "sub": "main · idle",
         "kind": "stack",
-        "col": 3,
-        "row": 1,
+        "col": 2,
+        "row": 0,
         "ch": 3
       },
       {
@@ -40,8 +41,8 @@
         "label": "z_swap → arch_swap",
         "sub": "選人 · 請求 PendSV",
         "kind": "code",
-        "col": 3,
-        "row": 2,
+        "col": 2,
+        "row": 1,
         "ch": 4
       },
       {
@@ -49,8 +50,8 @@
         "label": "PendSV：存",
         "sub": "硬體 frame · callee_saved",
         "kind": "hw",
-        "col": 2,
-        "row": 2,
+        "col": 1,
+        "row": 1,
         "ch": 5
       },
       {
@@ -58,8 +59,8 @@
         "label": "PendSV：載",
         "sub": "例外返回 → idle",
         "kind": "ok",
-        "col": 1,
-        "row": 2,
+        "col": 0,
+        "row": 1,
         "ch": 6
       }
     ],
@@ -99,7 +100,7 @@
       "goal": "讓核心用一個固定大小的結構，記住一個執行緒需要被記住的一切。",
       "done": "B1 的 struct k_thread 是 128 B：base 48 B 給排程器（排隊節點、優先級、狀態、timeout），callee_saved 36 B 留給 r4–r11 和 PSP，arch 8 B 存 BASEPRI 和 swap 回傳值；main 和 idle 各一份放在 .bss。",
       "status": "written",
-      "minutes": 15,
+      "minutes": 16,
       "conclusions": [
         "排程器需要的排隊節點、優先級和狀態都嵌在執行緒自己的 base 裡，排隊和比較都不用配置記憶體。",
         "等待和睡眠需要的計時節點與結果指標也放在 base 裡，所以叫醒一個執行緒同樣不用配置記憶體。",
@@ -115,9 +116,9 @@
       "goal": "讓核心只看 thread_state 一個位元組，就能判斷一個執行緒能不能跑。",
       "done": "8 個狀態位元的意義已列出；沒有 READY 位元，能跑等於「5 個阻擋位元都沒設」；main 從 SLEEPING 到 QUEUED（0x80）再到 DEAD（0x08），idle 一直是 0x00。",
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
-        "thread_state 用 8 個各自獨立的位元表示狀態，所以睡覺和暫停這類狀態可以同時成立，互不覆蓋。",
+        "thread_state 用 8 個各自獨立的位元表示狀態，所以睡覺和暫停兩種狀態可以同時成立，互不覆蓋。",
         "Zephyr 沒有 READY 位元；能跑就是 5 個阻擋位元一個都沒設，一次 AND 就能判斷。",
         "QUEUED 位元記住執行緒已在 ready queue 上，ready_thread 靠它避免重複加入；正在跑的 main 也帶著這個位元。",
         "main 的 thread_state 依序是 0x04、0x00、0x80，結束時變成 0x08；它被換下 CPU 時是 DEAD、而且已不在 ready queue 上。",
@@ -131,7 +132,7 @@
       "goal": "讓每個執行緒有一塊大小固定、位置已知的堆疊。",
       "done": "z_main_stack 1024 B、z_idle_stacks 256 B 在連結期配好，8 B 對齊、沒有保留區；頂端是 TLS 區和初始 frame；B1 沒有 MPU guard、sentinel 或堆疊範圍記錄，main 堆疊底緊貼 idle 堆疊頂。",
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "main 和 idle 的堆疊是 noinit 區段裡的全域陣列，位址和大小在連結期就固定了。",
         "B1 的堆疊物件沒有保護區：MPU_GUARD_ALIGN_AND_SIZE 是 0，因為 lm3s6965 沒有 MPU，這個選項根本無法開啟。",
@@ -178,7 +179,7 @@
       "goal": "讓下一個執行緒從它的堆疊上接著跑。",
       "done": "current 換成 idle、根據舊狀態的 PendSV 掛號被取消、z_arm_tls_ptr 換成 idle 的 TLS、r4–r11 和 PSP 從 idle 的 callee_saved 載入；bx lr 觸發例外返回，硬體從 idle 堆疊彈出 frame，CPU 進入 z_thread_entry(idle)。",
       "status": "written",
-      "minutes": 16,
+      "minutes": 17,
       "conclusions": [
         "PendSV 在 BASEPRI=0x20 的保護下讀 ready_q.cache、寫進 current，再寫 PENDSVCLR 取消根據舊狀態的掛號；current 從 main 變成 idle。",
         "PendSV 把 idle 的 tls 寫進 z_arm_tls_ptr，並取出 idle 存的 BASEPRI（0）放在 r0，同時把那一格清成 0。",

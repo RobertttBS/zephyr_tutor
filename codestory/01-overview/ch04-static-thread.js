@@ -25,7 +25,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     file: MAIN, fn: 'K_THREAD_DEFINE(thread_b, STACKSIZE,', end: 'PRIORITY, 0, 0);',
     focus: { def: { has: 'K_THREAD_DEFINE(thread_b, STACKSIZE,', refs: ['t-stk', 't-obj', 't-data'] } },
   })
-  .p('參數依序是：名字、堆疊大小 1024、入口函式 <code>thread_b_entry_point</code>、三個傳給入口函式的參數（都是 <code>NULL</code>）、優先級 7、選項 0、延遲 0 ms。<code>K_THREAD_DEFINE</code> 本身分成兩步：')
+  .p('參數依序是：名字、堆疊大小 1024、入口函式 <code>thread_b_entry_point</code>、三個傳給入口函式的參數（都是 <code>NULL</code>）、優先級 7、選項 0、延遲 0 ms。我們的最終目標是讓開機程式自動把它排進 <b>ready queue</b>（就緒佇列：所有「已經準備好、只等輪到 CPU」的執行緒排隊的地方）。<code>K_THREAD_DEFINE</code> 本身分成兩步：')
   .code({
     file: K, fn: '#define K_THREAD_DEFINE(name, stack_size,', near: 1044,
     end: '       prio, options, delay)',
@@ -74,8 +74,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       dl: { has: 'Z_THREAD_INIT_DELAY_INITIALIZER(delay)', refs: ['d-dl'] },
     },
   })
-  .p(`每個欄位對應 <code>k_thread_create</code> 的一個參數。${r('d-th', '<code>init_thread</code>')} 指回上一節的 <code>_k_thread_obj_thread_b</code>，${r('d-st', '<code>init_stack</code>')} 指回堆疊，${r('d-dl', '<code>init_delay</code>')} 是延遲（0 ms 換算成 0 tick）。` +
-     `${r('d-nm', '<code>init_name</code>')} 用 <code>STRINGIFY</code> 把巨集參數 <code>thread_b</code> 變成字串 <code>"thread_b"</code>。`)
+  .p(`每個欄位對應 <code>k_thread_create</code> 的一個參數。${r('d-th', '<code>init_thread</code>')} 指回上一節的 <code>_k_thread_obj_thread_b</code>，${r('d-st', '<code>init_stack</code>')} 指回堆疊，${r('d-dl', '<code>init_delay</code>')} 是延遲（0 ms 換算成 0 個 <b>tick</b>，tick 是系統時鐘的最小計時單位，像節拍器的一拍）。` +
+     `${r('d-nm', '<code>init_name</code>')} 用 <code>STRINGIFY</code> 把巨集參數 <code>thread_b</code> 變成字串 <code>"thread_b"</code>。注意 ${r('d-en', '<code>init_entry</code>')} 的值 <code>0x161</code> 是奇數：Cortex-M 只跑 Thumb 指令集，硬體規定函式指標最低位元必須設成 1 當作 <b>Thumb 標記</b>，真正的指令起點在偶數位址 <code>0x160</code>（Ch3 第 4 回會再遇到）。`)
   .p('因為變數宣告是 <code>const</code>，它在 flash 裡。存放它的輸出區段用的是 <code>ITERABLE_SECTION_ROM</code>，展開後只有 <code>&gt; FLASH</code>，沒有 <code>AT</code>，也就是只有一個位址，不需要開機時複製。而且它用 <code>Z_LINK_ITERABLE</code>，外面包了 <code>KEEP</code>：',
      { cite: [ROMLD, 'ITERABLE_SECTION_ROM(_static_thread_data, Z_LINK_ITERABLE_SUBALIGN)'] })
   .code({
@@ -98,6 +98,18 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { id: 'd-dl', name: 'init_delay', type: 'k_timeout_t', val: '{ticks = 0}', cls: 'meta' },
     ],
     caption: '整筆資料都是編譯期常數。B7 的清單只有這一筆：__static_thread_data_list_start = 0x27a0、_end = 0x27d0。',
+  })
+  .p(`把前兩回的 <code>K_SEM_DEFINE</code> 和這裡的 <code>K_THREAD_DEFINE</code> 擺在一起比，就能看懂為什麼兩者用 iterable section 的方式不同：`)
+  .fig({
+    type: 'table', id: 'vssem',
+    cols: ['比較項目', '<code>K_SEM_DEFINE</code>（第 2–3 回）', '<code>K_THREAD_DEFINE</code>（本回）'],
+    rows: [
+      { id: 'vs-body', cells: ['物件本體在哪', '<code>struct k_sem</code> 直接放進 RAM 的 <code>k_sem_area</code>', '<code>struct k_thread</code> 在 <code>.bss</code>、堆疊在 <code>noinit</code>（都是普通 RAM 全域變數）'] },
+      { id: 'vs-sec', cells: ['排進 iterable section 的是誰', '物件本體自己（RAM <code>0x20000040</code>，初值在 flash <code>0x2e44</code>）', '48 B 的唯讀<b>建立參數卡</b> <code>_static_thread_data</code>（只放 flash <code>0x27a0</code>）'], cls: 'hot' },
+      { id: 'vs-keep', cells: ['有沒有包 <code>KEEP</code>', '沒有（<code>GC_ALLOWED</code>）：沒人用 <code>&amp;sem</code> 就可丟掉', '有 <code>KEEP</code>：程式不會直接寫 <code>&amp;_k_thread_data_*</code>，只靠開機迴圈走訪'] },
+      { id: 'vs-boot', cells: ['開機誰來處理', '<code>arch_data_copy</code> 整批複製初值即可用', '<code>z_init_static_threads</code> 讀參數卡，填好 RAM 裡的 <code>k_thread</code> 並排隊'] },
+    ],
+    caption: 'semaphore 填好初值就能直接用；執行緒還需要填堆疊 frame 和排進佇列，所以把不變的參數卡留在 flash、開機走訪一次建起來最省 RAM。',
   })
   .aside('對照 <code>B1</code>（hello_world）：它沒有任何 <code>K_THREAD_DEFINE</code>，<code>build/zephyr/zephyr.map</code> 裡 <code>__static_thread_data_list_start</code> 和 <code>__static_thread_data_list_end</code> 都是 <code>0x2298</code>，清單長度 0。這張清單一定存在，只是可以是空的。',
      { kind: 'deep' })
@@ -135,6 +147,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
         { id: 'i-back', name: 'init_data', val: '0x27a0', note: '指回 flash 那一筆', cls: 'meta' },
       ] },
     ],
+    caption: '左卡是開機 .bss 清 0 後的空白結構；右卡是第一個迴圈呼叫 z_setup_new_thread 之後，狀態變成 SLEEPING（0x04），init_data 指回 flash 參數卡。',
   })
   .conclude('z_init_static_threads 走訪清單，對 thread_b 呼叫 z_setup_new_thread，它的狀態從 0x00 變成 0x04（SLEEPING），init_data 指回 0x27a0。',
     { proof: 'GDB：<code>break z_setup_new_thread if new_thread == &amp;_k_thread_obj_thread_b</code>，<code>bt</code> 顯示呼叫者是 <code>z_init_static_threads</code>（<code>init.c:70</code>，內聯在 <code>bg_thread_main</code>）；進入時 <code>thread_state</code>=<code>0x0</code>，<code>finish</code> 後 <code>0x4</code>；在 <code>k_sched_lock</code> 時 <code>init_data</code>=<code>0x27a0</code>' })
@@ -167,10 +180,10 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .fig({
     type: 'flow', id: 'sched',
     nodes: [
-      { id: 'q-lock', label: 'k_sched_lock', sub: '先鎖住，不換人', kind: 'note', col: 1, row: 1 },
-      { id: 'q-st', label: 'k_thread_start', sub: '= k_wakeup：0x04 → 0x80', kind: 'code', col: 2, row: 1 },
-      { id: 'q-un', label: 'k_sched_unlock', sub: '解鎖，main 仍最優先', kind: 'note', col: 3, row: 1 },
-      { id: 'q-main', label: 'main() 先跑', sub: 'thread_b 在 ready queue 等', kind: 'ok', col: 3, row: 2 },
+      { id: 'q-lock', label: 'k_sched_lock', sub: '先鎖住，不換人', kind: 'note', col: 0, row: 0 },
+      { id: 'q-st', label: 'k_thread_start', sub: '= k_wakeup：0x04 → 0x80', kind: 'code', col: 1, row: 0 },
+      { id: 'q-un', label: 'k_sched_unlock', sub: '解鎖，main 仍最優先', kind: 'note', col: 2, row: 0 },
+      { id: 'q-main', label: 'main() 先跑', sub: 'thread_b 在 ready queue 等', kind: 'ok', col: 2, row: 1 },
     ],
     edges: [
       { from: 'q-lock', to: 'q-st', kind: 'call' },
@@ -183,7 +196,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
      '<br><code>B7</code> 有 <code>CONFIG_SYS_CLOCK_EXISTS</code>，走上面那段；沒有系統時鐘時改看 <code>K_FOREVER</code>，不是 <code>K_FOREVER</code> 就直接 start。',
      { kind: 'deep' })
   .conclude('第二個迴圈在排程器鎖住時呼叫 thread_schedule_new；thread_b 延遲 0，被 k_wakeup 放進 ready queue，main() 開始時它已是 0x80（QUEUED）。',
-    { proof: 'GDB 停在 <code>main</code>：<code>p/x _k_thread_obj_thread_b.base.thread_state</code> → <code>0x80</code>，<code>base.prio</code> → <code>7</code>，<code>z_main_thread.base.prio</code> → <code>0</code>' })
+    { proof: 'GDB 停在 <code>main</code>，用 <code>p/x</code>（以十六進位印出值）：<code>p/x _k_thread_obj_thread_b.base.thread_state</code> → <code>0x80</code>，<code>base.prio</code> → <code>7</code>，<code>z_main_thread.base.prio</code> → <code>0</code>' })
 
   // ── 5 ────────────────────────────────────────────────
   .section('在執行期建立執行緒，也不配置記憶體', {

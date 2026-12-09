@@ -54,6 +54,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { id: 'f-uc', fn: 'update_cache(0)', file: 'kernel/sched.c', depth: 1, cls: 'hot', note: '重新決定 ready_q.cache' },
       { id: 'f-res', fn: 'z_reschedule_locked()', file: 'kernel/sched.c', depth: 0, note: 'cache ≠ current 才換人' },
     ],
+    caption: '由上往下是單次呼叫鏈：先把執行緒放進 ready queue 並重算 ready_q.cache，最後才由 z_reschedule_locked 決定要不要發動換人。',
   })
   .conclude('k_thread_start 清掉 thread_a 的 SLEEPING、把它放進 ready queue，並呼叫 update_cache(0) 重新決定下一個執行緒。',
     { proof: '停在 <code>main.c</code> 的 <code>return 0;</code>：<code>_kernel.ready_q.runq.queues[23]</code> 的 tail → <code>0x20000100 &lt;thread_a_data&gt;</code>；thread_b 入口時 <code>thread_a_data.base.thread_state</code> → <code>0x80</code>（QUEUED）' })
@@ -83,6 +84,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { id: 'c-a', cells: ['thread_a', '7', '在（queues[23] 第 2 個，剛加入）', '不選'] },
       { id: 'u-idle', cells: ['idle', '15', '不在', '只在佇列全空時才選'] },
     ],
+    caption: '單核模式下正在跑的 main 仍留在 queues[16]，所以 next_up 直接從佇列挑第一名就能把「不換人」與「換新人」一起處理。',
   })
   .conclude('next_up 從 ready queue 取最好的執行緒，佇列空時改用 idle；main 在跑時也留在佇列裡，所以 thread_a 加入後 next_up 仍回傳 main。',
     { proof: '停在 <code>main</code>：<code>queues[16]</code> 的 head 和 tail 都是 <code>0x20000250 &lt;z_main_thread&gt;</code>；<code>cached_queue_index</code> → <code>16</code>' })
@@ -115,17 +117,17 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     },
   })
   .p(`依序四條：${r('g-r1', '① 呼叫者明說可以換')}（例如 <code>k_yield</code> 傳 1）；${r('g-r2', '② 目前的執行緒自己已經不能跑')}（睡了、在等、死了）；` +
-     `${r('g-r3', '③ 目前的執行緒是 preemptible')}，或新人是 Meta-IRQ；${r('g-r4', '④ 都不是就不換')}。中間一段略過：它要 <code>CONFIG_SWAP_NONATOMIC</code>（<code>B7</code> 有開）而且新人有 active timeout 才成立；上面第 ③ 條已先回傳，這個例子走不到這一段。`)
+     `${r('g-r3', '③ 目前的執行緒是 preemptible')}，或新人是 Meta-IRQ；${r('g-r4', '④ 都不是就不換')}。中間略過一段邊界防護：它要 <code>CONFIG_SWAP_NONATOMIC=y</code>（<code>B7</code> 有開）而且候選執行緒掛著倒數計時器才檢查；上面第 ③ 條已先回傳 true，這個例子走不到那一段。`)
   .p('套進 main 啟動 thread_a 的情況：<code>preempt_ok</code> 是 0，main 能跑，但 main 的 <code>preempt</code> 是 <code>0x0000</code>，第 ③ 條成立，回傳 true，cache 寫 next_up 的人。next_up 的人就是 main 自己，所以 <b>cache 不變</b>。')
   .fig({
     type: 'flow', id: 'gate', title: 'should_preempt 的四條規則',
     nodes: [
-      { id: 'g-r1', label: '① preempt_ok ≠ 0', sub: '這裡是 0 → 否', kind: 'note', col: 1, row: 1 },
-      { id: 'g-r2', label: '② current 不能跑', sub: 'main 能跑 → 否', kind: 'note', col: 1, row: 2 },
-      { id: 'g-r3', label: '③ current 可搶', sub: 'main 0x0000 → 是', kind: 'code', col: 1, row: 3 },
-      { id: 'g-r4', label: '④ 都不是', sub: '回傳 false', kind: 'note', col: 1, row: 4 },
-      { id: 'g-yes', label: 'cache = next_up()', sub: '這次 = main', kind: 'ok', col: 2, row: 3 },
-      { id: 'g-no', label: 'cache = _current', sub: '不換', kind: 'bad', col: 2, row: 4 },
+      { id: 'g-r1', label: '① preempt_ok ≠ 0', sub: '這裡是 0 → 否', kind: 'note', col: 0, row: 0 },
+      { id: 'g-r2', label: '② current 不能跑', sub: 'main 能跑 → 否', kind: 'note', col: 0, row: 1 },
+      { id: 'g-r3', label: '③ current 可搶', sub: 'main 0x0000 → 是', kind: 'code', col: 0, row: 2 },
+      { id: 'g-r4', label: '④ 都不是', sub: '回傳 false', kind: 'note', col: 0, row: 3 },
+      { id: 'g-yes', label: 'cache = next_up()', sub: '這次 = main', kind: 'ok', col: 1, row: 2 },
+      { id: 'g-no', label: 'cache = _current', sub: '不換', kind: 'bad', col: 1, row: 3 },
     ],
     edges: [
       { from: 'g-r1', to: 'g-r2', kind: 'pass', label: '否' },
@@ -138,8 +140,19 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     ],
     caption: '由上往下逐條檢查，任何一條成立就走到右邊的 cache = next_up()（虛線是 ①、② 成立時的路）。main 啟動 thread_a 時在第 ③ 條成立。',
   })
-  .p('最後 <code>z_reschedule_locked</code> 只比較 cache 和目前的執行緒：一樣就不換，不一樣才呼叫 Ch4 看過的 <code>z_swap</code>。',
+  .p('最後 <code>z_reschedule_locked</code> 只比較 cache 和目前的執行緒：一樣就不換，不一樣才呼叫 Ch4 看過的 <code>z_swap</code>。初學排程器時最容易把四個名字混在一起，這張表先幫它們分好工：',
      { cite: [SCH, 'return new_thread != _current;'] })
+  .fig({
+    type: 'table', id: 'roles', title: '排程器四個角色的分工（單核 B7）',
+    cols: ['角色', '存什麼／做什麼', '會看能不能搶嗎？'],
+    rows: [
+      { id: 'rl-cur', cells: ['<code>_current</code>', '目前在 CPU 上跑的人；單核時<b>仍留在 ready queue 裡</b>當候選人', '—'] },
+      { id: 'rl-ci', cells: ['<code>cached_queue_index</code>', 'ready queue 裡有人的最小格號（第 4、5 回維護）', '不看，只管誰最優先'] },
+      { id: 'rl-nu', cells: ['<code>next_up()</code>', '取出最小格號的排頭；佇列全空時改回傳 <code>idle</code>', '不看，只挑第一名'] },
+      { id: 'rl-ca', cells: ['<code>should_preempt</code> → <code>ready_q.cache</code>', '檢查目前執行緒能不能被搶，把最終決定寫進 <code>cache</code>（PendSV 只讀這格）', '<b>會看</b>（這一道才決定換不換）'], cls: 'hot' },
+    ],
+    caption: '前三個角色只負責「找出全場第一名」，最後一道 should_preempt 才決定第一名現在能不能上場。',
+  })
   .conclude('update_cache 用 should_preempt 決定 cache 寫 next_up 的人還是目前的執行緒；main 啟動 thread_a 後 should_preempt 為 true，但 next_up 仍是 main，所以 cache 不變、不換人。',
     { proof: '停在 <code>main.c</code> 的 <code>return 0;</code>：<code>_kernel.ready_q.cache</code> → <code>0x20000250 &lt;z_main_thread&gt;</code>，<code>_kernel.cpus[0].current</code> → 同一個值' })
 
@@ -157,6 +170,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       uc: { has: 'update_cache(0);', refs: ['k-unl'] },
       rs: { has: 'reschedule_locked(key);', refs: ['k-unl'] },
     },
+    note: '<code>k_spinlock_key_t</code> 是保存上鎖前中斷遮罩狀態的鑰匙型別，解鎖時用來還原中斷狀態。',
   })
   .p('解鎖把 <code>sched_locked</code> 加回 0 之後，馬上重跑一次 <code>update_cache(0)</code>。這時第 ③ 條成立，cache 換成被擋下的那個人，<code>reschedule_locked</code> 接著換人。',
      { cite: ['zephyr/kernel/scheduler.c', 'z_sched_lock_reschedule(key);', 50] })
@@ -169,6 +183,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { id: 'k-r1', cells: ['<code>k_yield()</code>', '①', '換成被擋下的人'] },
       { id: 'k-unl', cells: ['<code>k_sched_unlock()</code> 解到 0', '③', '換成被擋下的人'], cls: 'ok' },
     ],
+    caption: '被擋下的高優先級執行緒一直待在 ready queue 裡排第一名；只要目前執行緒讓出或解開 sched_lock，重跑 update_cache 就會選中它。',
   })
   .conclude('目前的執行緒 preempt ≥ 0x80 而且還能跑時，should_preempt 回傳 false，cache 留在它身上；它讓出或解鎖時，update_cache 才把 cache 換成被擋下的人。',
     { proof: '未確認：<code>B7</code> 沒有比目前執行緒更重要的執行緒可以被擋下，而 <code>k_thread_priority_set</code> 被連結器丟掉，無法在 GDB 裡製造。確認方法：在範例加一個 <code>K_PRIO_COOP(0)</code> 執行緒，main 先 <code>k_sched_lock()</code> 再啟動它，在 <code>update_cache</code> 後讀 <code>_kernel.ready_q.cache</code>（應仍是 main）。上鎖時 <code>preempt</code> = <code>0xff00</code> 已在第 1 回量到' })
@@ -195,6 +210,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { id: 'm-rec', cells: ['<code>update_metairq_preempt</code>', '記下被搶的 cooperative 執行緒', '空函式'] },
       { id: 'm-back', cells: ['<code>metairq_preempt_recover</code>', '優先回到被搶的人', '直接回傳參數'] },
     ],
+    caption: 'B7 的 NUM_METAIRQ_PRIORITIES=0，這三個函式不是固定回傳 0 就是退化成空操作，閱讀單核一般排程時可以先略過。',
   })
   .aside('<code>update_metairq_preempt</code> 只在「新人是 Meta-IRQ、目前的執行緒不是 Meta-IRQ 而且不可搶」時，把目前的執行緒記進 <code>_current_cpu-&gt;metairq_preempted</code>。<code>metairq_preempt_recover</code> 在 Meta-IRQ 跑完、下一個不是 Meta-IRQ 時，如果被搶的人還能跑，就回傳它，取代 ready queue 的第一名。' +
      '這段要開啟 <code>NUM_METAIRQ_PRIORITIES</code> 的 build 才能實測，本章沒有做。', { kind: 'deep', title: '進階（可跳過）：Meta-IRQ 怎麼記住被搶的人' })

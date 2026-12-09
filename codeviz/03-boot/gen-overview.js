@@ -75,7 +75,7 @@ function st(anchor, text, o) {
 // ── ① 復位 ──────────────────────────────────────────
 T.phase('① 復位：借堆疊、鎖中斷');
 set({ 'core.MSP': '0x20001058', 'core.PSP': '0x0', 'core.CONTROL': '0x0', 'core.BASEPRI': '0x0', 'scb.VTOR': '0x0',
-      'ram.mstk': 'MSP 指在頂端', reset: '執行中' });
+      'ram.mstk': 'MSP 頂端', reset: '執行中' });
 st('vt.msp', 'CPU 復位時從 Flash 位址 0 的向量表讀兩個字：第 0 格放進 <code>MSP</code>，第 1 格是 <code>z_arm_reset</code> 的位址。第 0 格的值是 <code>z_main_stack</code> 的頂端。', {
   short: '讀向量表', simple: '硬體一上電，先從固定位置讀出第一個堆疊位置和第一條指令的位置。',
   active: ['vtread'], focus: ['flash.vt', 'core.MSP'], hw: ['core.MSP'],
@@ -103,7 +103,7 @@ st('prepc.vtor', '<code>relocate_vector_table</code> 把 <code>_vector_start</co
   short: 'VTOR', simple: '告訴 CPU 之後發生例外時去哪裡找處理函式。',
   active: ['pc-scb'], focus: ['scb.VTOR'], hw: ['scb.VTOR'],
 });
-set({ 'ram.data': '.data 已複製' });
+set({ 'ram.data': '.data 已搬' });
 st('prepc.data', '<code>arch_bss_zero</code> 把 <code>.bss</code> 填 0，<code>arch_data_copy</code> 把 <code>.data</code> 的初始值從 Flash 0x2888 複製到 RAM 0x20000000。', {
   short: '.bss/.data', simple: '把全域變數的初始值準備好：沒給值的清成零，有給值的從唯讀記憶體搬過來。',
   active: ['pc-copy'], focus: ['ram.data', 'flash.dinit'], hw: ['ram.data'],
@@ -125,7 +125,7 @@ st('cstart.early', '<code>z_cstart</code> 先跑 EARLY 等級。<code>B1</code> 
   short: 'EARLY', simple: '最早的一批初始化，在這個範例裡一個都沒有。',
   active: ['cs-rl'], focus: ['runlvl'],
 });
-set({ 'core.MSP': '0x20000b58', 'ram.mstk': '沒人用', 'ram.isr': 'PSP 借用 + MSP 登記' });
+set({ 'core.MSP': '0x20000b58', 'ram.mstk': '閒置', 'ram.isr': 'PSP + MSP' });
 st('akinit.msp', '<code>arch_kernel_init</code> 第一行 <code>z_arm_interrupt_stack_setup</code> 把 <code>MSP</code> 設成 <code>z_interrupt_stacks</code> 頂端。之後任何例外都會用這塊堆疊。', {
   short: 'MSP 交給中斷', simple: '把留給中斷用的堆疊指標正式指向中斷專用的那塊記憶體。',
   active: ['cs-core'], focus: ['core.MSP', 'ram.isr'], hw: ['core.MSP', 'ram.isr'],
@@ -164,7 +164,7 @@ st('cstart.pk2', 'PRE_KERNEL_2 在 <code>B1</code> 只有 <code>sys_clock_driver
 
 // ── ④ 第一個執行緒 ────────────────────────────────────
 T.phase('④ 建立執行緒並切換');
-set({ 'kern.cache': 'z_main_thread', 'kern.bm': '0x10000', 'ram.mstk': 'main 堆疊（已填 frame）', cstart: '', sched: '建 main', runlvl: '', drv: '' });
+set({ 'kern.cache': 'z_main_thread', 'kern.bm': '0x10000', 'ram.mstk': '已填 frame', cstart: '', sched: '建 main', runlvl: '', drv: '' });
 st('prepmt.main', '<code>prepare_multithreading</code> 用 <code>z_main_stack</code> 建立 <code>z_main_thread</code>（入口 <code>bg_thread_main</code>、優先級 0），清掉 SLEEPING 後放進 ready queue。', {
   short: '建 main', simple: '造出第一個真正的執行緒，借用開機最早用過的那塊堆疊，並排進待執行名單。',
   active: ['cs-sch', 'sch-kern'], focus: ['kern.cache', 'kern.bm', 'ram.mstk'], hw: ['kern.cache', 'kern.bm', 'ram.mstk'],
@@ -179,7 +179,7 @@ st('prepmt.idle', '<code>z_init_cpu(0)</code> 建立 idle 執行緒，但沒有�
   answer: '不會。圖上 bitmask 還是 0x10000，只有 main 的位元。idle 沒有經過 <code>z_ready_thread</code>，排程器在 queue 空時才由 <code>next_up</code> 回傳它。',
   cite: ['zephyr/kernel/sched.c', 'return (thread != NULL) ? thread : _current_cpu->idle_thread;'],
 });
-set({ 'core.PSP': '0x20001048', 'core.BASEPRI': '0x0', 'kern.cur': 'z_main_thread', 'ram.isr': '只給 MSP', 'ram.mstk': 'main 的堆疊', sched: '', bgmain: '執行中' });
+set({ 'core.PSP': '0x20001048', 'core.BASEPRI': '0x0', 'kern.cur': 'z_main_thread', 'ram.isr': 'MSP 專用', 'ram.mstk': 'main 使用', sched: '', bgmain: '執行中' });
 st('sw.psp', '<code>arch_switch_to_main_thread</code> 把 <code>_current</code> 換成 main，<code>PSP</code> 直接設成 main 的 stack_ptr，呼叫 <code>arch_irq_unlock_outlined</code> 把 <code>BASEPRI</code> 歸 0，再 <code>bx</code> 進 <code>z_thread_entry(bg_thread_main)</code>。', {
   short: '切進 main', simple: '把堆疊換成新執行緒的、打開中斷，然後直接跳進去，開機程式從此消失。',
   active: ['sch-core', 'sch-bg'], focus: ['core.PSP', 'core.BASEPRI', 'kern.cur'], hw: ['core.PSP', 'core.BASEPRI', 'kern.cur', 'ram.isr', 'ram.mstk'],
@@ -189,7 +189,7 @@ st('sw.psp', '<code>arch_switch_to_main_thread</code> 把 <code>_current</code> 
 
 // ── ⑤ main 執行緒 ────────────────────────────────────
 T.phase('⑤ main 執行緒');
-set({ runlvl: 'POST_KERNEL：1 項', drv: 'malloc_prepare', 'ram.heap': '0x20001058–0x20010000' });
+set({ runlvl: 'POST_KERNEL：1 項', drv: 'malloc_prepare', 'ram.heap': '約 60 KB' });
 st('bg.post', '<code>bg_thread_main</code> 先設 <code>z_sys_post_kernel</code>，再跑 POST_KERNEL。<code>B1</code> 只有 <code>malloc_prepare</code>：把 <code>_end</code> 到 SRAM 結尾約 60 KB 初始化成 malloc heap。', {
   lane: 1, short: 'POST_KERNEL', simple: '有了執行緒之後，才跑需要核心服務的那批初始化。',
   active: ['bg-rl', 'rl-drv'], focus: ['ram.heap', 'drv'], hw: ['ram.heap'],

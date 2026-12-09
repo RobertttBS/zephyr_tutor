@@ -98,10 +98,11 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 'c-ord', fn: 'dts_ord_ ## DT_N_S_soc_S_uart_4000c000_ORD → dts_ord_18', file: 'Z_DEVICE_DT_DEP_ORD', depth: 2 },
       { id: 'c-dev', fn: '&__device_dts_ord_18', file: 'DEVICE_NAME_GET', depth: 3, cls: 'hot', note: '由 uart_stellaris.c 的 DEVICE_DT_INST_DEFINE 定義' },
     ],
+    caption: '和第 3 回直接展開成整數不同，DEVICE_DT_GET 展開成外部變數的位址 &__device_dts_ord_18，由連結器填入最終位址 0x2124。',
   })
   .p(`裝置物件的名字用的是第 2 回 edtlib 排的依賴序號：UART0 是 18 號，所以叫 ${r('c-dev', '<code>__device_dts_ord_18</code>')}。<code>uart_stellaris.c</code> 定義它時用同一套規則（第 3 回 <code>-E</code> 的結果裡就有 <code>struct device __device_dts_ord_18</code>），兩個檔案不必互相認識，連結器把名字對上。<code>uart_console_dev</code> 宣告成 <code>static const struct device *const</code>，指標本身也是常數，所以編譯器直接把 <code>0x2124</code> 放進 <code>console_out</code> 的常數池（一條 Thumb 指令放不下 32 位元常數，編譯器把它放在函式尾巴，用 <code>ldr rX, [pc, #…]</code> 讀進來），執行時不必讀一個指標變數。`,
      { cite: [ORD, '#define DT_DEP_ORD(node_id) DT_CAT(node_id, _ORD)'] })
-  .p('同樣是 DT 巨集，第 3 回的位址直接變成整數，這裡卻變成一個外部變數的位址。差別在「值在哪個階段才知道」：')
+  .p('同樣是 DT 巨集，第 3 回的位址直接變成整數，這裡卻變成一個外部變數的位址，需要<b>重定位（relocation）</b>：編譯單一 <code>.c</code> 時還不知道外部變數最後排在哪個位址，編譯器先在 <code>.o</code> 留個空位與記號，等連結器排好所有檔案再把真正位址填進去。兩條路線的差別在「值在哪個階段才知道」：')
   .fig({
     type: 'table', id: 'route',
     title: '兩條 DT 展開路線',
@@ -145,7 +146,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ],
     caption: '<code>poll_tx_ready</code> 被內聯進來了（編譯器把它的本體直接貼進呼叫處，不再呼叫）。整個函式沒有任何查表，所有位址都是從 flash 裡的常數一層一層讀出來的。',
   })
-  .aside('第一個字元是 <code>*</code>，因為 <code>B1</code> 開了 <code>CONFIG_BOOT_BANNER</code>，開機會先 <code>printk</code> 一行 <code>*** Booting Zephyr OS build … ***</code>，之後 <code>main()</code> 才印 <code>Hello World!</code>。<code>uart_console_init</code> 把 <code>console_out</code> 同時裝成 printk 和 stdout 的出口（<code>CONFIG_PRINTK</code>、<code>CONFIG_STDOUT_CONSOLE</code> 都是 y），所以兩者走同一條路。',
+  .aside('第一個字元是 <code>*</code>，因為 <code>B1</code> 開了 <code>CONFIG_BOOT_BANNER</code>，開機會先 <code>printk</code> 一行 <code>*** Booting Zephyr OS build … ***</code>，之後 <code>main()</code> 才印 <code>Hello World!</code>。<code>uart_console_init</code> 把 <code>console_out</code> 同時裝成 printk 和 <b>stdout</b>（C 標準輸出的預設出口，例如 <code>printf</code> 送字元去的地方）的出口（<code>CONFIG_PRINTK</code>、<code>CONFIG_STDOUT_CONSOLE</code> 都是 y），所以兩者走同一條路。',
      { kind: 'deep' })
   .conclude('printk 的第一個字元經 console_out → uart_poll_out → uart_stellaris_poll_out，dev 是 0x2124，config 是 0x22c0，最後 str r1, [r3] 把 0x2a 寫進 0x4000c000。',
     { proof: 'GDB（<code>west build -d build -t debugserver</code>，斷點 <code>*0x1d9a</code>）：<code>uart_stellaris_poll_out (dev=0x2124 &lt;__device_dts_ord_18&gt;, c=42 \'*\')</code>；<code>r3(uart)=0x4000c000</code>；<code>dev-&gt;config=0x22c0</code>；<code>dev-&gt;name=uart@4000c000</code>；<code>x/2wx 0x22c0</code> → <code>0x4000c000 0x00b71b00</code>；呼叫鏈 <code>printk</code> → <code>vprintk</code> → <code>__l_vfprintf</code> → <code>console_out</code> → <code>uart_poll_out</code>',
@@ -159,15 +160,15 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .fig({
     type: 'flow', id: 'all',
     nodes: [
-      { id: 'w-west', label: 'west build', sub: '第 1 回', kind: 'code', col: 1, row: 1 },
-      { id: 'w-dts', label: '.dts + .dtsi', sub: 'dtlib · edtlib', kind: 'code', col: 2, row: 1 },
-      { id: 'w-pk', label: 'edt.pickle', sub: '第 2 回', kind: 'mem', col: 3, row: 1 },
-      { id: 'w-dth', label: 'DT 巨集 .h', sub: '第 3 回', kind: 'mem', col: 4, row: 1 },
-      { id: 'w-frag', label: 'Kconfig 片段', sub: 'defconfig · prj', kind: 'code', col: 2, row: 2 },
-      { id: 'w-kc', label: 'kconfiglib', sub: '第 5 回', kind: 'code', col: 3, row: 2 },
-      { id: 'w-ac', label: 'autoconf.h', sub: '.config · 第 4 回', kind: 'mem', col: 4, row: 2 },
-      { id: 'w-cc', label: 'gcc × 106', sub: '第 6 回', kind: 'code', col: 5, row: 2 },
-      { id: 'w-elf', label: 'zephyr.elf', sub: '→ 0x4000c000', kind: 'ok', col: 5, row: 3 },
+      { id: 'w-west', label: 'west build', sub: '第 1 回', kind: 'code', col: 0, row: 0 },
+      { id: 'w-dts', label: '.dts + .dtsi', sub: 'dtlib · edtlib', kind: 'code', col: 1, row: 0 },
+      { id: 'w-pk', label: 'edt.pickle', sub: '第 2 回', kind: 'mem', col: 2, row: 0 },
+      { id: 'w-dth', label: 'DT 巨集 .h', sub: '第 3 回', kind: 'mem', col: 3, row: 0 },
+      { id: 'w-frag', label: 'Kconfig 片段', sub: 'defconfig · prj', kind: 'code', col: 1, row: 1 },
+      { id: 'w-kc', label: 'kconfiglib', sub: '第 5 回', kind: 'code', col: 2, row: 1 },
+      { id: 'w-ac', label: 'autoconf.h', sub: '.config · 第 4 回', kind: 'mem', col: 3, row: 1 },
+      { id: 'w-cc', label: 'gcc × 106', sub: '第 6 回', kind: 'code', col: 4, row: 1 },
+      { id: 'w-elf', label: 'zephyr.elf', sub: '→ 0x4000c000', kind: 'ok', col: 4, row: 2 },
     ],
     edges: [
       { from: 'w-west', to: 'w-dts', kind: 'call' },
@@ -182,7 +183,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ],
     caption: 'DT 巨集 .h 指 devicetree_generated.h。兩份標頭檔分別經由 -I 和 -imacros 進入編譯。edt.pickle 同時餵給 C 巨集和 Kconfig，所以它必須最先產生。',
   })
-  .p('最後的 <code>zephyr.elf</code> 裡沒有 DTS、沒有 Kconfig、沒有 pickle。留下來的只有被編譯器「烤」進去的常數：<code>0x22c0</code> 的 <code>{0x4000c000, 12000000}</code>、<code>console_out</code> 常數池裡的 <code>0x2124</code>、以及因為 <code>CONFIG_UART_STELLARIS=y</code> 才存在的 <code>uart_stellaris_poll_out</code> 這 7 條指令。')
+  .p(`從 ${r('w-west', '<code>west build</code>')} 出發，設定階段先造出 ${r('w-pk', '<code>edt.pickle</code>')}，再分流產生 ${r('w-dth', '<code>devicetree_generated.h</code>')} 與 ${r('w-ac', '<code>autoconf.h</code>')}，最後在 ${r('w-cc', '106 次 gcc 編譯')} 匯入成 ${r('w-elf', '<code>zephyr.elf</code>')}。最終映像裡沒有 DTS、沒有 Kconfig、沒有 pickle；留下來的只有被編譯器「烤」進去的常數：<code>0x22c0</code> 的 <code>{0x4000c000, 12000000}</code>、<code>console_out</code> 常數池裡的 <code>0x2124</code>、以及因為 <code>CONFIG_UART_STELLARIS=y</code> 才存在的 <code>uart_stellaris_poll_out</code> 這 7 條指令。`)
   .conclude('Zephyr 的建置在 CMake 設定階段把硬體描述和功能選擇都算成常數：DTS 先變成 edt.pickle，再分流成 DT 巨集和 Kconfig 的依賴；最後 hello_world 的輸出走的每一步都是編譯期決定好的。',
     { proof: '<code>west build -d build -t run</code> 的 QEMU 輸出：<code>*** Booting Zephyr OS build v4.5.0-5778-gf6d6c71e94a3 ***</code>、<code>Hello World! qemu_cortex_m3/ti_lm3s6965</code>' })
 

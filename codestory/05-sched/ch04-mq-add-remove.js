@@ -43,6 +43,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { id: 'i-bm', name: 'bitmask[0]', val: '0 → 0', note: '沒有任何一格有人' },
       { id: 'i-ci', name: 'cached_queue_index', val: '0 → 31', cls: 'hot' },
     ],
+    caption: '空雙向串列的 head 指回串列頭自己的位址（不是 NULL），cached_queue_index 則停在保底的第 31 格。',
   })
   .conclude('z_priq_mq_init 讓 32 條串列都指回自己、bitmask 為 0、cached_queue_index 為 31。',
     { proof: '停在 <code>z_cstart</code>：<code>bitmask</code> = 0、<code>cached_queue_index</code> = 0；<code>z_sched_init</code> 返回後：<code>cached_queue_index</code> = 31，<code>queues[0]</code> head = tail = <code>0x200003f4</code>' })
@@ -59,7 +60,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       bit: { has: 'ret.bit = ret.offset_prio % NBITS;', refs: ['g-bit'] },
     },
   })
-  .p(`${r('g-off', '格號')}是優先級減去最高優先級 -16，也就是加 16。<code>NBITS</code> 在 32 位元機器是 32，所以${r('g-idx', '字的編號')}是格號除以 32、${r('g-bit', '位元')}是餘數。<code>B7</code> 只有一個字，字的編號永遠是 0，位元就等於格號。`,
+  .p(`${r('g-off', '格號')}是優先級減去最高優先級 -16，也就是加 16。<code>NBITS</code> 在 32 位元機器是 32，所以${r('g-idx', '字的編號')}是格號除以 32、${r('g-bit', '位元')}是餘數。<code>B7</code> 只有一個字，字的編號永遠是 0，位元就等於格號。` +
+     '這一步也做好了關鍵對應：<b>優先級數字越小越重要 → 加 16 後格號越小越重要 → 對應到 bitmask 越靠右邊的低位元</b>，為下一回「找最低位的 1」鋪好路。',
      { cite: [PQ, '#define NBITS          32'] })
   .fig({
     type: 'table', id: 'calc', title: 'B7 四個執行緒的 prio_info',
@@ -85,6 +87,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       bit: { has: 'pq->bitmask[pos.idx] |= BIT(pos.bit);', refs: ['bm'] },
       ci:  { has: 'pq->cached_queue_index = pos.offset_prio;', refs: ['ci'] },
     },
+    note: '<code>!defined(CONFIG_SMP)</code> 在單核的 <code>B7</code> 成立（<code>.config</code> 未出現 <code>CONFIG_SMP</code>），最後的快取格號更新會編進去。',
   })
   .p(`${r('q23', '接到尾端')}用的是 <code>base.qnode_dlist</code>：Ch4 第 1 回看過，排隊用的節點嵌在執行緒自己身上，所以不必配置記憶體。${r('bm', '<code>|= BIT(bit)</code>')} 把那一位設 1；` +
      `新格號比 ${r('ci', '<code>cached_queue_index</code>')} 小（更重要）才更新它。`)
@@ -119,7 +122,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .p(`${r('q16', '拆掉節點')}之後，只有那一格變空才 ${r('bm', '清掉位元')}，並 ${r('ci', '重新算最好的格號')}（<code>z_priq_mq_best_queue_index</code>，第 5 回的主角）。格子還有人就什麼都不用改。<code>unlikely</code> 只是告訴編譯器這個條件很少成立，讓常見的路徑排在前面，不改變結果。`)
-  .p('<code>B7</code> 依序發生兩次拿掉：main 返回後結束（Ch4 看過 <code>halt_thread</code> 移出佇列），第 16 格變空；thread_b 去等 <code>thread_b_sem</code>（<code>add_to_waitq_locked</code> 先呼叫 <code>unready_thread</code>），第 23 格還有 thread_a。',
+  .p('<code>B7</code> 依序發生兩次拿掉：main 返回後結束（Ch4 看過 <code>halt_thread</code> 移出佇列），第 16 格變空；thread_b 去等 <code>thread_b_sem</code>（信號量，即 Ch1 的 semaphore / 號誌；<code>add_to_waitq_locked</code> 先呼叫 <code>unready_thread</code>），第 23 格還有 thread_a。',
      { cite: ['zephyr/kernel/sched.c', 'unready_thread(thread);', 268] })
   .fig({
     type: 'memory', id: 'rm', title: '兩次拿掉（GDB 實測）',
@@ -128,6 +131,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { name: 'main 結束後', note: 'thread_b 入口：第 16 格空了，位元 16 清掉，格號重算成 23。', regions: Q('空', 'thread_b → thread_a', '0x800000', '23') },
       { name: 'thread_b 去等信號量後', note: 'thread_a 入口：第 23 格還有 thread_a，位元保持 1，格號不變。', regions: Q('空', 'thread_a', '0x800000', '23') },
     ],
+    caption: '點上方按鈕切換三個時間點：只有某個優先級的最後一個人離開時，對應的 bitmask 位元才會清 0 並觸發格號重算。',
   })
   .p('thread_b 離開 ready queue 之後，它的 <code>qnode_dlist</code> 改掛到 <code>thread_b_sem</code> 的等待佇列上：同一個節點，不同時間放在不同串列（<code>thread.h</code> 裡 <code>qnode_dlist</code> 和 <code>qnode_rb</code> 共用一個 union）。',
      { cite: [TH, 'sys_dnode_t qnode_dlist;'] })
