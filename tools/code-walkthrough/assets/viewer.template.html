@@ -633,18 +633,37 @@ function renderDiagram(p, d, pd, showHl) {
   }
   // links: inactive first, active on top, labels last
   const anyAct = act.size > 0, order = [...G.links].sort((a, b) => act.has(a.id) - act.has(b.id));
-  let labels = '';
+  const pend = [];
   for (const l of order) {
     const K = KIND[l.kind], P = G.paths[l.id], on = act.has(l.id);
     const cls = `lk k-${K.g} ${on ? 'on' : anyAct ? 'dim' : 'idle'}`;
     h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
     if (on) {
       const extra = lab[l.id] != null ? lab[l.id] : l.label;
-      const t = K.t + (extra ? ' · ' + extra : ''), w = tw(t, 11.5) + 12;
-      labels += `<rect class="llb k-${K.g}" x="${P.lx - w / 2}" y="${P.ly - 10}" width="${w}" height="19" rx="9"/><text class="llt" x="${P.lx}" y="${P.ly + 4}">${esc(t)}</text>`;
+      pend.push({ K, P, texts: extra ? [K.t + ' · ' + extra, String(extra)] : [K.t] });
     }
   }
-  $('p_' + p.id).innerHTML = h + labels + '</svg>';
+  const host = $('p_' + p.id); host.innerHTML = h + '</svg>';
+  // Labels go on last, where they cover the least text: try points along the link, a small shift, and the text without the kind.
+  const svg = host.querySelector('svg'), taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  let labels = '';
+  for (const { K, P, texts } of pend) {
+    let best = null;
+    texts.forEach((t, ti) => {
+      const w = tw(t, 11.5) + 12;
+      const at = [[P.lx, P.ly, 0]];
+      for (let i = 0; i + 1 < P.pts.length; i++) for (const f of [0.5, 0.35, 0.65, 0.2, 0.8]) at.push([P.pts[i][0] + (P.pts[i + 1][0] - P.pts[i][0]) * f, P.pts[i][1] + (P.pts[i + 1][1] - P.pts[i][1]) * f, 5 + 20 * Math.abs(f - 0.5)]);
+      for (const [cx, cy, c0] of at) for (const dy of [0, -12, 12, -22, 22]) for (const dx of [0, -w / 4, w / 4, -w / 2, w / 2]) {
+        const x = Math.max(1, Math.min(G.W - w - 1, cx + dx - w / 2)), y = Math.max(1, Math.min(G.H - 20, cy + dy - 10));
+        let c = c0 + ti * 30 + Math.abs(dy) + Math.abs(dx) / 3;
+        for (const b of taken) c += 5 * Math.max(0, Math.min(x + w, b.x + b.width) - Math.max(x, b.x)) * Math.max(0, Math.min(y + 19, b.y + b.height) - Math.max(y, b.y));
+        if (!best || c < best.c) best = { c, x, y, w, t };
+      }
+    });
+    taken.push({ x: best.x, y: best.y, width: best.w, height: 19 });
+    labels += `<rect class="llb k-${K.g}" x="${best.x}" y="${best.y}" width="${best.w}" height="19" rx="9"/><text class="llt" x="${best.x + best.w / 2}" y="${best.y + 14}">${esc(best.t)}</text>`;
+  }
+  svg.insertAdjacentHTML('beforeend', labels);
 }
 function renderDiagramLegend(p) {
   const G = geom(p), seen = [];

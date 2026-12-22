@@ -103,6 +103,13 @@ Context: Kconfig 相依條件不成立的符號（例如單核的 `CONFIG_SMP`�
 Decision: 修改 `tools/code-walkthrough/scripts/gen-lib.js` 的 `parseConfig`。`autoconf.h` 由 `.config` 產生，所以沒列出就是沒定義。
 Verification: 全部頁面重建後 0 fail 0 warn；11 個舊頁的灰色標示因此更正，8 處「產生器無法判斷所以沒反灰」的說明已刪改。
 
+### 2026-12-22: 圖解頁連線標籤畫完後才挑位置
+
+Status: Accepted
+Context: 標籤原本固定放在連線中點，會壓到方框裡的文字。
+Decision: `tools/code-walkthrough/assets/viewer.template.html` 先畫完整張圖，量出既有文字的範圍，再沿連線挑重疊最少的點；放不下時省略類別字首（例如「CPU 寫 RAM」），類別仍可從線色和圖例看出。
+Verification: 64 頁在 1100 與 500 寬自動檢查 0 個問題，先前重疊的步驟放大看過。
+
 ## Constraints and conventions
 
 - Constraint: push 到任何遠端之前必須先問使用者。
@@ -137,10 +144,7 @@ Verification: 全部頁面重建後 0 fail 0 warn；11 個舊頁的灰色標示�
   留下的值屬於 3 類：會變化的狀態值與暫存器值；正文正在運算或比對的位元組與遮罩（例如 Ch5-1 的 `preempt`）；位址本身就是該回主題（Ch1-3 的 VMA／LMA、Ch1-5 的「全部都有固定位址」表、Ch2-6 的裝置位址、Ch6-1 的向量表格位）。
 - DONE: T3 Ch7 code-story 6 回（2026-12-22）。build/check 6 頁 0 fail 0 warn，每一節都截圖看過，`verify/run.sh` 11 組全部 ok。實測值與未實測的部分寫在 `codestory/07-sync/measurements.md`。
 - DONE: T4 Ch7 code-walkthrough（2026-12-22）：`codeviz/07-sync/` 的 intro（9 步）、overview（11 步）、`pend-wake.html`（23 步，`z_pend_curr` 與 `z_sched_wake`）。細看頁的 port 會和 `verify/ch07-lab.expected` 比對，不一致就產生失敗。`README.md` 已加 Ch7。
-- TODO: T5 逐頁檢查改版後的排版。2026-12-22 只抽查約 10 個畫面。
-  Priority: 2
-  Next action: 對 34 回、7 個目錄頁和 14 個圖解頁截圖，桌面寬度 1100、手機寬度 500 各一次。看標籤截斷、元素重疊、收合區塊、上下章導覽。
-  Done when: 全部看過，發現的問題已修正。
+- DONE: T5 排版檢查（2026-12-22）。40 回、7 個目錄頁在 1100 與 500 寬都看過截圖。17 個圖解頁各看 5 個步驟，全部步驟另用腳本檢查標籤截斷與重疊，結果 0 個問題。修正：圖解頁連線標籤壓到文字；目錄頁窄螢幕右側被切；目錄頁簡介表格沒有樣式；窄螢幕呼叫鏈檔名與表格中文欄一字一行；程式碼略過行裡有註解結尾時，後面的行被當成註解上色（Ch4 第 1 回）。
 - TODO: T6 還有 4 處「未確認」。
   Priority: 3
   Next action: 前 3 項寫成 `verify/` 腳本：Ch1 第 3 回（flash 那份初值有沒有別人讀，用 `rwatch`）、Ch1 第 5 回（`sys_heap_init` 寫了哪些位元組）、Ch4 第 4 回（GDB 停頓期間計時器是否仍在走，用 `-icount`）。第 4 項 Ch3 第 3 回（實體 lm3s6965 在時脈沒開時存取 UART）需要實體板，維持「未確認」。

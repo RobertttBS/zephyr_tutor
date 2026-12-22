@@ -201,7 +201,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { from: 'n-ak', to: 'n-pk', kind: 'call' },
       { from: 'n-pk', to: 'n-mt', kind: 'call' },
       { from: 'n-mt', to: 'n-sw', kind: 'call' },
-      { from: 'n-sw', to: 'n-bg', kind: 'call', label: 'bx z_thread_entry' },
+      { from: 'n-sw', to: 'n-bg', kind: 'call', label: 'bx' },
       { from: 'n-bg', to: 'n-mn', kind: 'call' },
       { from: 'n-mn', to: 'n-id', kind: 'back', label: 'return' },
     ],
