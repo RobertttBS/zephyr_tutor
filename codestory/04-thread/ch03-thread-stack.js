@@ -16,11 +16,11 @@ const ENT = 'zephyr/kernel/sys/thread_entry.c';
 
 // z_main_stack 頂端 48 B（低位址在左）
 const top = [
-  { id: 't-free', label: '⋯ 往下長', sub: '0x20000c58 起', w: 5, cls: 'free' },
-  { id: 't-frame', label: '初始 frame', sub: '0x20001028 · 32 B', w: 6, cls: 'meta' },
+  { id: 't-free', label: '⋯ 往下長', w: 5, cls: 'free' },
+  { id: 't-frame', label: '初始 frame', sub: '32 B', w: 6, cls: 'meta' },
   { id: 't-pad', label: '補齊', sub: '4 B', w: 2, cls: 'dim' },
-  { id: 't-tc', label: '工具鏈欄位', sub: '0x2000104c · 8 B', w: 4, cls: 'info' },
-  { id: 't-data', label: 'TLS 資料', sub: '0x20001054 · 4 B', w: 3, cls: 'data' },
+  { id: 't-tc', label: '工具鏈欄位', sub: '8 B', w: 4, cls: 'info' },
+  { id: 't-data', label: 'TLS 資料', sub: '4 B', w: 3, cls: 'data' },
 ];
 
 P.chapter({ series: __dirname + '/series.json', n: 3 })
@@ -59,18 +59,18 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .fig({
     type: 'memory', id: 'ram', title: 'B1 RAM 中的三塊堆疊（低位址在左，寬度是示意）',
     regions: [
-      { id: 's-irq', label: 'z_interrupt_stacks', sub: '0x20000358 · 2048 B', w: 8, cls: 'info' },
-      { id: 's-idle', label: 'z_idle_stacks', sub: '0x20000b58 · 256 B', w: 4, cls: 'meta' },
-      { id: 's-main', label: 'z_main_stack', sub: '0x20000c58 · 1024 B', w: 7, cls: 'data' },
+      { id: 's-irq', label: 'z_interrupt_stacks', sub: '2048 B', w: 8, cls: 'info' },
+      { id: 's-idle', label: 'z_idle_stacks', sub: '256 B', w: 4, cls: 'meta' },
+      { id: 's-main', label: 'z_main_stack', sub: '1024 B', w: 7, cls: 'data' },
     ],
     ptrs: [
-      { id: 'p-msp', label: 'MSP 0x20000b58', at: 's-idle' },
-      { id: 'p-top', label: '0x20001058', at: 's-main:end' },
+      { id: 'p-msp', label: 'MSP', at: 's-idle' },
+      { id: 'p-top', label: 'main 的頂端', at: 's-main:end' },
     ],
     caption: 'linker 把三塊堆疊依序排在一起，中間沒有空隙。中斷堆疊（MSP）的頂端，就是 idle 堆疊的底部。',
   })
   .conclude('main 和 idle 的堆疊是 noinit 區段裡的全域陣列，位址和大小在連結期就固定了。',
-    { proof: '<code>nm -S</code>：<code>z_idle_stacks</code> <code>0x20000b58</code> 大小 <code>0x100</code>、<code>z_main_stack</code> <code>0x20000c58</code> 大小 <code>0x400</code>；GDB <code>info symbol 0x20000c58</code> → <code>z_main_stack in section noinit</code>' })
+    { proof: '<code>nm -S</code>：<code>z_idle_stacks</code> <code>0x20000b58</code> 大小 <code>0x100</code>、<code>z_main_stack</code> <code>0x20000c58</code> 大小 <code>0x400</code>（頂端 <code>0x20001058</code>）、<code>z_interrupt_stacks</code> <code>0x20000358</code>；GDB <code>info symbol 0x20000c58</code> → <code>z_main_stack in section noinit</code>' })
 
   // ── 2 ────────────────────────────────────────────────
   .section('決定堆疊底部要不要留保護區', {
@@ -96,7 +96,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     states: [
       { name: 'B1', note: '保護區 0 B：緩衝區從物件第一個位元組開始，長度 1024', regions: [
         { id: 'g-guard', label: '保護區', sub: '0 B', w: 1, cls: 'dim' },
-        { id: 'g-buf', label: '堆疊緩衝區', sub: '0x20000c58–0x20001058 · 1024 B', w: 14, cls: 'data' },
+        { id: 'g-buf', label: '堆疊緩衝區', sub: '1024 B', w: 14, cls: 'data' },
       ] },
       { name: '有 MPU guard 時', note: '開了 MPU_STACK_GUARD：物件底部先留一段（至少 0x40），它被設成不能寫', regions: [
         { id: 'g-guard', label: '保護區', sub: '≥ 64 B · 不能寫', w: 3, cls: 'bad' },
@@ -170,15 +170,15 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .p('<code>B1</code> 的 TLS 資料只有 4 B，裡面是 <code>z_tls_current</code>：執行緒自己的指標。<code>z_thread_entry</code> 一開始就把它填好（Ch3 第 4 回）。所以回傳 4 + 8 = 12，上一節取整成 16。',
      { cite: [ENT, 'z_tls_current = k_sched_current_thread_query();'] })
   .fig({
-    type: 'memory', id: 'tls', title: 'z_main_stack 頂端的 TLS 區（GDB：main 結束前讀 0x20001048 起 16 B）',
+    type: 'memory', id: 'tls', title: 'z_main_stack 頂端的 TLS 區（GDB：main 結束前讀 16 B）',
     regions: top,
     ptrs: [
-      { id: 'p-tls', label: 'z_main_thread.tls = 0x2000104c', at: 't-tc' },
+      { id: 'p-tls', label: 'z_main_thread.tls', at: 't-tc' },
     ],
-    caption: 'GDB 讀到 0x00000000 0x00000000 0x00000000 0x200000d0：最後 4 B 是 z_tls_current，值正是 &z_main_thread。',
+    caption: 'GDB 讀到前 12 B 都是 0，最後 4 B 是 z_tls_current，值正是 &z_main_thread。',
   })
   .p('<code>tls</code> 這一格誰會用？第 6 回的 PendSV 在換人時，把新執行緒的 <code>tls</code> 寫進全域變數 <code>z_arm_tls_ptr</code>，編譯器讀 TLS 時就從那裡拿。')
-  .conclude('TLS 區放在每個執行緒堆疊的最頂端，位址記在 k_thread.tls；main 的是 0x2000104c，idle 的是 0x20000c4c。',
+  .conclude('TLS 區放在每個執行緒堆疊的最頂端，位址記在 k_thread.tls；main 和 idle 各有一塊。',
     { proof: '<code>p/x z_main_thread.tls</code> → <code>0x2000104c</code>、<code>p/x z_idle_threads[0].tls</code> → <code>0x20000c4c</code>；<code>x/4wx 0x20001048</code> → 最後一格 <code>0x200000d0</code>' })
 
   // ── 5 ────────────────────────────────────────────────
@@ -192,25 +192,25 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   })
   .p('整段都包在 <code>#ifdef CONFIG_STACK_SENTINEL</code> 裡，<code>B1</code> 沒開，所以只剩 <code>ARG_UNUSED</code>，什麼都不做。另外兩個也一樣：<code>fill_init_stack</code> 要 <code>CONFIG_INIT_STACKS</code>，<code>set_stack_info</code> 要 <code>CONFIG_THREAD_STACK_INFO</code>，<code>B1</code> 都沒開。',
      { cite: [[TH, 'memset(buf_start, 0xaa, buf_size);'], [TH, 'new_thread->stack_info.start = (uintptr_t)buf_start;']] })
-  .p(`所以 <code>B1</code> <b>沒有任何堆疊溢位檢查</b>。再看第 1 節的位址：${r('o-main', 'main 的堆疊')}底部 <code>0x20000c58</code>，正好是 ${r('o-idle', 'idle 堆疊')}的頂端。` +
+  .p(`所以 <code>B1</code> <b>沒有任何堆疊溢位檢查</b>。再看第 1 節的排列：${r('o-main', 'main 的堆疊')}底部，正好是 ${r('o-idle', 'idle 堆疊')}的頂端。` +
      `main 用超過 1024 B，第一個被蓋掉的就是 idle 的 ${r('o-tls', 'TLS 區')}，接著是 idle 的 ${r('o-frame', '初始 frame')}。`)
   .fig({
     type: 'memory', id: 'ovf', title: 'main 堆疊溢位時，往下會蓋到 idle 的頂端',
     regions: [
-      { id: 'o-irq', label: '中斷堆疊', sub: '⋯ 0x20000b58', w: 3, cls: 'dim' },
-      { id: 'o-idle', label: 'idle 堆疊（空的部分）', sub: '0x20000b58 · 208 B', w: 6, cls: 'free' },
-      { id: 'o-frame', label: 'idle 初始 frame', sub: '0x20000c28 · 32 B', w: 4, cls: 'bad' },
+      { id: 'o-irq', label: '中斷堆疊', w: 3, cls: 'dim' },
+      { id: 'o-idle', label: 'idle 堆疊（空的部分）', sub: '208 B', w: 6, cls: 'free' },
+      { id: 'o-frame', label: 'idle 初始 frame', sub: '32 B', w: 4, cls: 'bad' },
       { id: 'o-tls', label: 'idle TLS', sub: '16 B', w: 3, cls: 'bad' },
-      { id: 'o-main', label: 'z_main_stack', sub: '0x20000c58 · 1024 B', w: 8, cls: 'data' },
+      { id: 'o-main', label: 'z_main_stack', sub: '1024 B', w: 8, cls: 'data' },
     ],
-    caption: 'idle TLS 從 0x20000c48 開始。main 的堆疊往左（低位址）長；idle 還沒跑過，它的初始 frame 一直躺在堆疊頂端，等第一次被換上。main 一溢位，最先壞的就是它。',
+    caption: 'main 的堆疊往左（低位址）長；idle 還沒跑過，它的初始 frame 一直躺在堆疊頂端，等第一次被換上。main 一溢位，最先壞的就是它。',
   })
-  .p('這會造成什麼後果？我們在 GDB 裡模擬一次：停在 <code>main</code>，只把 idle 初始 frame 裡 pc 那一格（<code>0x20000c40</code>，原本是 <code>z_thread_entry</code> 的 <code>0x15c</code>）改成 0，再繼續執行。')
+  .p('這會造成什麼後果？我們在 GDB 裡模擬一次：停在 <code>main</code>，只把 idle 初始 frame 裡 pc 那一格（原本是 <code>z_thread_entry</code> 的位址）改成 0，再繼續執行。')
   .aside('<code>main()</code> 照常印出 Hello World 並返回。main 結束、CPU 換到 idle 的那一刻，QEMU 輸出：<br>' +
      '<code>***** USAGE FAULT *****</code>、<code>Illegal use of the EPSR</code>（<code>EPSR</code> 是 <code>xPSR</code> 裡記錄 Thumb 執行狀態的子暫存器；跳往偶數 <code>0x0</code> 時因非法狀態觸發錯誤）、<code>Faulting instruction address (r15/pc): 0x00000000</code>、<code>Current thread: 0x20000050</code>、<code>Halting system</code>。<br>' +
      'GDB 停在 <code>z_arm_fault</code> 時，讀錯誤狀態暫存器 <code>CFSR</code>（Configurable Fault Status Register，<code>p/x *(unsigned int*)0xE000ED28</code>）→ <code>0x20000</code>。', { kind: 'note', title: 'GDB 實測' })
   .conclude('B1 沒有任何堆疊溢位檢查；main 溢位會先蓋掉 idle 的 TLS 和初始 frame，等到切換到 idle 時才出錯。',
-    { proof: '改掉 <code>0x20000c40</code> 一個字之後，切換到 idle 時觸發 UsageFault（CFSR=<code>0x20000</code>），<code>Current thread: 0x20000050</code>（idle），系統停止' })
+    { proof: 'idle 初始 frame 從 <code>0x20000c28</code> 開始，pc 那一格在 <code>0x20000c40</code>，原值 <code>0x15c</code>；idle TLS 從 <code>0x20000c48</code> 開始。改掉 <code>0x20000c40</code> 一個字之後，切換到 idle 時觸發 UsageFault（CFSR=<code>0x20000</code>），<code>Current thread: 0x20000050</code>（idle），系統停止' })
 
   .verify('<p>在 QEMU 用 GDB 讀值，對照本回的完成狀態：</p>' +
     '<ol><li><code>nm -S</code>：<code>z_main_stack</code> <code>0x20000c58</code> 大小 1024、<code>z_idle_stacks</code> <code>0x20000b58</code> 大小 256，兩者都是 8 的倍數；<code>info symbol</code> 顯示在 <code>noinit</code>。</li>' +

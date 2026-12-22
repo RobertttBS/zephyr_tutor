@@ -170,7 +170,7 @@
       "minutes": 15,
       "conclusions": [
         "bg_thread_main 先設定 z_sys_post_kernel、跑 post-init hooks（B1 為空），再跑 POST_KERNEL 等級；B1 在這一級只有 malloc_prepare。",
-        "malloc_prepare 把 _end（B1 是 0x20001058）到 SRAM 結尾 0x20010000 之間約 60 KB 初始化成 sys_heap，給 malloc 使用。",
+        "malloc_prepare 把 _end 到 SRAM 結尾之間約 60 KB 初始化成 sys_heap，給 malloc 使用。",
         "APPLICATION 等級在 B1 只有 boot_banner，它是一個普通的 SYS_INIT 項目，用 printk 印出開機 banner；B1 沒有靜態執行緒要啟動。",
         "main() 返回後，bg_thread_main 拿掉 main 執行緒的 K_ESSENTIAL 並返回，z_thread_entry 把它 abort；ready queue 變空，next_up 選中 idle，CPU 交給 idle 執行緒。",
         "B1 的開機路徑是：向量表 → z_arm_reset → z_prep_c → z_cstart（EARLY、arch_kernel_init、PRE_KERNEL_1/2）→ 建立 main 與 idle → 直接切進 main 執行緒 → POST_KERNEL、APPLICATION → main()，main 返回後由 idle 接手。"

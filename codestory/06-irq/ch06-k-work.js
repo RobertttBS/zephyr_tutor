@@ -42,7 +42,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
      '這回會看到兩個位元：bit 2 <code>QUEUED</code>（在佇列裡排隊）和 bit 0 <code>RUNNING</code>（handler 正在執行）。',
      { cite: [KH, 'K_WORK_QUEUED_BIT = 2,'] })
   .fig({
-    type: 'struct', id: 'w0', name: 'demo_work @ 0x20000008，送出之前（GDB，B9）',
+    type: 'struct', id: 'w0', name: 'demo_work，送出之前（GDB，B9）',
     fields: [
       { id: 'w-n', name: 'node.next', val: '0x0' },
       { id: 'w-h', name: 'handler', val: '0xed', note: 'demo_work_handler + 1（Thumb）', cls: 'hot' },
@@ -83,16 +83,16 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   })
   .p(`${r('q-st', '<code>z_sched_wait</code>')} 把自己放進 <code>notifyq</code>、狀態設成 PENDING，然後換別人跑。等有人叫醒它，就 <code>continue</code> 回到迴圈開頭，再看一次 <code>pending</code>。`)
   .fig({
-    type: 'struct', id: 'q0', name: 'k_sys_work_q @ 0x20000498，送出之前（GDB，B9）',
+    type: 'struct', id: 'q0', name: 'k_sys_work_q，送出之前（GDB，B9）',
     fields: [
-      { id: 'q-t', name: 'thread_id', val: '0x20000498', note: '執行緒結構就嵌在佇列最前面' },
+      { id: 'q-t', name: 'thread_id', val: '&k_sys_work_q.thread', note: '執行緒結構就嵌在佇列最前面' },
       { id: 'q-p', name: 'thread.base.prio', val: '-1', cls: 'hot' },
       { id: 'q-st', name: 'thread.base.thread_state', val: '0x2', note: '_THREAD_PENDING：睡著' },
-      { id: 'q-nq', name: 'thread.base.pended_on', val: '0x2000055c', note: '= &k_sys_work_q.notifyq' },
+      { id: 'q-nq', name: 'thread.base.pended_on', val: '&k_sys_work_q.notifyq' },
       { id: 'q-pend', name: 'pending', val: '{head = 0x0, tail = 0x0}', note: '沒有工作' },
       { id: 'q-f', name: 'flags', val: '0x1', note: 'bit 0 STARTED' },
     ],
-    caption: 'struct k_work_q 開頭直接內嵌 struct k_thread，因此佇列位址 0x20000498 同時也是 sysworkq 執行緒本身的位址。',
+    caption: 'struct k_work_q 開頭直接內嵌 struct k_thread，因此佇列的位址同時也是 sysworkq 執行緒本身的位址。',
   })
   .conclude('開機時 sys_work_q_init 建立優先級 -1 的 sysworkq；沒有工作時它在 work_queue_main 裡呼叫 z_sched_wait，睡在 notifyq 上。',
     { proof: '<code>run_tracing_workload</code> 斷點：<code>k_sys_work_q.thread.base.thread_state</code> = <code>0x2</code>、<code>pended_on</code> = <code>0x2000055c</code>（<code>&amp;k_sys_work_q.notifyq</code>）、<code>pending</code> 為空、<code>flags</code> = <code>0x1</code>、<code>prio</code> = -1' })
@@ -131,11 +131,11 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     type: 'struct', id: 'q1', name: '送出後、z_reschedule 之前（GDB，work.c:390）',
     fields: [
       { id: 's-f', name: 'demo_work.flags', val: '0x4', note: 'bit 2 QUEUED', cls: 'hot' },
-      { id: 's-q', name: 'demo_work.queue', val: '0x20000498（k_sys_work_q）' },
-      { id: 's-pend', name: 'k_sys_work_q.pending', val: '{head = 0x20000008, tail = 0x20000008}', note: '唯一一件：&demo_work.node', cls: 'hot' },
+      { id: 's-q', name: 'demo_work.queue', val: '&k_sys_work_q' },
+      { id: 's-pend', name: 'k_sys_work_q.pending', val: 'head = tail = &demo_work.node', note: '唯一一件', cls: 'hot' },
       { id: 's-st', name: 'sysworkq 的 thread_state', val: '0x80', note: '_THREAD_QUEUED：在 ready queue 裡；pended_on = 0x0' },
-      { id: 's-c', name: '_kernel.ready_q.cache', val: '0x20000498（sysworkq）' },
-      { id: 's-cur', name: '_kernel.cpus[0].current', val: '0x200000d0（thread_a，prio 7）' },
+      { id: 's-c', name: '_kernel.ready_q.cache', val: 'sysworkq' },
+      { id: 's-cur', name: '_kernel.cpus[0].current', val: 'thread_a（prio 7）' },
     ],
     caption: '這是呼叫 z_reschedule 前一刻的快照：sysworkq 已被喚醒並寫進 ready_q.cache，但處理器還在低優先級的 thread_a 手上。',
   })
@@ -172,7 +172,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .fig({
     type: 'struct', id: 'h1', name: 'demo_work_handler 斷點（GDB，B9）',
     fields: [
-      { id: 'h-sw', name: '_kernel.cpus[0].current', val: '0x20000498（sysworkq）', cls: 'hot' },
+      { id: 'h-sw', name: '_kernel.cpus[0].current', val: 'sysworkq', cls: 'hot' },
       { id: 'h-f', name: 'demo_work.flags', val: '0x1', note: 'bit 0 RUNNING；QUEUED 已清', cls: 'hot' },
       { id: 'h-pend', name: 'k_sys_work_q.pending', val: '{head = 0x0, tail = 0x0}', note: '已被取走' },
       { id: 'h-qf', name: 'k_sys_work_q.flags', val: '0x3', note: 'STARTED | BUSY' },

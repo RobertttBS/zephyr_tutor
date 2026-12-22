@@ -145,7 +145,7 @@
         "main 和 idle 的堆疊是 noinit 區段裡的全域陣列，位址和大小在連結期就固定了。",
         "B1 的堆疊物件沒有保護區：MPU_GUARD_ALIGN_AND_SIZE 是 0，因為 lm3s6965 沒有 MPU，這個選項根本無法開啟。",
         "新執行緒的第一個堆疊指標是物件頂端減去 TLS 預留量；main 是 0x20001058 − 16 = 0x20001048。",
-        "TLS 區放在每個執行緒堆疊的最頂端，位址記在 k_thread.tls；main 的是 0x2000104c，idle 的是 0x20000c4c。",
+        "TLS 區放在每個執行緒堆疊的最頂端，位址記在 k_thread.tls；main 和 idle 各有一塊。",
         "B1 沒有任何堆疊溢位檢查；main 溢位會先蓋掉 idle 的 TLS 和初始 frame，等到切換到 idle 時才出錯。"
       ],
       "predict": {
@@ -203,7 +203,7 @@
       "conclusions": [
         "PendSV 在 BASEPRI=0x20 的保護下讀 ready_q.cache、寫進 current，再寫 PENDSVCLR 取消根據舊狀態的掛號；current 從 main 變成 idle。",
         "PendSV 把 idle 的 tls 寫進 z_arm_tls_ptr，並取出 idle 存的 BASEPRI（0）放在 r0，同時把那一格清成 0。",
-        "ldmia 把 idle 的 r4–r11 和 PSP 載回 CPU，PSP 指到 idle 的初始 frame 0x20000c28，BASEPRI 恢復成 0。",
+        "ldmia 把 idle 的 r4–r11 和 PSP 載回 CPU，PSP 指到 idle 的初始 frame，BASEPRI 恢復成 0。",
         "bx lr 以 EXC_RETURN 觸發例外返回，硬體從 idle 堆疊彈出偽造的 frame，CPU 進入 z_thread_entry(idle)。",
         "叫醒一個執行緒的一方用 arch_thread_return_value_set 改寫 swap_return_value，它換回來時 arch_swap 就回傳這個值；沒人改就是 -EAGAIN。",
         "B1 的一次換人由 C 程式選人、掛號 PendSV，再由 PendSV 存舊載新、用例外返回進入新執行緒；被換下的執行緒狀態全在它的 k_thread 和它自己的堆疊上。"

@@ -114,12 +114,12 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .fig({
     type: 'struct', id: 'bytes', title: 'preempt 的兩個位元組（GDB x/2xb）',
     structs: [
-      { name: 'main @0x2000025e', fields: [
+      { name: 'main', fields: [
         { id: 'u-prio', name: 'prio（低位元組）', type: 'int8_t', val: '0x00', note: '優先級 0' },
         { id: 'u-lock', name: 'sched_locked（高位元組）', type: 'uint8_t', val: '0x00', note: '沒有上鎖' },
         { id: 'u-all', name: 'preempt', type: 'uint16_t', val: '0x0000', note: '≤ 0x7f → 可搶', cls: 'ok' },
       ] },
-      { name: 'thread_b @0x2000006e', fields: [
+      { name: 'thread_b', fields: [
         { id: 'b-prio', name: 'prio', type: 'int8_t', val: '0x07' },
         { id: 'b-lock', name: 'sched_locked', type: 'uint8_t', val: '0x00' },
         { id: 'b-all', name: 'preempt', type: 'uint16_t', val: '0x0007', note: '≤ 0x7f → 可搶', cls: 'ok' },
@@ -130,7 +130,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .aside('<code>CONFIG_BIG_ENDIAN</code> 的機器把兩個欄位對調宣告，目的是讓 <code>sched_locked</code> 在 16 位元值裡仍然是高位元組，比較的意義不變。',
      { kind: 'deep', title: '進階（可跳過）：big endian 為什麼要對調' })
   .conclude('prio 和 sched_locked 共用 16 位元的 preempt，thread_is_preemptible 只比較 preempt ≤ 0x7f；main 是 0x0000、thread_b 是 0x0007，都能被搶。',
-    { proof: '<code>x/2xb &amp;z_main_thread.base.preempt</code> → <code>0x00 0x00</code>（@<code>0x2000025e</code>）；<code>x/2xb &amp;_k_thread_obj_thread_b.base.preempt</code> → <code>0x07 0x00</code>' })
+    { proof: '<code>x/2xb &amp;z_main_thread.base.preempt</code> → <code>0x00 0x00</code>（@<code>0x2000025e</code>）；<code>x/2xb &amp;_k_thread_obj_thread_b.base.preempt</code> → <code>0x07 0x00</code>（@<code>0x2000006e</code>）' })
 
   // ── 4 ────────────────────────────────────────────────
   .section('暫時不讓別人搶，又不改優先級', {

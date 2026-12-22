@@ -14,14 +14,14 @@ const UART = 'zephyr/drivers/serial/uart_stellaris.c';
 
 // B1 的 initlevel 區段：8 個 init_entry，每個 8 B（來自 build/zephyr/zephyr.map）
 const slots = (hot) => [
-  { id: 'q0', label: 'UART0 dev', idx: '0x20ac', cls: hot === 'dev' ? 'hot' : 'meta' },
-  { id: 'q1', label: 'UART1 dev', idx: '0x20b4', cls: hot === 'dev' ? 'hot' : 'meta' },
-  { id: 'q2', label: 'UART2 dev', idx: '0x20bc', cls: hot === 'dev' ? 'hot' : 'meta' },
-  { id: 'q3', label: 'UART 時脈', idx: '0x20c4', cls: 'data' },
-  { id: 'q4', label: 'console', idx: '0x20cc', cls: 'data' },
-  { id: 'q5', label: 'SysTick', idx: '0x20d4', cls: 'data' },
-  { id: 'q6', label: 'malloc', idx: '0x20dc', cls: 'dim' },
-  { id: 'q7', label: 'banner', idx: '0x20e4', cls: 'dim' },
+  { id: 'q0', label: 'UART0 dev', idx: '0', cls: hot === 'dev' ? 'hot' : 'meta' },
+  { id: 'q1', label: 'UART1 dev', idx: '1', cls: hot === 'dev' ? 'hot' : 'meta' },
+  { id: 'q2', label: 'UART2 dev', idx: '2', cls: hot === 'dev' ? 'hot' : 'meta' },
+  { id: 'q3', label: 'UART 時脈', idx: '3', cls: 'data' },
+  { id: 'q4', label: 'console', idx: '4', cls: 'data' },
+  { id: 'q5', label: 'SysTick', idx: '5', cls: 'data' },
+  { id: 'q6', label: 'malloc', idx: '6', cls: 'dim' },
+  { id: 'q7', label: 'banner', idx: '7', cls: 'dim' },
 ];
 const levelPtrs = [
   { id: 'l-early', label: 'EARLY = PRE_KERNEL_1', at: 0 },
@@ -150,18 +150,18 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
      '先收 1 位數的優先級，再收 2 位數，最後收 3 位數，<b>數字就照大小排了</b>。這也和 init.h 的規定一致：優先級必須寫成沒有前導零的十進位數字。',
      { cite: [IH, '* decimal integer literal without leading zeroes or sign (e.g. `32`), or an'] })
   .fig({
-    type: 'queue', id: 'sec', title: 'B1 連結後的 initlevel 區段（Flash 0x20ac–0x20ec，每格 8 B）',
+    type: 'queue', id: 'sec', title: 'B1 連結後的 initlevel 區段（在 Flash，每格 8 B）',
     slots: slots('dev'), ptrs: levelPtrs,
-    caption: '8 個 init_entry 緊緊排成一個陣列（格子名稱是簡稱，完整名稱見本回驗收的表）。EARLY 是空的，所以 __init_EARLY_start 和 __init_PRE_KERNEL_1_start 都等於 0x20ac。',
+    caption: '8 個 init_entry 緊緊排成一個陣列（格子名稱是簡稱，完整名稱見本回驗收的表）。EARLY 是空的，所以 __init_EARLY_start 和 __init_PRE_KERNEL_1_start 是同一個位址。',
   })
   .p('結果就是上圖：所有等級的 init_entry 在 Flash 裡排成<b>一個連續的陣列</b>，等級之間用符號隔開。' +
-     '<code>B1</code> 的 SMP 等級也是空的，<code>__init_SMP_start</code> 和 <code>__init_end</code> 都是 <code>0x20ec</code>。')
+     '<code>B1</code> 的 SMP 等級也是空的，<code>__init_SMP_start</code> 和 <code>__init_end</code> 也是同一個位址。')
   .aside('用 nm 看符號：<code>arm-zephyr-eabi-nm -n build/zephyr/zephyr.elf | grep __init_</code> → ' +
      '<code>20ac __init_EARLY_start</code>、<code>20ac __init_PRE_KERNEL_1_start</code>、<code>20d4 __init_PRE_KERNEL_2_start</code>、' +
      '<code>20dc __init_POST_KERNEL_start</code>、<code>20e4 __init_APPLICATION_start</code>、<code>20ec __init_end</code>。' +
      '<br>GDB：<code>p (int)(&amp;__init_end - &amp;__init_start)</code> → 64（位元組），正好 8 個項目。', { kind: 'note', title: '實測' })
   .conclude('linker 用 SORT 按 section 名字把 init_entry 排成一個連續陣列，並在每個等級開頭放 __init_&lt;level&gt;_start 符號；順序在連結期就決定了。',
-    { proof: '陣列 <code>0x20ac</code>–<code>0x20ec</code>，64 B，正好 8 個項目' })
+    { proof: '陣列 <code>0x20ac</code>–<code>0x20ec</code>，64 B，正好 8 個項目：<code>0x20ac</code>、<code>0x20b4</code>、<code>0x20bc</code>、<code>0x20c4</code>、<code>0x20cc</code>、<code>0x20d4</code>、<code>0x20dc</code>、<code>0x20e4</code>' })
 
   // ── 4 ────────────────────────────────────────────────
   .section('依序執行每一級的項目', {

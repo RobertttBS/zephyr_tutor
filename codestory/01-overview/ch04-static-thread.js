@@ -12,7 +12,7 @@ const MAIN = 'zephyr/samples/synchronization/src/main.c';
 const ROMLD = 'zephyr/include/zephyr/linker/common-rom/common-rom-kernel-devices.ld';
 
 P.chapter({ series: __dirname + '/series.json', n: 4 })
-  .recall('上回說到，連結器把所有 <code>._k_sem.static.*</code> 按名字排成一排，放在 RAM 的 <code>0x20000040</code>–<code>0x20000060</code>，初值存在 flash 的 <code>0x2e44</code>，開機時由 <code>arch_data_copy</code> 搬過去。' +
+  .recall('上回說到，連結器把所有 <code>._k_sem.static.*</code> 按名字排成一排，放在 RAM 的 <code>k_sem_area</code>，初值存在 flash，開機時由 <code>arch_data_copy</code> 搬過去。' +
     'C 程式只要用 <code>_k_sem_list_start</code> 和 <code>_k_sem_list_end</code> 就能走完整排。我們也看到，只靠走訪才找得到的清單，要用 <code>KEEP</code> 保留。')
 
   // ── 1 ────────────────────────────────────────────────
@@ -85,19 +85,19 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     note: '結尾是 <code>} &gt; FLASH</code>。區段名以底線開頭，所以頭尾符號多一個底線：<code>__static_thread_data_list_start</code>。',
   })
   .fig({
-    type: 'struct', id: 'sd', name: '_k_thread_data_thread_b @ 0x27a0（flash · GDB）',
+    type: 'struct', id: 'sd', name: '_k_thread_data_thread_b（flash · GDB）',
     fields: [
-      { id: 'd-th', name: 'init_thread', type: 'struct k_thread *', val: '0x20000060', note: '_k_thread_obj_thread_b', cls: 'hot' },
-      { id: 'd-st', name: 'init_stack', type: 'k_thread_stack_t *', val: '0x20000518', note: '_k_thread_stack_thread_b' },
+      { id: 'd-th', name: 'init_thread', type: 'struct k_thread *', val: '&_k_thread_obj_thread_b', note: '指回上一節的執行緒結構', cls: 'hot' },
+      { id: 'd-st', name: 'init_stack', type: 'k_thread_stack_t *', val: '_k_thread_stack_thread_b', note: '指回上一節的堆疊' },
       { id: 'd-sz', name: 'init_stack_size', type: 'unsigned int', val: '1024' },
       { id: 'd-en', name: 'init_entry', type: 'k_thread_entry_t', val: '0x161', note: 'thread_b_entry_point（最低位元 1 是 Thumb 標記）' },
       { gap: 'init_p1 / p2 / p3 = 0' },
       { id: 'd-pr', name: 'init_prio', type: 'int', val: '7' },
       { id: 'd-op', name: 'init_options', type: 'uint32_t', val: '0' },
-      { id: 'd-nm', name: 'init_name', type: 'const char *', val: '0x2864', note: '"thread_b"' },
+      { id: 'd-nm', name: 'init_name', type: 'const char *', val: '"thread_b"' },
       { id: 'd-dl', name: 'init_delay', type: 'k_timeout_t', val: '{ticks = 0}', cls: 'meta' },
     ],
-    caption: '整筆資料都是編譯期常數。B7 的清單只有這一筆：__static_thread_data_list_start = 0x27a0、_end = 0x27d0。',
+    caption: '整筆資料都是編譯期常數。B7 的清單只有這一筆，頭尾符號剛好相差 48 B。',
   })
   .p(`把前兩回的 <code>K_SEM_DEFINE</code> 和這裡的 <code>K_THREAD_DEFINE</code> 擺在一起比，就能看懂為什麼兩者用 iterable section 的方式不同：`)
   .fig({
@@ -105,7 +105,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     cols: ['比較項目', '<code>K_SEM_DEFINE</code>（第 2–3 回）', '<code>K_THREAD_DEFINE</code>（本回）'],
     rows: [
       { id: 'vs-body', cells: ['物件本體在哪', '<code>struct k_sem</code> 直接放進 RAM 的 <code>k_sem_area</code>', '<code>struct k_thread</code> 在 <code>.bss</code>、堆疊在 <code>noinit</code>（都是普通 RAM 全域變數）'] },
-      { id: 'vs-sec', cells: ['排進 iterable section 的是誰', '物件本體自己（RAM <code>0x20000040</code>，初值在 flash <code>0x2e44</code>）', '48 B 的唯讀<b>建立參數卡</b> <code>_static_thread_data</code>（只放 flash <code>0x27a0</code>）'], cls: 'hot' },
+      { id: 'vs-sec', cells: ['排進 iterable section 的是誰', '物件本體自己（在 RAM，初值在 flash）', '48 B 的唯讀<b>建立參數卡</b> <code>_static_thread_data</code>（只放 flash）'], cls: 'hot' },
       { id: 'vs-keep', cells: ['有沒有包 <code>KEEP</code>', '沒有（<code>GC_ALLOWED</code>）：沒人用 <code>&amp;sem</code> 就可丟掉', '有 <code>KEEP</code>：程式不會直接寫 <code>&amp;_k_thread_data_*</code>，只靠開機迴圈走訪'] },
       { id: 'vs-boot', cells: ['開機誰來處理', '<code>arch_data_copy</code> 整批複製初值即可用', '<code>z_init_static_threads</code> 讀參數卡，填好 RAM 裡的 <code>k_thread</code> 並排隊'] },
     ],
@@ -113,8 +113,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   })
   .aside('對照 <code>B1</code>（hello_world）：它沒有任何 <code>K_THREAD_DEFINE</code>，<code>build/zephyr/zephyr.map</code> 裡 <code>__static_thread_data_list_start</code> 和 <code>__static_thread_data_list_end</code> 都是 <code>0x2298</code>，清單長度 0。這張清單一定存在，只是可以是空的。',
      { kind: 'deep' })
-  .conclude('thread_b 的建立參數是 flash 0x27a0 的一筆 48 B 常數，被 KEEP 保留在 _static_thread_data_area 這張只有頭尾符號的清單裡。',
-    { proof: 'GDB：<code>p *(struct _static_thread_data *)0x27a0</code> → <code>init_thread = 0x20000060, init_stack = 0x20000518, init_stack_size = 1024, init_entry = 0x161, init_prio = 7, init_name = "thread_b", init_delay = {ticks = 0}</code>；<code>(end − start)/sizeof</code> → <code>1</code>' })
+  .conclude('thread_b 的建立參數是 flash 裡的一筆 48 B 常數，被 KEEP 保留在 _static_thread_data_area 這張只有頭尾符號的清單裡。',
+    { proof: 'GDB：<code>p *(struct _static_thread_data *)0x27a0</code> → <code>init_thread = 0x20000060, init_stack = 0x20000518, init_stack_size = 1024, init_entry = 0x161, init_prio = 7, init_name = "thread_b", init_delay = {ticks = 0}</code>，字串 <code>"thread_b"</code> 在 <code>0x2864</code>；清單頭尾是 <code>0x27a0</code> 和 <code>0x27d0</code>，<code>(end − start)/sizeof</code> → <code>1</code>' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('開機時把清單上的每個執行緒建起來', {
@@ -136,7 +136,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p('<code>z_setup_new_thread</code> 內部（Ch4 第 2、3 回細講）把狀態設成 <code>_THREAD_SLEEPING</code>（<code>0x04</code>），也就是「已經建好，但還沒進 ready queue」。<code>thread_state</code> 是一個 byte，每個位元代表一種狀態：<code>0x04</code> 是 SLEEPING，<code>0x80</code> 是 QUEUED（完整的位元表在 Ch4 第 2 回）：',
      { cite: [TH, 'z_init_thread_base(&new_thread->base, prio, _THREAD_SLEEPING, options);'] })
   .fig({
-    type: 'struct', id: 'tobj', name: '_k_thread_obj_thread_b（RAM 0x20000060）',
+    type: 'struct', id: 'tobj', name: '_k_thread_obj_thread_b（RAM）',
     structs: [
       { name: '進入 z_setup_new_thread 前', fields: [
         { id: 'i-st0', name: 'base.thread_state', val: '0x00', note: '.bss 清 0 的結果', cls: 'dim' },
@@ -144,12 +144,12 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       ] },
       { name: '第一個迴圈之後', fields: [
         { id: 'i-obj', name: 'base.thread_state', val: '0x04', note: 'SLEEPING', cls: 'hot' },
-        { id: 'i-back', name: 'init_data', val: '0x27a0', note: '指回 flash 那一筆', cls: 'meta' },
+        { id: 'i-back', name: 'init_data', val: '&_k_thread_data_thread_b', note: '指回 flash 那一筆', cls: 'meta' },
       ] },
     ],
     caption: '左卡是開機 .bss 清 0 後的空白結構；右卡是第一個迴圈呼叫 z_setup_new_thread 之後，狀態變成 SLEEPING（0x04），init_data 指回 flash 參數卡。',
   })
-  .conclude('z_init_static_threads 走訪清單，對 thread_b 呼叫 z_setup_new_thread，它的狀態從 0x00 變成 0x04（SLEEPING），init_data 指回 0x27a0。',
+  .conclude('z_init_static_threads 走訪清單，對 thread_b 呼叫 z_setup_new_thread，它的狀態從 0x00 變成 0x04（SLEEPING），init_data 指回 flash 那一筆參數。',
     { proof: 'GDB：<code>break z_setup_new_thread if new_thread == &amp;_k_thread_obj_thread_b</code>，<code>bt</code> 顯示呼叫者是 <code>z_init_static_threads</code>（<code>init.c:70</code>，內聯在 <code>bg_thread_main</code>）；進入時 <code>thread_state</code>=<code>0x0</code>，<code>finish</code> 後 <code>0x4</code>；在 <code>k_sched_lock</code> 時 <code>init_data</code>=<code>0x27a0</code>' })
 
   // ── 4 ────────────────────────────────────────────────
@@ -224,8 +224,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     type: 'table', id: 'cmp',
     cols: ['', 'thread_b（<code>K_THREAD_DEFINE</code>）', 'thread_a（<code>k_thread_create</code>）'],
     rows: [
-      { id: 'a-obj', cells: ['<code>struct k_thread</code>', '<code>_k_thread_obj_thread_b</code> @ <code>0x20000060</code>', '<code>thread_a_data</code> @ <code>0x20000100</code>'] },
-      { id: 'a-stk', cells: ['堆疊', '<code>0x20000518</code>，1024 B', '<code>0x20000918</code>，1024 B'] },
+      { id: 'a-obj', cells: ['<code>struct k_thread</code>', '<code>_k_thread_obj_thread_b</code>（巨集造的）', '<code>thread_a_data</code>（sample 宣告的）'] },
+      { id: 'a-stk', cells: ['堆疊', '<code>_k_thread_stack_thread_b</code>，1024 B', '<code>thread_a_stack_area</code>，1024 B'] },
       { cells: ['誰呼叫 <code>z_setup_new_thread</code>', '<code>z_init_static_threads</code>（開機）', '<code>z_impl_k_thread_create</code>（main 裡）'] },
       { id: 'a-s4', cells: ['建好後', '0x04 → 立刻 <code>k_wakeup</code> → 0x80', '0x04，等 <code>k_thread_start</code> → 0x80'], cls: 'hot' },
     ],

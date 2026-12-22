@@ -12,9 +12,9 @@ const EXC = 'zephyr/include/zephyr/arch/arm/cortex_m/exception.h';
 
 // B1 的 RAM 開頭三塊堆疊（GDB 讀出的位址，見各節 aside）
 const ramRegions = (hot) => [
-  { id: 'm-isr',  label: 'z_interrupt_stacks', sub: '0x20000358 · 2048 B', w: 8, cls: hot === 'isr' ? 'hot' : 'info' },
-  { id: 'm-idle', label: 'z_idle_stacks',      sub: '0x20000b58 · 256 B',  w: 3, cls: 'dim' },
-  { id: 'm-main', label: 'z_main_stack',       sub: '0x20000c58 · 1024 B', w: 5, cls: hot === 'main' ? 'hot' : 'data' },
+  { id: 'm-isr',  label: 'z_interrupt_stacks', sub: '2048 B', w: 8, cls: hot === 'isr' ? 'hot' : 'info' },
+  { id: 'm-idle', label: 'z_idle_stacks',      sub: '256 B',  w: 3, cls: 'dim' },
+  { id: 'm-main', label: 'z_main_stack',       sub: '1024 B', w: 5, cls: hot === 'main' ? 'hot' : 'data' },
 ];
 
 P.chapter({ series: __dirname + '/series.json', n: 1 })

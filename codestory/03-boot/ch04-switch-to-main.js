@@ -305,12 +305,12 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
      '執行緒函式寫 <code>return</code> 就能結束，是因為有這一層包裝。')
   .aside('反組譯 <code>arm-zephyr-eabi-objdump -d --disassemble=z_thread_entry build/zephyr/zephyr.elf</code>：' +
      '<code>0x166</code> <code>bl z_impl_k_sched_current_thread_query</code>、<code>0x16c</code> <code>bl __aeabi_read_tp</code>、<code>0x178</code> <code>str.w r3, [r9, r0]</code>（寫入 <code>z_tls_current</code>），' +
-     '然後 <code>0x180</code> <code>blx r5</code> 才呼叫 <code>entry</code>。', { kind: 'note', title: '實測' })
+     '然後 <code>0x180</code> <code>blx r5</code> 才呼叫 <code>entry</code>。', { kind: 'deep', title: '進階（可跳過）：反組譯對照' })
   .fig({
     type: 'chain', id: 'path', title: 'z_cstart 到 bg_thread_main 的呼叫鏈',
     items: [
       { id: 'c0', fn: 'z_cstart()', file: 'kernel/init.c', depth: 0 },
-      { id: 'c1', fn: 'prepare_multithreading()', depth: 1, note: '建 main、idle，回傳 0x20001048' },
+      { id: 'c1', fn: 'prepare_multithreading()', depth: 1, note: '建 main、idle，回傳 main 的堆疊指標' },
       { id: 'c2', fn: 'switch_to_main_thread()', depth: 1 },
       { id: 'c3', fn: 'arch_switch_to_main_thread()', file: 'arch/arm/core/cortex_m/thread.c', depth: 2, note: 'PSP、BASEPRI=0、bx' },
       { id: 't-call', fn: 'z_thread_entry(bg_thread_main, 0, 0, 0)', file: 'kernel/sys/thread_entry.c', depth: 3, cls: 'hot' },

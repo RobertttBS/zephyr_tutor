@@ -112,8 +112,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     fields: [
       { id: 'c-ret', name: 'isr2_body 的回傳值', val: '1', cls: 'hot' },
       { id: 'c-exit', name: 'IPSR', val: '0x39 = 57', note: '仍在處理 IRQ 41，由 isr2 呼叫' },
-      { id: 'c-cache', name: '_kernel.ready_q.cache', val: '0x20000250（ztest_thread）' },
-      { id: 'c-cur', name: '_kernel.cpus[0].current', val: '0x20000250（ztest_thread）' },
+      { id: 'c-cache', name: '_kernel.ready_q.cache', val: 'ztest_thread' },
+      { id: 'c-cur', name: '_kernel.cpus[0].current', val: 'ztest_thread' },
       { id: 'c-icsr', name: 'ICSR', val: '0x0400f839', note: 'bit 28 PENDSVSET = 0：不換人', cls: 'ok' },
     ],
     caption: 'isr2_body 回傳 1，結束前多走一趟 z_arm_int_exit；但因 cache 仍等於 current，檢查後同樣不發動 PendSV。',
@@ -157,7 +157,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     fields: [
       { id: 'd-ipsr', name: 'IPSR', val: '0x39 = 57', note: '不是 0', cls: 'hot' },
       { id: 'd-ast', name: 'k_is_in_isr()', val: 'true', note: 'GDB 在 isr2 裡呼叫', cls: 'hot' },
-      { id: 'd-pend', name: '_current', val: '0x20000250（ztest_thread）', note: '被打斷的執行緒，不是 ISR' },
+      { id: 'd-pend', name: '_current', val: 'ztest_thread', note: '被打斷的執行緒，不是 ISR' },
       { id: 'd-stk', name: '使用中的堆疊', val: 'MSP（z_interrupt_stacks）', note: '上回在 _isr_wrapper 量到 MSP 在它的頂端' },
     ],
     caption: 'ISR 沒有自己的 k_thread：執行 isr2 時堆疊已換成 MSP，_current 卻仍指著被打斷的 ztest_thread，這就是 ISR 不能睡眠等待的根本原因。',

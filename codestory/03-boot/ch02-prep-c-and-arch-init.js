@@ -90,7 +90,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .aside('向量表搬不搬到 RAM，由 <code>SRAM_VECTOR_TABLE</code> 決定，<code>B1</code> 沒開。' +
      '函式前面的 <code>__weak</code> 表示 SoC 可以提供自己的版本覆蓋它。', { kind: 'deep' })
   .fig({
-    type: 'struct', id: 'vtor', name: 'SCB->VTOR（0xE000ED08）',
+    type: 'struct', id: 'vtor', name: 'SCB->VTOR',
     fields: [
       { id: 's-vstart', name: '_vector_start', val: '0', note: 'linker 符號，向量表在 Flash 開頭' },
       { id: 's-vtor', name: 'VTOR 寫入前', val: '0', note: '復位值' },
@@ -171,7 +171,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .p('函式註解直接寫出原因：確保所有中斷的優先級是 <code>_EXC_IRQ_DEFAULT_PRIO</code> 而不是復位時的 0，這樣用 BASEPRI 鎖中斷才會照預期運作。',
      { cite: [IRQ, '* not 0, which they have it set to when coming out of reset. This ensures that'] })
   .fig({
-    type: 'table', id: 'nvic', title: 'NVIC 優先級暫存器（0xE000E400 起，每個 IRQ 一個位元組）',
+    type: 'table', id: 'nvic', title: 'NVIC 優先級暫存器（每個 IRQ 一個位元組）',
     cols: ['時間點', '前 8 個 IRQ 的值', 'BASEPRI=0x20 擋得住嗎？'],
     rows: [
       { id: 'n-before', cells: ['z_prep_c 剛進來', '<code>00 00 00 00 …</code>', '擋不住：0 比 0x20 優先'], cls: 'bad' },
@@ -282,11 +282,11 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     type: 'table', id: 'exc', title: 'GDB 讀到的 SCB 暫存器',
     cols: ['暫存器', 'z_cstart 剛進來', '切到 main 之前', '意思'],
     rows: [
-      { id: 'x-fault', cells: ['SHPR1 <code>0xE000ED18</code>', '0', '0', 'MemManage / BusFault / UsageFault 優先級 0'] },
-      { id: 'x-svc', cells: ['SHPR2 <code>0xE000ED1C</code>', '0', '0', 'SVCall 優先級 0'] },
-      { id: 'x-pendsv', cells: ['SHPR3 <code>0xE000ED20</code>', '0', '<b>0x20e00000</b>', 'PendSV 位元組 = 0xe0（0xff 只保留高 3 位）；SysTick = 0x20'], cls: 'hot' },
-      { id: 'x-shcsr', cells: ['SHCSR <code>0xE000ED24</code>', '0', '<b>0x00070000</b>', '位元 16–18：三種 fault 打開'], cls: 'hot' },
-      { id: 'x-ccr', cells: ['CCR <code>0xE000ED14</code>', '0x00000200', '<b>0x00000210</b>', '加上位元 4：DIV_0_TRP'], cls: 'hot' },
+      { id: 'x-fault', cells: ['SHPR1', '0', '0', 'MemManage / BusFault / UsageFault 優先級 0'] },
+      { id: 'x-svc', cells: ['SHPR2', '0', '0', 'SVCall 優先級 0'] },
+      { id: 'x-pendsv', cells: ['SHPR3', '0', '<b>0x20e00000</b>', 'PendSV 位元組 = 0xe0（0xff 只保留高 3 位）；SysTick = 0x20'], cls: 'hot' },
+      { id: 'x-shcsr', cells: ['SHCSR', '0', '<b>0x00070000</b>', '位元 16–18：三種 fault 打開'], cls: 'hot' },
+      { id: 'x-ccr', cells: ['CCR', '0x00000200', '<b>0x00000210</b>', '加上位元 4：DIV_0_TRP'], cls: 'hot' },
     ],
     caption: '第三欄（切到 main 之前）是在 arch_switch_to_main_thread 讀的，中間還跑過 PRE_KERNEL 的初始化。SysTick 的 0x20 是計時器驅動設的，不是 z_arm_exc_setup。',
   })
@@ -296,7 +296,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .aside('PendSV 是 Zephyr 在 Cortex-M 上切換執行緒的地方（<code>B1</code> 沒開 <code>USE_SWITCH</code>）。' +
      '它被設成最低優先級；它和其他中斷的先後關係，細節在 Ch4。', { kind: 'note', title: '小提醒' })
   .conclude('arch_kernel_init 接著把 PendSV 設成最低優先級、SVC 與三種 fault 設成 0，並打開 MemManage、BusFault、UsageFault 與除零陷阱。',
-    { proof: '切到 main 之前：SHPR3 <code>0x20e00000</code>、SHCSR <code>0x00070000</code>、CCR <code>0x00000210</code>（<code>z_cstart</code> 剛進來時分別是 0、0、<code>0x200</code>）' })
+    { proof: '切到 main 之前：SHPR3 <code>0x20e00000</code>、SHCSR <code>0x00070000</code>、CCR <code>0x00000210</code>（<code>z_cstart</code> 剛進來時分別是 0、0、<code>0x200</code>）。讀取位址：SHPR1 <code>0xE000ED18</code>、SHPR2 <code>0xE000ED1C</code>、SHPR3 <code>0xE000ED20</code>、SHCSR <code>0xE000ED24</code>、CCR <code>0xE000ED14</code>' })
 
   .verify('<p>在 QEMU 用 GDB 依序停在 <code>z_cstart</code> 和 <code>arch_switch_to_main_thread</code>，對照本回的完成狀態：</p><ol><li>VTOR：<code>p/x *(unsigned int*)0xE000ED08</code> → <code>0x0</code>，就是向量表的位址。</li><li><code>.bss</code>：788 B 逐字檢查，非 0 的字數是 0。</li><li><code>.data</code>：<code>x/4wx 0x20000000</code> 與 Flash <code>0x2888</code> 的 4 個字相同。</li><li>NVIC：<code>x/8bx 0xE000E400</code> → 全是 <code>0x20</code>。</li><li>MSP：<code>arch_kernel_init</code> 返回後是 <code>0x20000b58</code>，<code>z_interrupt_stacks</code> 頂端。</li><li>SHPR3 <code>0x20e00000</code>：<code>0xe0</code> 是本回設的 PendSV 最低優先級；高位的 <code>0x20</code> 是下一回 PRE_KERNEL_2 設的 SysTick。SHCSR <code>0x00070000</code>：三種 fault 打開。</li></ol><p><b>C 程式和中斷處理都有了能用的執行環境。</b></p>')
   .next('現在 CPU 有了正確的全域變數、VTOR、NVIC 優先級，MSP 也交給了中斷堆疊。<code>z_cstart</code> 接下來要初始化驅動：' +

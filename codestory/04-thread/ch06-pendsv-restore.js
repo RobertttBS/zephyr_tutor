@@ -63,15 +63,15 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .fig({
     type: 'struct', id: 'sel', name: '前 3 步之後（GDB：停在 bx lr 時讀）',
     fields: [
-      { id: 'n-cache', name: '_kernel.ready_q.cache', val: '0x20000050', note: 'idle，第 4 回寫的' },
-      { id: 'n-cur', name: '_kernel.cpus[0].current', val: '0x200000d0 → 0x20000050', note: 'main → idle', cls: 'hot' },
+      { id: 'n-cache', name: '_kernel.ready_q.cache', val: 'idle', note: '第 4 回寫的' },
+      { id: 'n-cur', name: '_kernel.cpus[0].current', val: 'main → idle', note: 'str r2 寫的', cls: 'hot' },
       { id: 'n-icsr', name: 'ICSR', val: '0x80e', note: 'PENDSVSET（bit 28）是 0：進入時硬體已清；仍在處理 PendSV（14）' },
       { id: 'n-bp', name: 'BASEPRI', val: '0x20（暫時）', note: '下一節換成 idle 自己的值' },
     ],
     caption: 'objdump：0x826 ldr r2, [r1, #20]、0x828 str r2, [r1, #8]，和第 4 回 _kernel 的兩個 offset 一致。',
   })
   .conclude('PendSV 在 BASEPRI=0x20 的保護下讀 ready_q.cache、寫進 current，再寫 PENDSVCLR 取消根據舊狀態的掛號；current 從 main 變成 idle。',
-    { proof: '停在 <code>bx lr</code>：<code>p/x _kernel.cpus[0].current</code> → <code>0x20000050</code>；<code>p/x *(unsigned int*)0xE000ED04</code> → <code>0x80e</code>（bit 28 為 0）' })
+    { proof: '停在 <code>bx lr</code>：<code>p/x _kernel.cpus[0].current</code> → <code>0x20000050</code>（原本是 main 的 <code>0x200000d0</code>）；<code>p/x *(unsigned int*)0xE000ED04</code> → <code>0x80e</code>（bit 28 為 0）' })
 
   // ── 2 ────────────────────────────────────────────────
   .section('換上新執行緒的 TLS 與中斷遮罩', {
@@ -94,14 +94,14 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .fig({
     type: 'struct', id: 'tb', name: 'idle 的兩格與 z_arm_tls_ptr（GDB）',
     fields: [
-      { id: 't-tls', name: 'z_idle_threads[0].tls', val: '0x20000c4c', note: '第 3 回在 idle 堆疊頂端算好的' },
-      { id: 't-ptr', name: 'z_arm_tls_ptr（0x200001f0）', val: '0x2000104c → 0x20000c4c', note: 'main 的 TLS → idle 的 TLS', cls: 'hot' },
+      { id: 't-tls', name: 'z_idle_threads[0].tls', val: 'idle 的 TLS 位址', note: '第 3 回在 idle 堆疊頂端算好的' },
+      { id: 't-ptr', name: 'z_arm_tls_ptr', val: 'main 的 TLS → idle 的 TLS', note: '前三條指令寫的', cls: 'hot' },
       { id: 't-bp', name: 'z_idle_threads[0].arch.basepri', val: '0x0', note: 'idle 從沒被換下過，本來就是 0' },
     ],
     caption: 'z_arm_tls_ptr 換掉之後，任何讀 TLS 變數（例如 z_tls_current）的程式，讀到的都是 idle 那一份。',
   })
   .conclude('PendSV 把 idle 的 tls 寫進 z_arm_tls_ptr，並取出 idle 存的 BASEPRI（0）放在 r0，同時把那一格清成 0。',
-    { proof: '停在 <code>bx lr</code>：<code>p/x z_arm_tls_ptr</code> → <code>0x20000c4c</code>（= <code>z_idle_threads[0].tls</code>）；<code>p/x z_idle_threads[0].arch.basepri</code> → <code>0x0</code>' })
+    { proof: '停在 <code>bx lr</code>：<code>p/x z_arm_tls_ptr</code> → <code>0x20000c4c</code>（= <code>z_idle_threads[0].tls</code>，換人前是 main 的 <code>0x2000104c</code>；變數本身在 <code>0x200001f0</code>）；<code>p/x z_idle_threads[0].arch.basepri</code> → <code>0x0</code>' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('載回 r4–r11 和堆疊指標', {
@@ -136,7 +136,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ],
     caption: '此刻 CPU 上已經沒有 main 的任何值。PSP 指向 idle 堆疊上那塊從沒被用過的初始 frame。',
   })
-  .conclude('ldmia 把 idle 的 r4–r11 和 PSP 載回 CPU，PSP 指到 idle 的初始 frame 0x20000c28，BASEPRI 恢復成 0。',
+  .conclude('ldmia 把 idle 的 r4–r11 和 PSP 載回 CPU，PSP 指到 idle 的初始 frame，BASEPRI 恢復成 0。',
     { proof: '停在 <code>0x848</code>（<code>bx lr</code>）：<code>r4</code>–<code>r11</code> 全 <code>0x0</code>、<code>psp 0x20000c28</code>、<code>r12 0x20000c28</code>、<code>basepri 0x0</code>' })
 
   // ── 4 ────────────────────────────────────────────────

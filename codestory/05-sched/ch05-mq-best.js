@@ -54,15 +54,15 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
      '先顛倒、再數前面的 0，就等於數原本後面的 0。下面是 <code>B7</code> 實際的機器碼，編譯器把 <code>z_priq_mq_remove</code> 直接內聯（inline，把被呼叫函式的指令展開貼進呼叫處、省去跳轉）進 <code>z_sched_halt_thread_locked</code>，在 main 結束、第 16 格清空時跑這一段：')
   .fig({
     type: 'table', id: 'asm', title: 'objdump：z_sched_halt_thread_locked 裡內聯的 remove（B7）',
-    cols: ['位址', '指令', '做什麼', '對應原始碼'],
+    cols: ['指令', '做什麼', '對應原始碼'],
     rows: [
-      { id: 'i-bic', cells: ['<code>0x15a8</code>', '<code>bic.w r3, r3, r6</code>', 'bitmask 清掉第 16 位', '<code>bitmask[idx] &amp;= ~BIT(bit)</code>'] },
-      { id: 'i-cbz', cells: ['<code>0x15ae</code>', '<code>cbz r3, 15be</code>', 'bitmask 是 0 就跳去放 31', '<code>if (likely(pq-&gt;bitmask[i]))</code>'] },
-      { id: 'i-rbit', cells: ['<code>0x15b0</code>', '<code>rbit r3, r3</code>', '<code>0x800000</code> → <code>0x100</code>', '<code>__builtin_ctz</code>'], cls: 'hot' },
-      { id: 'i-clz', cells: ['<code>0x15b4</code>', '<code>clz r3, r3</code>', '<code>0x100</code> → 23', '<code>__builtin_ctz</code>'], cls: 'hot' },
-      { id: 'i-str', cells: ['<code>0x15b8</code>', '<code>str.w r3, [r0, #284]</code>', '寫進 <code>cached_queue_index</code>', '<code>pq-&gt;cached_queue_index = …</code>'] },
+      { id: 'i-bic', cells: ['<code>bic.w r3, r3, r6</code>', 'bitmask 清掉第 16 位', '<code>bitmask[idx] &amp;= ~BIT(bit)</code>'] },
+      { id: 'i-cbz', cells: ['<code>cbz r3, 15be</code>', 'bitmask 是 0 就跳去放 31', '<code>if (likely(pq-&gt;bitmask[i]))</code>'] },
+      { id: 'i-rbit', cells: ['<code>rbit r3, r3</code>', '<code>0x800000</code> → <code>0x100</code>', '<code>__builtin_ctz</code>'], cls: 'hot' },
+      { id: 'i-clz', cells: ['<code>clz r3, r3</code>', '<code>0x100</code> → 23', '<code>__builtin_ctz</code>'], cls: 'hot' },
+      { id: 'i-str', cells: ['<code>str.w r3, [r0, #284]</code>', '寫進 <code>cached_queue_index</code>', '<code>pq-&gt;cached_queue_index = …</code>'] },
     ],
-    caption: '<code>x == 0</code> 的檢查和迴圈的檢查是同一件事，編譯器只留下一條 cbz（原始碼註解預告過這件事）。offset 284 是 <code>cached_queue_index</code> 在 <code>_kernel</code> 裡的位置（0x200004f8 − 0x200003dc）。',
+    caption: '<code>x == 0</code> 的檢查和迴圈的檢查是同一件事，編譯器只留下一條 cbz（原始碼註解預告過這件事）。offset 284 是 <code>cached_queue_index</code> 在 <code>_kernel</code> 裡的位置。',
   })
   .p('用 main 結束時的 <code>0x800000</code> 走一次：它只有第 23 位是 1，後面有 23 個 0。<code>rbit</code> 把第 k 位搬到第 31−k 位，那個 1 移到第 8 位，原本後面的 23 個 0 變成前面的 23 個 0；<code>clz</code> 數到的就是 23。')
   .fig({
@@ -84,7 +84,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .aside('如果是 0x810000（第 16、23 位），<code>rbit</code> 後是第 15、8 位，<code>0x8100</code>，<code>clz</code> = 16。',
      { kind: 'deep', title: '進階（可跳過）：一步一步算 rbit 和 clz' })
   .conclude('u32_count_trailing_zeros 用 __builtin_ctz，在 Cortex-M3 編譯成 rbit + clz 兩條指令；main 結束時它把 0x800000 算成 23，寫進 cached_queue_index。',
-    { proof: '<code>objdump -d -l</code>：<code>0x15b0 rbit r3, r3</code>、<code>0x15b4 clz r3, r3</code>（<code>math_extras_impl.h:235</code>）、<code>0x15b8 str.w r3, [r0, #284]</code>；同樣的兩條也在 <code>0x136e</code>（<code>z_sched_unready_locked</code>）' })
+    { proof: '<code>objdump -d -l</code>：<code>0x15b0 rbit r3, r3</code>、<code>0x15b4 clz r3, r3</code>（<code>math_extras_impl.h:235</code>）、前兩條在 <code>0x15a8</code> 和 <code>0x15ae</code>、<code>0x15b8 str.w r3, [r0, #284]</code>，284 = <code>0x200004f8</code> − <code>0x200003dc</code>；同樣的兩條也在 <code>0x136e</code>（<code>z_sched_unready_locked</code>）' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('把答案記下來，選人時直接用', {
@@ -106,8 +106,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     type: 'struct', id: 'pick', name: 'thread_b 入口時 next_up 走的三步（GDB）',
     fields: [
       { id: 'c-ci', name: 'cached_queue_index', val: '23', note: '直接讀，不算 ctz' },
-      { id: 'c-head', name: 'queues[23].head', val: '0x20000060', note: '串列第一個節點' },
-      { id: 'c-ret', name: 'CONTAINER_OF(…)', val: '0x20000060 &lt;_k_thread_obj_thread_b&gt;', note: 'qnode_dlist 在 k_thread 開頭，位址相同', cls: 'hot' },
+      { id: 'c-head', name: 'queues[23].head', val: '&_k_thread_obj_thread_b.base.qnode_dlist', note: '串列第一個節點' },
+      { id: 'c-ret', name: 'CONTAINER_OF(…)', val: '&_k_thread_obj_thread_b', note: 'qnode_dlist 在 k_thread 開頭，位址相同', cls: 'hot' },
     ],
     caption: '單核選人固定三步：讀快取格號 → 看該格串列頭 → 換回 k_thread 位址，完全不必掃描 32 條串列。',
   })
@@ -135,11 +135,11 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     regions: [
       { id: 'e-q16', label: 'queues[16]', sub: '空', w: 5, cls: 'free' },
       { id: 'e-q23', label: 'queues[23]', sub: '空', w: 5, cls: 'free' },
-      { id: 'e-q31', label: 'queues[31]', sub: '空（指回 0x200004ec）', w: 8, cls: 'free' },
+      { id: 'e-q31', label: 'queues[31]', sub: '空（指回自己）', w: 8, cls: 'free' },
       { id: 'e-bm', label: 'bitmask', sub: '0x0', w: 4, cls: 'meta' },
       { id: 'e-ci', label: 'cached_queue_index', sub: '31', w: 6, cls: 'info' },
     ],
-    ptrs: [ { id: 'e-idle', label: 'cache = idle（0x200001b0）', at: 'e-q31' } ],
+    ptrs: [ { id: 'e-idle', label: 'cache = idle', at: 'e-q31' } ],
     caption: 'thread_a 在睡（state 0x04），thread_b 在等信號量（0x02），兩個都不在 ready queue。',
   })
   .conclude('bitmask 全 0 時格號是永遠空著的 31，z_priq_mq_best 回傳 NULL，next_up 換成 idle；B7 兩個應用執行緒都停下時 cache 是 idle。',

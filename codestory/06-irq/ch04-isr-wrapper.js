@@ -32,13 +32,13 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     fields: [
       { id: 't-pend', name: 'IPSR', val: '0x37 = 55', note: '目前在處理第 55 號例外', cls: 'hot' },
       { id: 't-lr', name: 'LR', val: '0xfffffffd', note: 'EXC_RETURN：返回時回到執行緒模式、用 PSP' },
-      { id: 't-msp', name: 'MSP（現在用的 SP）', val: '0x200012d0', note: 'z_interrupt_stacks（0x20000ad0，2048 B）的頂端' },
-      { id: 't-frame', name: 'PSP 上的 8 個字', val: 'r0=0xa r1=0x80 r2=0xe000e100 r3=0x41 r12=0x11d9 lr=0x358d pc=0x272 xpsr=0x01000000', note: 'pc 0x272 = test_irq+50，返回後從這裡繼續' },
+      { id: 't-msp', name: 'MSP（現在用的 SP）', val: 'z_interrupt_stacks 的頂端', note: '中斷堆疊，2048 B' },
+      { id: 't-frame', name: 'PSP 上的 8 個字', val: 'r0–r3、r12、lr、pc、xPSR', note: 'pc = test_irq+50，返回後從這裡繼續' },
     ],
     caption: '硬體自動把被中斷執行緒的 8 個暫存器存進 PSP，並切到 MSP 跑 _isr_wrapper，LR 則換成返回暗號 0xfffffffd。',
   })
   .conclude('NVIC 的 pending 位元被設起後，CPU 存好 8 個暫存器、改用中斷堆疊，跳到第 55 格的 _isr_wrapper，此時 IPSR = 55。',
-    { proof: '<code>_isr_wrapper</code> 斷點：<code>p/x $xpsr &amp; 0x1ff</code> → <code>0x37</code>；<code>$lr</code> = <code>0xfffffffd</code>；<code>$msp</code> = <code>0x200012d0</code>；<code>x/8wx $psp</code> 第 7 個字 <code>0x272</code> → <code>test_irq + 50</code>' })
+    { proof: '<code>_isr_wrapper</code> 斷點：<code>p/x $xpsr &amp; 0x1ff</code> → <code>0x37</code>；<code>$lr</code> = <code>0xfffffffd</code>；<code>$msp</code> = <code>0x200012d0</code>（<code>z_interrupt_stacks</code> 從 <code>0x20000ad0</code> 起 2048 B）；<code>x/8wx $psp</code> → <code>0xa 0x80 0xe000e100 0x41 0x11d9 0x358d 0x272 0x01000000</code>，第 7 個字 <code>0x272</code> → <code>test_irq + 50</code>' })
 
   // ── 2 ────────────────────────────────────────────────
   .section('從沒有參數的入口算出自己是第幾號', {
@@ -61,7 +61,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     rows: [
       { cells: ['<code>10dc</code>', '<code>push {r3, lr}</code>', '存 LR（裡面是 EXC_RETURN）'] },
       { id: 'd-mrs', cells: ['<code>10de</code>', '<code>mrs r3, IPSR</code>', 'r3 = 55'], cls: 'hot' },
-      { id: 'd-base', cells: ['<code>10e2</code>', '<code>ldr r2, [pc, #24]</code>', 'r2 = <code>_sw_isr_table</code> 的位址 <code>0x2000003c</code>'] },
+      { id: 'd-base', cells: ['<code>10e2</code>', '<code>ldr r2, [pc, #24]</code>', 'r2 = <code>_sw_isr_table</code> 的位址'] },
       { id: 'd-sub', cells: ['<code>10e4</code>', '<code>subs r3, #16</code>', 'r3 = 39'], cls: 'hot' },
       { id: 'd-addr', cells: ['<code>10e6</code>', '<code>add.w r1, r2, r3, lsl #3</code>', 'r1 = 表頭 + 39 × 8，第 39 格的位址'] },
       { id: 'd-arg', cells: ['<code>10ea</code>', '<code>ldr.w r0, [r2, r3, lsl #3]</code>', 'r0 = 第 39 格的 <code>arg</code>'] },
@@ -92,19 +92,19 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .fig({
     type: 'memory', id: 'look', title: '查第 39 格（B8，RAM 中的 _sw_isr_table）',
     regions: [
-      { id: 'k-0', label: '[0]–[38]', sub: '0x2000003c 起', w: 10, cls: 'dim' },
+      { id: 'k-0', label: '[0]–[38]', sub: '表頭', w: 10, cls: 'dim' },
       { id: 'k-arg', label: '[39].arg', sub: '0xca55e77e', w: 5, cls: 'hot' },
       { id: 'k-isr', label: '[39].isr', sub: '0x125', w: 5, cls: 'hot' },
       { id: 'k-40', label: '[40]–[42]', sub: '', w: 6, cls: 'dim' },
     ],
     ptrs: [
-      { id: 'k-base', label: 'r2 = 0x2000003c', at: 'k-0' },
-      { id: 'k-r1', label: 'r1 = r2 + 39 × 8 = 0x20000174', at: 'k-arg' },
+      { id: 'k-base', label: 'r2 = 表頭', at: 'k-0' },
+      { id: 'k-r1', label: 'r1 = r2 + 39 × 8', at: 'k-arg' },
     ],
-    caption: '每格 8 B（arg 在 +0、isr 在 +4），所以第 39 格起點就是表頭 0x2000003c 加上 39 × 8 = 0x20000174。',
+    caption: '每格 8 B（arg 在 +0、isr 在 +4），所以第 39 格起點就是表頭加上 39 × 8 = 312 B。',
   })
   .conclude('_isr_wrapper 把 _sw_isr_table[39] 的 arg 放進 r0、isr 放進 r1 再 blx r1；isr4 收到的參數是 0xca55e77e。',
-    { proof: '單步到 <code>blx r1</code> 前：<code>$r0</code> = <code>0xca55e77e</code>、<code>$r1</code> = <code>0x125</code>（<code>isr4 + 1</code>）；<code>isr4</code> 斷點 <code>bt</code>：<code>#1 0x000010f2 in _isr_wrapper () at isr_wrapper.c:81</code>，<code>#2 &lt;signal handler called&gt;</code>' })
+    { proof: '單步到 <code>blx r1</code> 前：<code>$r0</code> = <code>0xca55e77e</code>、<code>$r1</code> = <code>0x125</code>（<code>isr4 + 1</code>）；表頭在 <code>0x2000003c</code>，第 39 格在 <code>0x20000174</code>；<code>isr4</code> 斷點 <code>bt</code>：<code>#1 0x000010f2 in _isr_wrapper () at isr_wrapper.c:81</code>，<code>#2 &lt;signal handler called&gt;</code>' })
 
   // ── 4 ────────────────────────────────────────────────
   .section('結束前決定要不要換執行緒', {
@@ -126,8 +126,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     type: 'struct', id: 'exit', name: '進入 z_arm_exc_exit 時（GDB，IRQ 39）',
     fields: [
       { id: 'x-ipsr', name: 'IPSR', val: '0x37', note: '仍在處理 IRQ 39' },
-      { id: 'x-cache', name: '_kernel.ready_q.cache', val: '0x20000250（ztest_thread）' },
-      { id: 'x-cur', name: '_kernel.cpus[0].current', val: '0x20000250（ztest_thread）' },
+      { id: 'x-cache', name: '_kernel.ready_q.cache', val: 'ztest_thread' },
+      { id: 'x-cur', name: '_kernel.cpus[0].current', val: 'ztest_thread' },
       { id: 'x-icsr', name: 'ICSR', val: '0x0400f837', note: '第 28 位 PENDSVSET = 0：不換人', cls: 'ok' },
       { id: 'x-lr', name: 'LR', val: '0xfffffffd', note: 'bx lr 時回到 test_irq + 50' },
     ],

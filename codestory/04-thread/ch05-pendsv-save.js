@@ -18,7 +18,7 @@ const FR = [
 ];
 const stackBefore = [
   { id: 'f-free', label: '⋯ 空的', sub: '往下長', w: 6, cls: 'free' },
-  { id: 'f-used', label: 'main 用過的堆疊', sub: '0x20001018 以上', w: 8, cls: 'data' },
+  { id: 'f-used', label: 'main 用過的堆疊', w: 8, cls: 'data' },
 ];
 const stackAfter = [
   { id: 'f-free', label: '⋯', sub: '空的', w: 2, cls: 'free' },
@@ -64,10 +64,10 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     type: 'table', id: 'spmap', title: 'PendSV 換人時的 MSP vs PSP 分工',
     cols: ['時間點', '用哪支堆疊指標', '指在哪裡', '為什麼不會踩到對方'],
     rows: [
-      { cells: ['① 被打斷前（Thread mode）', '<b>PSP</b>', '舊執行緒（main）堆疊 <code>0x20001018</code>', '一般執行緒固定用 PSP'] },
-      { cells: ['② 硬體進入 PendSV', '硬體推入 <b>PSP</b>，再切去 <b>MSP</b>', 'PSP 降到 <code>0x20000ff8</code>；MSP 在 <code>0x20000b58</code>', '8 個暫存器留在舊執行緒自己的堆疊頂'], cls: 'hot' },
+      { cells: ['① 被打斷前（Thread mode）', '<b>PSP</b>', '舊執行緒（main）的堆疊', '一般執行緒固定用 PSP'] },
+      { cells: ['② 硬體進入 PendSV', '硬體推入 <b>PSP</b>，再切去 <b>MSP</b>', 'PSP 降低 32 B；MSP 在中斷堆疊頂端', '8 個暫存器留在舊執行緒自己的堆疊頂'], cls: 'hot' },
       { cells: ['③ PendSV 執行期間（Handler mode）', '<b>MSP</b>（<code>z_interrupt_stacks</code>）', 'MSP 供例外或巢狀中斷使用', '<b>PSP 完全靜止不動</b>：第 3 節讀出的 PSP 必是 ② 剛推完的位置'] },
-      { cells: ['④ <code>msr PSP, ip</code> → <code>bx lr</code>', '硬體從新 <b>PSP</b> 彈出，切回 Thread mode', '新執行緒（idle）堆疊 <code>0x20000c28</code> → <code>0x20000c48</code>', '依 <code>EXC_RETURN</code> bit 2 = 1 選新 PSP 彈出 8 格'] },
+      { cells: ['④ <code>msr PSP, ip</code> → <code>bx lr</code>', '硬體從新 <b>PSP</b> 彈出，切回 Thread mode', '新執行緒（idle）的堆疊，PSP 升高 32 B', '依 <code>EXC_RETURN</code> bit 2 = 1 選新 PSP 彈出 8 格'] },
     ],
     caption: '口訣：PendSV 自己站在 MSP 上工作，把 PSP 當成純粹的資料指標——先讀出舊執行緒的 PSP 存好，再換成新執行緒的 PSP。',
   })
@@ -88,7 +88,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .aside('<code>cpu.h</code> 的 <code>_EXC_RETURN_SPSEL_Msk</code> 就是 bit 2。<code>svc.S</code> 用這個位元判斷 frame 在 MSP 還是 PSP 上。這個值第 6 回會被 <code>bx lr</code> 用到。',
      { kind: 'deep' })
   .conclude('進入 PendSV 時，硬體已把 main 的 r0–r3、r12、lr、pc、xPSR 共 32 B 推進 main 的堆疊，PSP 從 0x20001018 降到 0x20000ff8。',
-    { proof: '<code>0xfc6</code> 時 <code>psp 0x20001018</code>；停在 <code>z_arm_pendsv</code> 第一行：<code>psp 0x20000ff8</code>、<code>lr 0xfffffffd</code>、<code>x/8wx $psp</code> → <code>0x0 0x10000000 0x0 0x2000021c 0x20001088 0x12c9 0xfce 0x41000000</code>' })
+    { proof: '<code>0xfc6</code> 時 <code>psp 0x20001018</code>；停在 <code>z_arm_pendsv</code> 第一行：<code>psp 0x20000ff8</code>、<code>lr 0xfffffffd</code>、MSP <code>0x20000b58</code>、<code>x/8wx $psp</code> → <code>0x0 0x10000000 0x0 0x2000021c 0x20001088 0x12c9 0xfce 0x41000000</code>' })
 
   // ── 2 ────────────────────────────────────────────────
   .section('找到被換下的執行緒', {
@@ -113,15 +113,15 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .fig({
     type: 'struct', id: 'reg', name: 'PendSV 前 4 條指令之後的暫存器（objdump 對照）',
     fields: [
-      { id: 'g-k', name: 'r1', val: '0x2000021c', note: '&_kernel（0x808 ldr r1, [pc, #64]）' },
-      { id: 'g-cur', name: 'r2', val: '0x200000d0', note: '[r1 + 8] = current = &z_main_thread', cls: 'hot' },
-      { id: 'g-cs', name: 'r0', val: '0x20000100', note: 'r2 + 48 = &z_main_thread.callee_saved（0x80c mov.w r0, #48）', cls: 'hot' },
+      { id: 'g-k', name: 'r1', val: '&_kernel', note: 'ldr r1, [pc, #64]' },
+      { id: 'g-cur', name: 'r2', val: '&z_main_thread', note: '[r1 + 8] = current', cls: 'hot' },
+      { id: 'g-cs', name: 'r0', val: '&z_main_thread.callee_saved', note: 'r2 + 48（mov.w r0, #48）', cls: 'hot' },
     ],
-    caption: 'objdump 把兩個 offset 顯示成立即數：current 在 _kernel 的 offset 8，callee_saved 在 k_thread 的 offset 48（0x30）。',
+    caption: 'objdump 把兩個 offset 顯示成立即數：current 在 _kernel 的 offset 8，callee_saved 在 k_thread 的 offset 48。',
   })
   .aside('這段裡的 <code>CONFIG_SLOW_FLASH_DATA</code>、<code>CONFIG_ARM_STORE_EXC_RETURN</code> 沒有列在 <code>B1</code> 的 <code>.config</code>，產生器判為未知而不灰掉，兩者在 <code>B1</code> 都沒開。開了 <code>ARM_STORE_EXC_RETURN</code> 時，這裡會多一條 <code>strb lr, ...</code>，把 EXC_RETURN 的低位元組存進執行緒。', { kind: 'deep' })
   .conclude('PendSV 從 _kernel.cpus[0].current 取得被換下的執行緒，再加上 offset 48，得到它的 callee_saved 位址。',
-    { proof: 'objdump：<code>0x80a ldr r2, [r1, #8]</code>、<code>0x80c mov.w r0, #48</code>、<code>0x810 add r0, r2</code>；停在 <code>z_arm_pendsv</code> 時 <code>p/x _kernel.cpus[0].current</code> → <code>0x200000d0</code>' })
+    { proof: 'objdump：<code>0x80a ldr r2, [r1, #8]</code>、<code>0x80c mov.w r0, #48</code>、<code>0x810 add r0, r2</code>；停在 <code>z_arm_pendsv</code> 時 <code>p/x _kernel.cpus[0].current</code> → <code>0x200000d0</code>；r1 = <code>0x2000021c</code>（<code>&amp;_kernel</code>，<code>0x808 ldr r1, [pc, #64]</code>）、r0 = <code>0x20000100</code>' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('用一條指令存下另一半', {
@@ -144,7 +144,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .fig({
     type: 'struct', id: 'cs', name: 'z_main_thread.callee_saved（GDB：stmia 執行後）',
     fields: [
-      { id: 's-r', name: 'v1 … v8（r4–r11）', val: '0x0, 0x200000d0, 0x0, 0x0, 0x0, 0x8, 0x0, 0x0', note: 'v2 = r5 = &z_main_thread；v6 = r9 = 8' },
+      { id: 's-r', name: 'v1 … v8（r4–r11）', val: '進入 PendSV 時的 r4–r11', note: 'v2 = r5 = &z_main_thread；v6 = r9 = 8；其餘 0' },
       { id: 's-psp', name: 'psp', val: '0x20000ff8', note: '指向剛被硬體推進去的 frame', cls: 'hot' },
     ],
     caption: '這 9 個值和進入 PendSV 時 GDB 讀到的 r4–r11、PSP 完全一樣。',
@@ -167,12 +167,12 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'w-psp', label: 'psp', sub: '0x20000ff8', w: 3, cls: 'hot' },
       { id: 'w-arch', label: 'arch', sub: 'basepri 0 · -11', w: 4, cls: 'info' },
       { id: 'w-gap', label: '⋯', sub: 'RAM', w: 1, cls: 'dim' },
-      { id: 'w-frame', label: '硬體 frame', sub: '0x20000ff8 · 32 B', w: 5, cls: 'hot' },
-      { id: 'w-stk', label: '堆疊其餘', sub: '到 0x20001048', w: 4, cls: 'data' },
+      { id: 'w-frame', label: '硬體 frame', sub: '32 B', w: 5, cls: 'hot' },
+      { id: 'w-stk', label: '堆疊其餘', w: 4, cls: 'data' },
     ],
     ptrs: [ { id: 'w-ptr', label: 'psp 指到這裡', at: 'w-frame' } ],
     spans: [
-      { id: 'w-kt', label: 'z_main_thread（0x200000d0）', from: 'w-state', to: 'w-arch', side: 'bottom' },
+      { id: 'w-kt', label: 'z_main_thread', from: 'w-state', to: 'w-arch', side: 'bottom' },
       { id: 'w-ms', label: 'z_main_stack', from: 'w-frame', to: 'w-stk', side: 'bottom' },
     ],
     caption: '左半是 z_main_thread（.bss），右半是 z_main_stack（noinit）。硬體 frame 裡依序是 r0–r3、r12、lr、pc、xPSR。callee_saved.psp 這一格是兩邊之間唯一的連結。',
@@ -180,7 +180,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .p('換句話說，<b>一個被換下的執行緒，在 CPU 上沒有留下任何東西</b>。要讓它回來，只需要 <code>struct k_thread</code> 的位址。下一回 PendSV 對 idle 做的，就是反過來的動作。')
   .aside('main 這次是 abort，存下的狀態不會再被用到。換成一般情況，例如執行緒呼叫 <code>k_sleep</code> 被換下，這張圖完全一樣：PendSV 不知道、也不在乎它為什麼被換下。', { kind: 'note' })
   .conclude('main 的狀態分成三處：r4–r11 和 PSP 在 callee_saved，r0–r3、r12、lr、pc、xPSR 在 PSP 指向的堆疊 frame，中斷遮罩和回傳值在 arch。',
-    { proof: '<code>&amp;z_main_thread.callee_saved</code> = <code>0x200000d0</code> + 48 = <code>0x20000100</code>；<code>callee_saved.psp</code> = <code>0x20000ff8</code>；<code>x/8wx 0x20000ff8</code> 的 pc 格 = <code>0xfce</code>；<code>arch.basepri</code> = 0' })
+    { proof: '<code>&amp;z_main_thread.callee_saved</code> = <code>0x200000d0</code> + 48 = <code>0x20000100</code>；<code>callee_saved.psp</code> = <code>0x20000ff8</code>；<code>x/8wx 0x20000ff8</code> 的 pc 格 = <code>0xfce</code>，堆疊其餘部分到 <code>0x20001048</code>；<code>arch.basepri</code> = 0' })
 
   .verify('<p>在 QEMU 用 GDB 停在 <code>z_arm_pendsv</code> 第一行和 <code>0x81a</code>（<code>stmia</code> 之後），對照本回的完成狀態：</p>' +
     '<ol><li>進 PendSV 前 PSP=<code>0x20001018</code>，進入後 PSP=<code>0x20000ff8</code>：硬體推了 32 B。</li>' +

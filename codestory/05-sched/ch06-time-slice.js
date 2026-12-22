@@ -75,7 +75,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 'z-no', cells: ['idle', '15', '0（idle 不計時）'] },
       { id: 'z-timer', cells: ['（cooperative，B7 沒有）', '&lt; 0', '0'] },
     ],
-    caption: '計時器是 <code>slice_timeouts[0]</code>（<code>0x20000390</code>），到期時呼叫 <code>slice_timeout</code>。',
+    caption: '計時器是 <code>slice_timeouts[0]</code>，到期時呼叫 <code>slice_timeout</code>。',
   })
   .conclude('z_time_slice_size 對 idle、不能跑的和 cooperative 回傳 0，對優先級 ≥ 0 的可搶佔執行緒回傳 2；換人時 slice_reset 重新排一個 2 tick 的計時器。',
     { proof: 'GDB：<code>slice_timeout</code> 在 main 執行期間被呼叫，參數 <code>timeout=0x20000390 &lt;slice_timeouts&gt;</code>，<code>current</code> = <code>0x20000250</code>（main）' })
@@ -141,12 +141,12 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     type: 'memory', id: 'rot', title: 'queues[23] 在時間片到期前後（GDB）',
     states: [
       { name: '到期前', note: 'thread_b 是排頭、正在跑；thread_a 在後面等。', regions: [
-        { id: 'r-b', label: 'thread_b', sub: '0x20000060 · 在跑', w: 6, cls: 'hot' },
-        { id: 'r-a', label: 'thread_a', sub: '0x20000100', w: 6, cls: 'data' },
+        { id: 'r-b', label: 'thread_b', sub: '在跑', w: 6, cls: 'hot' },
+        { id: 'r-a', label: 'thread_a', w: 6, cls: 'data' },
       ], ptrs: [ { id: 'r-head', label: 'head', at: 'r-b' } ] },
       { name: '到期後', note: 'thread_b 移到隊尾；排頭換成 thread_a，cache 跟著換，中斷返回時經 PendSV 換人。', regions: [
-        { id: 'r-a', label: 'thread_a', sub: '0x20000100 · 下一個', w: 6, cls: 'ok' },
-        { id: 'r-b', label: 'thread_b', sub: '0x20000060', w: 6, cls: 'data' },
+        { id: 'r-a', label: 'thread_a', sub: '下一個', w: 6, cls: 'ok' },
+        { id: 'r-b', label: 'thread_b', w: 6, cls: 'data' },
       ], ptrs: [ { id: 'r-head', label: 'head', at: 'r-a' } ] },
     ],
     caption: '點上方按鈕切換「到期前 / 到期後」看 head 指標：yield 只把排頭拆下改接到同一格尾端，bitmask 與格號都不必動。',

@@ -33,7 +33,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .p('一行一行看：')
   .p(`第一，${r('b-flag', '<code>z_sys_post_kernel = true</code>')}。這個旗標告訴其他程式：核心已經進入 POST_KERNEL 階段，可以使用核心服務了。`)
   .p(`第二，${r('b-hook', '<code>k_kernel_init_post_entry</code>')} 是核心子系統的後置初始化。註解說：它們在 POST_KERNEL 裝置初始化之前跑，讓那些驅動可以使用它們，例如送工作給系統 work queue。` +
-     '<code>B1</code> 沒有連進任何登記在此區段的子系統：這個區段的起點和終點都是 <code>0x2298</code>，迴圈一次都不跑（前後未列在 <code>.config</code> 的條件編譯在 <code>B1</code> 也都沒開）。',
+     '<code>B1</code> 沒有連進任何登記在此區段的子系統：這個區段的起點和終點是同一個位址，迴圈一次都不跑（前後未列在 <code>.config</code> 的條件編譯在 <code>B1</code> 也都沒開）。',
      { cite: [INIT, '* drivers initialized there may use them (e.g. submit to the system'] })
   .p(`第三，${r('b-post', '<code>z_sys_init_run_level(INIT_LEVEL_POST_KERNEL)</code>')}，就是第 3 回那個 for 迴圈。<code>B1</code> 在這一級只有一個項目：<code>malloc_prepare</code>。`)
   .fig({
@@ -41,7 +41,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     cols: ['步驟', 'B1 的結果', '證據'],
     rows: [
       { id: 'b-flag', cells: ['<code>z_sys_post_kernel = true</code>', 'false → true', 'GDB：在 <code>bg_thread_main</code> 開頭是 false，在 <code>main</code> 是 true'] },
-      { id: 'b-hook', cells: ['<code>k_kernel_init_post_entry</code>', '空', 'nm：<code>_k_kernel_init_post_entry_list_start</code> = <code>_k_kernel_init_post_entry_list_end</code> = 0x2298'], cls: 'dim' },
+      { id: 'b-hook', cells: ['<code>k_kernel_init_post_entry</code>', '空', 'nm：<code>_k_kernel_init_post_entry_list_start</code> 和 <code>_k_kernel_init_post_entry_list_end</code> 位址相同'], cls: 'dim' },
       { id: 'b-post', cells: ['POST_KERNEL', '1 項：<code>malloc_prepare</code>（P_35）', 'map：<code>.z_init_POST_KERNEL_P_35_SUB_0_</code>'], cls: 'hot' },
       { id: 'b-late', cells: ['<code>soc_late_init_hook</code>、<code>board_late_init_hook</code>', '空巨集', '<code>B1</code> 沒開對應的 Kconfig'], cls: 'dim' },
     ],
@@ -77,11 +77,11 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .p(`前兩行取 <code>HEAP_BASE</code> 和 <code>HEAP_SIZE</code>（<code>malloc.c</code> 在檔案前段自行 <code>#define ALLOCATE_HEAP_AT_STARTUP</code>，所以這段條件成立並被編譯），然後 ${r('h-heap', '<code>sys_heap_init</code>')} 把這段記憶體初始化成一個 <code>sys_heap</code>。` +
      `最後記下 ${r('h-end', 'heap 的結尾')}。大小如果小於最小值，會印警告並跳過，<code>B1</code> 不會走到那裡。<code>sys_heap</code> 本身怎麼切記憶體，是 Ch9 的主題。`)
   .fig({
-    type: 'memory', id: 'heap', title: 'B1 的整塊 SRAM（0x20000000–0x20010000，64 KB，寬度示意）',
+    type: 'memory', id: 'heap', title: 'B1 的整塊 SRAM（64 KB，寬度示意）',
     regions: [
-      { id: 'h-data', label: '.data + .bss', sub: '0x20000000', w: 3, cls: 'meta' },
-      { id: 'h-stk', label: '三塊堆疊', sub: '0x20000358', w: 4, cls: 'info' },
-      { id: 'h-heap', label: 'malloc heap', sub: '0x20001058 起 · 約 60 KB', w: 14, cls: 'hot' },
+      { id: 'h-data', label: '.data + .bss', sub: '從 RAM 開頭起', w: 3, cls: 'meta' },
+      { id: 'h-stk', label: '三塊堆疊', sub: '共 3328 B', w: 4, cls: 'info' },
+      { id: 'h-heap', label: 'malloc heap', sub: '_end 起 · 約 60 KB', w: 14, cls: 'hot' },
     ],
     ptrs: [ { id: 'h-end', label: 'z_malloc_heap_end', at: 'h-heap:end' } ],
     caption: 'heap 從 z_main_stack 的頂端之後開始，一直到 SRAM 結尾。sram0 的大小在 lm3s6965.dtsi 是 64 KB。',
@@ -89,8 +89,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .aside('在 <code>bg_thread_main</code> 讀 <code>p/x z_malloc_heap_end</code> → <code>0x0</code>；在 <code>main</code> 再讀 → <code>0x20010000</code>，' +
      '<code>p/x z_malloc_heap.heap</code> → <code>0x20001058</code>。<code>0x20001058</code> 正好是第 1 回向量表第 0 格的值，也就是 <code>z_main_stack</code> 的頂端。',
      { kind: 'note', title: 'GDB 實測' })
-  .conclude('malloc_prepare 把 _end（B1 是 0x20001058）到 SRAM 結尾 0x20010000 之間約 60 KB 初始化成 sys_heap，給 malloc 使用。',
-    { proof: '在 <code>main</code> 讀 <code>p/x z_malloc_heap_end</code> → <code>0x20010000</code>、<code>p/x z_malloc_heap.heap</code> → <code>0x20001058</code>（在 <code>bg_thread_main</code> 時 heap_end 是 <code>0x0</code>）' })
+  .conclude('malloc_prepare 把 _end 到 SRAM 結尾之間約 60 KB 初始化成 sys_heap，給 malloc 使用。',
+    { proof: '在 <code>main</code> 讀 <code>p/x z_malloc_heap_end</code> → <code>0x20010000</code>、<code>p/x z_malloc_heap.heap</code> → <code>0x20001058</code>（在 <code>bg_thread_main</code> 時 heap_end 是 <code>0x0</code>）；SRAM 從 <code>0x20000000</code> 開始，三塊堆疊從 <code>0x20000358</code> 開始' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('跑 APPLICATION 等級', {
@@ -117,14 +117,14 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
      '檔案最後一行是 <code>SYS_INIT(boot_banner, APPLICATION, 0)</code>：<b>開機 banner 是一個普通的 SYS_INIT 項目</b>，跟第 3 回的機制完全一樣。',
      { cite: [BB, 'SYS_INIT(boot_banner, APPLICATION, 0);'] })
   .p(`接著 ${r('a-st', '<code>z_init_static_threads</code>')} 走訪 <code>_static_thread_data</code> 區段，啟動用 <code>K_THREAD_DEFINE</code> 宣告的靜態執行緒。` +
-     'hello_world 沒有宣告任何靜態執行緒，<code>__static_thread_data_list_start</code> 和 <code>__static_thread_data_list_end</code> 都是 <code>0x2298</code>，所以什麼都不做。',
+     'hello_world 沒有宣告任何靜態執行緒，<code>__static_thread_data_list_start</code> 和 <code>__static_thread_data_list_end</code> 是同一個位址，所以什麼都不做。',
      { cite: [INIT, 'STRUCT_SECTION_FOREACH(_static_thread_data, thread_data) {', 69] })
   .fig({
     type: 'table', id: 'app', title: 'B1 在 main() 之前的最後兩步',
     cols: ['步驟', 'B1 的項目', '可觀察的結果'],
     rows: [
       { id: 'a-bb', cells: ['APPLICATION', '<code>boot_banner</code>（<code>.z_init_APPLICATION_P_0_SUB_0_</code>）', '序列埠印出 <code>*** Booting Zephyr OS build v4.5.0-5778-gf6d6c71e94a3 ***</code>'], cls: 'hot' },
-      { id: 'a-st', cells: ['靜態執行緒', '無', '區段為空（0x2298–0x2298）'], cls: 'dim' },
+      { id: 'a-st', cells: ['靜態執行緒', '無', '區段為空'], cls: 'dim' },
     ],
     caption: 'APPLICATION 是進入使用者 main() 之前的最後一級初始化；開機訊息 banner 就是這裡用普通 SYS_INIT 印出來的。',
   })
@@ -161,7 +161,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     rows: [
       { id: 'x-ret', cells: ['<code>z_main_thread.base.thread_state</code>', '0x08', '<code>_THREAD_DEAD</code>：main 執行緒已結束'], cls: 'bad' },
       { id: 'x-ess', cells: ['<code>z_main_thread.base.user_options</code>', '0x0', '<code>K_ESSENTIAL</code>（BIT(0)）已清掉；在 <code>main</code> 裡讀是 0x1'] },
-      { id: 'x-cur', cells: ['<code>_kernel.cpus[0].current</code>', '0x20000050', '<code>z_idle_threads[0]</code>'], cls: 'ok' },
+      { id: 'x-cur', cells: ['<code>_kernel.cpus[0].current</code>', '<code>&amp;z_idle_threads[0]</code>', 'CPU 上是 idle'], cls: 'ok' },
       { id: 'x-psp', cells: ['PSP', '0x20000c40', '在 <code>z_idle_stacks</code> 裡：idle 從它預先做好的 frame 開始跑'], cls: 'ok' },
     ],
     caption: 'idle 是經由 PendSV 第一次被切進來的（下方 GDB 實測），PSP 落在 z_idle_stacks 裡。main 則從沒用到 arch_new_thread 為它做的 frame。',
@@ -183,7 +183,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .fig({
     type: 'flow', id: 'all', title: 'B1 開機全景（時間由上往下）',
     nodes: [
-      { id: 'n-vt', label: '向量表', sub: 'MSP=0x20001058', kind: 'hw', col: 0, row: 0 },
+      { id: 'n-vt', label: '向量表', sub: 'MSP 初值', kind: 'hw', col: 0, row: 0 },
       { id: 'n-rs', label: 'z_arm_reset', sub: 'BASEPRI=0x20 · 切 PSP', kind: 'code', col: 1, row: 0, ch: 1 },
       { id: 'n-pc', label: 'z_prep_c', sub: 'VTOR · .bss · .data · NVIC', kind: 'code', col: 2, row: 0, ch: 2 },
       { id: 'n-ak', label: 'z_cstart', sub: 'EARLY · arch_kernel_init', kind: 'code', col: 2, row: 1, ch: 2 },
@@ -211,7 +211,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
      `從 ${r('n-sw', 'switch_to_main_thread')} 跳進 <code>z_thread_entry</code> 之後，${r('n-bg', '第三列')}都在 main 執行緒裡：中斷打開，堆疊各歸其位。`)
   .fig({
     type: 'table', id: 'stk', title: '兩塊堆疊在開機過程中換了幾次主人',
-    cols: ['時間點', 'z_main_stack（0x20000c58）', 'z_interrupt_stacks（0x20000358）', '回'],
+    cols: ['時間點', 'z_main_stack', 'z_interrupt_stacks', '回'],
     rows: [
       { id: 's1', cells: ['復位', 'MSP：開機最初的堆疊', '未使用', '1'] },
       { id: 's2', cells: ['切 PSP 之後', 'MSP 還指著，但沒人用', 'PSP：C 程式借用', '1'], cls: 'info' },
