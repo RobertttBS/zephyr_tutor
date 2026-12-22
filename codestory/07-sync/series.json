@@ -99,11 +99,18 @@
       "title": "讓一段程式不被中斷插隊",
       "goal": "知道為什麼改共用資料之前要先關中斷，以及巢狀上鎖時怎麼還原。",
       "done": "irq_lock 把 BASEPRI 設成 0x20，並回傳舊值當 key；irq_unlock 寫回 key，所以內層解鎖不會提早打開中斷。關中斷期間到期的計時器不會消失，解鎖後才執行。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "關中斷期間，計時器到期了。這次中斷會遺失，還是等解鎖後才執行？",
         "a": "等解鎖後才執行。硬體會記住這個請求，擋住的只是執行。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "count += 1 在 Cortex-M3 上是讀、改、寫三個動作；中斷如果插在讀和寫之間，其中一次加法會被蓋掉。",
+        "irq_lock 把 BASEPRI 從 0 升到 0x20，擋住所有一般中斷和 PendSV，並回傳上鎖前的值 0 當作 key。",
+        "irq_unlock 把 key 寫回 BASEPRI；內層拿到的 key 是 0x20，解鎖後門檻不變，要到最外層寫回 0 才打開中斷。",
+        "關中斷期間到期的計時器會留下 pending 位元，irq_unlock 之後 ISR 立刻執行；中斷晚到，但沒有消失。"
+      ]
     },
     {
       "n": 2,

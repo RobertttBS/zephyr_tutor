@@ -1,0 +1,5 @@
+ch7 ISR in sched_lock: ipsr=15 current is main=1 main sched_locked=0xff basepri=0x0
+ch7 irq_lock start: basepri=0x20 busy_wait=40000 us lock_isr_ran=0
+ch7 irq_lock end: basepri=0x20 SysTick pending=1 lock_isr_ran=0
+ch7 after irq_unlock: ipsr=15 basepri=0x0
+ch7 lost wakeup: ISR runs, main state=0x80 flag=0

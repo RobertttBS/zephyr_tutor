@@ -1,0 +1,8 @@
+ch7 empty: head is self=1 tail is self=1 sizeof(_wait_q_t)=8
+ch7 low pended: head is low=1 tail is low=1 low state=0x2
+ch7 high enters z_pend_curr: basepri=0x20 state=0x80 sem count=0
+ch7 arch_swap: basepri=0x20 key=0x0 high state=0x2 SysTick pending=1
+ch7 first exception after unlock: ipsr=15 high state=0x2 head is high=1
+ch7 second exception: ipsr=14
+ch7 after 1st wake: basepri=0x20 cache is main=1 high state=0x80 high timeout linked=0
+ch7 timed wait: main state=0x2 timeout linked=1 fn is z_thread_timeout=1

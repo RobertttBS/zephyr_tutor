@@ -114,6 +114,46 @@ void lab_irq_lock(void)
 	printk("irq_lock: in_sched_lock=%u in_irq_lock=%u after=%u\n", in_sched_lock, in_irq_lock, lock_isr_ran);
 }
 
+/* Ch7 第 1 回：巢狀上鎖，看每一層拿到的 key 和 BASEPRI */
+void lab_irq_nested(void)
+{
+	unsigned int outer = irq_lock();
+	unsigned int inner = irq_lock();
+
+	irq_unlock(inner);
+	uint32_t after_inner = __get_BASEPRI();
+
+	irq_unlock(outer);
+	uint32_t after_outer = __get_BASEPRI();
+
+	printk("irq_nested: outer=0x%x inner=0x%x after_inner=0x%x after_outer=0x%x\n",
+	       outer, inner, after_inner, after_outer);
+}
+
+/* Ch7 第 5 回：故意寫錯的等待。檢查和睡著之間，中斷是開的 */
+volatile uint32_t flag_set;
+static k_tid_t flag_waiter;
+
+void flag_timer_isr(struct k_timer *timer)
+{
+	flag_set = 1;
+	k_wakeup(flag_waiter);
+}
+K_TIMER_DEFINE(flag_timer, flag_timer_isr, NULL);
+
+void lab_lost_wakeup(void)
+{
+	int32_t left = -1;
+
+	flag_waiter = k_current_get();
+	k_timer_start(&flag_timer, K_MSEC(10), K_NO_WAIT);
+	if (!flag_set) {
+		k_busy_wait(20000); /* 把空窗放大到 20 ms，計時器在這裡到期 */
+		left = k_msleep(50);
+	}
+	printk("lost_wakeup: flag=%u left=%d\n", flag_set, left);
+}
+
 /* Ch5 第 6 回：兩個同優先級、從不讓出的執行緒 */
 volatile uint32_t spin_a_count, spin_b_count;
 
@@ -145,6 +185,8 @@ int main(void)
 	lab_wait_queue();
 	lab_wait_timeout();
 	lab_irq_lock();
+	lab_irq_nested();
+	lab_lost_wakeup();
 	lab_time_slice();
 	printk("lab done\n");
 	return 0;
