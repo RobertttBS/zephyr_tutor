@@ -1,0 +1,3 @@
+ch1-3 first read: during memcpy=1
+ch1-3 z_cstart: ram==flash 1
+ch1-3 stopped at k_sem_take=1 (20th call; 1 = no flash read since z_cstart)

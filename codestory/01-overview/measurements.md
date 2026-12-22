@@ -22,3 +22,7 @@ Verification: `build.js codestory/01-overview` 5 頁 0 fail 0 warn；`code-walkt
 - Date: 2026-12-04
   Outcome: Ch1 完成。code-story 5 回（`codestory/01-overview/`，約 10–16 分鐘/回）；code-walkthrough `codeviz/01-overview/` intro（8 步 concept）+ overview（11 步 narr）。README 加 Ch1 列。
   Verification: `check.js` 5 頁 0 fail 0 warn；每回至少 2 節 headless Chrome 截圖目視（修了截斷標籤：ch01 記憶體圖與流程圖、ch04 流程圖、ch05 大完結流程圖；codeviz RAM/flash 欄位值重疊）。所有 proof 值為本 session GDB/nm/objdump 實測。`?main` 只抽查第 5 回 §2（讀得通），其他頁未逐頁目視。
+
+- Date: 2026-12-22
+  Outcome: 第 3、5 回的「未確認」改成量到的結果。
+  Verification: `verify/ch01-flash`：`rwatch` 0x2e44 起 32 B，第一次在 `arch_data_copy` 的 `memcpy` 觸發；從 `z_cstart` 到第 20 次 `k_sem_take` 沒有再觸發。`verify/ch01-heap`：heap 58856 B 先填 0xAA，`sys_heap_init` 返回後有 76 B 不同：+0 4 B（chunk 0 標頭，9 個單位、使用中）、+8 60 B（end_chunk=7356、avail_buckets=0x1000、buckets[13]，最後一格=9）、+72 8 B（chunk 9 標頭 7347 個單位，前後指標都指向自己）、+58848 4 B（結尾標記）。

@@ -2,6 +2,7 @@
 # 用法：verify/run.sh [名稱…]        重跑 GDB 量測，跟 *.expected 比對
 #       UPDATE=1 verify/run.sh 名稱   把這次的輸出存成新的 expected（先確認差異合理）
 # 每個 .gdb 第一行「# build: <目錄>」指定 ~/zephyrproject 底下的 build。全部平行執行。
+# 第二行可以寫「# qemu: <參數>」，加在 QEMU 命令列後面。預設不帶 west 用的 -icount。
 cd "$(dirname "$0")" || exit 1
 ZP=${ZEPHYR_ROOT:-$HOME/zephyrproject}
 GDB=${GDB:-$HOME/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb}
@@ -9,7 +10,9 @@ tmp=$(mktemp -d); port=${PORT:-23450}
 [ $# -gt 0 ] || set -- $(ls *.gdb | sed 's/\.gdb$//')
 one() {
   elf=$ZP/$(sed -n '1s/^# build: //p' "$1.gdb")/zephyr/zephyr.elf
-  qemu-system-arm -cpu cortex-m3 -machine lm3s6965evb -display none -monitor none -serial null \
+  extra=$(sed -n '2s/^# qemu: //p' "$1.gdb")
+  # shellcheck disable=SC2086
+  qemu-system-arm -cpu cortex-m3 -machine lm3s6965evb -display none -monitor none -serial null $extra \
     -kernel "$elf" -gdb tcp:127.0.0.1:$2 -S </dev/null >/dev/null 2>"$tmp/$1.qemu" & q=$!
   sleep 1
   "$GDB" -batch -ex 'set pagination off' -ex "target remote 127.0.0.1:$2" -x "$1.gdb" "$elf" >"$tmp/$1.log" 2>&1 & g=$!

@@ -110,7 +110,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     caption: 'flash 那份只在開機時被讀一次；之後程式用的都是 RAM 那份，flash 那份不再被讀。',
   })
   .aside('data 區的 LMA 從 <code>0x2e04</code> 開始，對應 VMA <code>0x20000000</code>。<code>k_sem_area</code> 在 VMA <code>0x20000040</code>，偏移 0x40，所以 LMA 是 <code>0x2e04 + 0x40 = 0x2e44</code>。' +
-     '<br>「flash 那份不再被讀」是從 <code>arch_data_copy</code> 只在 <code>z_prep_c</code> 被呼叫一次推得的；未確認其他程式不會讀它。確認方法：GDB 對 <code>0x2e44</code> 設 <code>rwatch</code>，跑到 thread_a、thread_b 交替幾輪，看是否觸發。',
+     '<br>「flash 那份不再被讀」用 GDB 量過：對 <code>0x2e44</code> 起的 32 B 設 <code>rwatch</code>，第一次觸發在 <code>arch_data_copy</code> 呼叫的 <code>memcpy</code>。從 <code>z_cstart</code> 到第 20 次 <code>k_sem_take</code>，沒有再觸發（<code>verify/ch01-flash.gdb</code>）。',
      { kind: 'deep' })
   .conclude('k_sem_area 的 VMA 在 RAM 0x20000040、LMA 在 flash 0x2e44；開機時 arch_data_copy 把它連同整段 data 區一起從 flash 複製到 RAM。',
     { proof: '<code>.map</code>：<code>k_sem_area 0x20000040 0x20 load address 0x00002e44</code>。GDB：<code>z_arm_reset</code> 時 <code>x/4wx 0x20000040</code> → <code>0 0 0 0</code>；停在 <code>main</code> 時 → <code>0x20000040 0x20000040 0x1 0x1</code>，和 <code>x/4wx 0x2e44</code> 相同' })

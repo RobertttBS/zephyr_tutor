@@ -168,8 +168,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p('PendSV 真的在 <code>__ISB()</code> 那裡進來的嗎？進入 PendSV 時，硬體把被打斷的位址存在 main 堆疊上的 frame 裡，我們讀出來是 <code>0xfce</code>，正是 <code>z_swap_irqlock</code> 裡 <code>isb</code> 那條指令。')
   .aside('objdump <code>z_swap_irqlock</code>：<code>0xfc6</code> <code>str r1, [r2, #4]</code>（寫 ICSR）、<code>0xfca</code> <code>msr BASEPRI, r2</code>（r2=0）、<code>0xfce</code> <code>isb sy</code>、<code>0xfd2</code> 之後讀 <code>swap_return_value</code>。' +
      '<code>arch_swap</code> 和 <code>z_swap_irqlock</code> 都被內聯成這一個函式。', { kind: 'deep' })
-  .aside('用 GDB 停在 <code>0xfca</code> 再繼續時，有時會先進 SysTick（<code>sys_clock_isr</code>），PendSV 才接著進來；不設中斷點、直接停在 PendSV 入口，則 PendSV 先進來（試了 2 次都一樣）。' +
-     '一個可能的解釋是：GDB 停住的期間，計時器的時間仍在走。這一點未確認；確認方法是改用 QEMU 的 <code>-icount</code> 重跑同一組中斷點。', { kind: 'note', title: '用 GDB 量的時候' })
+  .aside('用 <code>west build -t debugserver</code> 停在 <code>0xfca</code> 再繼續，會先進 SysTick（<code>sys_clock_isr</code>），PendSV 才接著進來。中途不停、直接跑到 PendSV 入口，則 PendSV 先進來。這是 QEMU 的時鐘設定造成的，不是核心的行為。' +
+     '<br><code>west</code> 啟動 QEMU 時帶了 <code>-icount shift=6,align=off,sleep=off</code>。用這組參數停在 <code>0xfca</code>，SysTick 的計數值已經剩不到 2，馬上到期。改成 <code>sleep=on</code> 或拿掉 <code>-icount</code>，計數值還很大，繼續之後是 PendSV 先進來。' +
+     '<br>停住的期間時間沒有在走：三種設定都停 2 秒再讀，計數值都沒變。所以時間是在停下來之前就跳到計時器到期點。未確認 QEMU 內部在哪一步跳；確認方法是讀 QEMU 原始碼處理 <code>sleep=off</code> 的部分。量測在 <code>verify/ch04-icount.gdb</code>、<code>ch04-icount-on.gdb</code>、<code>ch04-noicount.gdb</code>。', { kind: 'note', title: '用 GDB 量的時候' })
   .conclude('arch_swap 存下 BASEPRI key 和 -EAGAIN，寫 ICSR 掛號 PendSV，BASEPRI 一歸 0，PendSV 就在 isb 那條指令進來。',
     { proof: '<code>0xfc6</code> 時 <code>arch.basepri</code>=<code>0x0</code>、<code>swap_return_value</code>=-11、BASEPRI=<code>0x20</code>；進入 <code>z_arm_pendsv</code> 時 ICSR=<code>0x80e</code>，main 堆疊上 frame 的 pc=<code>0xfce</code>' })
 

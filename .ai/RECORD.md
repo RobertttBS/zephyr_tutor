@@ -2,10 +2,10 @@
 
 ## Current state
 
-Status: Ch1–Ch7 已完成（code-story 與 code-walkthrough）。2026-12-22 的改版和 Ch7 都 commit 在本機，沒有 push。正在做 T5 排版檢查。
-Current milestone: Ch7（核心同步與鎖機制）
-Last meaningful update: 2026-12-22（產生器、範例 app、GDB 腳本納入 repo；補上 4 處「未確認」；每回加「先猜一題」、每章加「動手改」；`tools/build-all.sh` 34 頁 0 fail 0 warn，`verify/run.sh` 9 組全部 ok）
-Current blocking issue: 無。使用者已用 `/goal` 啟動 T1–T6
+Status: Ch1–Ch7 已完成（code-story 40 回、7 個目錄頁、code-walkthrough 17 頁）。2026-12-22 的改版、Ch7 與 T1–T6 都 commit 在本機，沒有 push。
+Current milestone: Ch8（執行緒間通訊與資料傳遞），還沒開始
+Last meaningful update: 2026-12-22（T1–T6 完成；`tools/build-all.sh` 0 fail 0 warn，`verify/run.sh` 16 組全部 ok）
+Current blocking issue: 無
 
 ## Active goals
 
@@ -50,6 +50,10 @@ Current blocking issue: 無。使用者已用 `/goal` 啟動 T1–T6
 - Fact: `K_THREAD_DEFINE(name, …)` 的 `name` 在 GDB 裡讀不到正確指標（得到 0）。要用 `&_k_thread_obj_<name>`。
   Scope: 所有 GDB 腳本
   Evidence: 2026-12-22 `ch05-lab` 第一版讀到 coop state=0x4、cache is coop=0，換成物件符號後是 0x80 和 1。
+
+- Fact: `west build -t run`／`debugserver` 啟動 QEMU 時帶 `-icount shift=6,align=off,sleep=off`；`verify/run.sh` 預設不帶。用 GDB 停下再繼續時，兩者的 SysTick 時機不同。需要時在 `.gdb` 第二行寫 `# qemu: <參數>`。
+  Scope: 所有跟中斷先後有關的量測
+  Evidence: `build/build.ninja` 的 QEMU 命令列，以及 `verify/ch04-icount*`、`ch04-noicount`。
 
 ## Architecture and decisions
 
@@ -130,7 +134,7 @@ Verification: 64 頁在 1100 與 500 寬自動檢查 0 個問題，先前重疊�
 
 ## Open TODOs
 
-以下 T1–T6 依執行順序排列，可以用 `/goal` 一次執行。使用者在 2026-12-22 以 `/goal` 啟動，並確認 Ch7 回目表。push 不在範圍內，必須另外問。
+T1–T6 已在 2026-12-22 全部完成。push 必須另外問使用者。
 
 - DONE: T1 2026-12-22 的改版已 commit 到本機，沒有 push。
 - DONE: T2 34 回都量過，逐一核對主線剩下的十六進位值（2026-12-22）。
@@ -145,12 +149,13 @@ Verification: 64 頁在 1100 與 500 寬自動檢查 0 個問題，先前重疊�
 - DONE: T3 Ch7 code-story 6 回（2026-12-22）。build/check 6 頁 0 fail 0 warn，每一節都截圖看過，`verify/run.sh` 11 組全部 ok。實測值與未實測的部分寫在 `codestory/07-sync/measurements.md`。
 - DONE: T4 Ch7 code-walkthrough（2026-12-22）：`codeviz/07-sync/` 的 intro（9 步）、overview（11 步）、`pend-wake.html`（23 步，`z_pend_curr` 與 `z_sched_wake`）。細看頁的 port 會和 `verify/ch07-lab.expected` 比對，不一致就產生失敗。`README.md` 已加 Ch7。
 - DONE: T5 排版檢查（2026-12-22）。40 回、7 個目錄頁在 1100 與 500 寬都看過截圖。17 個圖解頁各看 5 個步驟，全部步驟另用腳本檢查標籤截斷與重疊，結果 0 個問題。修正：圖解頁連線標籤壓到文字；目錄頁窄螢幕右側被切；目錄頁簡介表格沒有樣式；窄螢幕呼叫鏈檔名與表格中文欄一字一行；程式碼略過行裡有註解結尾時，後面的行被當成註解上色（Ch4 第 1 回）。
-- TODO: T6 還有 4 處「未確認」。
-  Priority: 3
-  Next action: 前 3 項寫成 `verify/` 腳本：Ch1 第 3 回（flash 那份初值有沒有別人讀，用 `rwatch`）、Ch1 第 5 回（`sys_heap_init` 寫了哪些位元組）、Ch4 第 4 回（GDB 停頓期間計時器是否仍在走，用 `-icount`）。第 4 項 Ch3 第 3 回（實體 lm3s6965 在時脈沒開時存取 UART）需要實體板，維持「未確認」。
-  Done when: 前 3 項已改寫成量到的結果，或寫明量不到的原因。
+- DONE: T6 前 3 處「未確認」已量到並改寫（2026-12-22），腳本 5 個：`verify/ch01-flash`、`ch01-heap`、`ch04-icount`、`ch04-icount-on`、`ch04-noicount`。
+  - Ch1 第 3 回：flash 初值只在開機的 `memcpy` 被讀，之後 20 次 `k_sem_take` 期間沒有再被讀。
+  - Ch1 第 5 回：`sys_heap_init` 在 heap 裡寫了 76 B，分 4 段。
+  - Ch4 第 4 回：原本的推論不成立。原因是 `west` 帶的 `-icount …,sleep=off`，不是停頓期間計時器仍在走。
+  - Ch3 第 3 回需要實體 lm3s6965，維持「未確認」。
 
-以下項目不在這次 `/goal` 範圍，等使用者要求或寫到該章時才做。
+以下項目等使用者要求或寫到該章時才做。
 
 - TODO: Meta-IRQ（Ch5 第 2 回）只讀過原始碼，沒有實測。
   Priority: 3
@@ -193,6 +198,6 @@ Verification: 64 頁在 1100 與 500 寬自動檢查 0 個問題，先前重疊�
 ## Handoff summary
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 依序執行 Open TODOs 的 T1–T6。使用者打算用 `/goal` 執行。
+Current priority: 擴充 `apps/lab`（Ch8 用的 msgq、condvar、event、pipe、mbox、queue），再寫 Ch8 回目表給使用者確認。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；`project({encoding})` 用預設的 latin1；`.config` 沒列出的 `CONFIG_*` 一律視為沒定義，會反灰，不能當 focus。

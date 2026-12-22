@@ -1,0 +1,4 @@
+ch4-4 no stop before: pendsv first=1
+ch4-4 stop at msr BASEPRI: icsr=0x1000e800 cvr<=1=1
+ch4-4 2 s later: cvr same=1
+ch4-4 after stop: pendsv first=0

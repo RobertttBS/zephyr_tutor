@@ -133,7 +133,11 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     caption: '寬度沒有按比例。映像的物件位址全在連結期決定；右邊那塊只在開機時被 sys_heap_init 寫了管理資訊。',
   })
   .aside('連「預設靜態配置」都要加註。核心物件全是靜態的，但 libc 的 malloc arena 在 <code>B7</code> 預設會被建起來（<code>CONFIG_COMMON_LIBC_MALLOC=y</code>，arena -1）。只要應用程式呼叫一次 <code>malloc</code>，<code>malloc</code> 就會被連結進來，從這塊 heap 配置。' +
-     '<br>「<code>sys_heap_init</code> 寫了管理資訊」是從 <code>malloc_prepare</code> 呼叫 <code>sys_heap_init</code> 推得的；寫了哪些位元組未確認。確認方法：GDB 停在 <code>main</code>，<code>x/8wx 0x20001a18</code> 看 heap 開頭。',
+     '<br><code>sys_heap_init</code> 在這塊 heap 裡只寫了 76 B，其餘 58780 B 沒有碰。量法是先用 GDB 把整塊填滿 <code>0xAA</code>，等函式返回再比對（<code>verify/ch01-heap.gdb</code>）。寫入的位置有 4 段：' +
+     '<br>① 位移 0，4 B：第一塊的標頭。這一塊放管理資料本身，標成「使用中」。' +
+     '<br>② 位移 8，60 B：<code>end_chunk</code>、<code>avail_buckets</code> 和 13 個空閒串列的開頭。' +
+     '<br>③ 位移 72，8 B：剩下那一大塊空閒區的標頭，以及它在空閒串列裡的前後指標。' +
+     '<br>④ 位移 58848，4 B：結尾標記的標頭。',
      { kind: 'deep' })
   .conclude('B7 在 POST_KERNEL 階段把 _end 到 SRAM 結尾的 58856 B（0xe5e8） 初始化成 libc 的 z_malloc_heap，但 malloc 沒有被連結，核心物件也沒有一個來自這塊 heap。',
     { proof: 'GDB 停在 <code>main</code>：<code>p/x z_malloc_heap</code> → <code>{heap = 0x20001a18, …}</code>，<code>p/x z_malloc_heap_end</code> → <code>0x20010000</code>；<code>nm</code>：有 <code>00000994 t malloc_prepare</code>、<code>20001a18 B _end</code>，沒有 <code>malloc</code>' })
