@@ -136,7 +136,7 @@ Verification: 全部頁面重建後 0 fail 0 warn；11 個舊頁的灰色標示�
   - Ch6（第 1 回起）：38、35、32、14、9、15
   留下的值屬於 3 類：會變化的狀態值與暫存器值；正文正在運算或比對的位元組與遮罩（例如 Ch5-1 的 `preempt`）；位址本身就是該回主題（Ch1-3 的 VMA／LMA、Ch1-5 的「全部都有固定位址」表、Ch2-6 的裝置位址、Ch6-1 的向量表格位）。
 - TODO: T3 製作 Ch7 code-story（核心同步與鎖機制，`B10`），共 6 回，回目表在 `codestory/07-sync/series.json`。
-  進度：第 1–3 回已完成並 commit。
+  進度：第 1–4 回已完成並 commit。
   Priority: 1
   Next action: 從第 1 回開始，一次寫一回，每回 commit。第 2–6 回的主要數值在 `verify/ch07-lab.expected` 和 `verify/serial.sh` 的輸出。還沒量的：第 1 回巢狀 `irq_lock` 的 key 與 BASEPRI；第 5 回「先開中斷再睡會漏掉叫醒」目前只是推論。本章還要加 `lab`（動手改），寫進去之前先實際 build 並執行。
   Done when: 符合 `SPEC.md` §5。

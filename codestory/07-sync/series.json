@@ -156,11 +156,18 @@
       "title": "把等待的執行緒依優先級排好",
       "goal": "知道等待中的執行緒記在哪裡，為什麼不會再被排程器選中。",
       "done": "_wait_q_t 是一條串列，用執行緒原本接 ready queue 的同一個節點 qnode_dlist；加入時依優先級插入。low（6）先等、high（5）後等，high 仍排在前面。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "優先級 6 的執行緒先開始等，優先級 5 的後到。誰會先被叫醒？",
         "a": "優先級 5 的。隊伍依優先級排，不是依先來後到；數字越小越優先。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "每個 semaphore 的第一個欄位 wait_q 是 8 B 的雙向串列，只記等這個 semaphore 的執行緒；沒有人等時 head 和 tail 指回自己。",
+        "add_to_waitq_locked 把執行緒從 ready queue 移到 wait queue，用的是同一個節點 qnode_dlist；狀態從 0x80 變成 0x02，排程器不會再選到它。",
+        "加入 wait queue 時依優先級插入：low（6）先到、high（5）後到，排頭仍是 high；優先級相同時才依先後順序。",
+        "叫醒時取排頭就是最重要的等待者，步數固定；代價是加入時要逐一比較，換來每個等待對象只需要 8 B。"
+      ]
     },
     {
       "n": 5,
