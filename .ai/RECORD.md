@@ -2,7 +2,7 @@
 
 ## Current state
 
-Status: Ch1–Ch6 已完成。2026-12-22 依全教材審查完成改版，已 commit 在本機，沒有 push。Ch7 code-story 6 回已完成，code-walkthrough 製作中（T4）。
+Status: Ch1–Ch7 已完成（code-story 與 code-walkthrough）。2026-12-22 的改版和 Ch7 都 commit 在本機，沒有 push。正在做 T5 排版檢查。
 Current milestone: Ch7（核心同步與鎖機制）
 Last meaningful update: 2026-12-22（產生器、範例 app、GDB 腳本納入 repo；補上 4 處「未確認」；每回加「先猜一題」、每章加「動手改」；`tools/build-all.sh` 34 頁 0 fail 0 warn，`verify/run.sh` 9 組全部 ok）
 Current blocking issue: 無。使用者已用 `/goal` 啟動 T1–T6
@@ -136,10 +136,7 @@ Verification: 全部頁面重建後 0 fail 0 warn；11 個舊頁的灰色標示�
   - Ch6（第 1 回起）：38、35、32、14、9、15
   留下的值屬於 3 類：會變化的狀態值與暫存器值；正文正在運算或比對的位元組與遮罩（例如 Ch5-1 的 `preempt`）；位址本身就是該回主題（Ch1-3 的 VMA／LMA、Ch1-5 的「全部都有固定位址」表、Ch2-6 的裝置位址、Ch6-1 的向量表格位）。
 - DONE: T3 Ch7 code-story 6 回（2026-12-22）。build/check 6 頁 0 fail 0 warn，每一節都截圖看過，`verify/run.sh` 11 組全部 ok。實測值與未實測的部分寫在 `codestory/07-sync/measurements.md`。
-- TODO: T4 製作 Ch7 code-walkthrough：intro、overview，以及 `z_pend_curr` 與 `z_sched_wake` 的 detail 頁。
-  Priority: 1
-  Next action: T3 完成後，依 `AGENTS.md` 製作流程第 5、6 步執行，包括更新 `README.md` 的表格和閱讀路線。
-  Done when: `tools/build-all.sh` 通過，每一頁都截圖看過。
+- DONE: T4 Ch7 code-walkthrough（2026-12-22）：`codeviz/07-sync/` 的 intro（9 步）、overview（11 步）、`pend-wake.html`（23 步，`z_pend_curr` 與 `z_sched_wake`）。細看頁的 port 會和 `verify/ch07-lab.expected` 比對，不一致就產生失敗。`README.md` 已加 Ch7。
 - TODO: T5 逐頁檢查改版後的排版。2026-12-22 只抽查約 10 個畫面。
   Priority: 2
   Next action: 對 34 回、7 個目錄頁和 14 個圖解頁截圖，桌面寬度 1100、手機寬度 500 各一次。看標籤截斷、元素重疊、收合區塊、上下章導覽。
@@ -154,6 +151,9 @@ Verification: 全部頁面重建後 0 fail 0 warn；11 個舊頁的灰色標示�
 - TODO: Meta-IRQ（Ch5 第 2 回）只讀過原始碼，沒有實測。
   Priority: 3
   Next action: 需要另一個開 `NUM_METAIRQ_PRIORITIES` 的 build。
+- TODO: 製作 Ch8（執行緒間通訊與資料傳遞，`B10`）。
+  Priority: 1
+  Next action: 先擴充 `apps/lab`（下一項），再寫回目表給使用者確認。
 - TODO: 擴充 `apps/lab`，供 Ch8（msgq、condvar、event、pipe、mbox、queue）和 Ch11（3 個到期時間不同的 timeout）使用。
   Priority: 2
   Next action: 寫 Ch8、Ch11 回目表之前做。

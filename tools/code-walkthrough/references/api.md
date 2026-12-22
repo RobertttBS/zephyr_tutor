@@ -379,7 +379,7 @@ With `project({config})` the `.config` adds known names:
 | `# CONFIG_X is not set` | `CONFIG_X` and `CONFIG_X_MODULE` undefined (`#ifdef` false, value 0) |
 | `CONFIG_X=123` / `="str"` | that value (strings only answer `#ifdef`) |
 
-A symbol that does not appear in `.config` stays unknown. `IS_ENABLED(X)`, `IS_BUILTIN(X)` and `IS_MODULE(X)` are
+A `CONFIG_` symbol that does not appear in `.config` counts as undefined (Zephyr omits symbols whose dependencies are not met; `autoconf.h` is generated from `.config`). `IS_ENABLED(X)`, `IS_BUILTIN(X)` and `IS_MODULE(X)` are
 evaluated in `#if`; `IS_REACHABLE` is unknown. A C-level `if (IS_ENABLED(...))` is not greyed — mention it in `notes`
 if an anchor sits in such a branch. Macros with arguments and `#define`s inside the file are not followed. The
 `.config` path and hash are stamped in the page; `check.js` fails when it has changed.
