@@ -115,7 +115,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ],
     caption: '位址值在前處理就定了；裝置物件放在哪，要等連結器排好所有檔案才知道。兩者執行期都只是從 flash 讀一個常數，不查表。',
   })
-  .aside('<code>Z_DEVICE_DT_DEV_ID</code> 只有在編可載入擴充（<code>LL_EXTENSION_BUILD</code>）且開了 <code>CONFIG_LLEXT_EXPORT_DEV_IDS_BY_HASH</code> 時才改用節點路徑的雜湊值。<code>B1</code> 兩者都沒有，用的是序號。<br>上面那段 <code>#if</code> 沒有被灰掉，是因為 <code>LL_EXTENSION_BUILD</code> 不是 Kconfig 符號，而是編擴充時由建置系統另外傳的 <code>-D</code>，不在 <code>.config</code> 裡。本教材只依 <code>.config</code> 判斷灰掉哪些行，所以這裡不灰。',
+  .aside('<code>Z_DEVICE_DT_DEV_ID</code> 只有在編可載入擴充（<code>LL_EXTENSION_BUILD</code>）且開了 <code>CONFIG_LLEXT_EXPORT_DEV_IDS_BY_HASH</code> 時才改用節點路徑的雜湊值。<code>B1</code> 兩者都沒有，用的是序號，所以第一個分支灰掉。',
      { kind: 'deep' })
   .conclude('CONFIG_UART_CONSOLE 讓 uart_console.c 被編，DT_CHOSEN(zephyr_console) 經 DEVICE_DT_GET 變成 &__device_dts_ord_18；console_out 裡這個位址是一個寫死的常數 0x2124。',
     { proof: '<code>nm</code>：<code>00002124 R __device_dts_ord_18</code>；<code>objdump -d</code> 的 <code>console_out</code>：<code>95e: ldr r5, [pc, #28]</code>，常數池 <code>97c: .word 0x00002124</code>' })

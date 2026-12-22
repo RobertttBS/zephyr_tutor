@@ -96,6 +96,13 @@ Decision:
 - 已完成章節的紀錄移到各章 `measurements.md`；`AGENTS.md` 的除錯規範刪到只剩本專案會用到的部分。
 Verification: Ch5-2、Ch5-6、Ch6-6、Ch4-6 的「未確認」已用 `B10` 量到並改寫。6 個「動手改」都用暫存副本實際 build，需要執行的 3 個也看過輸出。展開前可見的十六進位值：Ch3-2 從 102 降到 50，Ch3-4 從 89 降到 32。
 
+### 2026-12-22: `.config` 沒列出的 `CONFIG_*` 視為沒定義
+
+Status: Accepted
+Context: Kconfig 相依條件不成立的符號（例如單核的 `CONFIG_SMP`）不會出現在 `.config`。產生器原本當成「未知」而不反灰，頁面會跟正文說的不同。
+Decision: 修改 `tools/code-walkthrough/scripts/gen-lib.js` 的 `parseConfig`。`autoconf.h` 由 `.config` 產生，所以沒列出就是沒定義。
+Verification: 全部頁面重建後 0 fail 0 warn；11 個舊頁的灰色標示因此更正，8 處「產生器無法判斷所以沒反灰」的說明已刪改。
+
 ## Constraints and conventions
 
 - Constraint: push 到任何遠端之前必須先問使用者。
@@ -175,7 +182,7 @@ Verification: Ch5-2、Ch5-6、Ch6-6、Ch4-6 的「未確認」已用 `B10` 量�
 - TODO: 確認 Ch10 的 `k_object` 查找方式（gperf 或 rbtree）。
   Priority: 3
   Next action: 讀 `zephyr/kernel/userspace/userspace.c`。
-- TODO: 工具端可選增強（審查報告第三批剩餘項目）：`code-walkthrough` 的 `undef` 未定義符號反灰、`code-story` `check.js` 程式碼區塊大括號／`#if` 配對檢查。
+- TODO: 工具端可選增強（審查報告第三批剩餘項目）：`code-story` `check.js` 程式碼區塊大括號／`#if` 配對檢查。
   Priority: 3
   Next action: 目前 Ch1–Ch6 所有頁面已逐一核對無截斷，後續寫新章節若有需要再擴充工具腳本。
 
@@ -188,4 +195,4 @@ Verification: Ch5-2、Ch5-6、Ch6-6、Ch4-6 的「未確認」已用 `B10` 量�
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
 Current priority: 依序執行 Open TODOs 的 T1–T6。使用者打算用 `/goal` 執行。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；`project({encoding})` 用預設的 latin1；組語檔的 `#if` 不會自動反灰。
+寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；`project({encoding})` 用預設的 latin1；`.config` 沒列出的 `CONFIG_*` 一律視為沒定義，會反灰，不能當 focus。

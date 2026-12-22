@@ -17,7 +17,7 @@ const T = trace({
   notes: [
     '起點是 arch_swap 寫入 key 之前（GDB 停在 0xfc6 時的狀態往前一行）；r0–r3、r12、lr 取自 GDB 在 PendSV 入口讀到的硬體 frame，也就是 CPU 被打斷時的值。',
     '產生頁面時，移植程式的結果會和 GDB 實測比對：stmia 後的 main.callee_saved、bx lr 時的 PSP/current/z_arm_tls_ptr、進入 z_thread_entry 時的 r0/r1/PSP。不一致就產生失敗。',
-    '組語檔的 #if 不會被灰掉；本頁只錨在 B1 會編譯的那幾行（已用 objdump 0x808–0x848 對照）。',
+    '本頁只錨在 B1 會編譯的那幾行（已用 objdump 0x808–0x848 對照）。',
     '不涵蓋：被中斷搶的路徑（z_arm_exc_exit）、FPU 與 MPU 的分支、換回一個曾經被換下的執行緒。',
   ],
   up: { href: 'overview.html', label: '回總覽' },

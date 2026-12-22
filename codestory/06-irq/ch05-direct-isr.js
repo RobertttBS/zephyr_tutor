@@ -93,7 +93,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       '如果 ISR 根本沒有喚醒任何執行緒，這一步就是白做。所以 Zephyr 把決定權交給 ISR：它最清楚自己有沒有喚醒別人。' })
   .code({
     file: AIRQ, fn: 'static inline void arch_isr_direct_footer(int maybe_swap)',
-    note: '<code>B8</code> 沒開 <code>CONFIG_TRACING</code>，所以 <code>CONFIG_TRACING_ISR</code> 沒有定義，兩段 <code>sys_trace_isr_*</code> 都不編譯。<code>.config</code> 沒有列出這個符號，所以上面沒有反灰。',
+    note: '<code>B8</code> 沒開 <code>CONFIG_TRACING</code>，所以 <code>CONFIG_TRACING_ISR</code> 沒有定義，兩段 <code>sys_trace_isr_*</code> 都不編譯，上面顯示成灰色。',
     focus: {
       chk: { has: 'if (maybe_swap != 0) {', refs: ['c-ret'] },
       ex:  { has: 'z_arm_int_exit();', near: 226, refs: ['c-exit'] },

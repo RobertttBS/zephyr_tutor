@@ -78,6 +78,10 @@ function parseConfig(file) {
     } else if ((m = ln.match(/^# (CONFIG_\w+) is not set$/))) { undef.add(m[1]); undef.add(m[1] + '_MODULE'); }
   }
   for (const n of Object.keys(known)) undef.delete(n);
+  // Zephyr omits a symbol from .config when its dependencies are not met (CONFIG_SMP on a single-core SoC),
+  // and autoconf.h is generated from .config: a CONFIG_ name that is not listed is not defined.
+  const has = undef.has.bind(undef);
+  undef.has = n => has(n) || (/^CONFIG_/.test(n) && !(n in known));
   return { known, undef };
 }
 

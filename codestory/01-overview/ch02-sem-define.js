@@ -29,7 +29,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       lim: { has: 'unsigned int limit;', refs: ['s-lim'] },
     },
   })
-  .p(`三個欄位正好對應問題裡的三樣東西。<code>Z_DECL_POLL_EVENT</code> 和 <code>obj_core</code> 只有開了 <code>CONFIG_POLL</code>、<code>CONFIG_OBJ_CORE_SEM</code> 才存在，<code>B7</code> 都沒開，所以 <code>B7</code> 的 <code>struct k_sem</code> 只有 16 B。<code>CONFIG_OBJ_CORE_SEM</code> 不在 <code>.config</code> 裡，所以下方程式碼沒有把它反灰。接著看 <code>K_SEM_DEFINE</code> 本身：`)
+  .p(`三個欄位正好對應問題裡的三樣東西。<code>Z_DECL_POLL_EVENT</code> 和 <code>obj_core</code> 只有開了 <code>CONFIG_POLL</code>、<code>CONFIG_OBJ_CORE_SEM</code> 才存在，<code>B7</code> 都沒開，所以 <code>B7</code> 的 <code>struct k_sem</code> 只有 16 B。接著看 <code>K_SEM_DEFINE</code> 本身：`)
   .code({
     file: K, fn: '#define K_SEM_DEFINE(name, initial_count, count_limit)', end: '((count_limit) <= K_SEM_MAX_LIMIT));',
     focus: {

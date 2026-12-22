@@ -145,7 +145,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     ],
     caption: '這兩格只在換人前後有意義；執行緒正在跑時，它們的值不會被讀。',
   })
-  .aside('<code>_thread_arch</code> 後面還有 <code>CONFIG_FPU_SHARING</code>、<code>CONFIG_ARM_STORE_EXC_RETURN</code>、<code>CONFIG_USERSPACE</code> 的欄位（上方看到的 <code>CONFIG_USERSPACE</code> 未列在 <code>B1</code> 的 <code>.config</code>，所以沒有灰掉），<code>B1</code> 都沒開，<code>arch</code> 只有 8 B。' +
+  .aside('<code>_thread_arch</code> 後面還有 <code>CONFIG_FPU_SHARING</code>、<code>CONFIG_ARM_STORE_EXC_RETURN</code>、<code>CONFIG_USERSPACE</code> 的欄位，<code>B1</code> 都沒開，<code>arch</code> 只有 8 B。' +
      '有開 <code>ARM_STORE_EXC_RETURN</code> 時，PendSV 還會把例外返回代碼（<code>EXC_RETURN</code>，硬體進入例外時放在 <code>lr</code> 的特殊返回票，第 5 回細講）的低位元組存進 <code>mode_exc_return</code>。', { kind: 'deep' })
   .conclude('中斷鎖狀態和換人回傳值放在 struct k_thread 最後的 arch 裡，B1 只有這兩格、共 8 B。',
     { proof: '<code>ptype/o</code>：<code>arch</code> 在 offset 120，大小 8；main 換下前 <code>p/x z_main_thread.arch.basepri</code> → <code>0x0</code>，<code>swap_return_value</code> → <code>0xfffffff5</code>（-11）' })

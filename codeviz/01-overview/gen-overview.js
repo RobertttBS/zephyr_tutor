@@ -116,7 +116,7 @@ st('lit.grp', '<code>GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)</code> �
 // ── 開機 ────────────────────────────────────────────
 T.phase('③ 開機：把初值搬進 RAM');
 set({ ld: '', copy: '執行中', 'flash.a': '初值', 'ram.a': '已複製', 'ram.b': '已複製', 'sem.head': '20000040', 'sem.tail': '20000040', 'sem.count': '1', 'sem.limit': '1' });
-st('xip.copy', '復位時，flash 的 <code>0x2e44</code> 已經是 <code>{0x20000040, 0x20000040, 1, 1}</code>，RAM 的 <code>0x20000040</code> 還是 0。<code>z_prep_c</code> 呼叫 <code>arch_data_copy</code>，把整段 data 區從 flash 複製到 RAM，<code>k_sem_area</code> 跟著被搬過去。<code>CONFIG_ARCH_HAS_NOCACHE_MEMORY_SUPPORT</code> 和 <code>CONFIG_USERSPACE</code> 不在 <code>.config</code> 裡，所以這些分支沒有反灰，但 <code>B7</code> 沒有編譯它們。', {
+st('xip.copy', '復位時，flash 的 <code>0x2e44</code> 已經是 <code>{0x20000040, 0x20000040, 1, 1}</code>，RAM 的 <code>0x20000040</code> 還是 0。<code>z_prep_c</code> 呼叫 <code>arch_data_copy</code>，把整段 data 區從 flash 複製到 RAM，<code>k_sem_area</code> 跟著被搬過去。<code>CONFIG_ARCH_HAS_NOCACHE_MEMORY_SUPPORT</code> 和 <code>CONFIG_USERSPACE</code> 在 <code>B7</code> 都沒開，灰色的分支沒有編譯。', {
   lane: 2, short: '開機複製', simple: '開機時，一段通用的程式把所有初值從不會消失的記憶體整批搬到可以改寫的記憶體。',
   active: ['d-r', 'd-w'], focus: ['copy', 'flash.a', 'ram.a'], hw: ['ram.a', 'ram.b', 'sem.head', 'sem.tail', 'sem.count', 'sem.limit'],
   deep: 'GDB 停在 <code>z_arm_reset</code>：<code>x/4wx 0x2e44</code> → <code>0x20000040 0x20000040 0x1 0x1</code>，<code>x/4wx 0x20000040</code> → <code>0 0 0 0</code>。這段複製不分 semaphore 或其他變數，Ch3 第 2 回有完整說明。',
@@ -132,7 +132,7 @@ st('main.use', '開機完成、thread_a 開始跑之後，它把 <code>&amp;thre
 });
 
 set({ task: 'k_sem_take' });
-st('sys.call', '<code>hello_loop</code> 呼叫 <code>k_sem_take(my_sem, K_FOREVER)</code>。<code>B7</code> 沒有使用者模式，產生的包裝只剩 <code>return z_impl_k_sem_take(sem, timeout);</code>，編譯成一條 <code>bl</code>。包裝裡的 <code>#ifdef CONFIG_USERSPACE</code> 分支沒有反灰，因為 <code>CONFIG_USERSPACE</code> 不在 <code>.config</code> 裡。', {
+st('sys.call', '<code>hello_loop</code> 呼叫 <code>k_sem_take(my_sem, K_FOREVER)</code>。<code>B7</code> 沒有使用者模式，產生的包裝只剩 <code>return z_impl_k_sem_take(sem, timeout);</code>，編譯成一條 <code>bl</code>。包裝裡的 <code>#ifdef CONFIG_USERSPACE</code> 分支是灰色的，沒有編譯。', {
   lane: 3, short: '一次函式呼叫', simple: '執行緒呼叫核心服務，就跟呼叫一般函式一樣，沒有經過任何陷入。',
   focus: ['task'],
   deep: 'objdump：<code>hello_loop</code> 在 <code>0x100</code> 是 <code>bl 106c &lt;z_impl_k_sem_take&gt;</code>，整個函式沒有 <code>svc</code>。',

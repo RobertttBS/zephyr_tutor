@@ -118,7 +118,6 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     from: '/* lock interrupts: will get unlocked when switch to main task */',
     to: '#endif', toNear: 187,
     focus: {
-      cpsid: { has: 'cpsid i', refs: ['t-v6'] },
       prio:  { has: 'movs.n r0, #_EXC_IRQ_DEFAULT_PRIO', refs: ['t-v7'] },
       bp:    { has: 'msr BASEPRI, r0', refs: ['t-v7'] },
     },

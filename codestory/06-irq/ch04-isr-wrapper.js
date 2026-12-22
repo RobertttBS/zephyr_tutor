@@ -54,7 +54,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .p(`那個特殊暫存器叫 <b>IPSR</b>（Interrupt Program Status Register）：執行緒模式時是 0，處理例外時是那個例外的號碼。${r('d-mrs', '<code>__get_IPSR()</code>')} 是 CMSIS 的函式，展開成一條 <code>mrs</code> 指令把它讀出來；${r('d-sub', '減 16')} 就是 IRQ 號碼。` +
-     '上面那個 <code>#if</code> 是給使用自訂中斷控制器的晶片的；<code>B8</code> 的 <code>autoconf.h</code> 沒有定義這個符號，所以這一行不會被編譯。<code>.config</code> 沒有列出這個符號，所以頁面沒有把它反灰。')
+     '上面那個 <code>#if</code> 是給使用自訂中斷控制器的晶片的；<code>B8</code> 的 <code>autoconf.h</code> 沒有定義這個符號，所以這一行不會被編譯，頁面上是灰色。')
   .fig({
     type: 'table', id: 'dis', title: '_isr_wrapper 整個函式只有 10 條指令（objdump，B8）',
     cols: ['位址', '指令', '做什麼'],
