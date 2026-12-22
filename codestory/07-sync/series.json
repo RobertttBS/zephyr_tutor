@@ -137,11 +137,18 @@
       "title": "只擋其他執行緒，不擋中斷",
       "goal": "分清楚 irq_lock 和 k_sched_lock 各擋住誰，以及什麼時候用哪一個。",
       "done": "同一個 10 ms 計時器：在 k_sched_lock 期間 ISR 照常執行 1 次；在 irq_lock 期間是 0 次，解鎖後才執行。資料會被 ISR 改到時，k_sched_lock 不夠。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "main 呼叫 k_sched_lock 之後空轉 40 ms，計時器在第 10 ms 到期。計時器的 ISR 會執行嗎？",
         "a": "會。k_sched_lock 只阻止換執行緒，不影響中斷。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "k_sched_lock 只把目前執行緒的 sched_locked 從 0 減成 0xff；函式返回後 BASEPRI 是 0，中斷維持打開。",
+        "同一個 10 ms 計時器，在 k_sched_lock 期間 ISR 準時執行 1 次，在 irq_lock 期間是 0 次，解鎖後才補上。",
+        "k_sched_unlock 把 sched_locked 加回 0 之後立刻重新選人，上鎖期間變成能跑的重要執行緒在函式返回之前就先執行。",
+        "只有執行緒會碰的資料，用 k_sched_lock 就夠；ISR 也會碰的資料一定要關中斷，semaphore 的計數就屬於後者。"
+      ]
     },
     {
       "n": 4,
