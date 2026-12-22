@@ -2,7 +2,7 @@
 
 ## Current state
 
-Status: Ch1–Ch6 已完成。2026-12-22 依全教材審查完成改版，已 commit 在本機，沒有 push。Ch7 回目表已由使用者以 `/goal` 確認，正文製作中。
+Status: Ch1–Ch6 已完成。2026-12-22 依全教材審查完成改版，已 commit 在本機，沒有 push。Ch7 code-story 6 回已完成，code-walkthrough 製作中（T4）。
 Current milestone: Ch7（核心同步與鎖機制）
 Last meaningful update: 2026-12-22（產生器、範例 app、GDB 腳本納入 repo；補上 4 處「未確認」；每回加「先猜一題」、每章加「動手改」；`tools/build-all.sh` 34 頁 0 fail 0 warn，`verify/run.sh` 9 組全部 ok）
 Current blocking issue: 無。使用者已用 `/goal` 啟動 T1–T6
@@ -135,11 +135,7 @@ Verification: 全部頁面重建後 0 fail 0 warn；11 個舊頁的灰色標示�
   - Ch5（第 1 回起）：50、6、2、13、17、2
   - Ch6（第 1 回起）：38、35、32、14、9、15
   留下的值屬於 3 類：會變化的狀態值與暫存器值；正文正在運算或比對的位元組與遮罩（例如 Ch5-1 的 `preempt`）；位址本身就是該回主題（Ch1-3 的 VMA／LMA、Ch1-5 的「全部都有固定位址」表、Ch2-6 的裝置位址、Ch6-1 的向量表格位）。
-- TODO: T3 製作 Ch7 code-story（核心同步與鎖機制，`B10`），共 6 回，回目表在 `codestory/07-sync/series.json`。
-  進度：第 1–5 回已完成並 commit。
-  Priority: 1
-  Next action: 從第 1 回開始，一次寫一回，每回 commit。第 2–6 回的主要數值在 `verify/ch07-lab.expected` 和 `verify/serial.sh` 的輸出。還沒量的：第 1 回巢狀 `irq_lock` 的 key 與 BASEPRI；第 5 回「先開中斷再睡會漏掉叫醒」目前只是推論。本章還要加 `lab`（動手改），寫進去之前先實際 build 並執行。
-  Done when: 符合 `SPEC.md` §5。
+- DONE: T3 Ch7 code-story 6 回（2026-12-22）。build/check 6 頁 0 fail 0 warn，每一節都截圖看過，`verify/run.sh` 11 組全部 ok。實測值與未實測的部分寫在 `codestory/07-sync/measurements.md`。
 - TODO: T4 製作 Ch7 code-walkthrough：intro、overview，以及 `z_pend_curr` 與 `z_sched_wake` 的 detail 頁。
   Priority: 1
   Next action: T3 完成後，依 `AGENTS.md` 製作流程第 5、6 步執行，包括更新 `README.md` 的表格和閱讀路線。

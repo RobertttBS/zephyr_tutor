@@ -194,11 +194,24 @@
       "title": "叫醒一個人，或等到逾時（大完結）",
       "goal": "把兩種醒來的路接起來：別人叫醒，和時間到了自己醒。",
       "done": "z_sched_wake 取出 wait queue 排頭，把回傳值從 -11 改成 0，再放回 ready queue；count 維持 0，因為名額直接交給它。沒有人叫時，計時器中斷呼叫 z_thread_timeout，回傳值保持 -11（-EAGAIN）。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "有人在等時呼叫 k_sem_give，count 會先變成 1 再變回 0 嗎？",
         "a": "不會，count 一直是 0。give 直接叫醒等待者，不經過計數。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "有人在等時，k_sem_give 直接叫醒排頭，count 維持 0；沒有人在等，才把 count 加 1。",
+        "z_sched_wake 取出排頭、把回傳值從 -11 改成 0、放回 ready queue；high 之後醒來，k_sem_take 就回傳 0。",
+        "叫醒只是放回 ready queue；z_reschedule 發現最該跑的仍是 main（優先級 0），就只解鎖、不換人。",
+        "逾時由計時器中斷呼叫 z_thread_timeout：把執行緒移回 ready queue，但不改回傳值，所以 k_sem_take 回傳預先寫好的 -11（-EAGAIN）。",
+        "等待的共用流程是：上鎖檢查、排進 wait queue、換人，再由 z_sched_wake 或 z_thread_timeout 放回 ready queue；回傳值說明是哪一種結局。"
+      ]
     }
-  ]
+  ],
+  "lab": {
+    "title": "讓兩個等待者的優先級相同",
+    "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\"><code>apps/lab</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>範例裡 <code>wait_low</code>（優先級 6）先開始等，<code>wait_high</code>（優先級 5）後到，輸出是 <code>wait_queue: order=HL</code>。在 <code>src/main.c</code> 找到 <code>K_THREAD_DEFINE(wait_low, …)</code>，把 6 改成 5，輸出會變成什麼？</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\nwest build -d build-lab -t run</pre>",
+    "answer": "<p>變成 <code>wait_queue: order=LH ret=0,0</code>。新來的只有「比較重要」才會插到前面；優先級相同時接在尾端，所以先到的 low 先被叫醒。</p>"
+  }
 }
