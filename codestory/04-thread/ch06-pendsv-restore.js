@@ -1,5 +1,5 @@
 // 第 6 回：換上下一個執行緒並回到它（大完結）
-const S = require('/Users/robert/.claude/skills/code-story/scripts/story-lib.js');
+const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Users/robert/zephyrproject',
                       config: '/Users/robert/zephyrproject/build/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
@@ -204,7 +204,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     caption: '回傳值不放在堆疊 frame 的 r0：thread.h 的註解說那一格不能可靠地寫入（第 1 回第 4 節）。',
   })
   .conclude('叫醒一個執行緒的一方用 arch_thread_return_value_set 改寫 swap_return_value，它換回來時 arch_swap 就回傳這個值；沒人改就是 -EAGAIN。',
-    { proof: '未確認：<code>B1</code> 沒有執行緒被換回來（main 已 DEAD）。確認方法：用有 <code>k_sem_take</code> 的 sample，在 <code>z_swap_irqlock</code> 的 <code>0xfd4</code>（讀 <code>swap_return_value</code>）設中斷點，讀 <code>$r0</code>' })
+    { proof: '<code>B1</code> 沒有執行緒被換回來，改用本教材的範例 <code>B10</code>（<code>apps/lab</code>）：wait_high 在 <code>k_sem_take</code> 裡睡著時 <code>swap_return_value</code>=-11（<code>-EAGAIN</code>），main 呼叫 <code>k_sem_give</code> 之後變成 0；它醒來後 <code>k_sem_take</code> 回傳 0' })
 
   // ── 6 ────────────────────────────────────────────────
   .section('把一次換人從頭到尾串起來', {

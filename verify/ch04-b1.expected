@@ -1,0 +1,5 @@
+ch4-1 sizeof(k_thread)=128 callee_saved offset=48
+ch4-2 main state=0x80
+ch4-4 cache is idle=1 current is main=1 state=0x8 ret=-11
+ch4-5 psp=0x20000ff8 lr=0xfffffffd icsr=0x80e
+ch4-6 current is idle=1 saved main psp=0x20000ff8

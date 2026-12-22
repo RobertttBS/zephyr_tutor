@@ -1,5 +1,5 @@
 // 第 2 回：用一個位元組說出執行緒能不能跑
-const S = require('/Users/robert/.claude/skills/code-story/scripts/story-lib.js');
+const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Users/robert/zephyrproject',
                       config: '/Users/robert/zephyrproject/build/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;

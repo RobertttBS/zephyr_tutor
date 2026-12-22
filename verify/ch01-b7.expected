@@ -1,0 +1,4 @@
+ch1-2 thread_a_sem count=1 limit=1 addr=0x20000040
+ch1-3 thread_b_sem addr=0x20000050
+ch1-4 thread_b state=0x80
+ch1-5 _end=0x20001a18 sizeof(k_thread)=160

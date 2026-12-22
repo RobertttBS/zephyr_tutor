@@ -1,0 +1,9 @@
+ch3-1 reset msp=0x20001058 basepri=0x0
+ch3-1 z_prep_c msp=0x20001058 psp=0x20000b58 control=2 basepri=0x20
+ch3-2 before: .data[0]=0x0 irq_prio=0x0
+ch3-2 z_cstart: .data[0]=0xffffffff irq_prio=0x20202020 msp=0x20001058
+ch3-2 after arch_kernel_init msp=0x20000b58
+ch3-4 current is dummy=1 state=0x1
+ch3-4 main state=0x80 idle state=0x0 bitmask=0x10000
+ch3-4 frame r0=0xd05 pc=0x15c xpsr=0x1000000
+ch3-4 z_thread_entry psp=0x20001048 msp=0x20000b58 basepri=0x0

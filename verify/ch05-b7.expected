@@ -1,0 +1,4 @@
+ch5-1 prio main=0 a_or_b=7 idle=15
+ch5-4 main: bitmask=0x810000 index=16 sizeof(_priq_mq)=264
+ch5-6 slice_ticks=2 slice_max_prio=0
+ch5-5 thread_b: bitmask=0x800000 index=23 cache is b=1

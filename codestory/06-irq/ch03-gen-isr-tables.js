@@ -1,5 +1,5 @@
 // 第 3 回：在 build 時把紀錄排成兩張表
-const S = require('/Users/robert/.claude/skills/code-story/scripts/story-lib.js');
+const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Users/robert/zephyrproject',
                       config: '/Users/robert/zephyrproject/build-isr/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;

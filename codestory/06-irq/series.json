@@ -2,8 +2,8 @@
   "title": "Ch6：中斷處理與延遲執行",
   "subtitle": "IRQ_CONNECT 寫下的 ISR，最後怎麼變成向量表裡的一格？ISR 做不完的事又交給誰？",
   "gist": "IRQ_CONNECT 只在 ELF 的 .intList 留下一筆紀錄，gen_isr_tables.py 在第二次連結前把它們排成向量表和 _sw_isr_table；中斷來時 _isr_wrapper 用 IPSR 查表呼叫 ISR，direct ISR 則跳過查表；ISR 不能等待，所以做不完的事用 k_work 交給 workqueue 執行緒。",
-  "intro": "<p>本系列不用 OUTLINE 原本指定的 <code>B1</code>（hello_world）。<code>B1</code> 的 <code>_sw_isr_table</code> 43 格全是 <code>z_irq_spurious</code>，沒有任何驅動呼叫 <code>IRQ_CONNECT</code>；<code>k_work</code> 的程式碼也沒有被連結進去。所以本系列改用兩個 build，board 都是 <code>qemu_cortex_m3</code>：第 1–5 回用 <code>B8</code>（<code>tests/arch/common/gen_isr_table</code>），它在第 39、40 格各放一個 <code>IRQ_CONNECT</code> 的 ISR、第 41、42 格各放一個 direct ISR，並用軟體觸發中斷；第 6 回用 <code>B9</code>（<code>samples/subsys/tracing/basic</code>，關掉 tracing），thread_a 會送出一個 <code>k_work</code>。</p>",
-  "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B8 (qemu_cortex_m3 / tests/arch/common/gen_isr_table)：第 1–5 回 · B9 (qemu_cortex_m3 / samples/subsys/tracing/basic, TRACING=n)：第 6 回",
+  "intro": "<p>本章不用前面幾章的 <code>B1</code>（hello_world）。<code>B1</code> 的 <code>_sw_isr_table</code> 43 格全是 <code>z_irq_spurious</code>，沒有任何驅動呼叫 <code>IRQ_CONNECT</code>；<code>k_work</code> 的程式碼也沒有被連結進去。所以本系列改用兩個 build，board 都是 <code>qemu_cortex_m3</code>：第 1–5 回用 <code>B8</code>（<code>tests/arch/common/gen_isr_table</code>），它在第 39、40 格各放一個 <code>IRQ_CONNECT</code> 的 ISR、第 41、42 格各放一個 direct ISR，並用軟體觸發中斷；第 6 回用 <code>B9</code>（<code>samples/subsys/tracing/basic</code>，關掉 tracing），thread_a 會送出一個 <code>k_work</code>。</p>",
+  "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B8 (qemu_cortex_m3 / tests/arch/common/gen_isr_table)：第 1–5 回 · B9 (qemu_cortex_m3 / samples/subsys/tracing/basic, TRACING=n)：第 6 回 · 第 6 回「從 ISR 送出」用 B10 (apps/lab)",
   "map": {
     "type": "flow",
     "id": "map",
@@ -106,7 +106,11 @@
         "_irq_vector_table 的 43 格由 linker 接在 16 格系統例外後面，從 0x40 開始；IRQ n 在第 16 + n 格。",
         "_sw_isr_table 每格 8 B 的 {arg, isr}，以 IRQ 號碼為索引；B8 第 39、40 格是 isr4、isr3 和它們的參數，其他都是 z_irq_spurious。",
         "外部中斷有兩條路：向量指向 _isr_wrapper 的，查 _sw_isr_table 呼叫帶參數的 ISR；向量直接指向 ISR 的，跳過查表。B8 的 IRQ 39、40 走前者，41、42 走後者。"
-      ]
+      ],
+      "predict": {
+        "q": "CPU 收到第 n 號例外，怎麼知道要跳去哪裡？",
+        "a": "讀向量表的第 n 格，裡面就是處理函式的位址。"
+      }
     },
     {
       "n": 2,
@@ -121,7 +125,11 @@
         "Z_ISR_DECLARE 在 .intList section 放一個 static 的 struct _isr_list，存 {irq, flags, func, param}；isr4 那一筆是 {39, 0, 0x125, 0xca55e77e}。",
         "linker 把表頭 .irq_info 和所有 .intList 紀錄收成一個 .intList section；B8 是 8 B 表頭 {43, 0} 加 4 筆紀錄，只存在 zephyr_pre0.elf。",
         "IRQ_CONNECT 的優先級和 irq_enable 的開關都在執行時寫進 NVIC：IRQ 39 的優先級位元組從 0x20 變 0x40，ISER1 的第 7 位變 1。"
-      ]
+      ],
+      "predict": {
+        "q": "<code>IRQ_CONNECT</code> 留下的登記紀錄，會跟著程式一起燒進晶片嗎？",
+        "a": "不會。它只存在第一次連結的 ELF，給建置腳本讀。最後的映像裡只有排好的表格。"
+      }
     },
     {
       "n": 3,
@@ -136,7 +144,11 @@
         "arch/common/isr_tables.c 提供同樣大小的佔位表，只在第一次連結被用到；換成產生的表後，B8 兩張表和所有 ISR 的位址都沒有變。",
         "parser 依 flags 把 direct 紀錄放進 vt[irq]、一般紀錄放進 swt[irq]，重複登記報錯；B8 得到 vt[41]、vt[42] 和 swt[39]、swt[40] 四格有內容。",
         "gen_isr_tables.py 把向量表空格填 _isr_wrapper、software ISR 表空格填 {0, z_irq_spurious}，登記過的格子直接寫位址數字，輸出 isr_tables.c 給最後一次連結。"
-      ]
+      ],
+      "predict": {
+        "q": "中斷表格要填 ISR 的位址，而位址要連結完才知道；表格本身又要參加連結。這個循環怎麼解開？",
+        "a": "連結兩次。第一次用大小相同的佔位表得到位址，產生真正的表格後再連結一次。"
+      }
     },
     {
       "n": 4,
@@ -151,7 +163,11 @@
         "_isr_wrapper 用一條 mrs 讀出 IPSR，減 16 得到 IRQ 號碼；B8 觸發 IRQ 39 時讀到 55，減 16 是 39。",
         "_isr_wrapper 把 _sw_isr_table[39] 的 arg 放進 r0、isr 放進 r1 再 blx r1；isr4 收到的參數是 0xca55e77e。",
         "z_arm_exc_exit 只在 ready_q.cache 和 current 不同時設 PendSV；IRQ 39 結束時兩者都是 ztest_thread，不設 PendSV，返回 test_irq 繼續。"
-      ]
+      ],
+      "predict": {
+        "q": "進入中斷時，CPU 的 IPSR 讀到 55。這是第幾號外部中斷？提示：前 16 格留給系統例外。",
+        "a": "第 39 號，55 − 16 = 39。"
+      }
     },
     {
       "n": 5,
@@ -166,7 +182,11 @@
         "ISR_DIRECT_DECLARE 用 interrupt 屬性讓 GCC 補上 SP 對齊，再把使用者的函式本體包在 header 和 footer 之間；CPU 直接跳進 isr1，IPSR = 58，呼叫堆疊上沒有 _isr_wrapper。",
         "footer 只在 _body 回傳非 0 時呼叫 z_arm_int_exit；isr2 回傳 1，在 IPSR 57 時進入 z_arm_int_exit，但 cache = current，所以不設 PendSV。",
         "arch_is_in_isr 用 IPSR 是否為 0 判斷是否在 ISR 裡；k_sem_take 只允許 ISR 用 K_NO_WAIT，z_pend_curr 在 ISR 裡直接 k_panic，resched 讓 ISR 裡不當場換人。在 isr2 裡 k_is_in_isr() 是 true，_current 仍是 ztest_thread。"
-      ]
+      ],
+      "predict": {
+        "q": "在 ISR 裡可以呼叫 <code>k_sem_take(&amp;sem, K_FOREVER)</code> 嗎？",
+        "a": "不可以。等待需要把目前的執行緒換下，但 ISR 不是執行緒。ISR 只能用 <code>K_NO_WAIT</code>。"
+      }
     },
     {
       "n": 6,
@@ -182,7 +202,16 @@
         "submit_to_queue_locked 設 QUEUED、queue_submit_locked 把 demo_work 接到 pending 尾端並叫醒 sysworkq；這時 sysworkq 已在 ready queue，cache 指向它，但 CPU 還在 thread_a。",
         "z_reschedule 讓優先級 -1 的 sysworkq 搶到 CPU；work_queue_main 取出 demo_work、設 RUNNING、清 QUEUED，在執行緒模式呼叫 demo_work_handler。",
         "ISR 只做讀硬體和 k_work_submit；submit 不會等待，ISR 裡也不當場換人，而是由 z_arm_exc_exit 設 PendSV，返回後由工作執行緒呼叫 handler。"
-      ]
+      ],
+      "predict": {
+        "q": "ISR 呼叫 <code>k_work_submit</code> 送出一件工作。工作會在這個呼叫返回之前執行嗎？",
+        "a": "不會。ISR 裡不會當場換人，要等中斷結束，才輪到工作執行緒執行。"
+      }
     }
-  ]
+  ],
+  "lab": {
+    "title": "在 ISR 裡把同一件工作送出兩次",
+    "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\"><code>apps/lab</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>把 <code>lab_timer_isr</code> 裡送出工作的那一行換成：</p><pre>submit_ret = k_work_submit(&amp;lab_work);\nsubmit_ret = submit_ret * 10 + k_work_submit(&amp;lab_work);</pre><p>原本輸出 <code>ret=1</code>。現在十位數是第一次的回傳值，個位數是第二次的。會印出多少？</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\nwest build -d build-lab -t run</pre>",
+    "answer": "<p>印出 <code>ret=10</code>：第一次回傳 1（已排入），第二次回傳 0（已經在排隊，不重複加入）。ISR 還沒結束，工作執行緒沒有機會把它取走。</p>"
+  }
 }

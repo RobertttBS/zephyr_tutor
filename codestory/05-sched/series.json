@@ -2,8 +2,8 @@
   "title": "Ch5：確定性排程器",
   "subtitle": "next_up() 怎麼在 O(1) 時間內選出下一個執行緒？用 synchronization 範例的三個執行緒，從優先級數字一路追到時間片輪轉",
   "gist": "Zephyr 把每個優先級做成一條佇列，用一個 32 位元的 bitmask 記住哪些佇列有人，再用一條 rbit 加一條 clz 找出最高的那一格；誰能搶走 CPU 由優先級的正負和 sched_locked 決定，同一優先級靠時間片輪流。",
-  "intro": "<p>本系列改用 <code>B7</code>（<code>qemu_cortex_m3</code> / <code>samples/synchronization</code>），而不是 OUTLINE 原本指定的 <code>B1</code>。兩者的 board 和排程設定完全相同（<code>SCHED_MULTIQ=y</code>、<code>TIMESLICING=y</code>、<code>NUM_METAIRQ_PRIORITIES=0</code>），差別只在執行緒數量：<code>B1</code> 的 hello_world 只有 main 一個執行緒會進 ready queue，bitmask 永遠只有一個位元，看不出「從很多格裡挑一格」。<code>B7</code> 有 main（優先級 0）和 thread_a、thread_b（優先級 7），同一時間有兩格有人、同一格有兩個人，正好用來量測選人和輪流。</p><p>每一個數字都在 QEMU + GDB 上實際量到。有一個例外要先說：第 6 回的「時間片輪轉」只在 GDB 讓 thread_b 停住時才會發生；正常執行時 thread_b 在用完時間片之前就去等信號量了。這一點會在第 6 回說明。</p>",
-  "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B7 (qemu_cortex_m3 / samples/synchronization)",
+  "intro": "<p>本章用的 build 是 <code>B7</code>（<code>qemu_cortex_m3</code> / <code>samples/synchronization</code>），不是前面幾章的 <code>B1</code>。兩者的 board 和排程設定完全相同（<code>SCHED_MULTIQ=y</code>、<code>TIMESLICING=y</code>、<code>NUM_METAIRQ_PRIORITIES=0</code>），差別只在執行緒數量：<code>B1</code> 的 hello_world 只有 main 一個執行緒會進 ready queue，bitmask 永遠只有一個位元，看不出「從很多格裡挑一格」。<code>B7</code> 有 main（優先級 0）和 thread_a、thread_b（優先級 7），同一時間有兩格有人、同一格有兩個人，正好用來量測選人和輪流。</p><p>每一個數字都在 QEMU + GDB 上實際量到。<code>B7</code> 看不到兩種情況：重要的執行緒被鎖擋下（第 2 回），以及時間片自然輪轉（第 6 回）。這兩處改用本教材自製的範例 <code>B10</code>（<code>apps/lab</code>）。</p>",
+  "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B7 (qemu_cortex_m3 / samples/synchronization) · 第 2、6 回部分用 B10 (apps/lab)",
   "map": {
     "type": "flow",
     "id": "map",
@@ -106,7 +106,11 @@
         "優先級的正負號決定種類：負數是 cooperative，不會被搶；0 以上是 preemptible；B7 的三個應用執行緒都是 preemptible。",
         "prio 和 sched_locked 共用 16 位元的 preempt，thread_is_preemptible 只比較 preempt ≤ 0x7f；main 是 0x0000、thread_b 是 0x0007，都能被搶。",
         "k_sched_lock 把 sched_locked 從 0 減成 0xff，main 的 preempt 從 0x0000 變成 0xff00，不能被搶；k_sched_unlock 加回 0，優先級始終沒變。"
-      ]
+      ],
+      "predict": {
+        "q": "<code>k_sched_lock</code> 讓 main 不會被其他執行緒搶走。它是把 main 的優先級調高嗎？",
+        "a": "不是。優先級沒有變，它改的是旁邊的 <code>sched_locked</code> 欄位。"
+      }
     },
     {
       "n": 2,
@@ -122,7 +126,11 @@
         "update_cache 用 should_preempt 決定 cache 寫 next_up 的人還是目前的執行緒；main 啟動 thread_a 後 should_preempt 為 true，但 next_up 仍是 main，所以 cache 不變、不換人。",
         "目前的執行緒 preempt ≥ 0x80 而且還能跑時，should_preempt 回傳 false，cache 留在它身上；它讓出或解鎖時，update_cache 才把 cache 換成被擋下的人。",
         "Meta-IRQ 是唯一能搶 cooperative 或上鎖執行緒的例外，搶完會先回到被搶的人；B7 的 NUM_METAIRQ_PRIORITIES=0，thread_is_metairq 一律回傳 0。"
-      ]
+      ],
+      "predict": {
+        "q": "main 上鎖之後，啟動了一個比它重要的執行緒。這時核心記錄的「下一個要跑的」是誰？",
+        "a": "還是 main。那個執行緒已經在 ready queue 裡，但要等 main 解鎖或讓出才會上場。"
+      }
     },
     {
       "n": 3,
@@ -138,7 +146,11 @@
         "SCALABLE 用紅黑樹，先比優先級、再比加入時發的 order_key，放進和拿掉都是 O(log N)；B7 沒有編進它。",
         "MULTIQ 用 32 條串列加一個 32 位元的 bitmask，B7 的 struct _priq_mq 是 264 B，佔了 288 B 的 _kernel 的大部分。",
         "Kconfig 預設是 SCHED_SIMPLE，但 qemu_cortex_m3 的 defconfig 選了 SCHED_MULTIQ，所以 B7 的 ready queue 是 MULTIQ。"
-      ]
+      ],
+      "predict": {
+        "q": "一種 ready queue 是一條依優先級排好的串列。放進一個執行緒，和取出最重要的那個，哪個比較慢？",
+        "a": "放進去比較慢，要沿著串列找位置。取出只要看第一個。"
+      }
     },
     {
       "n": 4,
@@ -153,7 +165,11 @@
         "get_prio_info 把優先級加 16 得到格號，除以 32 和取餘數得到字和位元；main 是第 16 格，thread_a、thread_b 是第 23 格。",
         "z_priq_mq_add 把執行緒接到那一格的尾端、點亮位元、必要時更新快取格號；三個執行緒放進後 bitmask 是 0x810000，queues[23] 是 thread_b → thread_a，格號 16。",
         "z_priq_mq_remove 只在那一格變空時清位元並重算格號：main 結束後 bitmask 0x810000 → 0x800000、格號 16 → 23；thread_b 去等信號量後第 23 格還有 thread_a，bitmask 不變。"
-      ]
+      ],
+      "predict": {
+        "q": "同一個優先級的佇列裡有兩個執行緒，走掉一個。代表「這一格有人」的位元會變成 0 嗎？",
+        "a": "不會。這一格還有人，要走到一個都不剩才清成 0。"
+      }
     },
     {
       "n": 5,
@@ -168,7 +184,11 @@
         "u32_count_trailing_zeros 用 __builtin_ctz，在 Cortex-M3 編譯成 rbit + clz 兩條指令；main 結束時它把 0x800000 算成 23，寫進 cached_queue_index。",
         "z_priq_mq_best 讀 cached_queue_index、取那一格的串列頭，再用 CONTAINER_OF 換回執行緒；thread_b 入口時它回傳 thread_b，ready_q.cache 也是 thread_b。",
         "bitmask 全 0 時格號是永遠空著的 31，z_priq_mq_best 回傳 NULL，next_up 換成 idle；B7 兩個應用執行緒都停下時 cache 是 idle。"
-      ]
+      ],
+      "predict": {
+        "q": "執行緒從 3 個變成 30 個，選出下一個要跑的，步數會變多嗎？",
+        "a": "不會。核心用一個 32 位元的 bitmask 找最重要的那一格，步數固定。"
+      }
     },
     {
       "n": 6,
@@ -177,14 +197,23 @@
       "goal": "同一個優先級有好幾個人時，每個人跑滿一段時間就讓給下一個。",
       "done": "B7 的時間片是 2 ticks（20 ms）；SysTick 中斷到期時 z_time_slice 呼叫 z_priq_mq_yield，把 thread_b 從 queues[23] 頭移到尾，thread_a 接著跑；只有自己一個人時不換；整條路徑從優先級數字到選人都已串起。",
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "B7 的時間片是 2 個 tick（20 ms），只對優先級不高於 0 的執行緒生效。",
         "z_time_slice_size 對 idle、不能跑的和 cooperative 回傳 0，對優先級 ≥ 0 的可搶佔執行緒回傳 2；換人時 slice_reset 重新排一個 2 tick 的計時器。",
         "時間片到期時，slice_timeout 只把 slice_expired[0] 設成 1；同一次 SysTick 中斷的最後，sys_clock_announce 呼叫 z_time_slice 處理它。",
         "時間片到期時，z_time_slice 用 z_priq_mq_yield 把 thread_b 從 queues[23] 的排頭移到隊尾，update_cache(1) 把 cache 換成 thread_a；只有自己一個人時不換，只重新計時。",
         "B7 的選人路徑是：事件 → MULTIQ 的 add/remove/yield 更新串列和 bitmask → next_up 讀快取格號取排頭 → should_preempt 決定 cache → cache 和 current 不同時經 PendSV 換人；每一步的步數都和執行緒數量無關。"
-      ]
+      ],
+      "predict": {
+        "q": "時間片到期，但同優先級只有一個執行緒。會換人嗎？",
+        "a": "不會。它移到隊尾之後仍是排頭，只重新開始計時。"
+      }
     }
-  ]
+  ],
+  "lab": {
+    "title": "讓兩個忙迴圈的優先級不同",
+    "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\"><code>apps/lab</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>範例裡 <code>spin_a</code> 和 <code>spin_b</code> 都是優先級 7，從不讓出 CPU，輸出是 <code>time_slice: a=1 b=1</code>：兩個都跑到了。把 <code>spin_b</code> 的優先級改成 8，輸出會變成什麼？</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\nwest build -d build-lab -t run</pre>",
+    "answer": "<p>變成 <code>time_slice: a=1 b=0</code>。時間片只在同一個優先級裡輪流，<code>spin_a</code> 不讓出，<code>spin_b</code> 就永遠輪不到。</p>"
+  }
 }

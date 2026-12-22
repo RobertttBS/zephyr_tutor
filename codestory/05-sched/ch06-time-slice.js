@@ -1,5 +1,5 @@
 // 第 6 回：讓同優先級的執行緒輪流（大完結）
-const S = require('/Users/robert/.claude/skills/code-story/scripts/story-lib.js');
+const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Users/robert/zephyrproject',
                       config: '/Users/robert/zephyrproject/build-sync/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
@@ -151,11 +151,14 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ],
     caption: '點上方按鈕切換「到期前 / 到期後」看 head 指標：yield 只把排頭拆下改接到同一格尾端，bitmask 與格號都不必動。',
   })
-  .aside('<code>B7</code> 正常執行時看不到輪轉：thread_b 一開始跑就去等 <code>thread_b_sem</code>，用不到 2 個 tick。我們在 thread_b 入口用 GDB 停住再繼續，下一次 SysTick 中斷就發現 thread_b 的時間片已到期，才看到上圖。' +
-     'GDB 暫停為什麼會讓 QEMU 的 tick 往前走，本章未確認。另一方面，thread_a 在 <code>k_busy_wait(100000)</code>（讓 CPU 原地空轉 100,000 微秒、不讓出處理器的忙等函式）期間時間片到期了 4 次，但當時 queues[23] 只有它自己，移完還是排頭，所以沒有換人，只重新計時。',
-     { kind: 'warn', title: '這個輪轉是 GDB 讓它發生的' })
+  .p('上圖是在 <code>B7</code> 用 GDB 停住 thread_b 才量到的，因為 thread_b 平常用不到 2 個 tick 就去等信號量。不靠 GDB 也能看到輪轉：本教材的範例 <code>B10</code> 有兩個優先級 7 的執行緒，都只跑忙迴圈、從不讓出。main 睡 500 ms 之後檢查，兩個計數器都不是 0。第一個沒有讓出，第二個卻跑到了，只能是時間片把它換上來的。')
+  .code({
+    file: 'apps/lab/src/main.c', fn: 'void lab_time_slice(void)',
+    focus: { a: { has: 'k_thread_start(spin_a);' }, b: { has: 'k_thread_start(spin_b);' }, chk: { has: 'printk("time_slice: a=%d b=%d\\n", spin_a_count > 0, spin_b_count > 0);' } },
+  })
+  .aside('在 <code>B7</code>，thread_a 用 <code>k_busy_wait(100000)</code>（讓 CPU 原地空轉 100,000 微秒的忙等函式）期間，時間片到期了 4 次。當時 queues[23] 只有它自己，移完還是排頭，所以沒有換人，只重新計時。', { kind: 'note', title: '只有一個人的情況' })
   .conclude('時間片到期時，z_time_slice 用 z_priq_mq_yield 把 thread_b 從 queues[23] 的排頭移到隊尾，update_cache(1) 把 cache 換成 thread_a；只有自己一個人時不換，只重新計時。',
-    { proof: '停在 thread_b 入口後繼續：<code>z_time_slice</code> 第 1 次時 <code>queues[23]</code> head = thread_b、tail = thread_a；第 2 次時 head = thread_a、tail = thread_b；到 thread_a 入口時 thread_b state = <code>0x80</code>（仍在佇列）。正常執行時 thread_a 忙等期間 4 次到期，<code>queues[23]</code> 始終只有 thread_a' })
+    { proof: '<code>B10</code> 不接 GDB 執行，印出 <code>time_slice: a=1 b=1</code>。<code>B7</code> 停在 thread_b 入口後繼續：<code>z_time_slice</code> 第 1 次時 <code>queues[23]</code> head = thread_b、tail = thread_a；第 2 次時 head = thread_a、tail = thread_b；到 thread_a 入口時 thread_b state = <code>0x80</code>（仍在佇列）。正常執行時 thread_a 忙等期間 4 次到期，<code>queues[23]</code> 始終只有 thread_a' })
 
   // ── 5 ────────────────────────────────────────────────
   .section('把整條選人路徑串起來', {
@@ -193,7 +196,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     '<li>ready queue 是 264 B 的 MULTIQ（第 3 回）。</li>' +
     '<li>bitmask 和格號隨放進、拿掉變化，同一格先來先排（第 4 回）。</li>' +
     '<li>main 結束後 <code>rbit</code> + <code>clz</code> 算出 23，全空時是 31 → idle（第 5 回）。</li>' +
-    '<li>時間片 2 tick；到期時 thread_b 移到隊尾、thread_a 成為排頭（本回，GDB 誘發）。</li></ol>',
+    '<li>時間片 2 tick；到期時 thread_b 移到隊尾、thread_a 成為排頭（本回；<code>B10</code> 不靠 GDB 也會輪轉）。</li></ol>',
     { fig: {
       type: 'table', id: 'vt', title: 'B7 從開機到 idle 的選人紀錄（GDB）',
       cols: ['時間點', 'bitmask', '格號', 'queues[23]', 'cache'],
@@ -201,7 +204,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
         { id: 'v1', cells: ['<code>bg_thread_main</code>', '<code>0x10000</code>', '16', '空', 'main'] },
         { id: 'v2', cells: ['<code>main</code> 的 <code>return 0;</code>', '<code>0x810000</code>', '16', 'b → a', 'main'] },
         { id: 'v3', cells: ['<code>thread_b_entry_point</code>', '<code>0x800000</code>', '23', 'b → a', 'thread_b'] },
-        { id: 'v4', cells: ['時間片到期（GDB 誘發）', '<code>0x800000</code>', '23', '<b>a → b</b>', 'thread_a'], cls: 'hot' },
+        { id: 'v4', cells: ['時間片到期（GDB 停住 thread_b）', '<code>0x800000</code>', '23', '<b>a → b</b>', 'thread_a'], cls: 'hot' },
         { id: 'v5', cells: ['<code>idle</code>', '<code>0x0</code>', '31', '空', 'idle'] },
       ],
     } })

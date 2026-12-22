@@ -127,7 +127,11 @@
         "west 用 run_cmake 決定要不要重跑 CMake 設定，然後一律執行 cmake --build；B1 的 -p always 讓它依序跑 pristine、設定、建置三條指令。",
         "hello_world 的 CMakeLists 只寫了 find_package(Zephyr)；CMake 執行 ZephyrConfig.cmake，再 include zephyr_default，Zephyr 的流程從這裡開始。",
         "zephyr_default 用一份有順序的清單 include 每個模組並呼叫它的 _init；boards 先認板子，dts 先跑，kconfig 接著跑，最後 kernel 才偵測編譯器。"
-      ]
+      ],
+      "predict": {
+        "q": "建置時要處理硬體描述（devicetree）和功能選項（Kconfig）。哪一個必須先處理？",
+        "a": "硬體描述先。Kconfig 有些預設值要看板子上有哪些硬體。"
+      }
     },
     {
       "n": 2,
@@ -143,7 +147,11 @@
         "edtlib 用 compatible 找到 ti,stellaris-uart.yaml，只為 binding 宣告的屬性建型別化的值；current-speed 是 int 115200，沒寫的 parity 補成 \"none\"。",
         "edtlib 依 /soc 的 #address-cells=1、#size-cells=1 把 reg 切成 addr=0x4000c000、size=0x4c，再依 NVIC binding 把 interrupts 命名成 irq=5、priority=3。",
         "gen_edt.py 建好 EDT 之後寫出 zephyr.dts（附來源行號）和 edt.pickle；UART0 在依賴順序裡排第 18 號，後面的步驟都從 edt.pickle 讀這棵樹。"
-      ]
+      ],
+      "predict": {
+        "q": "晶片檔把 UART0 寫成 <code>disabled</code>，板子檔又把同一個節點寫成 <code>okay</code>。合併後留下哪一個？",
+        "a": "留下 <code>okay</code>。同名屬性以後面讀到的為準，板子檔排在晶片檔後面。"
+      }
     },
     {
       "n": 3,
@@ -159,7 +167,11 @@
         "gen_defines.py 為每個節點寫出 alias、標籤、instance 三種別名；instance 編號讓 okay 的節點排在前面、disabled 的排在後面，B1 的 DT_N_INST_0_ti_stellaris_uart 指向 UART0。",
         "DT_INST_REG_ADDR(0) 經過 instance 別名找到 UART0 的節點識別字，再用 DT_CAT4 拼出 _REG_IDX_0_VAL_ADDRESS，最後只剩 1073790976U。",
         "DT_* 巨集在前處理階段就變成整數，UART0 的 config 是 flash 裡 0x22c0 的 8 個位元組 {0x4000c000, 12000000}；執行期不解析、不查表。"
-      ]
+      ],
+      "predict": {
+        "q": "C 程式用 <code>DT_INST_REG_ADDR(0)</code> 拿 UART0 的位址。執行時需要查表嗎？",
+        "a": "不需要。巨集在前處理階段就展開成一個整數常數。"
+      }
     },
     {
       "n": 4,
@@ -175,7 +187,11 @@
         "指派到不存在的符號會進 kconf.warnings，kconfig.py 印出後以 Aborting due to Kconfig warnings 中止；值被依賴關掉只印警告，設定照樣完成。",
         "kconfig.py 寫出 .config（每個有值的符號一行，n 寫成 is not set）和 autoconf.h（只寫非 n 的符號）；B1 是 284 個值、422 個 n、284 個 #define。",
         "kconfig.cmake 用 import_kconfig 把 .config 讀成 CMake 變數；CONFIG_UART_STELLARIS=y 讓 zephyr_library_sources_ifdef 把 uart_stellaris.c 加進建置。"
-      ]
+      ],
+      "predict": {
+        "q": "板子和應用程式的設定檔，對同一個選項給了不同的值。誰贏？",
+        "a": "應用程式贏。設定檔依順序載入，後面的蓋掉前面的。"
+      }
     },
     {
       "n": 5,
@@ -190,7 +206,11 @@
         "UART_STELLARIS 沒有使用者值，kconfiglib 取第一個條件成立的 default；外層 if SERIAL 和 depends on 已 AND 進條件，兩者都是 y，所以結果是 y。",
         "select 把 UART_STELLARIS 記進 SERIAL_HAS_DRIVER 的 rev_dep，rev_dep 優先於 default，所以 SERIAL_HAS_DRIVER 被拉成 y；UART_CONSOLE 的兩個依賴因此都成立。",
         "gen_driver_kconfig_dts.py 為 4160 種 compatible 各寫一個 DT_HAS_* 符號，值由 dt_compat_enabled 查 edt.pickle 的 compat2okay 決定；B1 有 11 個是 y，其中包括 TI_STELLARIS_UART。"
-      ]
+      ],
+      "predict": {
+        "q": "沒有任何設定檔寫 <code>CONFIG_SERIAL_HAS_DRIVER=y</code>，它最後卻是 y。可能是誰設的？",
+        "a": "是另一個選項用 <code>select</code> 把它拉成 y。這裡是 <code>UART_STELLARIS</code>。"
+      }
     },
     {
       "n": 6,
@@ -206,7 +226,16 @@
         "CONFIG_UART_CONSOLE 讓 uart_console.c 被編，DT_CHOSEN(zephyr_console) 經 DEVICE_DT_GET 變成 &__device_dts_ord_18；console_out 裡這個位址是一個寫死的常數 0x2124。",
         "printk 的第一個字元經 console_out → uart_poll_out → uart_stellaris_poll_out，dev 是 0x2124，config 是 0x22c0，最後 str r1, [r3] 把 0x2a 寫進 0x4000c000。",
         "Zephyr 的建置在 CMake 設定階段把硬體描述和功能選擇都算成常數：DTS 先變成 edt.pickle，再分流成 DT 巨集和 Kconfig 的依賴；最後 hello_world 的輸出走的每一步都是編譯期決定好的。"
-      ]
+      ],
+      "predict": {
+        "q": "<code>printk</code> 印出一個字，最後一步是 CPU 對某個位址寫入。這個位址是執行時查出來的，還是編譯時就決定的？",
+        "a": "編譯時就決定。它是 UART0 的暫存器位址 <code>0x4000c000</code>，來自 devicetree。"
+      }
     }
-  ]
+  ],
+  "lab": {
+    "title": "從命令列改一個 Kconfig 選項",
+    "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\"><code>apps/lab</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>不改任何檔案，只在 build 指令後面加一個設定。<code>.config</code> 和 <code>autoconf.h</code> 會變成多少？</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab -- -DCONFIG_MAIN_STACK_SIZE=2048\ngrep MAIN_STACK_SIZE build-lab/zephyr/.config build-lab/zephyr/include/generated/zephyr/autoconf.h</pre>",
+    "answer": "<p>兩個檔案都是 2048。命令列設定排在最後，所以蓋掉預設的 1024。</p>"
+  }
 }

@@ -1,5 +1,5 @@
 // 第 2 回：把裸機變成能跑 C 和接中斷的環境
-const S = require('/Users/robert/.claude/skills/code-story/scripts/story-lib.js');
+const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Users/robert/zephyrproject',
                       config: '/Users/robert/zephyrproject/build/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
@@ -20,9 +20,9 @@ const FLT = 'zephyr/arch/arm/core/cortex_m/fault.c';
 const ram = (o = {}) => [
   { id: 'r-data', label: '.data', sub: '64 B', w: 4, cls: o.data || 'data' },
   { id: 'r-bss',  label: '.bss',  sub: '788 B', w: 5, cls: o.bss || 'meta' },
-  { id: 'r-isr',  label: 'z_interrupt_stacks', sub: '0x20000358 · 2048 B', w: 7, cls: o.isr || 'info' },
+  { id: 'r-isr',  label: 'z_interrupt_stacks', sub: '2048 B', w: 7, cls: o.isr || 'info' },
   { id: 'r-idle', label: 'z_idle_stacks', sub: '256 B', w: 2, cls: 'dim' },
-  { id: 'r-main', label: 'z_main_stack', sub: '0x20000c58 · 1024 B', w: 4, cls: o.main || 'dim' },
+  { id: 'r-main', label: 'z_main_stack', sub: '1024 B', w: 4, cls: o.main || 'dim' },
 ];
 
 P.chapter({ series: __dirname + '/series.json', n: 2 })
@@ -73,7 +73,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .section('讓例外能找到向量表', {
     goal: '讓 CPU 之後發生例外時，一定去我們指定的向量表找入口。',
     problem: '復位時硬體固定讀位址 0，但之後的例外是讀 VTOR 指向的位置。VTOR 要由軟體明確設定。' })
-  .p('上一回說硬體復位時從位址 0 讀向量表。但之後發生例外時，CPU 是到 <b>SCB</b>（System Control Block，系統控制區塊：Cortex-M 核心內建在固定位址 <code>0xE000ED00</code> 起的控制暫存器群）裡的 <b>VTOR（向量表偏移暫存器）</b>指的位置去找。' +
+  .p('上一回說硬體復位時從位址 0 讀向量表。但之後發生例外時，CPU 是到 <b>SCB</b>（System Control Block，系統控制區塊：Cortex-M 核心內建的一組控制暫存器）裡的 <b>VTOR（向量表偏移暫存器）</b>指的位置去找。' +
      '<code>relocate_vector_table</code> 有兩個版本，<code>B1</code> 有 <code>CONFIG_CPU_CORTEX_M_HAS_VTOR=y</code>，所以用第一個：')
   .code({
     file: PC,
@@ -92,9 +92,9 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .fig({
     type: 'struct', id: 'vtor', name: 'SCB->VTOR（0xE000ED08）',
     fields: [
-      { id: 's-vstart', name: '_vector_start', val: '0x00000000', note: 'linker 符號，向量表在 Flash 開頭' },
-      { id: 's-vtor', name: 'VTOR 寫入前', val: '0x00000000', note: '復位值' },
-      { id: 's-vtor2', name: 'VTOR 寫入後', val: '0x00000000', note: '值沒變', cls: 'ok' },
+      { id: 's-vstart', name: '_vector_start', val: '0', note: 'linker 符號，向量表在 Flash 開頭' },
+      { id: 's-vtor', name: 'VTOR 寫入前', val: '0', note: '復位值' },
+      { id: 's-vtor2', name: 'VTOR 寫入後', val: '0', note: '值沒變', cls: 'ok' },
     ],
     caption: '在 B1 上這一行寫進去的值剛好等於復位值，所以前後讀到的都是 0。',
   })
@@ -136,7 +136,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
         regions: ram({ data: 'bad', bss: 'free', isr: 'hot' }),
         ptrs: [ { id: 'p-psp', label: 'PSP', at: 'r-isr:end' }, { id: 'p-msp', label: 'MSP', at: 'r-main:end' } ],
         spans: [ { id: 'f-data', label: '初始值在 Flash', from: 'r-data', to: 'r-data', side: 'bottom' } ] },
-      { name: '清零與複製之後', note: '.data 前三個字變成 0xffffffff、0xffffffff、0x00001ce5，與 Flash 0x2888 的內容相同。',
+      { name: '清零與複製之後', note: '.data 不再是 0，內容和 Flash 上的初始值相同。',
         regions: ram({ data: 'ok', bss: 'ok', isr: 'hot' }),
         ptrs: [ { id: 'p-psp', label: 'PSP', at: 'r-isr:end' }, { id: 'p-msp', label: 'MSP', at: 'r-main:end' } ],
         spans: [ { id: 'f-data', label: '已從 Flash 複製', from: 'r-data', to: 'r-data', side: 'bottom' } ] },
@@ -180,7 +180,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     ],
     caption: 'BASEPRI 只擋「優先級數值大於或等於它」的例外。數值越小越優先，所以復位值 0 反而會穿過去。',
   })
-  .p('你可能會問：此時 NVIC 根本還沒打開任何中斷（在 <code>z_cstart</code> 和 <code>arch_switch_to_main_thread</code> 讀 <code>x/2wx 0xE000E100</code>（ISER），兩次都是 <code>0x00000000 0x00000000</code>），現在不會觸發中斷，為什麼要急著改優先級？' +
+  .p('你可能會問：此時 NVIC 根本還沒打開任何中斷（實測到切進 main 之前，負責開關中斷的 ISER 暫存器都是 0），現在不會觸發中斷，為什麼要急著改優先級？' +
      '因為這是在為接下來的兩件事鋪路：第一，後面驅動初始化打開某個 IRQ 的 ISER 時，系統還在開機鎖中斷期間，如果優先級仍停在 0，該中斷會立刻衝進來；' +
      '第二，系統跑起來之後，Zephyr 在 Cortex-M3 用 <code>__set_BASEPRI_MAX(_EXC_IRQ_DEFAULT_PRIO)</code> 實作 <code>irq_lock()</code>，所有 IRQ 必須先降到 0x20 以上，核心保護臨界區時才鎖得住。',
      { cite: ['zephyr/include/zephyr/arch/arm/asm_inline_gcc.h', '__set_BASEPRI_MAX(_EXC_IRQ_DEFAULT_PRIO);'] })
@@ -234,10 +234,10 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .fig({
     type: 'memory', id: 'msp', title: 'MSP 從 z_main_stack 搬到 z_interrupt_stacks',
     states: [
-      { name: 'z_cstart 剛進來', note: 'PSP = 0x20000b50（C 程式用了 8 B），MSP 仍是 0x20001058。',
+      { name: 'z_cstart 剛進來', note: 'PSP 在中斷堆疊裡，MSP 還在 z_main_stack 頂端。',
         regions: ram({ isr: 'hot', main: 'data' }),
         ptrs: [ { id: 'q-psp', label: 'PSP', at: 'r-isr:end' }, { id: 'q-msp', label: 'MSP', at: 'r-main:end' } ] },
-      { name: 'arch_kernel_init 之後', note: 'MSP = 0x20000b58，與 PSP 指向同一塊堆疊的頂端。z_main_stack 沒人用了。',
+      { name: 'arch_kernel_init 之後', note: 'MSP 搬到 z_interrupt_stacks 頂端，和 PSP 在同一塊堆疊。z_main_stack 沒人用了。',
         regions: ram({ isr: 'hot', main: 'free' }),
         ptrs: [ { id: 'q-psp', label: 'PSP', at: 'r-isr:end' }, { id: 'q-msp', label: 'MSP', at: 'r-isr:end' } ] },
     ],
@@ -271,7 +271,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      `${r('x-svc', '<b>SVCall</b>')}（Supervisor Call，<code>svc</code> 指令觸發的系統呼叫例外）設成 <code>_EXC_SVC_PRIO</code>，在 <code>B1</code> 是 0。` +
      `三種 ${r('x-fault', 'fault')} 都設成 <code>_EXC_FAULT_PRIO</code>，也是 0（這些系統例外的優先級存放在 SCB 的 <b>SHPR1–SHPR3</b> 暫存器）。`,
      { cite: [EXC, '#define _EXC_PENDSV_PRIO      0xff'] })
-  .p(`最後一行把 SCB 的 <b>SHCSR</b>（系統處理常式控制與狀態暫存器）裡三個 enable 位元打開，註解寫的是「Enable Usage, Mem, &amp; Bus Faults」。GDB 看到 ${r('x-shcsr', 'SHCSR')} 從 0 變成 0x00070000。`)
+  .p(`最後一行把 SCB 的 <b>SHCSR</b>（系統處理常式控制與狀態暫存器）裡三個 enable 位元打開，註解寫的是「Enable Usage, Mem, &amp; Bus Faults」。GDB 看到 ${r('x-shcsr', 'SHCSR')} 的這三個位元從 0 變成 1。`)
   .p('接著 <code>z_arm_fault_init</code> 在 ARMv7-M 上設定 <code>SCB->CCR</code>（組態與控制暫存器）的 <code>DIV_0_TRP</code>，讓除以零觸發 UsageFault。',
      { cite: [FLT, 'SCB->CCR |= SCB_CCR_DIV_0_TRP_Msk;'] })
   .aside('SVCall 的優先級是 0，因為 <code>B1</code> 沒開 <code>ZERO_LATENCY_IRQS</code>。' +
@@ -282,10 +282,10 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     type: 'table', id: 'exc', title: 'GDB 讀到的 SCB 暫存器',
     cols: ['暫存器', 'z_cstart 剛進來', '切到 main 之前', '意思'],
     rows: [
-      { id: 'x-fault', cells: ['SHPR1 <code>0xE000ED18</code>', '0x00000000', '0x00000000', 'MemManage / BusFault / UsageFault 優先級 0'] },
-      { id: 'x-svc', cells: ['SHPR2 <code>0xE000ED1C</code>', '0x00000000', '0x00000000', 'SVCall 優先級 0'] },
-      { id: 'x-pendsv', cells: ['SHPR3 <code>0xE000ED20</code>', '0x00000000', '<b>0x20e00000</b>', 'PendSV 位元組 = 0xe0（0xff 只保留高 3 位）；SysTick = 0x20'], cls: 'hot' },
-      { id: 'x-shcsr', cells: ['SHCSR <code>0xE000ED24</code>', '0x00000000', '<b>0x00070000</b>', '位元 16–18：三種 fault 打開'], cls: 'hot' },
+      { id: 'x-fault', cells: ['SHPR1 <code>0xE000ED18</code>', '0', '0', 'MemManage / BusFault / UsageFault 優先級 0'] },
+      { id: 'x-svc', cells: ['SHPR2 <code>0xE000ED1C</code>', '0', '0', 'SVCall 優先級 0'] },
+      { id: 'x-pendsv', cells: ['SHPR3 <code>0xE000ED20</code>', '0', '<b>0x20e00000</b>', 'PendSV 位元組 = 0xe0（0xff 只保留高 3 位）；SysTick = 0x20'], cls: 'hot' },
+      { id: 'x-shcsr', cells: ['SHCSR <code>0xE000ED24</code>', '0', '<b>0x00070000</b>', '位元 16–18：三種 fault 打開'], cls: 'hot' },
       { id: 'x-ccr', cells: ['CCR <code>0xE000ED14</code>', '0x00000200', '<b>0x00000210</b>', '加上位元 4：DIV_0_TRP'], cls: 'hot' },
     ],
     caption: '第三欄（切到 main 之前）是在 arch_switch_to_main_thread 讀的，中間還跑過 PRE_KERNEL 的初始化。SysTick 的 0x20 是計時器驅動設的，不是 z_arm_exc_setup。',

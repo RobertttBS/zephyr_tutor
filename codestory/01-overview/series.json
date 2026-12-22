@@ -91,7 +91,11 @@
         "main.c 被編成 app/libapp.a，和 libkernel.a 在內的所有 Zephyr 靜態函式庫一起連結成唯一的 zephyr.elf。",
         "B7 沒有使用者模式，k_sem_take 的包裝被展開成一條 bl z_impl_k_sem_take，和呼叫 printk 沒有差別。",
         "B7 只有一個位址空間：thread_a 和 thread_b 用同一個 0x20000040 存取 thread_a_sem，各自的 SP 則在自己的堆疊裡。"
-      ]
+      ],
+      "predict": {
+        "q": "在 <code>B7</code> 裡，應用程式呼叫 <code>k_sem_take</code> 會變成一般的函式呼叫，還是像 Linux 那樣的系統呼叫？",
+        "a": "一般的函式呼叫，一條 <code>bl</code>。<code>B7</code> 沒有開使用者模式，應用程式和核心又連在同一個映像裡，所以不需要經過例外。"
+      }
     },
     {
       "n": 2,
@@ -105,7 +109,11 @@
         "K_SEM_DEFINE 宣告一個帶初值的全域 struct k_sem；thread_a_sem 的四個 word 在燒進 flash 的映像裡就已經是 {0x20000040, 0x20000040, 1, 1}。",
         "K_SEM_DEFINE 用 BUILD_ASSERT 在編譯期檢查三個條件；寫成 K_SEM_DEFINE(bad_sem, 2, 1) 會直接編譯失敗。",
         "K_SEM_DEFINE 最後把 thread_a_sem 放進 main.c.obj 裡一個專屬的 16 B 區段 ._k_sem.static.thread_a_sem_，thread_b_sem 也各有一個。"
-      ]
+      ],
+      "predict": {
+        "q": "寫 <code>K_SEM_DEFINE(bad_sem, 2, 1)</code>，初值 2 比上限 1 大。這個錯會在編譯、開機，還是第一次使用時被發現？",
+        "a": "編譯時。巨集裡的 <code>BUILD_ASSERT</code> 會讓編譯直接失敗。"
+      }
     },
     {
       "n": 3,
@@ -119,7 +127,11 @@
         "連結器把兩個 ._k_sem.static.* 按名字排成一排：thread_a_sem 在 0x20000040、thread_b_sem 在 0x20000050，_k_sem_list_start 和 _k_sem_list_end 夾在兩頭。",
         "k_sem_area 的 VMA 在 RAM 0x20000040、LMA 在 flash 0x2e44；開機時 arch_data_copy 把它連同整段 data 區一起從 flash 複製到 RAM。",
         "TYPE_SECTION_FOREACH 用 start、end 兩個符號和 iterator++ 走完整排，B7 的 k_sem 排有 2 個元素；沒人引用的元素可以被丟掉，只靠走訪找到的清單則用 KEEP 保留。"
-      ]
+      ],
+      "predict": {
+        "q": "semaphore 會被改寫，所以要放在 RAM。但 RAM 斷電就清空，那初值 <code>count=1</code> 平常存在哪裡？",
+        "a": "存在 flash。開機時 <code>arch_data_copy</code> 把整段初值複製到 RAM。"
+      }
     },
     {
       "n": 4,
@@ -135,7 +147,11 @@
         "z_init_static_threads 走訪清單，對 thread_b 呼叫 z_setup_new_thread，它的狀態從 0x00 變成 0x04（SLEEPING），init_data 指回 0x27a0。",
         "第二個迴圈在排程器鎖住時呼叫 thread_schedule_new；thread_b 延遲 0，被 k_wakeup 放進 ready queue，main() 開始時它已是 0x80（QUEUED）。",
         "thread_a 在執行期建立，但它的 struct k_thread 和堆疊是 sample 自己宣告的全域變數；建好後是 0x04，k_thread_start 之後變成 0x80。"
-      ]
+      ],
+      "predict": {
+        "q": "<code>thread_b</code> 只用一行 <code>K_THREAD_DEFINE</code> 定義，沒有人呼叫建立函式。<code>main()</code> 開始執行時，它已經在 ready queue 裡了嗎？",
+        "a": "已經在了。開機程式在呼叫 <code>main()</code> 之前，會走訪一張清單，把它建好並放進 ready queue。"
+      }
     },
     {
       "n": 5,
@@ -151,7 +167,16 @@
         "B7 在 POST_KERNEL 階段把 _end 到 SRAM 結尾的 58856 B（0xe5e8） 初始化成 libc 的 z_malloc_heap，但 malloc 沒有被連結，核心物件也沒有一個來自這塊 heap。",
         "Zephyr 沒有 fork/exec 的對應物：程式在編譯時就和核心連在一起，新執行緒只是填好一個已經有位址的 struct k_thread，所以不需要執行期配置。",
         "thread_a_sem 和 thread_b 從巨集到可用，只經過編譯、連結和開機三個階段；執行期的 hello_loop 只使用物件，不配置物件。"
-      ]
+      ],
+      "predict": {
+        "q": "動態配置的原始檔 <code>kheap.c</code> 和 <code>dynamic.c</code> 都在 Zephyr 裡。它們的配置函式會出現在 <code>B7</code> 的映像裡嗎？",
+        "a": "不會。<code>B7</code> 沒有人用到它們，相關設定也沒開，所以沒有編進來，或被連結器丟掉。"
+      }
     }
-  ]
+  ],
+  "lab": {
+    "title": "把 semaphore 的初值設得比上限大",
+    "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\"><code>apps/lab</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>在 <code>src/main.c</code> 把 <code>K_SEM_DEFINE(lab_sem, 0, 2)</code> 的初值 0 改成 3，然後 build。哪一個階段會出錯？</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\n</pre>",
+    "answer": "<p>編譯失敗，訊息是 <code>static assertion failed</code>，來源是 <code>BUILD_ASSERT</code>。映像沒有產生，錯誤不會留到執行期。</p>"
+  }
 }

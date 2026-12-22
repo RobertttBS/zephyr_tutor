@@ -4,6 +4,13 @@ Zephyr RTOS 核心導讀教材，原始碼固定在 commit `f6d6c71e94a`。
 
 線上閱讀：https://robertttbs.github.io/zephyr_tutor/
 
+## 從哪裡開始
+
+- **先懂執行（推薦初學者）**：Ch1 → Ch3 → Ch4 → Ch5 → Ch6，最後再讀 Ch2。Ch2 講 Kconfig 和 devicetree 怎麼產生設定，不影響理解執行緒與排程。
+- **照建置順序**：Ch1 → Ch2 → Ch3 → Ch4 → Ch5 → Ch6。適合已經在改板子設定的人。
+
+每一回開頭有一題「先猜一題」，每一章最後有一個「動手改」實驗。實驗用的程式在 [apps/lab](https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab)。
+
 | 章 | 連載（code-story） | 逐步圖解（code-walkthrough） |
 |---|---|---|
 | Ch1 系統總覽與核心哲學 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/01-overview/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/01-overview/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/01-overview/overview.html) |
@@ -13,4 +20,4 @@ Zephyr RTOS 核心導讀教材，原始碼固定在 commit `f6d6c71e94a`。
 | Ch5 確定性排程器 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/05-sched/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/05-sched/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/05-sched/overview.html) · [bitmask + ctz 細看](https://robertttbs.github.io/zephyr_tutor/codeviz/05-sched/ctz.html) |
 | Ch6 中斷處理與延遲執行 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/06-irq/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/06-irq/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/06-irq/overview.html) |
 
-全部章節的規劃見 [OUTLINE.md](OUTLINE.md)。
+全部章節的規劃見 [OUTLINE.md](OUTLINE.md)。教材裡的 GDB 數值可以用 `verify/run.sh` 重跑核對，各 build 的建置方式見 [SPEC.md](SPEC.md) §2。

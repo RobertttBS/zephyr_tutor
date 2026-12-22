@@ -1,5 +1,5 @@
 // 第 2 回：決定新來的執行緒能不能搶走 CPU
-const S = require('/Users/robert/.claude/skills/code-story/scripts/story-lib.js');
+const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Users/robert/zephyrproject',
                       config: '/Users/robert/zephyrproject/build-sync/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
@@ -186,7 +186,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     caption: '被擋下的高優先級執行緒一直待在 ready queue 裡排第一名；只要目前執行緒讓出或解開 sched_lock，重跑 update_cache 就會選中它。',
   })
   .conclude('目前的執行緒 preempt ≥ 0x80 而且還能跑時，should_preempt 回傳 false，cache 留在它身上；它讓出或解鎖時，update_cache 才把 cache 換成被擋下的人。',
-    { proof: '未確認：<code>B7</code> 沒有比目前執行緒更重要的執行緒可以被擋下，而 <code>k_thread_priority_set</code> 被連結器丟掉，無法在 GDB 裡製造。確認方法：在範例加一個 <code>K_PRIO_COOP(0)</code> 執行緒，main 先 <code>k_sched_lock()</code> 再啟動它，在 <code>update_cache</code> 後讀 <code>_kernel.ready_q.cache</code>（應仍是 main）。上鎖時 <code>preempt</code> = <code>0xff00</code> 已在第 1 回量到' })
+    { proof: '<code>B10</code>，main 在 <code>k_sched_lock()</code> 之後啟動優先級 -14 的 coop。解鎖前：coop 的 <code>thread_state</code>=<code>0x80</code>（已在佇列）、<code>cached_queue_index</code>=2（它的格號）、main 的 <code>preempt</code>=<code>0xff00</code>，但 <code>ready_q.cache</code> 仍是 main。解鎖後在 coop 入口：cache = current = coop' })
 
   // ── 5 ────────────────────────────────────────────────
   .section('留一個能搶 cooperative 的例外', {
@@ -221,7 +221,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     '<ol><li>main 開始時 cache = current = main（<code>0x20000250</code>）。</li>' +
     '<li>main 啟動 thread_a 之後，thread_a 排在 queues[23] 尾端，cache 仍是 main：比 main 不重要的人進佇列，不換人。</li>' +
     '<li>main 結束後到 thread_b 入口，cache = current = thread_b（<code>0x20000060</code>）：目前的執行緒不能跑時，cache 換成 next_up 的人。</li>' +
-    '<li>cooperative／上鎖時 cache 留在原地：未確認（見第 4 節的確認方法）。Meta-IRQ：<code>B7</code> 沒有編進。</li></ol>',
+    '<li>上鎖時 cache 留在 main，解鎖後才換成更重要的執行緒（<code>B10</code>，第 4 節）。Meta-IRQ：<code>B7</code> 沒有編進。</li></ol>',
     { fig: {
       type: 'table', id: 'vt', title: 'ready_q.cache 的變化（GDB，B7）',
       cols: ['停在哪裡', 'current', 'ready_q.cache', '換人？'],

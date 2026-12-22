@@ -1,0 +1,4 @@
+ch6-6 isr ipsr=15 current is idle=1
+ch6-6 exc_exit cache is sysworkq=1 current is idle=1 work flags=0x4 pendsv=0
+ch6-6 pendsv vectactive=14
+ch6-6 handler ipsr=0 current is sysworkq=1

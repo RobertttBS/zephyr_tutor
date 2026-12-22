@@ -92,7 +92,11 @@
         "MSP 一定指向 z_main_stack 頂端，不論 CPU 是從向量表還是被別的程式跳進來。",
         "B1 是 ARMv7-M，BASEPRI=0x20 擋住一般中斷（不是用 cpsid i）；優先級 0 的 fault 仍然可以進來。",
         "PSP 指到 z_interrupt_stacks 頂端，CONTROL.SPSEL=1，C 程式改用 PSP；MSP 空出來，之後可以改指向中斷堆疊。"
-      ]
+      ],
+      "predict": {
+        "q": "剛上電時沒有任何軟體在跑。CPU 怎麼知道第一條指令在哪裡？",
+        "a": "硬體固定去讀向量表：第 0 格是堆疊指標，第 1 格是第一條指令的位址。"
+      }
     },
     {
       "n": 2,
@@ -109,7 +113,11 @@
         "z_arm_interrupt_init 把 43 個 IRQ 的優先級從復位值 0 改成 1（暫存器值 0x20），讓 BASEPRI=0x20 真的能擋住它們。",
         "z_cstart 先跑空的 EARLY 等級，再由 arch_kernel_init 把 MSP 設成 z_interrupt_stacks 頂端，中斷從此有了自己的堆疊。",
         "arch_kernel_init 接著把 PendSV 設成最低優先級、SVC 與三種 fault 設成 0，並打開 MemManage、BusFault、UsageFault 與除零陷阱。"
-      ]
+      ],
+      "predict": {
+        "q": "上一回用 <code>BASEPRI=0x20</code> 擋中斷，而中斷的優先級復位後都是 0。數字越小越優先，這道門擋得住嗎？",
+        "a": "擋不住。0 比 <code>0x20</code> 優先，會直接穿過去，所以要先把所有中斷的優先級改成 <code>0x20</code>。"
+      }
     },
     {
       "n": 3,
@@ -125,7 +133,11 @@
         "linker 用 SORT 按 section 名字把 init_entry 排成一個連續陣列，並在每個等級開頭放 __init_<level>_start 符號；順序在連結期就決定了。",
         "z_sys_init_run_level 只在 levels[level] 與 levels[level+1] 兩個邊界指標之間走一個 for 迴圈，依 entry->dev 決定呼叫 do_device_init 或 init_fn，回傳值不影響開機。",
         "同一等級、同一優先級時，名字排序讓裝置項目排在 SYS_INIT 前面；B1 的 UART 時脈因此在 3 個 UART 裝置之後才打開。"
-      ]
+      ],
+      "predict": {
+        "q": "UART 驅動沒有向任何人註冊。核心怎麼找到它的初始化函式，還知道先後順序？",
+        "a": "每個初始化項目都放進名字帶有等級與優先級的 section，連結器依名字排成陣列，核心照順序走一遍。"
+      }
     },
     {
       "n": 4,
@@ -142,7 +154,11 @@
         "idle 和 main 一樣被建立並清掉 SLEEPING，但不進 ready queue；它記在 cpus[0].idle_thread，ready queue 空時由 next_up 兜底選中。",
         "arch_switch_to_main_thread 把 _current 換成 main、PSP 直接設成 main 的 stack_ptr、BASEPRI 歸 0 打開中斷，再用 bx 跳進 z_thread_entry(bg_thread_main)，開機程式從此不再存在。",
         "z_thread_entry 是所有執行緒共用的入口：在 B1 先設定 TLS 的 z_tls_current，再呼叫真正的函式，函式返回就 abort 自己；main 執行緒也是經由它進入 bg_thread_main。"
-      ]
+      ],
+      "predict": {
+        "q": "核心會建立 main 和 idle 兩個執行緒。兩個都要放進 ready queue 嗎？",
+        "a": "只有 main 要。idle 另外記在 CPU 的結構裡，ready queue 空了才選它。"
+      }
     },
     {
       "n": 5,
@@ -158,7 +174,16 @@
         "APPLICATION 等級在 B1 只有 boot_banner，它是一個普通的 SYS_INIT 項目，用 printk 印出開機 banner；B1 沒有靜態執行緒要啟動。",
         "main() 返回後，bg_thread_main 拿掉 main 執行緒的 K_ESSENTIAL 並返回，z_thread_entry 把它 abort；ready queue 變空，next_up 選中 idle，CPU 交給 idle 執行緒。",
         "B1 的開機路徑是：向量表 → z_arm_reset → z_prep_c → z_cstart（EARLY、arch_kernel_init、PRE_KERNEL_1/2）→ 建立 main 與 idle → 直接切進 main 執行緒 → POST_KERNEL、APPLICATION → main()，main 返回後由 idle 接手。"
-      ]
+      ],
+      "predict": {
+        "q": "使用者的 <code>main()</code> 執行完返回之後，系統會停機嗎？",
+        "a": "不會。main 執行緒結束自己，CPU 交給 idle 執行緒。"
+      }
     }
-  ]
+  ],
+  "lab": {
+    "title": "在 main() 之前印一行字",
+    "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\"><code>apps/lab</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>在 <code>src/main.c</code> 的 <code>main</code> 前面加上：</p><pre>static int lab_hello(void)\n{\n    printk(\"hello from init\\n\");\n    return 0;\n}\nSYS_INIT(lab_hello, APPLICATION, 99);</pre><p>沒有任何地方呼叫 <code>lab_hello</code>。它會執行嗎？會在開機 banner 之前還是之後？</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\nwest build -d build-lab -t run</pre>",
+    "answer": "<p>會執行，順序是：開機 banner、<code>hello from init</code>、<code>main()</code> 的第一行輸出。banner 也在 <code>APPLICATION</code> 等級，優先級數字比 99 小。</p>"
+  }
 }

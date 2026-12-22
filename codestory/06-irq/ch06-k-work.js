@@ -1,5 +1,5 @@
 // 第 6 回：把做不完的事交給執行緒（大完結）
-const S = require('/Users/robert/.claude/skills/code-story/scripts/story-lib.js');
+const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Users/robert/zephyrproject',
                       config: '/Users/robert/zephyrproject/build-work/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
@@ -186,7 +186,11 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   // ── 5 ────────────────────────────────────────────────
   .section('從中斷到 handler：把整章接起來', {
     goal: '看清楚一個驅動怎麼把這 6 回串起來：硬體中斷 → ISR 只做最少的事 → k_work_submit → 工作執行緒做剩下的事。',
-    problem: '<code>B9</code> 的範例從執行緒送出工作。真實驅動通常是在 ISR 裡送出：ISR 讀完硬體、清掉中斷，把後續交給 <code>k_work</code>。在 ISR 裡呼叫 <code>k_work_submit</code> 時，上一節的 <code>z_reschedule</code> 會怎麼做？' })
+    problem: '<code>B9</code> 的範例從執行緒送出工作。真實驅動通常是在 ISR 裡送出：ISR 讀完硬體、清掉中斷，把後續交給 <code>k_work</code>。在 ISR 裡呼叫 <code>k_work_submit</code> 時，上一節的 <code>z_reschedule</code> 會怎麼做？這一節改用本教材的範例 <code>B10</code>，它在計時器 ISR 裡送出工作。' })
+  .code({
+    file: 'apps/lab/src/main.c', fn: 'void lab_timer_isr(struct k_timer *timer)',
+    focus: { sub: { has: 'submit_ret = k_work_submit(&lab_work);', refs: ['f-isr'] } },
+  })
   .code({
     file: WORK, fn: 'static inline int queue_submit_locked(struct k_work_q *queue,', from: 'bool chained = (_current == queue->thread_id) && !k_is_in_isr();', to: 'bool chained = (_current == queue->thread_id) && !k_is_in_isr();',
     focus: { ch: { has: 'bool chained = (_current == queue->thread_id) && !k_is_in_isr();', refs: ['f-isr'] } },
@@ -195,9 +199,9 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
      `<code>k_work_submit</code> 這條路上只有 spinlock（一種很短的鎖：拿鎖時關中斷，拿不到也不會睡著），沒有任何等待，所以 ISR 可以呼叫它。上回看過，<code>resched</code> 在 ISR 裡回傳 false，<code>z_reschedule</code> 不當場換人；ISR 結束時 ${r('f-ex', '<code>z_arm_exc_exit</code>')} 看到 cache ≠ current，設 PendSV，等所有 ISR 返回後才換成 ${r('f-wq', '<code>sysworkq</code>')} 呼叫 ${r('f-h', '<code>handler(work)</code>')}。`)
   .fig({
     type: 'table', id: 'cmp', title: '同一個 k_work_submit，從執行緒送和從 ISR 送',
-    cols: ['', 'thread_a 送出（B9 實測）', 'ISR 送出（只讀原始碼，未確認）'],
+    cols: ['', 'thread_a 送出（B9 實測）', '計時器 ISR 送出（B10 實測）'],
     rows: [
-      { cells: ['<code>k_is_in_isr()</code>', '0（IPSR = 0）', '1（IPSR ≠ 0）'] },
+      { cells: ['<code>k_is_in_isr()</code>', '0（IPSR = 0）', '1（IPSR = 15，SysTick）'] },
       { cells: ['<code>resched()</code>', 'true', 'false'] },
       { cells: ['<code>z_reschedule</code>', '呼叫 <code>z_swap</code>，當場換人', '不換人，直接返回'] },
       { cells: ['誰讓工作執行緒上場', '<code>z_swap</code>', 'ISR 收尾的 <code>z_arm_exc_exit</code>：cache ≠ current 時設 PendSV'], cls: 'hot' },
@@ -227,7 +231,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     caption: '上半部（前四格）在中斷模式快速收尾，下半部（後兩格）切回執行緒模式慢慢做完可等待的工作。',
   })
   .conclude('ISR 只做讀硬體和 k_work_submit；submit 不會等待，ISR 裡也不當場換人，而是由 z_arm_exc_exit 設 PendSV，返回後由工作執行緒呼叫 handler。',
-    { proof: '未確認：本章沒有量測「從 ISR 送出」這條路（<code>B9</code> 從 thread_a 送出）。確認方法：寫一個在 ISR 裡呼叫 <code>k_work_submit</code> 的測試程式，在 <code>z_arm_exc_exit</code> 斷點讀 <code>ICSR</code> bit 28（PENDSVSET）應為 1，接著 <code>demo_work_handler</code> 斷點的 IPSR 應為 0' })
+    { proof: '<code>B10</code>，計時器 ISR 呼叫 <code>k_work_submit</code>：ISR 裡 IPSR=15、current 是 idle。到 <code>z_arm_exc_exit</code>：<code>lab_work.flags</code>=<code>0x4</code>（QUEUED）、cache 已是 sysworkq、current 仍是 idle。接著進入 PendSV（VECTACTIVE=14）。handler 裡 IPSR=0、current 是 sysworkq' })
 
   .verify('<code>thread_a</code> 呼叫一次 <code>k_work_submit(&amp;demo_work)</code>，回傳值是 1；四個時間點在 GDB 量到：',
     { fig: {

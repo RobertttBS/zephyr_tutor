@@ -1,0 +1,3 @@
+ch6-5 isr1 ipsr=58 lr=0xfffffffd
+ch6-4 isr4 ipsr=55 arg=0xca55e77e
+ch6-3 swt[39]={0xca55e77e, 0x125}

@@ -1,5 +1,5 @@
 // 第 4 回：第一個真正的執行緒怎麼誕生並接手 CPU？
-const S = require('/Users/robert/.claude/skills/code-story/scripts/story-lib.js');
+const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Users/robert/zephyrproject',
                       config: '/Users/robert/zephyrproject/build/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
@@ -15,9 +15,9 @@ const KS = 'zephyr/include/zephyr/kernel_structs.h';
 
 // z_main_stack 頂端 64 B（低位址在左）
 const mainTop = (o = {}) => [
-  { id: 'k-below', label: '⋯ 往下長', sub: '0x20000c58 起', w: 4, cls: o.below || 'free' },
-  { id: 'k-frame', label: '初始 frame', sub: '0x20001028 · 32 B', w: 5, cls: o.frame || 'meta' },
-  { id: 'k-tls', label: 'TLS', sub: '0x20001048 · 16 B', w: 4, cls: 'info' },
+  { id: 'k-below', label: '⋯ 往下長', sub: '空的', w: 4, cls: o.below || 'free' },
+  { id: 'k-frame', label: '初始 frame', sub: '32 B', w: 5, cls: o.frame || 'meta' },
+  { id: 'k-tls', label: 'TLS', sub: '16 B', w: 4, cls: 'info' },
 ];
 
 P.chapter({ series: __dirname + '/series.json', n: 4 })
@@ -43,11 +43,11 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
      `第三，${r('d-cur', '<code>z_current_thread_set</code>')} 把它設成目前 CPU 的 <code>current</code>。`)
   .aside('<code>z_dummy_thread_init</code> 中間那些 <code>#if</code> 在 <code>B1</code> 大多沒開，<code>Z_MUTEX_PI_ENABLED</code> 那段例外。', { kind: 'deep' })
   .fig({
-    type: 'struct', id: 'dummy', name: '_thread_dummy（GDB：0x20000150）',
+    type: 'struct', id: 'dummy', name: '_thread_dummy',
     fields: [
       { id: 'd-state', name: 'base.thread_state', val: '0x01', note: '_THREAD_DUMMY = BIT(0)', cls: 'hot' },
       { id: 'd-opt', name: 'base.user_options', val: 'K_ESSENTIAL' },
-      { id: 'd-cur', name: '_kernel.cpus[0].current', val: '0x20000150', note: 'z_cstart 開頭是 0，現在指向 dummy', cls: 'meta' },
+      { id: 'd-cur', name: '_kernel.cpus[0].current', val: '&_thread_dummy', note: 'z_cstart 開頭是 0，現在指向 dummy', cls: 'meta' },
     ],
     caption: '這個「執行緒」沒有堆疊、沒有進 ready queue，它只是讓 _current 不是 NULL。',
   })
@@ -87,13 +87,13 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p('第四，新執行緒一出生是 SLEEPING 狀態，<code>z_mark_thread_as_not_sleeping</code> 把這個位元清掉，<code>z_ready_thread</code> 把它放進 ready queue。最後 <code>z_init_cpu(0)</code> 處理 idle，第 4 節再看。',
      { cite: [TH, 'z_init_thread_base(&new_thread->base, prio, _THREAD_SLEEPING, options);'] })
   .fig({
-    type: 'struct', id: 'main', name: 'z_main_thread（GDB：0x200000d0，在 arch_switch_to_main_thread 讀）',
+    type: 'struct', id: 'main', name: 'z_main_thread（GDB，在 arch_switch_to_main_thread 讀）',
     fields: [
-      { id: 'm-thread', name: 'stack', val: 'z_main_stack', note: '0x20000c58，1024 B', cls: 'data' },
+      { id: 'm-thread', name: 'stack', val: 'z_main_stack', note: '1024 B', cls: 'data' },
       { id: 'm-entry', name: 'entry', val: 'bg_thread_main', note: '0xd05' },
       { id: 'm-prio', name: 'base.prio', val: '0', note: 'CONFIG_MAIN_THREAD_PRIORITY' },
       { id: 'm-rq', name: 'base.thread_state', val: '0x80', note: '_THREAD_QUEUED：已在 ready queue', cls: 'ok' },
-      { id: 'm-cache', name: '_kernel.ready_q.cache', val: '0x200000d0', note: '= &z_main_thread', cls: 'meta' },
+      { id: 'm-cache', name: '_kernel.ready_q.cache', val: '&z_main_thread', cls: 'meta' },
     ],
     caption: 'z_main_stack 就是第 1 回裡向量表第 0 格指的那塊記憶體。開機最初的 MSP 堆疊，現在成了 main 執行緒的堆疊。',
   })
@@ -151,14 +151,14 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .fig({
     type: 'memory', id: 'stk', title: 'z_main_stack 頂端（低位址在左，寬度示意）',
     states: [
-      { name: 'setup_thread_stack 之後', note: 'stack_ptr = 0x20001048。B1 開了 THREAD_LOCAL_STORAGE，最頂端 16 B 留給 TLS（執行緒區域儲存：每個執行緒各自一份的變數區）。',
+      { name: 'setup_thread_stack 之後', note: 'stack_ptr 指在 TLS 下緣。B1 開了 THREAD_LOCAL_STORAGE，最頂端 16 B 留給 TLS（執行緒區域儲存：每個執行緒各自一份的變數區）。',
         regions: mainTop({ frame: 'free' }),
         ptrs: [ { id: 'k-sp', label: 'stack_ptr', at: 'k-tls' } ] },
-      { name: 'arch_new_thread 之後', note: 'iframe 佔 0x20001028–0x20001047，callee_saved.psp = 0x20001028。',
+      { name: 'arch_new_thread 之後', note: 'iframe 緊接在 stack_ptr 下方，callee_saved.psp 指向它的開頭。',
         regions: mainTop({ frame: 'hot' }),
         ptrs: [ { id: 'k-psp', label: 'callee_saved.psp', at: 'k-frame' }, { id: 'k-sp', label: 'stack_ptr', at: 'k-tls' } ] },
     ],
-    caption: '回傳給 prepare_multithreading 的是 stack_ptr（0x20001048），不是 iframe 的位址。下一節會看到這個差別。',
+    caption: '回傳給 prepare_multithreading 的是 stack_ptr，不是 iframe 的位址。下一節會看到這個差別。',
   })
   .fig({
     type: 'struct', id: 'frm', name: 'GDB：x/8wx 0x20001028（main 的 iframe）',
@@ -182,7 +182,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     ],
     caption: '口訣：跳轉指標（向量表、函式指標）用 bit 0 帶 Thumb 旗標；被中斷當下的 PC 暫存器存真實偶數位址，Thumb 旗標另外存在 xPSR。',
   })
-  .p('<code>stack_ptr</code> 為什麼是 <code>0x20001048</code> 而不是頂端 <code>0x20001058</code>？<code>reserve_stack_headroom</code> 在開了 <code>THREAD_LOCAL_STORAGE</code> 時，先在最頂端保留 TLS 區域。' +
+  .p('<code>stack_ptr</code> 為什麼比堆疊頂端低 16 B？<code>reserve_stack_headroom</code> 在開了 <code>THREAD_LOCAL_STORAGE</code> 時，先在最頂端保留 TLS 區域。' +
      '<code>B1</code> 的 <code>.config</code> 有 <code>CONFIG_THREAD_LOCAL_STORAGE=y</code>，GDB 看到保留了 16 位元組。',
      { cite: [TH, 'delta += arch_tls_stack_setup(new_thread, stack_ptr);'] })
   .conclude('arch_new_thread 在 stack_ptr 下方偽造 32 B 的例外 frame：pc 是 z_thread_entry、r0 是真正的入口，並把 frame 位址記在 callee_saved.psp，讓 PendSV 之後能把它「恢復」成第一次執行。',
@@ -252,7 +252,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
      '<code>B1</code> 開了 <code>THREAD_LOCAL_STORAGE</code>，所以接著還會執行一行被省略的 <code>z_arm_tls_ptr = main_thread->tls;</code>：Cortex-M 用這個全域指標指向目前執行緒的 TLS 區。',
      { cite: [ATH, 'z_arm_tls_ptr = main_thread->tls;'] })
   .p(`第二，組語先把入口 <code>_main</code>（也就是 <code>bg_thread_main</code>）存進 r4，再 ${st('fin:z_thread_entry 第一行', '<code>msr PSP, stack_ptr</code>')}。` +
-     `PSP 直接設成 ${r('z-psp', '0x20001048')}，<b>不是</b> iframe 的 0x20001028。main 的 iframe 這次用不到。但 idle 和之後建立的每個執行緒，第一次被切進來時都靠這個 frame（Ch4 第 6 回會看到 idle 這樣被切進來）。`)
+     `PSP 直接設成 ${r('z-psp', '<code>stack_ptr</code>')}，<b>不是</b> iframe 的位址。main 的 iframe 這次用不到。但 idle 和之後建立的每個執行緒，第一次被切進來時都靠這個 frame（Ch4 第 6 回會看到 idle 這樣被切進來）。`)
   .p(`第三，<code>r0 = 0</code> 再呼叫 <code>arch_irq_unlock_outlined</code>。在 ARMv7-M 上，它清掉 FAULTMASK 和 PRIMASK，再把 BASEPRI 設成 0。` +
      '<b>從第 1 回鎖到現在的中斷，這一刻才打開。</b>',
      { cite: [[ATH, '__enable_fault_irq(); /* alters FAULTMASK */'], ['zephyr/include/zephyr/arch/arm/asm_inline_gcc.h', '__set_BASEPRI(key);']] })
@@ -260,13 +260,13 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .fig({
     type: 'memory', id: 'fin', title: 'B1 RAM 的三塊堆疊，最後的分工',
     states: [
-      { name: '切換之前', note: '開機程式還在 PSP 上（0x20000b30，在 z_interrupt_stacks 裡面）。MSP 登記在同一塊的頂端 0x20000b58。',
+      { name: '切換之前', note: '開機程式用 PSP，跑在 z_interrupt_stacks 裡面。MSP 登記在同一塊的頂端。',
         regions: [
           { id: 'z-isr', label: 'z_interrupt_stacks', sub: '2048 B', w: 8, cls: 'hot' },
           { id: 'z-idle', label: 'z_idle_stacks', sub: '256 B', w: 3, cls: 'meta' },
           { id: 'z-main', label: 'z_main_stack', sub: '1024 B', w: 5, cls: 'meta' } ],
-        ptrs: [ { id: 'z-msp', label: 'MSP', at: 'z-isr:end' }, { id: 'z-psp', label: 'PSP（0x20000b30，開機程式）', at: 'z-isr:end' } ] },
-      { name: 'z_thread_entry 第一行', note: 'PSP=0x20001048（main 的堆疊），MSP=0x20000b58（中斷堆疊），BASEPRI=0。',
+        ptrs: [ { id: 'z-msp', label: 'MSP', at: 'z-isr:end' }, { id: 'z-psp', label: 'PSP（開機程式）', at: 'z-isr:end' } ] },
+      { name: 'z_thread_entry 第一行', note: 'PSP 在 main 的堆疊，MSP 在中斷堆疊，BASEPRI=0。',
         regions: [
           { id: 'z-isr', label: 'z_interrupt_stacks', sub: '只給 MSP 用', w: 8, cls: 'info' },
           { id: 'z-idle', label: 'z_idle_stacks', sub: 'idle 的 frame 等著', w: 3, cls: 'meta' },

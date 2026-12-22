@@ -1,5 +1,5 @@
 // 第 3 回：選一種 ready queue 的資料結構
-const S = require('/Users/robert/.claude/skills/code-story/scripts/story-lib.js');
+const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Users/robert/zephyrproject',
                       config: '/Users/robert/zephyrproject/build-sync/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
@@ -170,7 +170,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ],
     caption: '由左到右是 Kconfig 的覆蓋順序：板子的 defconfig 蓋掉核心預設的 SIMPLE，最終在 .config 選定 MULTIQ。',
   })
-  .aside('OUTLINE 原本寫「預設 SIMPLE」。這句對 Kconfig 成立，對 <code>B1</code>、<code>B7</code> 不成立。', { kind: 'warn', title: '和一般說法不同' })
+  .aside('一般資料說 Zephyr 的 ready queue「預設是 SIMPLE」。這句對 Kconfig 成立，對 <code>B1</code>、<code>B7</code> 不成立。', { kind: 'warn', title: '和一般說法不同' })
   .conclude('Kconfig 預設是 SCHED_SIMPLE，但 qemu_cortex_m3 的 defconfig 選了 SCHED_MULTIQ，所以 B7 的 ready queue 是 MULTIQ。',
     { proof: '<code>build-sync/zephyr/.config</code>：<code>CONFIG_SCHED_MULTIQ=y</code>、<code># CONFIG_SCHED_SIMPLE is not set</code>、<code># CONFIG_SCHED_SCALABLE is not set</code>' })
 

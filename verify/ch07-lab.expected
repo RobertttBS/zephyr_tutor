@@ -1,0 +1,8 @@
+ch7 z_pend_curr: basepri=0x20 caller key=0x0 sizeof(k_spinlock)=0 high state=0x80 bitmask=0x200000
+ch7 PendSV: basepri=0x0 high state=0x2 cache is high=0 bitmask=0x0
+ch7 before give: head is high=1 tail is low=1 count=0 high swap_ret=-11
+ch7 before give: high state=0x2 pended_on is wait_q=1 bitmask=0x10000
+ch4-6 after 1st give: high swap_ret=0
+ch7 after 1st give: head is low=1 high state=0x80 count=0 bitmask=0x210000
+ch7 timeout: ipsr=15 main state=0x2 on lab_sem=1 swap_ret=-11
+ch7 timeout done: main state=0x80 on lab_sem=0 waiters=0

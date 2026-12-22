@@ -1,5 +1,5 @@
 // 第 5 回：確認整個系統預設不需要動態配置（大完結）
-const S = require('/Users/robert/.claude/skills/code-story/scripts/story-lib.js');
+const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Users/robert/zephyrproject',
                       config: '/Users/robert/zephyrproject/build-sync/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
@@ -132,7 +132,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: '寬度沒有按比例。映像的物件位址全在連結期決定；右邊那塊只在開機時被 sys_heap_init 寫了管理資訊。',
   })
-  .aside('這一點是本系列對 OUTLINE ⚠ 的補充：連「預設靜態配置」都要加註。核心物件全是靜態的，但 libc 的 malloc arena 在 <code>B7</code> 預設會被建起來（<code>CONFIG_COMMON_LIBC_MALLOC=y</code>，arena -1）。只要應用程式呼叫一次 <code>malloc</code>，<code>malloc</code> 就會被連結進來，從這塊 heap 配置。' +
+  .aside('連「預設靜態配置」都要加註。核心物件全是靜態的，但 libc 的 malloc arena 在 <code>B7</code> 預設會被建起來（<code>CONFIG_COMMON_LIBC_MALLOC=y</code>，arena -1）。只要應用程式呼叫一次 <code>malloc</code>，<code>malloc</code> 就會被連結進來，從這塊 heap 配置。' +
      '<br>「<code>sys_heap_init</code> 寫了管理資訊」是從 <code>malloc_prepare</code> 呼叫 <code>sys_heap_init</code> 推得的；寫了哪些位元組未確認。確認方法：GDB 停在 <code>main</code>，<code>x/8wx 0x20001a18</code> 看 heap 開頭。',
      { kind: 'deep' })
   .conclude('B7 在 POST_KERNEL 階段把 _end 到 SRAM 結尾的 58856 B（0xe5e8） 初始化成 libc 的 z_malloc_heap，但 malloc 沒有被連結，核心物件也沒有一個來自這塊 heap。',

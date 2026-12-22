@@ -1,0 +1,2 @@
+ch5-2 locked: cache is main=1 coop state=0x80 index=2 main preempt=0xff00 coop_ran=0
+ch5-2 unlocked: cache is coop=1 current is coop=1
