@@ -118,11 +118,18 @@
       "title": "單核上，spinlock 還剩下什麼",
       "goal": "看懂核心到處都有的 k_spin_lock，在單核時到底做了什麼。",
       "done": "B10 的 struct k_spinlock 大小是 0，沒有任何鎖的狀態；k_spin_lock 只做 arch_irq_lock。傳入的鎖只在多核或除錯檢查時有作用。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "只有一個 CPU 時，struct k_spinlock 需要幾個位元組記錄「有沒有人拿著鎖」？",
         "a": "0 個。中斷關掉之後，沒有別人能同時執行，不需要記錄。"
-      }
+      },
+      "minutes": 9,
+      "conclusions": [
+        "spinlock 同時擋兩種人：用關中斷擋自己這個 CPU 上的插隊，用鎖裡的記號擋其他 CPU；單核只需要前者。",
+        "單核的 k_spin_lock 只剩 arch_irq_lock：讀 BASEPRI、設成 0x20，共三條指令，傳進來的鎖完全沒有被讀寫。",
+        "B10 的 struct k_spinlock 大小是 0；_sched_spinlock、sem_lock、work_lock 三把鎖甚至在同一個位址。",
+        "單核時 k_spin_lock 和 k_spin_unlock 等於關、還原中斷；k_spin_release 和 LOCK_SCHED_SPINLOCK 不產生任何動作。"
+      ]
     },
     {
       "n": 3,
