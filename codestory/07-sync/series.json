@@ -175,11 +175,18 @@
       "title": "放開鎖，同時睡著",
       "goal": "看懂 z_pend_curr 怎麼讓「檢查條件」到「睡著」之間不漏掉任何一次叫醒。",
       "done": "進入 z_pend_curr 時中斷仍關著（BASEPRI=0x20），high 還在 ready queue；它先拿排程器的鎖，把 high 移到 wait queue，最後在換人時才打開中斷。PendSV 時 high 已是 PENDING。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "執行緒看到 count 是 0，決定去睡。如果它先開中斷再睡，中間剛好有人 give，會發生什麼事？",
         "a": "give 找不到等待者，只把 count 加 1。執行緒接著睡著，沒有人會再叫它，這就是遺失的喚醒。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "ISR 在「檢查」和「睡著」之間執行時，叫醒會落空：旗標已經是 1，main 仍然把 50 ms 睡滿。",
+        "k_sem_take 要等待時不自己解鎖，而是把鎖和 key 交給 z_pend_curr；進入時 BASEPRI 仍是 0x20，count 不可能在這段期間被改。",
+        "z_pend_curr 先拿排程器的鎖、把自己排進 wait queue，才放開呼叫者的鎖；單核時中斷從頭到尾都關著。",
+        "中斷直到 arch_swap 的 irq_unlock(0) 才打開；最早進來的 ISR 看到 high 已經是 PENDING、排在隊伍裡，叫醒不會落空。"
+      ]
     },
     {
       "n": 6,
