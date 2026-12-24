@@ -84,7 +84,7 @@ Current blocking issue: 無
   Scope: Ch12
   Evidence: 2026-12-25 `codestory/12-pm/measurements.md`。
 
-- Fact: Ch15 的製作已完成（code-story 6 回、CW 2 頁），待審查。重跑：`PORT=25500 verify/run.sh ch15-…`（5 支）。
+- Fact: Ch15 的製作已完成（code-story 6 回、CW 2 頁），2026-12-25 審查修後通過（`e3d6706`）。重跑：`PORT=25500 verify/run.sh ch15-…`（5 支）。
   Scope: Ch15
   Evidence: 2026-12-25 `codestory/15-debug/measurements.md`。
 
