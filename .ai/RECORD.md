@@ -65,7 +65,7 @@ Current blocking issue: 無
   Scope: Ch10
   Evidence: 2026-12-25 `codestory/10-userspace/measurements.md`。
 
-- Fact: Ch11 的製作已完成（code-story 5 回、CW 3 頁），待審查。重跑：`PORT=25100 verify/run.sh ch11-…`（7 個 `ch11-*`）。
+- Fact: Ch11 的製作已完成（code-story 5 回、CW 3 頁），2026-12-25 審查修後通過（`6120d7d`）。重跑：`PORT=25100 verify/run.sh ch11-…`（7 個 `ch11-*`）。
   Scope: Ch11
   Evidence: 2026-12-25 `codestory/11-timer/measurements.md`。
 - Fact: GDB 停下再繼續時，`-icount sleep=off` 會讓虛擬時間跳到下一個計時器期限（`curr_tick` 每停一次多 100）。量 tick 數用 `sleep=on`；不帶 `-icount` 而多個 QEMU 平行跑時，tick 數會抖動。QEMU icount 下 SysTick 一次最多定 1 秒，所以 `k_msleep(1000)` 進 2 次 ISR。
@@ -264,6 +264,9 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: 公開頁面的頁尾含本機路徑 `/Users/robert/…`，已發布的 Ch1–Ch7 也有。
   Priority: 2
   Next action: 最後回報請使用者決定是否移除。
+- TODO: `viewer.template.html` 在桌機寬度時，高亮程式行可能落在可視區外（推測 `showCode()` 在泳道畫好前就捲動，未驗證）。
+  Priority: 2
+  Next action: 第二批章節完成後修模板並重建全部。
 - TODO: `layout-check.js` 回報產生器模板的按鈕高度小於 32px。
   Priority: 3
   Next action: 8 章完成後改 `tools/` 的模板。
