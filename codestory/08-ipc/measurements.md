@@ -29,4 +29,9 @@ build：`B11`（`build-ipc`，本 repo 的 `apps/ipc`）。重跑：`PORT=24800 
 
 - build.js、check.js：10 頁 0 fail 0 warn；walkthrough 5 頁 ok；verify 8 支 ch08-* 全部 ok。
 - layout-check.js（1440、1024、390，深淺色）：無遮擋、無橫向溢出、無 JS 例外；只有模板按鈕低於 32px。
-- pi-overview、pi-detail 的程式碼面板中，mutex.c 第 312 行註解的非 ASCII 字元顯示成亂碼。`encoding: 'utf8'` 會讓 check.js 判定 stale（check.js 固定讀 latin1），要改 `tools/`。
+- 程式碼面板亂碼已修：gen-lib.js 預設改用 utf8，頁面記下 `meta.encoding`，check.js 依它重讀（舊頁面沒有這一欄時用 latin1）。
+
+## 章節審查後的修正（2026-12-25）
+
+- ready queue 同優先級的順序：GDB 停在 `z_pend_curr`，`runq.queues[20]` 排頭 t_high、排尾 t_low；`runq.queues[22]` 排頭 t_mid、排尾 t_low。圖解頁原本把 low 畫在前面，已改成後放的排後面。
+- `verify/serial.sh` 不帶參數跑的是 B10。本章要帶 `~/zephyrproject/build-ipc/zephyr/zephyr.elf`。

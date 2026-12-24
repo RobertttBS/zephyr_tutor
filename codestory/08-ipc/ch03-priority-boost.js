@@ -59,7 +59,7 @@ chapter(3)
     } })
   .code({ file: SCH, fn: 'bool z_thread_prio_set(struct k_thread *thread, int prio)', from: 'need_sched = z_is_thread_ready(thread);', to: 'queue_thread(thread);', toNear: 426,
     title: '改優先級：拿出來、改數字、放回去', focus: { dq: { has: 'dequeue_thread(thread);', refs: ['b-1'] }, set: { has: 'thread->base.prio = prio;', refs: ['b-2'] } } })
-  .p(`<code>adjust_owner_prio</code> 最後呼叫 <code>z_thread_prio_set</code>。已經 ready 的執行緒要${r('b-1', '先從 ready queue 拿出')}，${r('b-2', '改完數字')}再放回去，排序才正確。`)
+  .p(`<code>adjust_owner_prio</code> 最後呼叫 <code>z_thread_prio_set</code>。已經 ready 的執行緒要${r('b-1', '先從 ready queue 拿出')}，${r('b-2', '改完數字')}再放回去，排序才正確。主人如果正睡在某條 wait queue 裡，改完值也會在那條隊伍裡重新排位置。`)
   .p(`然後看主人${r('b-3', '是不是也在睡著等鎖')}。是的話，沿著 ${r('b-4', '它的 <code>mutex_pended_on</code>')} 找到下一個主人，繼續提高。這叫<b>順著等待鏈傳遞</b>。走完之後，high 才呼叫 <code>z_pend_curr</code> 睡下去。`)
   .fig(tbl('boost', 'B11 的情況：鏈長只有 1', ['步驟', 'low 的 prio', '說明'], [
     ['b-1', ['拿出 ready queue', '8', '暫時不在任何佇列']],

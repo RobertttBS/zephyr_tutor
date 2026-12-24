@@ -36,7 +36,7 @@ chapter(2)
     ['l-2', ['第 2 次 lock', 'main', '2'], 'hot'],
     ['l-3', ['第 1 次 unlock', 'main', '1']],
     ['l-4', ['第 2 次 unlock', '交給等待者或 NULL', '交接時是 1']],
-  ], '最後一列在本回最後一節解釋。'))
+  ], '最後一列在「解開時直接交給排頭」那一節解釋。'))
   .p('每一次 lock 都要對應一次 unlock。少解一次，<code>lock_count</code> 停在 1，其他等的人永遠拿不到。這個計數器沒有上限檢查，正常程式的巢狀深度遠低於它的範圍。')
   .conclude('主人重複上鎖只讓 lock_count 加 1；要解同樣多次才真的放開。', { proof: 'GDB：<code>locked twice: lock_count=2</code>；解一次後 <code>owner is main=1 count=1</code>' })
 

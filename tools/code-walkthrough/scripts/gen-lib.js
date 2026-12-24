@@ -301,14 +301,14 @@ function dsWalk() {
   };
 }
 
-// cfg: { root, config, flags = {}, encoding = 'latin1', template }
+// cfg: { root, config, flags = {}, encoding = 'utf8', template }
 //   root     absolute path of the source tree (anchors' file paths are relative to it; git stamp is taken here)
 //   config   optional Linux .config; its symbols become known values (flags override them)
 //   flags    { NAME: value } for preprocessor names whose value was CHECKED for the build being explained
-//   encoding how to read source files; latin1 never fails on mixed-encoding comments
+//   encoding how to read source files; recorded in the page so check.js reads them the same way
 function project(cfg) {
   if (!cfg || !cfg.root) throw new Error('project({root}) is required');
-  const ROOT = path.resolve(cfg.root), ENC = cfg.encoding || 'latin1';
+  const ROOT = path.resolve(cfg.root), ENC = cfg.encoding || 'utf8';
   const template = cfg.template || TEMPLATE;
   let FLAGS = {}, UNDEF = new Set(), CONFIG = null;
   if (cfg.config) {
@@ -547,6 +547,7 @@ function project(cfg) {
         const D = {
           v: 3, kind, title: opt.title, lanes: opt.lanes || null, panels, fns: outFns, steps,
           meta: {
+            encoding: ENC,
             ...gitStamp(files),
             generated: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', ' '),
             variant: opt.variant, scale: opt.scale, gist: opt.gist || null, model: opt.model || null, notes: opt.notes || [], up: opt.up || null, files,

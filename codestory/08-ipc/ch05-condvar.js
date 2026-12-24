@@ -8,7 +8,7 @@ chapter(5)
     problem: '兩個執行緒要等旗標 <code>cv_ready</code> 變成 1。旗標由 mutex 保護。如果拿著鎖睡覺，改旗標的人拿不到鎖，永遠改不了。要怎麼等？' })
   .code({ file: APP, fn: 'static void cv_waiter(void *p1, void *p2, void *p3)', title: '等待的一方',
     focus: { lk: { has: 'k_mutex_lock(&cv_mutex, K_FOREVER);', refs: ['a-1'] }, wh: { has: 'while (!cv_ready) {', refs: ['a-2', 'a-5'] }, wt: { has: 'k_condvar_wait(&cv, &cv_mutex, K_FOREVER);', refs: ['a-3', 'a-4'] } } })
-  .p('<b>condition variable</b>（簡稱 condvar）是一個「等通知」的地方。它自己不記任何條件，條件是你的變數。<code>k_condvar_wait</code> 的約定是：呼叫時你拿著鎖；睡覺期間鎖是放開的；回來時鎖又是你的。')
+  .p('<b>condition variable</b>（簡稱 condvar）是一個「等通知」的地方。它自己不記任何條件，條件是你的變數。<code>k_condvar_wait</code> 的約定是：呼叫時你拿著鎖；睡覺期間鎖是放開的；回來時鎖又是你的。這個約定的前提是你只鎖了一層。<code>k_condvar_wait</code> 只呼叫一次 <code>k_mutex_unlock</code>；重複上鎖時只會讓層數減 1，你會拿著鎖睡著，通知的人拿不到鎖。')
   .fig(tbl('life', '一個等待者的一生', ['步驟', '鎖在誰手上', '做什麼'], [
     ['a-1', ['①', '我', '上鎖']],
     ['a-2', ['②', '我', '檢查旗標：是 0']],

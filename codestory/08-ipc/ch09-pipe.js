@@ -64,7 +64,7 @@ chapter(9)
     problem: '寫方不會再有資料了。讀方若還在等滿 <code>len</code> 個位元組，就永遠等不到。要怎麼告訴兩邊結束了？' })
   .code({ file: PIPE, fn: 'void z_impl_k_pipe_close(struct k_pipe *pipe)', from: 'pipe->flags = 0;', to: 'need_resched |= z_sched_wake_all(&pipe->space, 0, NULL);',
     focus: { f: { has: 'pipe->flags = 0;', refs: ['c-1'] }, rd: { has: 'need_resched = z_sched_wake_all(&pipe->data, 0, NULL);', refs: ['c-2'] }, wr: { has: 'need_resched |= z_sched_wake_all(&pipe->space, 0, NULL);', refs: ['c-3'] } } })
-  .p(`${r('c-1', '清掉開啟旗標')}，再把 ${r('c-2', '等資料的')}和 ${r('c-3', '等空間的')}全部叫醒。他們回到迴圈，看到已經關閉就離開。之後寫入回傳 <code>-EPIPE</code>；讀取仍可拿走緩衝區剩下的資料，拿完才回傳 <code>-EPIPE</code>。`, { cite: [PIPE, 'rc = buf.used ? buf.used : -EPIPE;', 268] })
+  .p(`${r('c-1', '清掉開啟旗標')}，再把 ${r('c-2', '等資料的')}和 ${r('c-3', '等空間的')}全部叫醒。他們回到迴圈，看到已經關閉就離開。之後寫入回傳 <code>-EPIPE</code>。寫到一半睡著的寫方被 close 叫醒時也一樣，即使已經寫進一部分，拿到的仍是 <code>-EPIPE</code>。讀取仍可拿走緩衝區剩下的資料，拿完才回傳 <code>-EPIPE</code>。`, { cite: [PIPE, 'rc = buf.used ? buf.used : -EPIPE;', 268] })
   .fig(tbl('cl', '關閉之後', ['呼叫', '結果'], [
     ['c-1', ['任何 write', '<code>-EPIPE</code>']],
     ['c-2', ['read，緩衝區還有資料', '回傳讀到的數量']],

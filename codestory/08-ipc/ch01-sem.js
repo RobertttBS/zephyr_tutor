@@ -41,7 +41,7 @@ chapter(1)
   ]))
   .p('最後那幾行決定要不要換人。叫醒了比目前執行緒重要的人，<code>z_reschedule</code> 才會切換；只是加 1 的話，單純解鎖返回。<code>sem_handle_poll_events</code> 是給 <code>k_poll</code> 用的，B11 沒有開啟，固定回傳 false。')
   .aside('<code>k_sem_give</code> 不會睡覺，所以中斷處理函式可以直接呼叫它。<code>k_sem_take</code> 在中斷裡只能用 <code>K_NO_WAIT</code>，函式開頭有一個 assert 檢查這件事；assert 是除錯用的檢查，B11 沒有開啟。', { kind: 'deep' })
-  .conclude('有人在等就把名額直接交給排頭；沒人等才讓 count 加 1，而且不超過 limit。', { proof: '輸出 <code>sem: count=2 …</code>：give 3 次只記住 2 個（<code>verify/serial.sh</code>）' })
+  .conclude('有人在等就把名額直接交給排頭；沒人等才讓 count 加 1，而且不超過 limit。', { proof: '輸出 <code>sem: count=2 …</code>：give 3 次只記住 2 個（<code>verify/serial.sh ~/zephyrproject/build-ipc/zephyr/zephyr.elf</code>）' })
 
   .section('拿名額時，拿不到才決定要不要等', {
     goal: '看懂 k_sem_take 的三種結局。',

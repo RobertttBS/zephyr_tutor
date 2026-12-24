@@ -51,9 +51,15 @@ const mk = (name, prio) => ({ name, prio, orig: null, held: [], on: null, ready:
 const low = mk('low', 8), mid = mk('mid', 6), high = mk('high', 4);
 const mx = (name) => ({ name, owner: null, cnt: 0, wq: [] });
 const A = mx('A'), B = mx('B');
-let cur = low; low.ready = true;
+// ready queue：同一優先級時，後放進去的排後面；改優先級是拿出、改值、再放回（sched.c z_thread_prio_set）。
+const q = [];
+const ready = (t) => { t.ready = true; q.push(t); };
+const unready = (t) => { t.ready = false; q.splice(q.indexOf(t), 1); };
+const reprio = (t, p) => { if (t.ready) { unready(t); t.prio = p; ready(t); } else t.prio = p; };
+const ordered = () => [...q].sort((x, y) => x.prio - y.prio);
+let cur = low; ready(low);
 const enq = (m, t) => { m.wq.push(t); m.wq.sort((x, y) => x.prio - y.prio); };
-const schedule = () => { cur = [low, mid, high].filter((t) => t.ready).sort((x, y) => x.prio - y.prio)[0]; };
+const schedule = () => { cur = ordered()[0]; };
 const floorPrio = (t) => { let p = t.orig; for (const m of t.held) { const w = m.wq[0]; if (w && w.prio < p) p = w.prio; } return p; };
 
 const nm = (l) => (l.length ? l.map((x) => x.name).join(' → ') : '空');
@@ -64,12 +70,12 @@ function snap(hl = {}) {
     'low.prio': String(low.prio), 'low.orig': low.orig === null ? '—' : String(low.orig), 'low.held': low.held.length ? low.held.map((m) => m.name).join(', ') : '空',
     'high.prio': String(high.prio), 'high.on': high.on ? '鎖 ' + high.on.name : 'NULL',
     'mid.prio': String(mid.prio), 'mid.on': mid.on ? '鎖 ' + mid.on.name : 'NULL',
-    'rq.cur': cur.name, 'rq.rdy': [low, mid, high].filter((t) => t.ready).sort((x, y) => x.prio - y.prio).map((t) => t.name).join(' → '),
+    'rq.cur': cur.name, 'rq.rdy': ordered().map((t) => t.name).join(' → '),
   };
   const values = {};
   for (const [k, v] of Object.entries(raw)) values[k] = (hl.w || []).includes(k) ? [v, 'hw'] : (hl.r || []).includes(k) ? [v, 'hr'] : v;
   const arr = (id, label, l) => ({ id, shape: 'array', label, cells: [0, 1].map((i) => (l[i] ? [l[i].name, 'need'] : null)), index: false });
-  const rq = [4, 5, 6, 7, 8].map((p) => { const t = [low, mid, high].filter((x) => x.ready && x.prio === p); return t.length ? [t.map((x) => x.name).join(' '), 'good'] : null; });
+  const rq = [4, 5, 6, 7, 8].map((p) => { const t = q.filter((x) => x.prio === p); return t.length ? [t.map((x) => x.name).join(' '), 'good'] : null; });
   return {
     map: { active: hl.active || [], focus: hl.focus || [], values },
     ds: { items: [
@@ -96,24 +102,24 @@ st('app', '兩把鎖都掛進 <code>held_mutexes</code>。拿 B 時串列已經�
   hl: { w: ['low.held', 'b.own', 'b.cnt'], active: ['l-b'], focus: ['low.held'] } });
 
 T.phase('② mid 來等 B');
-mid.ready = true; schedule(); assert.equal(cur, mid);
+ready(mid); schedule(); assert.equal(cur, mid);
 mid.on = B;
 st('pon', 'main 啟動 mid（6）。它比 low 重要，搶走 CPU 去拿 B。B 有主人，mid 先記下 <code>mutex_pended_on</code>。', {
   short: 'mid 要 B', simple: '有人在用，先記下自己在等哪一把。',
   hl: { r: ['b.own'], w: ['mid.on'], active: ['m-b'], focus: ['mid.on'] } });
-low.prio = Math.min(mid.prio, low.prio);
+reprio(low, Math.min(mid.prio, low.prio));
 st('boost', `<code>new_prio_for_inheritance(6, 8)</code> 取較重要的 6，<code>adjust_owner_prio</code> 把 low 改成 ${low.prio}。`, {
   short: 'low 升到 6', simple: '讓拿鎖的人暫時和等他的人一樣重要。',
   hl: { w: ['low.prio'], active: ['boostm'], focus: ['low.prio'] },
   deep: '已經 ready 的執行緒要先從 ready queue 拿出、改值、再放回，排序位置才會跟著變。',
   cite: ['zephyr/kernel/sched.c', 'need_sched = z_is_thread_ready(thread);'] });
-mid.ready = false; enq(B, mid); schedule(); assert.equal(cur, low);
+unready(mid); enq(B, mid); schedule(); assert.equal(cur, low);
 st('pend', '<code>z_pend_curr</code> 把 mid 放進 B 的 <code>wait_q</code>。CPU 回到 low。', {
   short: 'mid 睡著', simple: '排進隊伍睡覺，把處理器還給拿鎖的人。',
   hl: { w: ['b.wq', 'rq.cur', 'rq.rdy'], active: ['m-b'], focus: ['b.wq'] } });
 
 T.phase('③ high 來等 A');
-high.ready = true; schedule(); high.on = A;
+ready(high); schedule(); high.on = A;
 st('pon', 'high（4）啟動，搶走 CPU 去拿 A。A 的主人是 low。', {
   short: 'high 要 A', simple: '更重要的人也來了，等的是另一把鎖。',
   hl: { r: ['a.own'], w: ['high.on'], active: ['h-a'], focus: ['high.on'] } });
@@ -121,10 +127,10 @@ st('bp', `目前 low 是 ${low.prio}，high 是 ${high.prio}。<code>boost_prio<
   short: '算出要升到多少', simple: '兩個人比一比，取比較重要的那個數字。',
   hl: { r: ['low.prio', 'high.prio'], focus: ['low.prio'] },
   ask: 'low 現在是 6（因為 mid）。high 來等之後，low 會變成多少？', answer: '4。取 high（4）和 low 目前值（6）之中較重要的。' });
-low.prio = Math.min(high.prio, low.prio);
+reprio(low, Math.min(high.prio, low.prio));
 st('set', `<code>z_thread_prio_set</code> 把 low 改成 ${low.prio}。`, {
   short: 'low 升到 4', simple: '拿鎖的人升高到和最重要的等待者一樣。', hl: { w: ['low.prio', 'rq.rdy'], active: ['boost'], focus: ['low.prio'] } });
-high.ready = false; enq(A, high); schedule(); assert.equal(cur, low);
+unready(high); enq(A, high); schedule(); assert.equal(cur, low);
 st('pend', 'high 排進 A 的 <code>wait_q</code> 睡著，CPU 回到 low。low 以優先級 4 繼續做事。', {
   short: 'high 睡著', simple: '重要的人睡下去，拿鎖的人用借來的重要程度繼續做。',
   hl: { w: ['a.wq', 'rq.cur', 'rq.rdy'], active: ['h-a'], focus: ['a.wq'] } });
@@ -145,7 +151,7 @@ st('best', `${p} 比底值重要，取 ${p}。`, {
   short: '取最重要的', simple: '取剩下的等待者之中最重要的那個。',
   hl: { r: ['mid.prio'], focus: ['mid.prio'] },
   ask: 'low 放掉 A 之後，優先級是 4、6 還是 8？', answer: `${p}。B 還有 mid（6）在等，而 A 已經不在清單上。` });
-low.prio = p;
+reprio(low, p);
 st('apply', `套用：low 從 4 退到 ${low.prio}。`, {
   short: 'low 退到 6', simple: '只退一部分，因為另一把鎖還有人在等。', hl: { w: ['low.prio'], focus: ['low.prio'] } });
 const nh = A.wq.shift();
@@ -156,11 +162,11 @@ st('own', '取出 A 的排頭 high，直接把 <code>owner</code> 寫成它。',
 if (!nh.held.length) nh.orig = nh.prio; nh.held.push(A); nh.on = null;
 st('give', 'high 手上原本沒有鎖，記下它的 <code>orig_prio</code>，把 A 掛進它的清單，清掉 <code>mutex_pended_on</code>。', {
   short: '幫 high 補記錄', simple: '替新主人補好他的清單和紀錄。', hl: { w: ['high.on'], focus: ['high.on'] } });
-nh.ready = true; schedule(); assert.equal(cur, high);
+ready(nh); schedule(); assert.equal(cur, high);
 st('rdy', 'high 回到 ready queue。它是 4，low 是 6，high 立刻搶走 CPU。', {
   short: 'high 先跑', simple: '新主人醒來，馬上換他執行。', hl: { w: ['rq.cur', 'rq.rdy'], focus: ['rq'] } });
 // high 解開 A、結束
-A.owner = null; A.cnt = 0; high.held = []; high.ready = false; schedule(); assert.equal(cur, low);
+A.owner = null; A.cnt = 0; high.held = []; unready(high); schedule(); assert.equal(cur, low);
 assert.equal(low.prio, 6);
 check('two before b', { prio: low.prio, 'held b only': 1 });
 
@@ -168,10 +174,10 @@ T.phase('⑤ low 放掉 B');
 low.held = [];
 st('rm', 'high 解開 A 後結束，low 繼續執行，再呼叫 <code>k_mutex_unlock(&amp;mutex_b)</code>。清單空了。', {
   short: '清單空了', simple: '最後一把鎖也劃掉，清單是空的。', hl: { w: ['low.held', 'a.own', 'a.cnt', 'rq.cur'], active: ['l-b'], focus: ['low.held'] } });
-p = floorPrio(low); assert.equal(p, 8); low.prio = p;
+p = floorPrio(low); assert.equal(p, 8); reprio(low, p);
 st('apply', `沒有鎖可掃，結果就是底值 ${p}。`, {
   short: 'low 回到 8', simple: '沒有人在等了，回到原本的重要程度。', hl: { w: ['low.prio'], focus: ['low.prio'] } });
-const nm2 = B.wq.shift(); B.owner = nm2; nm2.held.push(B); nm2.on = null; nm2.ready = true; schedule();
+const nm2 = B.wq.shift(); B.owner = nm2; nm2.held.push(B); nm2.on = null; ready(nm2); schedule();
 assert.equal(cur, mid);
 st('rdy', 'B 交給 mid，mid（6）比 low（8）重要，換 mid 執行。', {
   short: 'B 交給 mid', simple: '第二把鎖交給等它的人，換他執行。',

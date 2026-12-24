@@ -51,7 +51,7 @@ chapter(10)
   ]))
   .p('資料只抄一次。緩衝區給非 NULL 時，<code>k_mbox_get</code> 會當場做完抄和 dispose。丟棄訊息則呼叫 <code>k_mbox_data_get(&amp;rx, NULL)</code>，送方看到的 size 是 0。')
   .aside('<code>k_mbox_async_put</code> 讓送方不必等。核心用一個「假執行緒」結構代替送方去排隊，收完後可以 give 一個 semaphore 通知。假執行緒的數量由 <code>CONFIG_NUM_MBOX_ASYNC_MSGS</code> 決定，B11 是 10。', { kind: 'deep' })
-  .p('送方返回時有兩個保證：對方已經把資料取走（或丟棄），而且 <code>tx.info</code> 和 <code>tx.size</code> 已經換成對方的資訊。所以 mbox 也能當一次「問答」：送出請求，返回時從 <code>info</code> 讀到對方的簡短回應。範例裡 main 讀到的 99，就是收方事先寫在自己描述子裡的值。')
+  .p('送方成功返回（回傳 0）時有兩個保證：對方已經把資料取走（或丟棄），而且 <code>tx.info</code> 和 <code>tx.size</code> 已經換成對方的資訊。所以 mbox 也能當一次「問答」：送出請求，返回時從 <code>info</code> 讀到對方的簡短回應。範例裡 main 讀到的 99，就是收方事先寫在自己描述子裡的值。')
   .p('注意收方在 get 和 data_get 之間<b>不要拖太久</b>。這段時間送方一直睡著，它的緩衝區也不能動。')
   .conclude('k_mbox_data_get 抄資料並叫醒送方，送方返回代表對方已經收完。', { proof: '輸出 <code>mbox: ret=0 waited=40ms rx_info=7 tx_info=99 tx_size=6 data=hello</code>：收方睡 30 ms，送方就等了約 40 ms（10 ms tick）' })
 
@@ -74,6 +74,6 @@ chapter(10)
 
   .verify('<p>整章的範例一次跑完：</p>', { fig: tbl('v', 'B11 序列埠的最後兩行', ['輸出', '說明'], [
     ['v1', ['<code>mbox: ret=0 waited=40ms rx_info=7 tx_info=99 tx_size=6 data=hello</code>', '配對、延後抄、放行']],
-    ['v2', ['<code>ipc done</code>', '十段範例都返回']],
+    ['v2', ['<code>ipc done</code>', '各段範例都返回']],
   ]) })
   .emit();

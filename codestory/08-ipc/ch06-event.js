@@ -58,7 +58,7 @@ chapter(6)
     ['p-4', ['寫回的值', '—', '0x1', '0x3']],
   ]))
   .p('因為走訪時持有排程器的鎖，所有符合條件的人在同一時刻變成 ready，不會出現「先醒的人已經跑起來、後面的還沒檢查」。之後誰先執行，由優先級決定。走訪時間和等待人數成正比，這是「一次叫多個人」必須付的代價。')
-  .p('post 可以從中斷處理函式呼叫。另外還有 <code>k_event_set</code>（整個覆蓋）和 <code>k_event_clear</code>（清掉指定位元），三者都走同一個內部函式，只差 <code>events_mask</code>。')
+  .p('post 可以從中斷處理函式呼叫。另外還有 <code>k_event_set</code>（整個覆蓋）和 <code>k_event_clear</code>（清掉指定位元），三者都走同一個內部函式，差別在傳入的 <code>events</code> 和 <code>events_mask</code>。')
   .p('範例的順序值得注意：main 建立兩個等待者後先睡 10 ms，讓它們真的排進隊伍。如果 main 一建立完就 post，位元會先記在 <code>events</code>，等待者後來執行 wait 時發現條件已成立，根本不會睡。兩種時序都能拿到事件，這是 event 和 condvar 最大的不同。')
   .conclude('post 走訪所有等待者，只叫醒條件成立的人，事件位元留著。', { proof: '輸出 <code>event: after_1 any=0x1 all=0x0 after_2 all=0x3 left=0x3</code>' })
 

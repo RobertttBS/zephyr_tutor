@@ -61,8 +61,10 @@ function checkPage(file) {
     if (r < LADDER_MIN) warns.push(`${at}: its simple shares little with ${s.drill.href} (${r.toFixed(2)} < ${LADDER_MIN}) — ` +
       `the step it drills into should open with the idea this step promised:\n        here:  ${strip(s.simple)}\n        there: ${strip(land && land.simple || T.meta.gist)}`);
   };
+  // same encoding as the generator used; pages built before it was recorded were read as latin1
+  const enc = D.meta.encoding || 'latin1';
   const srcCache = {};
-  const srcLines = abs => (srcCache[abs] ??= fs.existsSync(abs) ? fs.readFileSync(abs, 'latin1').split(/\r?\n/) : null);
+  const srcLines = abs => (srcCache[abs] ??= fs.existsSync(abs) ? fs.readFileSync(abs, enc).split(/\r?\n/) : null);
   let cites = 0;
 
   D.steps.forEach((s, i) => {
@@ -83,7 +85,7 @@ function checkPage(file) {
       const L = srcLines(c.abs);
       if (!L) { warns.push(`${at}: cite source not found, not checked: ${c.abs}`); continue; }
       cites++;
-      const has = Buffer.from(c.has, 'utf8').toString('latin1');
+      const has = enc === 'latin1' ? Buffer.from(c.has, 'utf8').toString('latin1') : c.has;
       if ((L[c.line - 1] || '').includes(has)) continue;
       const now = L.findIndex(l => l.includes(has));
       if (now < 0) errs.push(`${at}: cite "${c.has}" is no longer in ${c.file} — the claim it backs may be out of date`);
@@ -120,7 +122,7 @@ function checkPage(file) {
   let stale = 0, checked = 0;
   for (const F of Object.values(D.fns)) {
     if (!fs.existsSync(F.abs)) { warns.push(`source not found, staleness not checked: ${F.abs}`); continue; }
-    const cur = fs.readFileSync(F.abs, 'latin1').split(/\r?\n/);
+    const cur = fs.readFileSync(F.abs, enc).split(/\r?\n/);
     for (const [n, text] of Object.entries(F.lines)) {
       checked++;
       if ((cur[n - 1] || '').replace(/\t/g, '    ') !== text) { if (stale++ < 3) errs.push(`stale: ${F.file}:${n} no longer matches the page`); }

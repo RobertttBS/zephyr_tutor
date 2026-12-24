@@ -52,7 +52,8 @@ st('pon', 'main 啟動 high（4）和 mid（6）。high 比較重要先跑，發
   set: { 'high.on': '鎖 A', 'rq.cur': 'high', 'rq.rdy': 'high → mid → low' }, r: ['a.own'], focus: ['high.on'] });
 st('boost', '<code>adjust_owner_prio</code> 把 low 從 8 改成 4，mid（6）排到它後面。', {
   short: 'low 升到 4', lane: 1, simple: '拿鎖的人升高到和最重要的等待者一樣。',
-  set: { 'low.prio': '4', 'rq.rdy': 'low → high → mid' }, active: ['boost'], focus: ['low.prio'],
+  set: { 'low.prio': '4', 'rq.rdy': 'high → low → mid' }, active: ['boost'], focus: ['low.prio'],
+  deep: 'ready queue 同一優先級時，後放進去的排後面。low 改值時是拿出再放回，所以排在正在跑的 high 後面。',
   ask: 'high 睡下去之後，下一個跑的是 mid（6）還是 low？', answer: 'low。它已經被改成 4，比 mid 的 6 重要。',
   drill: { page: D, short: 'low 升到 4', label: '優先級升高的細節' } });
 st('pend', 'high 排進鎖的 <code>wait_q</code> 睡著。CPU 給 low，mid 插不進來。', {

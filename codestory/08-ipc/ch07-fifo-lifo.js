@@ -19,13 +19,13 @@ chapter(7)
   .p('這兩個名字描述的是<b>取出的順序</b>。FIFO（first in, first out）像排隊結帳，先到的先服務；LIFO（last in, first out）像一疊盤子，最後放上去的先拿走。LIFO 常用在「最新的狀態最重要」的地方，但舊的項目可能很久都輪不到。')
   .p('<code>k_queue</code> 裡有三樣東西：存資料的串列 <code>data_q</code>、一把 spinlock，以及等資料的人排的 <code>wait_q</code>。它沒有 limit 欄位，所以 put 永遠不需要等空位，和下一回的 msgq 不同。', { cite: [H, 'struct k_queue {', 2353] })
   .aside('像兩種收件匣：一種新信壓在最下面，照到達順序看；另一種新信放最上面。', { kind: 'analogy', limit: '收件匣可以自己抽中間那封；k_fifo 和 k_lifo 只從開頭拿。要移除中間某一筆得另外呼叫 k_queue_remove。' })
-  .conclude('fifo 和 lifo 是同一個 k_queue，只差插在尾端或開頭。', { proof: '輸出 <code>queue: fifo=ABC lifo=CBA …</code>（<code>verify/serial.sh</code>）' })
+  .conclude('fifo 和 lifo 是同一個 k_queue，只差插在尾端或開頭。', { proof: '輸出 <code>queue: fifo=ABC lifo=CBA …</code>（<code>verify/serial.sh ~/zephyrproject/build-ipc/zephyr/zephyr.elf</code>）' })
 
   .section('拿資料自己當串列節點', {
     goal: '看懂為什麼放資料不需要配置記憶體。',
     problem: '要排成一串，每筆得記「下一筆是誰」。核心事先不知道會有幾筆，也不想臨時配置記憶體。這個指標要放哪？' })
   .code({ file: APP, fn: 'struct item {', to: 'char name;', title: '範例的資料結構', focus: { r: { has: 'void *reserved;', refs: ['n-a'] } } })
-  .code({ file: Q, fn: 'static int32_t queue_insert(struct k_queue *queue, void *prev, void *data,', from: '} else {', to: 'sys_sflist_insert(&queue->data_q, prev, data);',
+  .code({ file: Q, fn: 'static int32_t queue_insert(struct k_queue *queue, void *prev, void *data,', from: 'if (alloc) {', to: 'sys_sflist_insert(&queue->data_q, prev, data);',
     focus: { init: { has: 'sys_sfnode_init(data, 0x0);', refs: ['n-a'] }, ins: { has: 'sys_sflist_insert(&queue->data_q, prev, data);', refs: ['n-b', 'n-c'] } } })
   .p(`你交給核心的是一個指標。核心<b>直接把它當串列節點</b>，在資料開頭的那一格${r('n-a', '寫入「下一筆」的位址')}。所以結構的第一個欄位必須留給核心，而且同一筆資料在被取出前<b>不能再放一次</b>。`)
   .fig({ type: 'chain', id: 'list', title: '放完 A、B、C 之後', items: [

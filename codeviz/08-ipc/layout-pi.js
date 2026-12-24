@@ -9,8 +9,8 @@ module.exports = {
     { id: 'mid', kind: 'struct', label: 'mid 的 k_thread', at: [8.6, 4.6], span: [3.4, 2.2], fields: [['', 'prio', 'prio'], ['', 'mutex_pended_on', 'on']] },
   ],
   links: [
-    { id: 'l-a', from: 'low', to: 'a', kind: 'call', label: 'lock / unlock' },
-    { id: 'l-b', from: 'low', to: 'b', kind: 'call', label: 'lock / unlock' },
+    { id: 'l-a', from: 'low', to: 'a', kind: 'call' },
+    { id: 'l-b', from: 'low', to: 'b', kind: 'call' },
     { id: 'h-a', from: 'high', to: 'a', kind: 'mem-w', label: '排隊' },
     { id: 'm-b', from: 'mid', to: 'b', kind: 'mem-w', label: '排隊' },
     { id: 'boost', from: 'high', to: 'low.prio', kind: 'mem-w', label: '改優先級' },
