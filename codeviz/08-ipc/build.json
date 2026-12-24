@@ -1,0 +1,1 @@
+{ "generators": ["gen-pi-detail.js", "gen-pi-overview.js", "gen-pi-intro.js", "gen-msgq-overview.js", "gen-msgq-intro.js"] }

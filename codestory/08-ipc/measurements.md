@@ -20,3 +20,7 @@ build：`B11`（`build-ipc`，本 repo 的 `apps/ipc`）。重跑：`PORT=24800 
 - 多層等待鏈、死結偵測、`CONFIG_PRIORITY_CEILING` 非預設值。
 - `k_queue_alloc_append`、`k_pipe_reset`、`k_mbox_async_put`、`k_msgq_put_front`。
 - 逾時降級不沿鏈傳遞（第 4 回）。
+
+## code-walkthrough
+
+- codeviz/08-ipc：pi-intro、pi-overview、pi-detail、msgq-intro、msgq-overview（layout-pi.js、layout-msgq.js 各一張地圖）。
