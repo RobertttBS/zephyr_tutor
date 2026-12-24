@@ -16,3 +16,4 @@ while $i < 5
   printf "ch13 entry%d: at=0x%x init_fn=0x%x dev=0x%x\n", $i, &__init_PRE_KERNEL_1_start[$i], __init_PRE_KERNEL_1_start[$i].init_fn, __init_PRE_KERNEL_1_start[$i].dev
   set $i = $i + 1
 end
+printf "ch13 data region: start=0x%x end=0x%x\n", &__data_region_start, &__data_region_end
