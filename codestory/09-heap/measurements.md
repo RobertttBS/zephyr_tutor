@@ -5,3 +5,4 @@ build：`B13`（`build-heap-app`，本 repo 的 `apps/heap`）、`B2`（`build-h
 ## 進度
 - 回目表、`apps/heap`、verify 腳本完成。
 - 第 1 回（01-fragmentation.html）完成，build/check 通過。
+- 第 2 回（02-mem-slab.html）完成，build/check 通過。
