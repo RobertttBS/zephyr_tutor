@@ -1,0 +1,28 @@
+ch11 asleep:
+ch11   list: B=3 A=2 C=5 main=6  curr_tick=103 LOAD=2 ticks
+ch11 -- sys_clock_isr ipsr=15
+ch11   list: B=3 A=2 C=5 main=6  curr_tick=103 LOAD=2 ticks
+ch11 announce ticks=3
+ch11 expiration_handler, list after pop:
+ch11   list: A=2 C=5 main=6  curr_tick=106 LOAD=2 ticks
+ch11 on_expiry B ipsr=15
+ch11 sys_clock_set_timeout(2)
+ch11 -- sys_clock_isr ipsr=15
+ch11   list: A=2 C=5 main=6  curr_tick=106 LOAD=2 ticks
+ch11 announce ticks=2
+ch11 expiration_handler, list after pop:
+ch11   list: C=5 main=6  curr_tick=108 LOAD=2 ticks
+ch11 on_expiry A ipsr=15
+ch11 sys_clock_set_timeout(5)
+ch11 -- sys_clock_isr ipsr=15
+ch11   list: C=5 main=6  curr_tick=108 LOAD=5 ticks
+ch11 announce ticks=5
+ch11 expiration_handler, list after pop:
+ch11   list: main=6  curr_tick=113 LOAD=5 ticks
+ch11 on_expiry C ipsr=15
+ch11 sys_clock_set_timeout(6)
+ch11 -- sys_clock_isr ipsr=15
+ch11   list: main=6  curr_tick=113 LOAD=5 ticks
+ch11 announce ticks=6
+ch11 sys_clock_set_timeout(2147483647)
+ch11 done: fired=3

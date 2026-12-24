@@ -1,0 +1,6 @@
+ch11 on_period ipsr=15 status=0x80000001 linked=1 dticks=3 curr_tick-start=4
+ch11 on_period ipsr=15 status=0x80000002 linked=1 dticks=3 curr_tick-start=7
+ch11 on_period ipsr=15 status=0x80000003 linked=1 dticks=1 curr_tick-start=10
+ch11 status_get: status=0x80000003 count=3
+ch11 sync: main state=0x2 waiter is main=1 main timeout linked=0 status=0x80000000
+ch11 handler done: main state=0x80 status=0x1

@@ -1,0 +1,3 @@
+ch11 cyc per tick=120000 CTRL=0x7
+ch11 main asleep: curr_tick=0 SysTick LOAD>=1 tick: 0
+ch11 idle 1 s: sys_clock_isr entered 101 times
