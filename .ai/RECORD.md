@@ -229,7 +229,7 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
 以下項目等使用者要求或寫到該章時才做。
 
-- TODO: 家教原型待使用者試用（`tutor/README.md`），並決定 `tutor/SPEC.md` §9 的 6 個問題。
+- TODO: 使用者 2026-12-25 回報語音家教「目前語音是不錯」，但想改用 Claude 自己的聲音。家教原型其餘試用（`tutor/README.md`），並決定 `tutor/SPEC.md` §9 的 6 個問題。
   Priority: 2
   Next action: 使用者試過公開頁題目和至少 2 節語音課後，決定是否擴到其他回；收到 skill 的 Note structure 後改 `tutor/lib/note.js`。
 - TODO: Meta-IRQ（Ch5 第 2 回）只讀過原始碼，沒有實測。
@@ -280,6 +280,6 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - Ch8 起各章有自己的 app（`apps/<名稱>`），build ID 見 `SPEC.md` §2。A53 的量測用 `verify/ch14-run.sh`。
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 把 `fix/local-paths` 合併到 `main`（等使用者同意），之後使用者試讀 Ch8–Ch15。
+Current priority: 使用者試用 Claude Desktop 的 Claude Code 語音通話（Talk to Claude），看能否取代語音家教的聲音。`fix/local-paths` 已於 2026-12-25 合併並 push。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；圖解產生器讀原始碼的預設編碼是 `utf8`；`.config` 沒列出的 `CONFIG_*` 一律視為沒定義，會反灰，不能當 focus。
