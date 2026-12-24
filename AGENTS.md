@@ -30,7 +30,7 @@
 - 直接修到好，不用先問，最後只回報一次。測試全過就 push `tutor` branch；push `main` 仍要先問（`SPEC.md` 的 git 規則）。
 
 ### 使用者要求審查章節時
-- 依照 `SPEC.md` §6 的 5 個評估維度，對指定章節逐項核對原始碼、建置產物與實際產出 HTML，輸出評分、分級問題清單（P1 / P2）與最大新手卡關點。
+- 載入 `.claude/skills/chapter-review/SKILL.md`，依 `SPEC.md` §6 的 5 個評估維度審查。
 
 ### 原始碼
 - source root 是 `~/zephyrproject`，commit 固定為 `f6d6c71e94a`（`SPEC.md` §1）。

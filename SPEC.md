@@ -118,6 +118,8 @@ project({ root: '/Users/robert/zephyrproject',
 
 ## 6. 章節審查（按需執行）
 
+查核步驟、分級、評分標準和回報格式在 `.claude/skills/chapter-review/SKILL.md`。
+
 - 平時製作章節不需要跑評分；製作過程只需遵守 §4 的內容規則。
 - 當使用者要求審查章節，或集中驗收多個章節時，必須依以下 5 個維度輸出評估：
   1. **技術正確性**：對照原始碼、建置產物（`.config`、`.map`、ELF）與執行期輸出驗證。
