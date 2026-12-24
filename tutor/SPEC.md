@@ -13,7 +13,7 @@
 不做的事：
 
 - 不在公開網站放任何金鑰，也不架雲端後端。
-- 不改 code-story 和 code-walkthrough 兩個 skill。
+- 不改 code-story 和 code-walkthrough 的產生器（`tools/`）。
 - 不改教材正文。
 
 ## 2. 每一節的三步
@@ -31,6 +31,10 @@
 - **第二次也答錯**：給出答案和理由，這一節標成「待複習」，讀者可以繼續。
 
 探底答對的人，公開頁會給一個連結，直接跳到確認題。
+
+### 和「先猜一題」的分工
+
+頁首的「先猜一題」（`series.json` 的 `predict`）每回一題，問整回的大方向，展開就看到答案。探底題每節一題，問那一節的起點，點選後依選項回應，不公布答案。兩者都保留。新增題庫時，探底題不要重問該回的「先猜一題」。
 
 ## 3. 語音家教怎麼問
 
@@ -74,10 +78,10 @@
 
 ## 6. 題庫怎麼放進頁面
 
-`build.js` 會覆寫 HTML，所以題庫在建置之後才加：
+`build.js` 和 `tools/build-all.sh` 都會覆寫 HTML，所以題庫在建置之後才加：
 
 ```bash
-node ~/.claude/skills/code-story/scripts/build.js codestory/05-sched
+node tools/code-story/scripts/build.js codestory/05-sched
 node tutor/inject.js
 node tutor/check.js
 ```

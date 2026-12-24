@@ -8,7 +8,7 @@
 
 ## 在自己的電腦上用語音家教
 
-需要 Node 22 以上（`node -v` 可以查），不用安裝其他套件。
+目前在 `tutor` branch。需要 Node 22 以上（`node -v` 可以查），不用安裝其他套件。
 
 1. 先不用金鑰，試一次流程。這時的家教是假的，只有字幕：
 
@@ -38,7 +38,7 @@
 
 ## 教材重建之後
 
-`build.js` 會覆寫 HTML，所以要再加一次題目：
+`build.js` 和 `tools/build-all.sh` 都會覆寫 HTML，所以要再加一次題目：
 
 ```bash
 node tutor/inject.js
