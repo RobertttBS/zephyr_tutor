@@ -19,3 +19,7 @@ Build：B6 `build-debug`（apps/debug）、B18 `build-debug-trace`（+trace.conf
 
 ## 做法紀錄
 - 寫到 0x60000000 在 QEMU lm3s6965 不會 fault，改用除以 0。
+
+## code-walkthrough
+- `codeviz/15-debug`：`intro.html`（9 步）、`overview.html`（12 步）。沒有 detail 頁。
+- 在 1024 寬度，圖解區要左右捲 39px。原因是共用 viewer 的圖最小寬度是 600px。
