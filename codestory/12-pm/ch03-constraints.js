@@ -56,7 +56,7 @@ P.chapter({ series, n: 3 })
     focus: { a: { has: 'if (!pm_policy_state_any_active() && (z_cpus_pm_forced_state[id] == NULL)) {', refs: ['q-any'] },
              e: { has: 'events_ticks = pm_policy_next_event_ticks();', refs: ['q-ev'] },
              m: { has: 'ticks = ticks_expiring_sooner(kernel_ticks, events_ticks);', refs: ['q-min'] } } })
-  .p(`${r('q-any', '第一個檢查')}只看兩個 mask，沒有任何可用的狀態就直接回傳 <code>false</code>。接著${r('q-ev', '問有沒有預先登記的事件')}（<code>pm_policy_event_register</code> 登記的），和核心的 tick ${r('q-min', '取比較早的那個')}。「沒有事件」用 -1 表示，取較早者時會略過。範例沒有登記事件，所以結果就是 idle 給的數字。`,
+  .p(`${r('q-any', '第一個檢查')}只看全域鎖和兩個 mask，沒有任何可用的狀態就直接回傳 <code>false</code>。接著${r('q-ev', '問有沒有預先登記的事件')}（<code>pm_policy_event_register</code> 登記的），和核心的 tick ${r('q-min', '取比較早的那個')}。「沒有事件」用 -1 表示，取較早者時會略過。範例沒有登記事件，所以結果就是 idle 給的數字。`,
      { cite: [[PM, 'if (ticks1 < 0) {'], [EV, 'int64_t ticks = -1;']] })
   .fig({ type: 'chain', id: 'quick', title: '挑狀態之前', items: [
     { id: 'q-any', fn: '還有狀態可用嗎', depth: 0 },

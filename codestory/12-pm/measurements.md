@@ -23,3 +23,9 @@ build：`B15`（`build-pm-app`，本 repo 的 `apps/pm`，`qemu_cortex_m3`）。
 - 真實晶片的省電量、喚醒時間。
 - `pm_policy_event_register`、`pm_state_force`、power domain、暫停失敗的路徑。
 - get 遇到「暫停工作已在執行」時的等待路徑。
+
+## code-walkthrough（codeviz/12-pm）
+
+- 「idle 決定電源狀態」：intro 9 步、overview 12 步（全部 `narr`），情境是睡 300 ms。沒有做 detail 頁。
+- 重建：`node tools/code-walkthrough/scripts/build.js codeviz/12-pm --notes`。
+- 手機寬度下，關係圖要左右滑動（viewer 的既有行為）。
