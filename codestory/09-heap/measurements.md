@@ -9,3 +9,4 @@ build：`B13`（`build-heap-app`，本 repo 的 `apps/heap`）、`B2`（`build-h
 - 第 3 回（03-chunk.html）完成，build/check 通過。
 - 第 4 回（04-bucket.html）完成，build/check 通過。
 - 第 5 回（05-split-merge.html）完成，build/check 通過。
+- 第 6 回（06-k-heap.html）完成，build/check 通過。
