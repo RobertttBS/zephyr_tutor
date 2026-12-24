@@ -86,11 +86,19 @@
       "title": "兩個 CPU，各記各的帳",
       "goal": "知道核心用什麼記住「哪個 CPU 正在跑誰」，以及一段程式怎麼知道自己在哪個 CPU 上。",
       "done": "_kernel.cpus[] 有兩格，每格記自己的 current 和 idle thread；CPU 用 tpidrro_el0 暫存器直接找到自己那一格；ready queue 仍然只有一份。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "CPU0 和 CPU1 執行同一段程式。它要問「目前的執行緒是誰」時，怎麼知道該讀哪一格？",
         "a": "每個 CPU 有一個自己的暫存器，開機時寫入自己那一格的位址。讀它就知道。"
-      }
+      },
+      "minutes": 9,
+      "conclusions": [
+        "雙核 build 裡，兩個執行緒可以分別在 cpu 0 和 cpu 1 上執行。",
+        "每個 CPU 在 _kernel.cpus[] 有自己的一格，裡面的 current、idle_thread、nested 互不相干。",
+        "每個 CPU 的 tpidrro_el0 指向自己的 _kernel.cpus[] 格子，arch_curr_cpu() 讀它就知道自己是誰。",
+        "CPU0 在 main 之前把 CPU1 上電並建好 cpus[1]，兩邊用 cpu_start_flag 對齊後，CPU1 才開始挑執行緒。",
+        "cpus[] 是每個 CPU 一份，ready_q 是全系統一份；正在跑的執行緒不在 ready_q 裡。"
+      ]
     },
     {
       "n": 2,
