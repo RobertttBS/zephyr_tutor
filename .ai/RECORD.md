@@ -2,10 +2,8 @@
 
 ## Current state
 
-- 2026-12-25：兩個產生器模板字級至少 13px（記憶體圖窄格放不下時仍會縮到 10.5/11.5px，避免截斷），加上 `prefers-reduced-motion`，全部頁面已重建，`tools/build-all.sh` 通過。淺色模式、互動各步驟尚未做 pm-review 走查。
-Status: Ch1–Ch7 已完成（code-story 40 回、7 個目錄頁、code-walkthrough 17 頁）。2026-12-22 的改版、Ch7 與 T1–T6 已在 2026-12-24 push 到 `main`。
-Current milestone: Ch8（執行緒間通訊與資料傳遞），還沒開始
-Last meaningful update: 2026-12-22（T1–T6 完成；`tools/build-all.sh` 0 fail 0 warn，`verify/run.sh` 16 組全部 ok）
+- 2026-12-25：Ch1–Ch15 都做完了。Ch8–Ch15 由一章一個 subagent 製作，各經一次 `SPEC.md` §6 審查，P1 全部修掉。`tools/build-all.sh` 回傳 0，`verify/run.sh` 61 組全部 ok（含 `ch14-run.sh`）。
+Status: 全部頁面做完，正在做最後的截圖走查，之後 push `main`
 Current blocking issue: 無
 蘇格拉底家教原型（`tutor/`，只有 Ch5 第 5 回）已在 2026-12-25 合併到 `main`（使用者決定未試用就公開），仍待試用。
 
@@ -231,12 +229,6 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: Meta-IRQ（Ch5 第 2 回）只讀過原始碼，沒有實測。
   Priority: 3
   Next action: 需要另一個開 `NUM_METAIRQ_PRIORITIES` 的 build。
-- TODO: 製作 Ch8（執行緒間通訊與資料傳遞，`B10`）。
-  Priority: 1
-  Next action: 先擴充 `apps/lab`（下一項），再寫回目表給使用者確認。
-- TODO: 擴充 `apps/lab`，供 Ch8（msgq、condvar、event、pipe、mbox、queue）和 Ch11（3 個到期時間不同的 timeout）使用。
-  Priority: 2
-  Next action: 寫 Ch8、Ch11 回目表之前做。
 - TODO: 決定 `tools/` 的產生器修改要不要同步回 `~/.claude/skills`。目前兩邊各自維護，其他 tutor repo 用不到這次的改進。
   Priority: 3
   Next action: 等使用者決定。
@@ -252,12 +244,6 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: Ch3 overview 上兩個待展開的 detail 頁：「init_entry 陣列的走訪」（`init-levels.html`）、「兩塊堆疊的角色交換」（`stack-swap.html`）。
   Priority: 3
   Next action: 使用者要求時才做（Ch3 的 CW 候選沒有標 detail 頁）。
-- TODO: 確認 `B5`（PM）和 `B6`（tracing、coredump）的 board 和 sample 組合。
-  Priority: 3
-  Next action: 寫到 Ch12 和 Ch15 時再查。
-- TODO: 確認 Ch10 的 `k_object` 查找方式（gperf 或 rbtree）。
-  Priority: 3
-  Next action: 讀 `zephyr/kernel/userspace/userspace.c`。
 - TODO: 工具端可選增強（審查報告第三批剩餘項目）：`code-story` `check.js` 程式碼區塊大括號／`#if` 配對檢查。
   Priority: 3
   Next action: 目前 Ch1–Ch6 所有頁面已逐一核對無截斷，後續寫新章節若有需要再擴充工具腳本。
@@ -265,12 +251,9 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: `HARDENING_BASIC` 在重複歸還、寫超出範圍時是否觸發 `k_panic`，未實測（Ch9）。
   Priority: 3
   Next action: 在 `apps/heap` 暫存副本製造錯誤後用 GDB 停在 `z_fatal_error`。
-- TODO: Ch9、Ch10 的回偏短（估計 5–8 分鐘，`SPEC.md` §3 寫 15–20 分鐘）。
+- TODO: Ch8–Ch15 的回偏短（估計 5–9 分鐘，`SPEC.md` §3 寫 15–20 分鐘）。
   Priority: 3
   Next action: 最後回報給使用者決定要不要加長。
-- TODO: 圖解頁圖例的「中斷（MSI-X）」已在模板改成「中斷」，舊頁面尚未重建。
-  Priority: 2
-  Next action: 這批章節完成後跑 `tools/build-all.sh`。
 - TODO: Ch9 審查剩下的 P2：`gen-intro.js:20` 下一步出現反黃空欄位、`gen-overview.js:88` 高亮行和圖不同步、`ch02-mem-slab.js:93` 睡眠路徑只有 cite；建議在 `ch03-chunk.js` 加「40／48／44 B」對照表。
   Priority: 3
   Next action: 使用者要求時再修。
@@ -280,9 +263,6 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: 公開頁面的頁尾含本機路徑 `/Users/robert/…`，已發布的 Ch1–Ch7 也有。
   Priority: 2
   Next action: 最後回報請使用者決定是否移除。
-- TODO: 模板的高亮行出框缺陷已修（`showCode` 移到版面排完之後，Ch11 第 1 步截圖確認），舊頁面尚未重建。
-  Priority: 2
-  Next action: 審查全部完成後跑 `tools/build-all.sh`。
 - TODO: Ch15 的 lab 省 96 byte 而不是 100 byte，原因未確認（看 `worker_entry` 反組譯的 `sub sp`）。coredump 輸出格式可再做 detail 頁（使用者要求時）。
   Priority: 3
   Next action: 使用者要求時再查。
@@ -296,11 +276,10 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
 ## Handoff summary
 
-- 2026-12-25：`tutor` branch 已刪除（內容都在 `main`）。修缺陷改開 `fix/<主題>` branch，合併到 `main` 前先問。下文提到 `tutor` branch 的舊決策只是紀錄。
-
-- 2026-12-25：新增教材內容審查技能 `.claude/skills/chapter-review/SKILL.md`（評分 1–5；通過＝沒有 P1 且 4 個維度都至少 4），`SPEC.md` §6 和 `AGENTS.md` 已指向它。尚未拿實際章節試評。
+- 2026-12-25：15 章全部完成。修缺陷開 `fix/<主題>` branch，合併到 `main` 前先問（本次 Ch8–Ch15 製作期間使用者授權直接 push `main`）。下文提到 `tutor` branch 的舊決策只是紀錄。
+- Ch8 起各章有自己的 app（`apps/<名稱>`），build ID 見 `SPEC.md` §2。A53 的量測用 `verify/ch14-run.sh`。
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 擴充 `apps/lab`（Ch8 用的 msgq、condvar、event、pipe、mbox、queue），再寫 Ch8 回目表給使用者確認。
+Current priority: 使用者試讀 Ch8–Ch15，決定各回是否加長（目前估計 5–9 分鐘，`SPEC.md` §3 寫 15–20 分鐘），以及是否移除公開頁面裡的本機路徑。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
-寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；`project({encoding})` 用預設的 latin1；`.config` 沒列出的 `CONFIG_*` 一律視為沒定義，會反灰，不能當 focus。
+寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；圖解產生器讀原始碼的預設編碼是 `utf8`；`.config` 沒列出的 `CONFIG_*` 一律視為沒定義，會反灰，不能當 focus。
