@@ -29,3 +29,10 @@ build：`B15`（`build-pm-app`，本 repo 的 `apps/pm`，`qemu_cortex_m3`）。
 - 「idle 決定電源狀態」：intro 9 步、overview 12 步（全部 `narr`），情境是睡 300 ms。沒有做 detail 頁。
 - 重建：`node tools/code-walkthrough/scripts/build.js codeviz/12-pm --notes`。
 - 手機寬度下，關係圖要左右滑動（viewer 的既有行為）。
+
+## 2026-12-25 章節審查
+
+- 修正：第 5 回 `DEVICE_DEFINE` 和 `runtime_suspend` 的程式碼截斷（semaphore 那一段原本被略過）；第 4 回 `pm_system_resume`、第 2 回 `pm_system_suspend` 的不成對區塊；第 3 回「事件不會設定鬧鐘」說錯；第 1 回 SysTick ISR 呼叫 `_arch_isr_direct_pm` 的時機說錯；`verify/ch12-lock.gdb` 的 `ticks=81` 原本是寫死的常數，改成實際讀取。
+- 補充：真實晶片的深睡可能停掉 SysTick（第 4 回和兩個圖解頁）。
+- 「動手改」重跑：暫存副本改 900000 後，只有 D 行變成 `suspend-to-idle`。
+- 未解：500 px 寬度下，圖解頁的關係圖右欄（policy、狀態清單、SysTick）要左右滑動才看得到，即使該步的重點就在右欄。原因是共用 viewer 的 `.dwrap svg{min-width:600px}`。

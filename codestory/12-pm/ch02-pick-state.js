@@ -23,7 +23,7 @@ P.chapter({ series, n: 2 })
   .aside('<p><b>runtime-idle</b>、<b>suspend-to-idle</b>、<b>standby</b> 依序是越來越深的睡眠。名稱只告訴系統「這大概是哪一級」，實際關掉哪些時脈和電源，由各晶片的 <code>pm_state_set</code> 決定。</p>', { kind: 'note', title: '三個名稱代表什麼' })
   .fig(TBL)
   .p('編譯時，一個巨集把每個節點變成 C 結構的初始值，執行期不需要解析任何文字：')
-  .code({ file: ST, fn: '#define PM_STATE_INFO_DT_INIT(node_id)', end: '}', from: '#define PM_STATE_INFO_DT_INIT(node_id)', to: '.pm_device_disabled = DT_PROP(node_id, zephyr_pm_device_disabled),',
+  .code({ file: ST, fn: '#define PM_STATE_INFO_DT_INIT(node_id)', end: '}', from: '#define PM_STATE_INFO_DT_INIT(node_id)', to: '}', toNear: 260,
     title: '一個節點變成一個 struct pm_state_info（節錄）' })
   .conclude('3 個狀態在編譯期變成一個 struct pm_state_info 陣列，順序跟 cpu-power-states 一樣，由淺到深。',
     { proof: 'GDB 印出陣列：<code>min_us=30000,100000,500000 exit_us=0,10000,20000</code>（<code>verify/ch12-policy.gdb</code>）' })
@@ -55,7 +55,7 @@ P.chapter({ series, n: 2 })
   .section('沒有一個划算時放棄', {
     goal: '剩下時間太短時，乾脆告訴 idle 自己處理。',
     problem: '剩 2 個 tick 時，連最淺的狀態門檻（3）都不到。PM 不能硬選一個，要有辦法說「這次不做」。' })
-  .code({ file: PM, fn: 'bool pm_system_suspend(int32_t kernel_ticks)', from: 'key = k_spin_lock(&pm_forced_state_lock);', to: 'return false;', toNear: 242,
+  .code({ file: PM, fn: 'bool pm_system_suspend(int32_t kernel_ticks)', from: 'key = k_spin_lock(&pm_forced_state_lock);', to: '}', toNear: 232,
     title: 'pm_system_suspend（挑狀態的部分）（節錄）',
     focus: { f: { has: 'if (z_cpus_pm_forced_state[id] != NULL) {' },
              p: { has: 'z_cpus_pm_state[id] = pm_policy_next_state(id, ticks);', refs: ['sm-pick'] },

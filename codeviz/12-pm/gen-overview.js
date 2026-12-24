@@ -13,6 +13,7 @@ const T = trace({
   notes: [
     '數值來源：verify/ch12-idle、ch12-policy、ch12-sleep 的 .expected，可以用 verify/run.sh 重跑。',
     'BASEPRI、PRIMASK 是在睡 50 ms 那一次量的；睡 300 ms 走同一段程式。',
+    '三個狀態在 QEMU 上都只是 WFI，所以 SysTick 一定叫得醒。真實晶片的深睡可能讓 SysTick 停止計時，要靠別的低功耗計時器。',
     '不涵蓋：state lock、latency 要求、強制指定狀態、真實晶片的省電行為。',
     '文字詳解見 codestory/12-pm/ 第 1～4 回。',
   ],

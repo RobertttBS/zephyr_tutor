@@ -23,7 +23,7 @@ P.chapter({ series, n: 6 })
   .section('趕在工作執行前又要用', {
     goal: '取消還沒跑的暫停，裝置不用關了再開。',
     problem: '預約了暫停，100 ms 內又有人 get。裝置實際上還開著，只是狀態寫著 suspending。要做的是撤銷預約。' })
-  .code({ file: DR, fn: 'int pm_device_runtime_get(const struct device *dev)', from: '* Check if the device has a pending suspend operation', to: 'goto unlock;', toNear: 368,
+  .code({ file: DR, fn: 'int pm_device_runtime_get(const struct device *dev)', from: 'runtime_usecount_inc(pm);', to: '}', toNear: 368,
     title: 'get：撤銷預約（節錄）',
     focus: { c: { has: '((k_work_cancel_delayable(&pm->work) & K_WORK_RUNNING) == 0)) {', refs: ['c-2'] }, a: { has: 'pm->base.state = PM_DEVICE_STATE_ACTIVE;', refs: ['c-3'] } } })
   .p(`計數先加回 1。狀態是 suspending 時，${r('c-2', '取消那個工作')}。回傳值沒有 <code>K_WORK_RUNNING</code> 代表它還沒開始跑，${r('c-3', '把狀態改回 active 就完成')}，不呼叫任何 callback。如果工作已經在跑，就只能等它做完，再恢復一次。`,
@@ -60,7 +60,7 @@ P.chapter({ series, n: 6 })
     goal: '回答本章的問題，並分清楚 System PM 和 Device Runtime PM 誰管什麼。',
     problem: '兩套機制都叫 PM，容易混在一起。要確認在這個 build 裡，它們有沒有互相影響。' })
   .code({ file: PM, fn: 'bool pm_system_suspend(int32_t kernel_ticks)', from: '#ifdef CONFIG_PM_DEVICE_SYSTEM_MANAGED', to: 'exit_latency_ticks = EXIT_LATENCY_US_TO_TICKS', title: '睡前順便暫停全部裝置（這個 build 沒有打開）', })
-  .p('反灰的這一段是第三種做法，叫 <b>System-Managed Device PM</b>：睡之前由系統暫停所有裝置。打開 <code>CONFIG_PM_DEVICE_RUNTIME</code> 時它預設關閉，所以這個 build 裡，idle 選狀態的過程不看任何裝置的 <code>usage</code>。',
+  .p('反灰的這一段是第三種做法，叫 <b>System-Managed Device PM</b>：睡之前由系統暫停所有裝置（進 runtime-idle 時除外）。打開 <code>CONFIG_PM_DEVICE_RUNTIME</code> 時它預設關閉，所以這個 build 裡，idle 選狀態的過程不看任何裝置的 <code>usage</code>。',
      { cite: ['zephyr/subsys/pm/Kconfig', 'default y if !PM_DEVICE_RUNTIME'] })
   .fig({ type: 'table', id: 'two', title: '兩套機制',
     cols: ['', 'System PM', 'Device Runtime PM'],

@@ -9,7 +9,7 @@ P.chapter({ series, n: 5 })
     goal: '讓核心從此替這個裝置記「有幾個使用者」，並先把它暫停。',
     problem: '核心不知道怎麼關一個裝置，只有驅動知道。驅動要提供一個函式，讓核心在需要時說「暫停」或「恢復」。' })
   .aside('<p>像辦公室的燈：第一個進來的人開燈，之後進來的人不用再開；最後一個離開的人關燈。</p>', { kind: 'analogy', title: '像最後一個人關燈', limit: '人知道房裡還有誰；核心只記一個數字，有人借了沒還，裝置就永遠開著。' })
-  .code({ file: APP, fn: 'static int sensor_pm_action(const struct device *dev, enum pm_device_action action)', end: 'DEVICE_DEFINE(sensor, "sensor"',
+  .code({ file: APP, fn: 'static int sensor_pm_action(const struct device *dev, enum pm_device_action action)', end: 'POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_DEVICE, NULL);',
     title: '範例的假感測器（只印字，沒有硬體）' })
   .p('<code>sensor_pm_action</code> 的第二個參數 <code>action</code> 說明要做什麼。真實驅動會在這裡開關時脈、寫暫存器；回傳 0 代表成功，負數代表失敗，核心就不改裝置狀態。<code>POST_KERNEL</code> 是裝置初始化的時機：核心服務可以用了之後。')
   .code({ file: APP, fn: 'static void show(const char *what, int ret)', title: '每一步之後印出計數和狀態' })
@@ -54,7 +54,7 @@ P.chapter({ series, n: 5 })
     goal: '計數回到 0 時暫停裝置，多放一次要能發現。',
     problem: '先放手的人不能把別人正在用的裝置關掉。反過來，如果有人 put 的次數比 get 多，計數不能變成負數（它是無號數，會繞成一個很大的值）。' })
   .code({ file: DR, fn: 'static int runtime_suspend(const struct device *dev, bool async,', from: '/* If we are not the last user, return. */', to: 'ret = 0;', toNear: 160,
-    skip: [['if (k_is_pre_kernel()) {', 'return -EBUSY;', 141, 148]], title: 'put 走到的 runtime_suspend（前半）',
+    title: 'put 走到的 runtime_suspend（前半）',
     focus: { f: { has: 'if (runtime_usage_put_fast(pm)) {', refs: ['u-1'] }, p: { has: 'ret = runtime_usage_put(pm);', refs: ['u-0'] } } })
   .code({ file: DR, fn: 'static int runtime_usage_put(struct pm_device *pm)', from: 'K_SPINLOCK(&lock) {', to: 'return ret;', title: '真正減計數的地方',
     focus: { a: { has: 'ret = -EALREADY;', refs: ['u-x'] }, z: { has: 'ret = (pm->base.usage == 0U) ? 1 : 0;', refs: ['u-0'] } } })

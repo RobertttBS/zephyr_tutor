@@ -158,7 +158,7 @@
         "a": "等收尾做完。CPU 醒了，但中斷還被擋著；idle 打開中斷後 ISR 才執行。"
       },
       "status": "written",
-      "minutes": 8,
+      "minutes": 9,
       "conclusions": [
         "PM 把扣掉醒來延遲的 tick 交給計時器驅動，再鎖排程器；這個 build 的 SysTick 驅動不會因此改鬧鐘。",
         "pm_state_set 用 PRIMASK 取代 BASEPRI 擋中斷，所以 SysTick 叫得醒 CPU，ISR 卻還沒執行。",

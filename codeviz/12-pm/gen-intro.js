@@ -10,7 +10,7 @@ const T = trace({
   gist: '沒事做的時候，先看多久後非起來不可，再挑一個睡得最深、又來得及起來的睡法。',
   variant: 'B15：qemu_cortex_m3 / 本 repo 的 apps/pm，Zephyr 4.5.99（commit f6d6c71e94a）',
   scale: '概念頁。電源狀態和 pm_state_set 是教材自製的，不代表真實晶片。',
-  notes: ['本頁不引用原始碼行；每個角色在總覽頁都有對應的程式行。'],
+  notes: ['本頁不引用原始碼行；每個角色在總覽頁都有對應的程式行。', '三個狀態在 QEMU 上都只是 WFI。真實晶片的深睡可能讓 SysTick 停止計時，要靠別的低功耗計時器。'],
   up: { href: 'overview.html', label: '去總覽' },
 });
 T.panel({ id: 'map', type: 'diagram', title: '決定電源狀態的參與者', layout: LAYOUT })

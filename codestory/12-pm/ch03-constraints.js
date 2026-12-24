@@ -12,7 +12,7 @@ P.chapter({ series, n: 3 })
   .code({ file: APP, fn: 'int main(void)', from: 'pm_policy_state_lock_get(PM_STATE_STANDBY', to: 'pm_policy_state_lock_put(PM_STATE_STANDBY', title: '範例：鎖住 standby 後睡 800 ms' })
   .code({ file: LOCK, fn: 'void pm_policy_state_lock_get(enum pm_state state, uint8_t substate_id)',
     focus: { m: { has: 'unlock_mask &= ~BIT(i);', refs: ['m-un'] }, c: { has: 'lock_cnt[i]++;', refs: ['m-cnt'] } } })
-  .p(`每個狀態有一個${r('m-cnt', '計數器 <code>lock_cnt[i]</code>')}。上鎖加 1，解鎖（<code>put</code>）減 1，回到 0 才算解除，所以好幾個使用者不會互相干擾。外層的 <code>for</code> 在找「狀態名稱和子編號都相符」的那一格；<code>substate_id</code> 用來分辨同一名稱下的多個變體，傳 <code>PM_ALL_SUBSTATES</code> 代表全部。整段修改用 spinlock 包住。<code>unlock_mask</code> 是同一件事的摘要：一個 bit 代表一個狀態，${r('m-un', '第一次上鎖時清掉那個 bit')}。查詢時只看計數器：`)
+  .p(`每個狀態有一個${r('m-cnt', '計數器 <code>lock_cnt[i]</code>')}。上鎖加 1，解鎖（<code>put</code>）減 1，回到 0 才算解除，所以好幾個使用者不會互相干擾。外層的 <code>for</code> 在找「狀態名稱和子編號都相符」的那一格；<code>substate_id</code> 用來分辨同一名稱下的多個變體，傳 <code>PM_ALL_SUBSTATES</code> 代表全部。整段修改用 spinlock 包住。<code>unlock_mask</code> 是同一件事的摘要：一個 bit 代表一個狀態，${r('m-un', '第一次上鎖時清掉那個 bit')}。查詢時看這個計數器，加上下一節的 <code>latency_mask</code>（另有一個全域鎖，範例沒用）：`)
   .code({ file: LOCK, fn: 'bool pm_policy_state_is_available(enum pm_state state, uint8_t substate_id)', title: 'policy 迴圈裡問的那個函式',
     focus: { a: { has: 'return (atomic_get(&lock_cnt[i]) == 0) &&' }, b: { has: '(atomic_get(&latency_mask) & BIT(i));' } } })
   .fig({ type: 'table', id: 'mask', title: '鎖住 standby 時（GDB，B15）',
@@ -63,7 +63,7 @@ P.chapter({ series, n: 3 })
     { id: 'q-no', fn: '沒有：return false', depth: 1, cls: 'bad' },
     { id: 'q-ev', fn: '有：查預定事件', depth: 0, note: '沒有事件 = -1' },
     { id: 'q-min', fn: '取較早者，交給 policy', depth: 0, cls: 'ok' } ] })
-  .p('舉例：核心的 timeout 說還有 81 個 tick，某驅動登記了一個 20 個 tick 後的事件，policy 拿到的就是 20，於是最多選 suspend-to-idle。事件只影響「選多深」，它本身不會設定鬧鐘。這是依原始碼讀出的行為，範例沒有跑這條路。')
+  .p('舉例：核心的 timeout 說還有 81 個 tick，某驅動登記了一個 20 個 tick 後的事件，policy 拿到的就是 20，於是最多選 suspend-to-idle。這個較早的 20 不只用來選狀態：第 4 回會看到，PM 扣掉醒來延遲後，也把它交給計時器驅動。驅動會不會因此改鬧鐘由驅動決定，這個 build 的 SysTick 驅動不改（第 4 回）。事件路徑是依原始碼讀出的行為，範例沒有跑。')
   .conclude('PM 核心先排除「全部不可用」，再把核心 timeout 和預定事件取較早者，才交給 policy。',
     { proof: '範例沒有登記事件，policy 收到的 tick 跟 idle 給的相同：剩 81 個 tick 選到第 3 個狀態（<code>verify/ch12-policy.gdb</code>）。事件路徑只讀原始碼，未確認；確認方法：在範例呼叫 <code>pm_policy_event_register</code>，再停在 <code>pm_policy_next_state</code> 看 <code>ticks</code>' })
 

@@ -50,6 +50,8 @@ P.chapter({ series, n: 4 })
     rows: [ { id: 'b-flag', cells: ['進入 <code>pm_state_set</code>', '<code>0x20</code>', '0', '不能'] },
             { id: 'b-mask', cells: ['<code>WFI</code> 前', '<code>0</code>', '1', '不能'], cls: 'hot' },
             { id: 'b-wake', cells: ['被 SysTick 叫醒', '<code>0</code>', '1', '不能，SysTick 掛號中'], cls: 'ok' } ] })
+  .p('這裡叫得醒 CPU，前提是 SysTick 在睡眠中還在計時。<code>B15</code> 的三個狀態在 QEMU 上都只是 <code>WFI</code>，所以連 standby 也成立。<b>不要套用到真實晶片</b>：有些晶片在低功耗狀態下，系統計時器無法繼續計時，Zephyr 要改用另一顆低功耗計時器（<code>LPM companion</code>）接手。哪個狀態會停掉哪顆計時器，要查該晶片的手冊和它的 <code>pm_state_set</code>。',
+     { cite: ['zephyr/drivers/timer/Kconfig.system_timer_lpm', 'system timer cannot keep time while the system is in a low-power state.'] })
   .conclude('pm_state_set 用 PRIMASK 取代 BASEPRI 擋中斷，所以 SysTick 叫得醒 CPU，ISR 卻還沒執行。',
     { proof: 'GDB 停在 <code>arch_pm_state_set_finish</code> 入口：<code>primask=1 basepri=0x0 systick_pending=1</code>（<code>verify/ch12-sleep.gdb</code>）' })
 
@@ -57,7 +59,7 @@ P.chapter({ series, n: 4 })
   .section('照固定順序收尾', {
     goal: '在任何 ISR 執行之前，把系統狀態還原成醒著。',
     problem: '醒來後有幾件事要做：SoC 還原硬體、通知訂閱者、時鐘補時間、把目前狀態清掉。ISR 如果夾在中間，可能看到「系統還在睡」。' })
-  .code({ file: PM, fn: 'void pm_system_resume(void)', skip: [['* Complete PM resume bookkeeping', '*/'], ['if (IS_ENABLED(CONFIG_PM_EARLY_SYSTEM_TIMER_RESUME)) {', 'pm_resume_devices();', 140, 160]],
+  .code({ file: PM, fn: 'void pm_system_resume(void)', skip: [['* Complete PM resume bookkeeping', '*/'], ['if (IS_ENABLED(CONFIG_PM_EARLY_SYSTEM_TIMER_RESUME)) {', '#endif', 140, 154]],
     focus: { f: { has: 'if (atomic_test_and_clear_bit(z_post_ops_required, id)) {', refs: ['o-1'] },
              p: { has: 'pm_state_exit_post_ops(z_cpus_pm_state[id]->state,', near: 165, refs: ['o-2'] },
              n: { has: 'pm_state_notify(false);', refs: ['o-3'] },

@@ -63,7 +63,7 @@ P.chapter({ series, n: 1 })
     cols: ['pm_system_suspend', '誰讓 CPU 睡', '誰打開中斷'],
     rows: [ { id: 'p-true', cells: ['<code>true</code>', '<code>pm_state_set</code>（第 4 回）', 'idle 的 <code>arch_irq_unlock</code>'] },
             { id: 'p-false', cells: ['<code>false</code>', '<code>k_cpu_idle</code>', '<code>k_cpu_idle</code> 自己'] } ] })
-  .aside('<p>走 <code>false</code> 這條路時，<code>_kernel.idle</code> 仍然不是 0。叫醒 CPU 的 SysTick ISR 一開頭會呼叫 <code>_arch_isr_direct_pm</code>，它看到非 0 就清掉，再呼叫 <code>pm_system_resume</code>。因為沒有進過任何電源狀態，<code>pm_system_resume</code> 檢查旗標後什麼都不做。GDB 實測：進入時 <code>_kernel.idle=2</code>，旗標是 0。</p>',
+  .aside('<p>走 <code>false</code> 這條路時，<code>_kernel.idle</code> 仍然不是 0。叫醒 CPU 的是 SysTick；它的 ISR <code>sys_clock_isr</code>（<code>zephyr/drivers/timer/cortex_m_systick.c</code>）處理完到期的 timeout 後，會呼叫 <code>_arch_isr_direct_pm</code>，它看到非 0 就清掉，再呼叫 <code>pm_system_resume</code>。因為沒有進過任何電源狀態，<code>pm_system_resume</code> 檢查旗標後什麼都不做。GDB 實測：進入時 <code>_kernel.idle=2</code>，旗標是 0。</p>',
      { kind: 'deep', title: '進階（可跳過）：沒睡深時，ISR 也會呼叫一次 resume' })
   .conclude('pm_system_suspend 回傳 false 時，idle 改用 k_cpu_idle 做最普通的待命；回傳 true 時 idle 只負責打開中斷。',
     { proof: 'GDB：剩 2 個 tick 那次停在 <code>arch_cpu_idle</code>；序列埠 <code>A sleep 10 ms -&gt; k_cpu_idle</code>（<code>verify/ch12-idle.gdb</code>）' })
