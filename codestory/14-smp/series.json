@@ -144,11 +144,19 @@
       "title": "CPU1 叫醒一個人",
       "goal": "看懂 CPU1 上的一次 k_sem_give 怎麼變成送給 CPU0 的中斷。",
       "done": "high 放回共用的 ready queue，pending_ipi 從 0 變 3，CPU1 清掉別人的位元後對 CPU0 送出 SGI 0。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "waker 在 CPU1 上叫醒 high。waker 比 high 重要，high 要在哪個 CPU 上跑？CPU1 能直接讓另一個 CPU 換人嗎？",
         "a": "要在 CPU0 上跑。CPU1 不能替 CPU0 換人，只能發一個中斷，讓 CPU0 自己挑。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "high 醒來後只有 CPU0 能接手，前提是 CPU0 被通知去換人。",
+        "high 進了兩個 CPU 共用的 ready queue，狀態從 0x2 變成 0x80，但 CPU0 還完全不知道。",
+        "叫醒只在 _kernel.pending_ipi 設位元；B17 上是 0 → 3，還沒有任何中斷發出去。",
+        "CPU1 確認自己不用換人後，在仍拿著 _sched_spinlock 的情況下呼叫 signal_pending_ipi。",
+        "CPU1 寫一次 ICC_SGI1R，對 CPU0 發出 0 號 SGI；自己的位元留在 pending_ipi。"
+      ]
     },
     {
       "n": 5,
