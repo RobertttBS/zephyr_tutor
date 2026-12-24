@@ -104,7 +104,13 @@
         "q": "main 呼叫 k_msleep(10)，系統每 10 ms 一個 tick。idle 算出來的數字是 1 嗎？",
         "a": "是 2。核心登記相對時間的 timeout 時多加 1 個 tick，保證至少睡滿要求的時間。"
       },
-      "status": "planned"
+      "status": "written",
+      "minutes": 8,
+      "conclusions": [
+        "沒有其他執行緒要跑時，CPU 執行 idle thread；它每一圈先關中斷，再做後面的判斷。",
+        "idle 用下一個 timeout 算出最多能睡幾個 tick；睡 10 ms 得到 2，沒有期限得到 0x7fffffff。",
+        "pm_system_suspend 回傳 false 時，idle 改用 k_cpu_idle 做最普通的待命；回傳 true 時 idle 只負責打開中斷。"
+      ]
     },
     {
       "n": 2,
@@ -116,7 +122,13 @@
         "q": "某個狀態要求至少停留 100 ms，醒來要 10 ms。剩下 105 ms 時，可以選它嗎？",
         "a": "不可以。門檻是兩個時間相加，110 ms；剩 105 ms 不夠。"
       },
-      "status": "planned"
+      "status": "written",
+      "minutes": 8,
+      "conclusions": [
+        "3 個狀態在編譯期變成一個 struct pm_state_info 陣列，順序跟 cpu-power-states 一樣，由淺到深。",
+        "門檻是最短停留加醒來延遲；policy 由淺到深走訪，回傳最後一個通過的狀態。",
+        "沒有任何狀態通過門檻時 policy 回傳 NULL，pm_system_suspend 回傳 false。"
+      ]
     },
     {
       "n": 3,
@@ -128,7 +140,13 @@
         "q": "兩段程式都鎖了同一個狀態，其中一段解鎖了。這個狀態現在可以用嗎？",
         "a": "不可以。鎖是計數器，兩次上鎖要兩次解鎖，歸零才可以用。"
       },
-      "status": "planned"
+      "status": "written",
+      "minutes": 8,
+      "conclusions": [
+        "鎖是每個狀態一個計數器；standby 的計數是 1 時 policy 跳過它，剩 81 個 tick 也只選到 suspend-to-idle。",
+        "latency 要求比的是 exit-latency-us；超過限制的狀態在 latency_mask 裡被清掉。",
+        "PM 核心先排除「全部不可用」，再把核心 timeout 和預定事件取較早者，才交給 policy。"
+      ]
     },
     {
       "n": 4,
@@ -140,7 +158,14 @@
         "q": "把 CPU 叫醒的計時器中斷，是在醒來的瞬間就執行，還是等收尾做完？",
         "a": "等收尾做完。CPU 醒了，但中斷還被擋著；idle 打開中斷後 ISR 才執行。"
       },
-      "status": "planned"
+      "status": "written",
+      "minutes": 8,
+      "conclusions": [
+        "PM 把扣掉醒來延遲的 tick 交給計時器驅動，再鎖排程器；這個 build 的 SysTick 驅動不會因此改鬧鐘。",
+        "pm_state_set 用 PRIMASK 取代 BASEPRI 擋中斷，所以 SysTick 叫得醒 CPU，ISR 卻還沒執行。",
+        "pm_system_resume 依序做 post ops、通知、時鐘、清狀態；做完時中斷仍然被擋著。",
+        "idle 打開中斷後 sys_clock_isr 才執行，這時電源狀態已經清成 NULL。"
+      ]
     },
     {
       "n": 5,
@@ -152,7 +177,13 @@
         "q": "兩個使用者都 get 過同一個裝置，其中一個 put 了。裝置會暫停嗎？",
         "a": "不會。usage 從 2 變 1，還有人在用。"
       },
-      "status": "planned"
+      "status": "written",
+      "minutes": 8,
+      "conclusions": [
+        "enable 呼叫一次暫停、把 usage 設為 0、立啟用旗標，裝置從此預設是關的。",
+        "只有讓 usage 從 0 變 1 的 get 會呼叫恢復；之後的 get 只加計數。",
+        "put 把計數減到 0 時才呼叫暫停；已經是 0 再 put 會得到 -EALREADY，計數不動。"
+      ]
     },
     {
       "n": 6,
@@ -164,7 +195,14 @@
         "q": "put_async 之後 100 ms 內又 get 一次。裝置會先暫停再恢復嗎？",
         "a": "不會。核心取消還沒執行的工作，狀態直接改回 active，callback 一次都沒被呼叫。"
       },
-      "status": "planned"
+      "status": "written",
+      "minutes": 8,
+      "conclusions": [
+        "put_async 把狀態改成 suspending 並排一個延後工作，呼叫者立刻返回，裝置還沒被暫停。",
+        "工作還沒執行時 get 只要取消它並把狀態改回 active，裝置的 callback 一次都不用呼叫。",
+        "延後工作在 system workqueue 執行緒呼叫暫停 callback，再把狀態改成 suspended。",
+        "idle 依剩下的時間和限制決定系統睡多深；裝置另外依自己的使用計數開關，在這個 build 裡兩者各自獨立。"
+      ]
     }
   ],
   "lab": {

@@ -6,3 +6,6 @@ ch12 pm_system_resume: primask=0 basepri=0x20 post_ops=1
 ch12 step: pm_state_exit_post_ops basepri=0x20
 ch12 step: sys_clock_idle_exit basepri=0x20
 ch12 step: sys_clock_isr basepri=0x0 state_ptr=0 idle=0
+ch12 C: suspend ticks=31
+ch12 C: idle_enter ticks=30
+ch12 C: state=2 LOAD unchanged=1

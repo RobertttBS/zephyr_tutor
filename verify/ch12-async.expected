@@ -1,5 +1,6 @@
 ch12 put_async#1: usage=0 state=2
 ch12 get: usage=1 state=0 (sensor_pm_action not called)
 ch12 put_async#2: usage=0 state=2
+ch12 main sleeps 200 ms: idle ticks=11
 ch12 work runs: action=0 in_sysworkq=1 state=2
 ch12 after work: state=1 events=0x2

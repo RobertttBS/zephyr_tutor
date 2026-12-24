@@ -24,3 +24,15 @@ printf "ch12 step: sys_clock_idle_exit basepri=0x%x\n", $basepri
 break *sys_clock_isr
 continue
 printf "ch12 step: sys_clock_isr basepri=0x%x state_ptr=%d idle=%d\n", $basepri, z_cpus_pm_state[0] != 0, _kernel.idle
+# C 行（睡 300 ms，suspend-to-idle）：扣掉延遲的 tick 交給驅動，LOAD 一樣沒改
+delete
+break *pm_system_suspend if $r0 == 31
+continue
+printf "ch12 C: suspend ticks=%d\n", (int)$r0
+tbreak sys_clock_idle_enter
+continue
+set $load = *(unsigned*)0xe000e014
+printf "ch12 C: idle_enter ticks=%u\n", (unsigned)$r0
+tbreak pm_state_set
+continue
+printf "ch12 C: state=%d LOAD unchanged=%d\n", (int)state, *(unsigned*)0xe000e014 == $load

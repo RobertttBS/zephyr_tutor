@@ -14,6 +14,9 @@ tbreak pm_device_runtime_put_async if $r0 == (unsigned)&__device_sensor
 continue
 finish
 printf "ch12 put_async#2: usage=%u state=%d\n", __pm_device_sensor.base.usage, __pm_device_sensor.base.state
+tbreak *pm_system_suspend
+continue
+printf "ch12 main sleeps 200 ms: idle ticks=%d\n", (int)$r0
 continue
 printf "ch12 work runs: action=%d in_sysworkq=%d state=%d\n", action, _kernel.cpus[0].current == &k_sys_work_q.thread, __pm_device_sensor.base.state
 tbreak pm_state_set
