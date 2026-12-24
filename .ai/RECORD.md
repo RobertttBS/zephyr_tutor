@@ -7,7 +7,7 @@ Status: Ch1–Ch7 已完成（code-story 40 回、7 個目錄頁、code-walkthro
 Current milestone: Ch8（執行緒間通訊與資料傳遞），還沒開始
 Last meaningful update: 2026-12-22（T1–T6 完成；`tools/build-all.sh` 0 fail 0 warn，`verify/run.sh` 16 組全部 ok）
 Current blocking issue: 無
-`tutor` branch：蘇格拉底家教原型（`tutor/`，只有 Ch5 第 5 回），等使用者在自己電腦試過，還沒合併到 `main`。
+蘇格拉底家教原型（`tutor/`，只有 Ch5 第 5 回）已在 2026-12-25 合併到 `main`（使用者決定未試用就公開），仍待試用。
 
 ## Active goals
 
@@ -187,7 +187,7 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
 - TODO: 家教原型待使用者試用（`tutor/README.md`），並決定 `tutor/SPEC.md` §9 的 6 個問題。
   Priority: 2
-  Next action: 使用者試過公開頁題目和至少 2 節語音課後，決定是否合併到 `main`、再擴到其他回；收到 skill 的 Note structure 後改 `tutor/lib/note.js`。
+  Next action: 使用者試過公開頁題目和至少 2 節語音課後，決定是否擴到其他回；收到 skill 的 Note structure 後改 `tutor/lib/note.js`。
 - TODO: Meta-IRQ（Ch5 第 2 回）只讀過原始碼，沒有實測。
   Priority: 3
   Next action: 需要另一個開 `NUM_METAIRQ_PRIORITIES` 的 build。
