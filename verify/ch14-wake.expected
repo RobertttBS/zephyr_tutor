@@ -1,0 +1,10 @@
+ch14 give: cpu=1 current=waker cpu0=low cpu1=waker pending_ipi=0
+ch14 high_before: state=0x2 pended_on_sem=1
+ch14 flag: cpu=1 mask=0x3 high_state=0x80 runq_head_is_high=1 pending_before=0
+ch14 flagged: pending_ipi=3
+ch14 signal: cpu=1 current=waker sched_lock=1
+ch14 sgi: cpu=1 sgi_id=0 target_aff=0x0 target_list=0x1 pending_ipi=2
+ch14 ipi: cpu=0 current=low nested=1 high_state=0x80
+ch14 sgi_back: cpu=0 target_list=0x2 pending_ipi=0
+ch14 switch: cpu=0 new=high old=low cpu0=high runq_head_is_low=1 low_handle_null=1
+ch14 high: cpu=0 high_cpu=0 low_finished=0 cpu0=high cpu1=waker low_queued=1

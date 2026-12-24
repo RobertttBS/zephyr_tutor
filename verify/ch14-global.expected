@@ -1,0 +1,3 @@
+ch14 before_sleep: cpu=0 global_lock=1 count=1
+ch14 switching: cpu=0 new=main global_lock=1 sleeper_count=1 sleeper_state=0x4
+ch14 cpu1_after_3000: global_lock=1 other_got_lock=0 spinning_in_z_smp_global_lock=1

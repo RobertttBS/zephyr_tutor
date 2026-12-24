@@ -1,0 +1,22 @@
+# build: build-smp-app
+# sleeper 拿著 irq_lock 去 k_msleep：換人之後全域鎖還在不在（Ch14 第 3 回）。
+set print thread-events off
+tbreak z_impl_k_sleep_ticks if _kernel.cpus[0].current == &sleeper_thread
+continue
+printf "ch14 before_sleep: cpu=%d global_lock=%ld count=%u\n", $_thread-1, global_lock, sleeper_thread.base.global_lock_count
+tbreak z_arm64_context_switch if (struct k_thread *)$x1 == &sleeper_thread
+continue
+printf "ch14 switching: cpu=%d new=%s global_lock=%ld sleeper_count=%u sleeper_state=0x%x\n", $_thread-1, ((struct k_thread *)$x0)->name, global_lock, sleeper_thread.base.global_lock_count, sleeper_thread.base.thread_state
+set scheduler-locking on
+thread 2
+set $i = 0
+set $seen_lock = 0
+while $i < 3000
+  stepi
+  if $pc >= (unsigned long)&z_smp_global_lock && $pc < (unsigned long)&z_smp_global_unlock
+    set $seen_lock = 1
+  end
+  set $i = $i + 1
+end
+printf "ch14 cpu1_after_3000: global_lock=%ld other_got_lock=%d spinning_in_z_smp_global_lock=%d\n", global_lock, other_got_lock, $seen_lock
+kill

@@ -1,0 +1,31 @@
+# build: build-smp-app
+# 一個 CPU 拿著 counter_lock 時，另一個 CPU 單獨走 400 條指令，看它停在哪裡（Ch14 第 2 回）。
+set print thread-events off
+tbreak main.c:35
+continue
+printf "ch14 holder: locked=%ld daif_irq_masked=%d\n", counter_lock.locked, ($cpsr >> 7) & 1
+set $holder = $_thread
+set $before = counter
+set scheduler-locking on
+if $holder == 1
+  thread 2
+else
+  thread 1
+end
+set $i = 0
+while $i < 400
+  stepi
+  set $i = $i + 1
+end
+printf "ch14 waiter: locked=%ld irq_masked=%d counter_unchanged=%d\n", counter_lock.locked, ($cpsr >> 7) & 1, counter == $before
+set $seen_relax = 0
+set $i = 0
+while $i < 200
+  stepi
+  if $pc >= (unsigned long)&arch_spin_relax && $pc < (unsigned long)&arch_spin_relax + 0x100
+    set $seen_relax = 1
+  end
+  set $i = $i + 1
+end
+printf "ch14 waiter_200_more: in_arch_spin_relax=%d counter_unchanged=%d\n", $seen_relax, counter == $before
+kill

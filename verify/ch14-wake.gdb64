@@ -1,0 +1,34 @@
+# build: build-smp-app
+# CPU1 上的 waker give wake_sem，到 CPU0 換成 high 的整條路（Ch14 第 4、5 回）。
+set print thread-events off
+tbreak z_impl_k_sem_give if sem == &wake_sem
+continue
+printf "ch14 give: cpu=%d current=%s cpu0=%s cpu1=%s pending_ipi=%ld\n", $_thread-1, _kernel.cpus[$_thread-1].current->name, _kernel.cpus[0].current->name, _kernel.cpus[1].current->name, _kernel.pending_ipi
+printf "ch14 high_before: state=0x%x pended_on_sem=%d\n", high_thread.base.thread_state, high_thread.base.pended_on == &wake_sem.wait_q
+tbreak flag_ipi
+continue
+printf "ch14 flag: cpu=%d mask=0x%x high_state=0x%x runq_head_is_high=%d pending_before=%ld\n", $_thread-1, ipi_mask, high_thread.base.thread_state, _kernel.ready_q.runq.head == &high_thread.base.qnode_dlist, _kernel.pending_ipi
+finish
+printf "ch14 flagged: pending_ipi=%ld\n", _kernel.pending_ipi
+tbreak signal_pending_ipi
+continue
+printf "ch14 signal: cpu=%d current=%s sched_lock=%ld\n", $_thread-1, _kernel.cpus[$_thread-1].current->name, _sched_spinlock.locked
+bt
+tbreak gic_raise_sgi
+continue
+printf "ch14 sgi: cpu=%d sgi_id=%u target_aff=0x%llx target_list=0x%x pending_ipi=%ld\n", $_thread-1, sgi_id, target_aff, target_list, _kernel.pending_ipi
+tbreak z_sched_ipi
+continue
+printf "ch14 ipi: cpu=%d current=%s nested=%u high_state=0x%x\n", $_thread-1, _kernel.cpus[$_thread-1].current->name, _kernel.cpus[$_thread-1].nested, high_thread.base.thread_state
+tbreak gic_raise_sgi
+continue
+printf "ch14 sgi_back: cpu=%d target_list=0x%x pending_ipi=%ld\n", $_thread-1, target_list, _kernel.pending_ipi
+bt 3
+tbreak z_arm64_context_switch
+continue
+printf "ch14 switch: cpu=%d new=%s old=%s cpu0=%s runq_head_is_low=%d low_handle_null=%d\n", $_thread-1, ((struct k_thread *)$x0)->name, ((struct k_thread *)$x1)->name, _kernel.cpus[0].current->name, _kernel.ready_q.runq.head == &low_thread.base.qnode_dlist, low_thread.switch_handle == 0
+tbreak *(high_entry + 0)
+watch high_cpu
+continue
+printf "ch14 high: cpu=%d high_cpu=%d low_finished=%d cpu0=%s cpu1=%s low_queued=%d\n", $_thread-1, high_cpu, low_finished, _kernel.cpus[0].current->name, _kernel.cpus[1].current->name, (low_thread.base.thread_state & 0x80) != 0
+kill

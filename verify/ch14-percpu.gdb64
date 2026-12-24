@@ -1,0 +1,13 @@
+# build: build-smp-app
+# _kernel.cpus[] 和每個 CPU 找到自己那一格的方法（Ch14 第 1 回）。停在 waker give 的那一刻。
+set print thread-events off
+tbreak z_impl_k_sem_give if sem == &wake_sem
+continue
+printf "ch14 sizeof_cpu=%d cpus=%d stride=%d\n", sizeof(struct _cpu), sizeof(_kernel.cpus)/sizeof(_kernel.cpus[0]), (char *)&_kernel.cpus[1] - (char *)&_kernel.cpus[0]
+printf "ch14 cpu0: id=%d current=%s idle=%s nested=%u\n", _kernel.cpus[0].id, _kernel.cpus[0].current->name, _kernel.cpus[0].idle_thread->name, _kernel.cpus[0].nested
+printf "ch14 cpu1: id=%d current=%s idle=%s nested=%u\n", _kernel.cpus[1].id, _kernel.cpus[1].current->name, _kernel.cpus[1].idle_thread->name, _kernel.cpus[1].nested
+thread 1
+printf "ch14 gdb_thread1: tpidrro_points_to_cpus0=%d\n", (struct _cpu *)($TPIDRRO_EL0 & 0x0000fffffffffff8UL) == &_kernel.cpus[0]
+thread 2
+printf "ch14 gdb_thread2: tpidrro_points_to_cpus1=%d\n", (struct _cpu *)($TPIDRRO_EL0 & 0x0000fffffffffff8UL) == &_kernel.cpus[1]
+kill

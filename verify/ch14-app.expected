@@ -1,0 +1,8 @@
+Secondary CPU core 1 (MPID:0x1) is up
+local_irq: lost=1
+spinlock: count=200000
+irq_lock: count=200000
+global_sleep: other_got_lock=0 count_after_wake=1
+wake: waker_cpu=1 high_cpu=0 low_finished_first=0
+wake: latency_under_5ms=1
+done

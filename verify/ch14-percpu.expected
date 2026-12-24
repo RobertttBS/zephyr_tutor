@@ -1,0 +1,5 @@
+ch14 sizeof_cpu=128 cpus=2 stride=128
+ch14 cpu0: id=0 current=low idle=idle 00 nested=0
+ch14 cpu1: id=1 current=waker idle=idle 01 nested=0
+ch14 gdb_thread1: tpidrro_points_to_cpus0=1
+ch14 gdb_thread2: tpidrro_points_to_cpus1=1
