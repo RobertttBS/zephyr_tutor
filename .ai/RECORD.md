@@ -143,7 +143,7 @@ Decision: 雙方說的話、題目、作答附時間存成「<筆記檔名> 逐�
 
 ## Constraints and conventions
 
-- Constraint: push 到任何遠端之前必須先問使用者。
+- Constraint: push `main` 之前必須先問使用者。修缺陷不用先問，測試全過就 push `tutor`（2026-12-25 使用者決定，細節在 `SPEC.md`）。
   Reason: repo 是公開的，push `main` 會直接更新 GitHub Pages。
 - Constraint: 原始碼樹只讀不寫，產出的檔案都放在這個 repo。build 目錄例外，放在 `~/zephyrproject` 底下。
   Reason: 路徑要跟 `compile_commands.json`、clangd、GDB 一致。
@@ -161,7 +161,7 @@ Decision: 雙方說的話、題目、作答附時間存成「<筆記檔名> 逐�
 
 ## Open TODOs
 
-T1–T6 已在 2026-12-22 全部完成。push 必須另外問使用者。
+T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
 - DONE: T1 2026-12-22 的改版已 commit 到本機，沒有 push。
 - DONE: T2 34 回都量過，逐一核對主線剩下的十六進位值（2026-12-22）。
