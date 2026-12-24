@@ -8,4 +8,4 @@
 - 第 1–5 回、intro、overview 完成。桌機 1100、手機 500 截圖看過；手機上寬圖改用表格或單欄流程圖。
 - overview 不做 detail 頁：沒有跨多步才看得出的資料變化。
 - 發現：SoC 的 UART 時脈開啟（SYS_INIT，50_SUB_0_）排在三個 UART 裝置初始化（50_SUB_00018_…）之後；QEMU 量到進入時 RCGC1=0x0。
-- 2026-12-25 審查：修 DEVICE_DT_GET 寫錯節點的敘述（DT_NODELABEL(nope) 實測是編譯錯誤 undeclared，不是連結錯誤）；動手改在暫存副本重跑通過。
+- 2026-12-25 審查：修 DEVICE_DT_GET 寫錯節點的敘述（DT_NODELABEL(nope) 實測是編譯錯誤 undeclared，不是連結錯誤；啟用但沒 driver 的 DT_NODELABEL(sysclk) 才是連結錯誤 undefined reference）；動手改在暫存副本重跑通過。

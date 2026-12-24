@@ -121,7 +121,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     file: H, fn: '#define DEVICE_DT_GET(node_id) (&DEVICE_DT_NAME_GET(node_id))', end: '#define DEVICE_DT_GET(node_id)',
     focus: { n: { has: '&DEVICE_DT_NAME_GET(node_id)', refs: ['g-a'] } },
   })
-  .p('所以整行展開後是 <code>&amp;__device_dts_ord_18</code>。位址由 <b>linker</b>（把各個編譯好的檔案接成一個程式的工具）填上。寫錯節點時，程式裡沒有這個名字，編譯就停在 <code>undeclared</code> 錯誤。節點存在但沒有任何 driver 定義它時，換成連結階段失敗。',
+  .p('所以整行展開後是 <code>&amp;__device_dts_ord_18</code>。位址由 <b>linker</b>（把各個編譯好的檔案接成一個程式的工具）填上。寫錯節點時，程式裡沒有這個名字，編譯就停在 <code>undeclared</code> 錯誤。節點啟用、但沒有任何 driver 定義它時，改在連結階段失敗（<code>undefined reference</code>）。',
      { cite: [H, '#define DEVICE_DT_GET(node_id)'] })
   .fig({
     type: 'table', id: 'g', title: '兩種取得裝置的方法',
