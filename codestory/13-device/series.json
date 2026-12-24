@@ -22,8 +22,8 @@
         "label": "DEVICE_DT_DEFINE",
         "sub": "編譯時產生",
         "kind": "code",
-        "col": 1,
-        "row": 0,
+        "col": 0,
+        "row": 1,
         "ch": 2
       },
       {
@@ -31,8 +31,8 @@
         "label": "Flash / RAM",
         "sub": "各放哪裡",
         "kind": "mem",
-        "col": 2,
-        "row": 0,
+        "col": 0,
+        "row": 2,
         "ch": 3
       },
       {
@@ -40,8 +40,8 @@
         "label": "開機初始化",
         "sub": "照清單執行",
         "kind": "code",
-        "col": 2,
-        "row": 1,
+        "col": 0,
+        "row": 3,
         "ch": 4
       },
       {
@@ -49,8 +49,8 @@
         "label": "api 函式表",
         "sub": "跳到 driver",
         "kind": "ok",
-        "col": 1,
-        "row": 1,
+        "col": 0,
+        "row": 4,
         "ch": 5
       }
     ],
@@ -76,7 +76,7 @@
         "kind": "call"
       }
     ],
-    "caption": "上排是編譯期決定的事，下排是執行期發生的事。點任何一格可以跳到該回。"
+    "caption": "依箭頭順序閱讀。點任何一格可以跳到該回。"
   },
   "chapters": [
     {

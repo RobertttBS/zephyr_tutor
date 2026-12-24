@@ -37,15 +37,16 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   })
   .p(`名字裡的 <code>ROM</code> 就是放在 Flash。${r('m-il', '開機清單')}和${r('m-dev', '裝置表')}各自連成一段陣列，有開頭和結尾的符號，程式就能從頭走到尾。`)
   .fig({
-    type: 'memory', id: 'm', title: 'B1 的 Flash（節錄，位址由低到高）',
-    regions: [
-      { id: 'm-il', label: '開機清單', sub: '0x20ac', w: 6, cls: 'meta' },
-      { id: 'm-dev', label: '裝置表 ×3', sub: '0x20ec', w: 7, cls: 'hot' },
-      { id: 'm-isr', label: '中斷向量表', sub: '0x2140', w: 7, cls: 'dim' },
-      { id: 'm-api', label: 'api 表', sub: '0x2298', w: 5, cls: 'data' },
-      { id: 'm-ro', label: '唯讀資料', sub: '名字、config', w: 7, cls: 'head' },
+    type: 'table', id: 'm', title: 'B1 的 Flash（節錄，位址由低到高）',
+    cols: ['起點', '內容'],
+    rows: [
+      { id: 'm-il', cells: ['0x20ac', '開機清單'] },
+      { id: 'm-dev', cells: ['0x20ec', '裝置表 ×3'], cls: 'hot' },
+      { id: 'm-isr', cells: ['0x2140', '軟體中斷表（Ch6）'] },
+      { id: 'm-api', cells: ['0x2298', 'api 表'] },
+      { id: 'm-ro', cells: ['0x22ac 起', '唯讀資料：名字、config'] },
     ],
-    caption: '寬度不代表實際大小。三個名字字串在 0x2775 起，各 14 B；config 在 0x22b0 起，各 8 B。',
+    caption: '三個名字字串在 0x2775 起，各 14 B；config 在 0x22b0 起，各 8 B。',
   })
   .p('唯讀資料裡有名字字串和 config：它們也宣告成 <code>static const</code>。api 表由 <code>DEVICE_API</code> 巨集放進自己的分區，第 5 回細看。')
   .code({
@@ -70,13 +71,13 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   })
   .p(`data 是一般的 <code>static</code> 變數，有初值 <code>.baud_rate</code>。C 的規定是「有初值的全域變數」開機時要先填好；核心在開機早期把初值從 Flash 抄到 RAM（Ch3）。`)
   .fig({
-    type: 'memory', id: 'r', title: 'B1 的 RAM（節錄）',
-    regions: [
-      { id: 'r-d', label: 'data ×3', sub: '0x2000001c–0x20000027', w: 9, cls: 'data' },
-      { id: 'r-gap', label: '其他', w: 4, cls: 'dim' },
-      { id: 'r-st', label: 'state ×3', sub: '0x20000038', w: 7, cls: 'hot' },
+    type: 'table', id: 'r', title: 'B1 的 RAM（節錄）',
+    cols: ['位址', '內容'],
+    rows: [
+      { id: 'r-d', cells: ['0x2000001c–0x20000027', 'data ×3，每個 4 B'] },
+      { id: 'r-st', cells: ['0x20000038–0x2000003d', 'state ×3，每個 2 B'], cls: 'hot' },
     ],
-    caption: '每個 data 4 B；每個 state 2 B。state 區從 0x20000038 開始，三個共 6 B。',
+    caption: '兩段之間是其他變數。',
   })
   .p('這兩樣的生命週期不同。<code>data</code> 由 driver 自己讀寫：Stellaris 的 <code>init</code> 讀 <code>data->baud_rate</code> 去算暫存器的值。<code>state</code> 由核心寫：開機時填一次初始化結果，之後 <code>device_is_ready</code> 只讀。driver 函式不需要碰 state。',
      { cite: [['zephyr/drivers/serial/uart_stellaris.c', 'baudrate_set(dev, data->baud_rate,'], ['zephyr/kernel/device.c', 'dev->state->init_res = rc;']] })
@@ -101,7 +102,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     type: 'flow', id: 'k', title: '開機時的複製',
     nodes: [
       { id: 'k-f', label: 'Flash 的初值映像', sub: 'data、state', kind: 'mem', col: 0, row: 0 },
-      { id: 'k-r', label: 'RAM', sub: '0x20000000 起', kind: 'mem', col: 1, row: 0 },
+      { id: 'k-r', label: 'RAM', sub: '0x20000000 起', kind: 'mem', col: 0, row: 1 },
     ],
     edges: [ { from: 'k-f', to: 'k-r', kind: 'data', label: 'memcpy' } ],
   })

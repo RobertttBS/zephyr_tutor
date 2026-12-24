@@ -36,7 +36,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     ],
   })
   .conclude('三個 UART 共用 uart_stellaris.c 這一份程式，差別只在資料：位址各不相同。',
-    { proof: '<code>.config</code>：<code>CONFIG_UART_STELLARIS_PORT_0</code>、<code>PORT_1</code>、<code>PORT_2</code> 都是 <code>y</code>；GDB 讀到三筆名字 <code>uart@4000c000</code>、<code>uart@4000d000</code>、<code>uart@4000e000</code>', cite: ['build/zephyr/.config', 'CONFIG_UART_STELLARIS_PORT_2=y'] })
+    { proof: '<code>.config</code>：<code>CONFIG_UART_STELLARIS_PORT_0</code>、<code>PORT_1</code>、<code>PORT_2</code> 都是 <code>y</code>；GDB 讀到三筆名字 <code>uart@4000c000</code>、<code>uart@4000d000</code>、<code>uart@4000e000</code>（<code>verify/ch13-init.gdb</code>）', cite: ['build/zephyr/.config', 'CONFIG_UART_STELLARIS_PORT_2=y'] })
 
   .section('用一筆資料代表一個硬體', {
     goal: '看懂 <code>struct device</code> 的每個欄位指向什麼。',
@@ -145,16 +145,17 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   })
   .p(`${r('g-dr', 'dr')} 在最前面，偏移 0。接著 4 B 的 union，再加 ${r('g-res', '16 B 的空位')}，所以 ${r('g-fr', 'fr')} 偏移是 4 + 4 + 16 = 24，也就是 <code>0x18</code>。`)
   .fig({
-    type: 'memory', id: 'g', title: 'UART0 的暫存器區（起點 0x4000c000）',
-    regions: [
-      { id: 'g-dr', label: 'dr', sub: '+0x00', w: 5, cls: 'hot' },
-      { id: 'g-sr', label: 'sr / cr', sub: '+0x04', w: 5, cls: 'dim' },
-      { id: 'g-res', label: '保留', sub: '+0x08', w: 7, cls: 'info' },
-      { id: 'g-fr', label: 'fr', sub: '+0x18', w: 5, cls: 'data' },
-      { id: 'g-mid', label: '…', w: 4, cls: 'dim' },
-      { id: 'g-ctl', label: 'ctl', sub: '+0x30', w: 5, cls: 'meta' },
+    type: 'table', id: 'g', title: 'UART0 的暫存器區（起點 0x4000c000）',
+    cols: ['欄位', '偏移', '用途'],
+    rows: [
+      { id: 'g-dr', cells: ['dr', '+0x00', '資料'], cls: 'hot' },
+      { id: 'g-sr', cells: ['u1', '+0x04', 'sr / cr'] },
+      { id: 'g-res', cells: ['_res1', '+0x08', '保留（16 B）'] },
+      { id: 'g-fr', cells: ['fr', '+0x18', '狀態旗標'], cls: 'hot' },
+      { id: 'g-mid', cells: ['…', '', '其他欄位'] },
+      { id: 'g-ctl', cells: ['ctl', '+0x30', '開關'] },
     ],
-    caption: 'dr 是資料，fr 是狀態旗標，ctl 是開關。寬度不代表大小。',
+    caption: '由上到下就是位址由低到高。',
   })
   .aside('<p><code>fr</code> 的 bit 7（<code>0x80</code>）是 <code>UARTFR_TXFE</code>，表示可以送下一個字元。<code>poll_tx_ready</code> 就是讀 <code>fr</code> 再取這一個位元。</p>', { kind: 'deep' })
   .conclude('struct 的欄位順序就是暫存器的位址順序：dr 在起點，fr 在起點 + 0x18。',

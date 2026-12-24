@@ -58,8 +58,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     type: 'flow', id: 'j', title: '兩次讀取，一次跳轉',
     nodes: [
       { id: 'j-dev', label: 'dev', sub: 'struct device', kind: 'mem', col: 0, row: 0 },
-      { id: 'j-api', label: 'dev->api', sub: '函式表', kind: 'mem', col: 1, row: 0 },
-      { id: 'j-fn', label: 'api->poll_out', sub: '跳過去', kind: 'code', col: 2, row: 0 },
+      { id: 'j-api', label: 'dev->api', sub: '函式表', kind: 'mem', col: 0, row: 1 },
+      { id: 'j-fn', label: 'api->poll_out', sub: '跳過去', kind: 'code', col: 0, row: 2 },
     ],
     edges: [ { from: 'j-dev', to: 'j-api', kind: 'data' }, { from: 'j-api', to: 'j-fn', kind: 'call' } ],
   })
@@ -116,13 +116,13 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   })
   .p(`<code>DEVICE_GET(ram_uart)</code> 和 <code>DEVICE_DT_GET</code> 一樣，都是取變數位址。同一個 <code>say()</code>，第一次走到 ${r('y-a', '硬體')}，第二次走到 ${r('y-b', '陣列')}。`)
   .fig({
-    type: 'flow', id: 'y', title: '同一個呼叫，兩個終點',
-    nodes: [
-      { id: 'y-s', label: 'say()', sub: 'uart_poll_out', kind: 'code', col: 0, row: 0, span: 2 },
-      { id: 'y-a', label: 'uart_stellaris_poll_out', sub: '寫 UART0', kind: 'hw', col: 0, row: 1 },
-      { id: 'y-b', label: 'ram_uart_poll_out', sub: '寫 ram_buf', kind: 'mem', col: 1, row: 1 },
+    type: 'table', id: 'y', title: '同一個 say()，兩個終點',
+    cols: ['傳入的 dev', '實際執行', '寫到哪裡'],
+    rows: [
+      { id: 'y-a', cells: ['con', 'uart_stellaris_poll_out', 'UART0'] },
+      { id: 'y-b', cells: ['ram', 'ram_uart_poll_out', 'ram_buf'], cls: 'hot' },
     ],
-    edges: [ { from: 'y-s', to: 'y-a', kind: 'call', label: 'con' }, { from: 'y-s', to: 'y-b', kind: 'call', label: 'ram' } ],
+    caption: 'say() 裡只有一行 uart_poll_out。',
   })
   .p('在 QEMU 上執行，序列埠看到：<code>say: hello</code> 和 <code>ram: buf=hello len=5</code>。第二行證明字元真的進了陣列。')
   .conclude('say() 的程式碼沒有任何分支，換一個 dev 就換一個實作。',
@@ -157,7 +157,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'z-e', cells: ['<code>uart_err_check(ram)</code>（沒填）', '<code>-88</code>（<code>-ENOSYS</code>）'] },
     ],
   })
-  .p(`所以用 <code>DEVICE_DT_GET</code> 或 <code>DEVICE_GET</code> 拿到指標後，第一步應該呼叫 <code>device_is_ready</code>。<code>uart_poll_out</code> 連 NULL 都不檢查，driver 沒填 <code>poll_out</code> 就會跳到位址 0。`,
+  .p(`所以用 <code>DEVICE_DT_GET</code> 或 <code>DEVICE_GET</code> 拿到指標後，第一步應該呼叫 <code>device_is_ready</code>。<code>uart_poll_out</code> 連 NULL 都不檢查：driver 沒填 <code>poll_out</code>，就會呼叫 NULL 指標（這個情況未實測）。`,
      { cite: [U, 'DEVICE_API_GET(uart, dev)->poll_out(dev, out_char);'] })
   .conclude('init 失敗只影響 device_is_ready 和 device_get_binding；uart_poll_out 不會擋，使用前要自己檢查。',
     { proof: '序列埠：<code>ready: con=1 ram=1 broken=0</code>、<code>broken: init_res=5 binding=0</code>、<code>broken: len=1</code>、<code>err_check: ram=-88</code>' })

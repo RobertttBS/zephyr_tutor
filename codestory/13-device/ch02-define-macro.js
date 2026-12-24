@@ -62,14 +62,14 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   })
   .p('<code>IF_ENABLED(開關, (…))</code> 表示開關開了才留下括號裡的內容；本 build 這幾個開關都沒開。剩下的兩件事是：生出裝置物件，再生出開機清單的一筆。')
   .fig({
-    type: 'flow', id: 'e', title: '一次巨集呼叫生出的東西',
-    nodes: [
-      { id: 'e-m', label: 'DEVICE_DT_INST_DEFINE', sub: '一行', kind: 'code', col: 1, row: 0 },
-      { id: 'e-s', label: 'state', sub: '初始化結果', kind: 'mem', col: 0, row: 1 },
-      { id: 'e-d', label: 'struct device', sub: '那張表', kind: 'mem', col: 1, row: 1 },
-      { id: 'e-i', label: 'init_entry', sub: '開機清單', kind: 'mem', col: 2, row: 1 },
+    type: 'table', id: 'e', title: '一次巨集呼叫生出的東西',
+    cols: ['生出', '裝什麼'],
+    rows: [
+      { id: 'e-s', cells: ['state', '初始化結果'] },
+      { id: 'e-d', cells: ['struct device', '那張表'], cls: 'hot' },
+      { id: 'e-i', cells: ['init_entry', '開機清單的一筆'] },
     ],
-    edges: [ { from: 'e-m', to: 'e-s', kind: 'data' }, { from: 'e-m', to: 'e-d', kind: 'data' }, { from: 'e-m', to: 'e-i', kind: 'data' } ],
+    caption: '三樣都由同一行 DEVICE_DT_INST_DEFINE 生出。',
   })
   .p('<code>struct device</code> 的欄位由 <code>Z_DEVICE_INIT</code> 一一填入。這裡的 <code>.name = name_</code> 是 C 的「指定欄位初始化」：用欄位名字給值。')
   .code({
@@ -103,7 +103,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { id: 'n-d', name: 'dev', val: '&__device_dts_ord_18', note: '要初始化的裝置' },
     ],
   })
-  .p('<code>PRE_KERNEL_1</code> 是核心啟動很早的一個階段，那時還沒有執行緒。<code>50</code> 是 <code>CONFIG_SERIAL_INIT_PRIORITY</code>。linker script 依名稱排序，數字小的排前面。第 4 回看這個順序實際執行出來的樣子。',
+  .p('<code>PRE_KERNEL_1</code> 是核心啟動很早的一個階段，那時還沒有執行緒。<code>50</code> 是 <code>CONFIG_SERIAL_INIT_PRIORITY</code>。<b>linker</b> 是把各個編譯好的檔案接成一個程式的工具，<b>linker script</b> 是告訴它怎麼擺放的設定檔。它依名稱排序，數字小的排前面。第 4 回看這個順序實際執行出來的樣子。',
      { cite: ['build/zephyr/.config', 'CONFIG_SERIAL_INIT_PRIORITY=50'] })
   .conclude('清單項目的分區名稱帶著階段、優先級和 ordinal，linker 只要依名稱排序，就排出開機順序。',
     { proof: '<code>zephyr_final.map</code> 依序列出 <code>.z_init_PRE_KERNEL_1_P_50_SUB_00018_</code>、<code>_00019_</code>、<code>_00022_</code>', cite: ['zephyr/include/zephyr/linker/linker-defs.h', 'KEEP(*(SORT(.z_##object##_##level##_P_??_*)));'] })

@@ -28,14 +28,15 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   })
   .p(`迴圈的起點是這一階段的開頭符號，終點是下一階段的開頭。${r('l-c', '裝置項目')}交給 <code>do_device_init</code>，${r('l-d', '一般項目')}直接呼叫 <code>init_fn</code>。<code>DEVICE_FLAG_INIT_DEFERRED</code> 的裝置先跳過，本 build 的 UART 沒有這個旗標。`)
   .fig({
-    type: 'flow', id: 'l', title: 'PRE_KERNEL_1 走清單',
-    nodes: [
-      { id: 'l-a', label: '下一筆 entry', sub: '陣列往後走', kind: 'mem', col: 0, row: 0, span: 2 },
-      { id: 'l-b', label: 'dev 是 NULL 嗎', kind: 'note', col: 0, row: 1, span: 2 },
-      { id: 'l-c', label: 'do_device_init', sub: '不是 NULL', kind: 'code', col: 0, row: 2 },
-      { id: 'l-d', label: 'entry->init_fn', sub: '是 NULL', kind: 'code', col: 1, row: 2 },
+    type: 'table', id: 'l', title: 'PRE_KERNEL_1 走清單：每一筆 entry',
+    cols: ['條件', '做什麼'],
+    rows: [
+      { id: 'l-a', cells: ['每一筆', '陣列往後走一格'] },
+      { id: 'l-b', cells: ['先看 dev', '是不是 NULL'] },
+      { id: 'l-c', cells: ['dev 不是 NULL', 'do_device_init(dev)'], cls: 'hot' },
+      { id: 'l-d', cells: ['dev 是 NULL', 'entry->init_fn()'] },
     ],
-    edges: [ { from: 'l-a', to: 'l-b', kind: 'call' }, { from: 'l-b', to: 'l-c', kind: 'call' }, { from: 'l-b', to: 'l-d', kind: 'call' } ],
+    caption: '迴圈走到下一階段的開頭就停。',
   })
   .conclude('z_sys_init_run_level 走完一個階段的清單：裝置項目交給 do_device_init，其他項目直接呼叫函式。',
     { proof: 'GDB 中斷點依序停在三次 <code>uart_stellaris_init(dev)</code>，<code>dev->name</code> 是 <code>4000c000</code>、<code>4000d000</code>、<code>4000e000</code>（<code>verify/ch13-init.gdb</code>）' })
@@ -47,12 +48,12 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     file: DC, fn: 'int do_device_init(const struct device *dev)',
     skip: [['/* device\'s init function should return:', '*/'], ['/* handle error value overflow', '*/'], ['/* Always record the result', '*/'], ['/* A failed init leaves', '*/']],
     focus: {
-      call: { has: 'rc = dev->ops.init(dev);', refs: ['s-i'] },
+      call: { has: 'rc = dev->ops.init(dev);', refs: ['s-r'] },
       res: { has: 'dev->state->init_res = rc;', refs: ['s-r'] },
       ok: { has: 'dev->state->initialized = true;', refs: ['s-o'] },
     },
   })
-  .p(`${r('s-i', 'ops.init')} 是上一回表裡的那個函式。回傳 0 表示成功，負數是錯誤碼。<code>init_res</code> 存<b>正</b>的錯誤碼，只有成功時 ${r('s-o', 'initialized')} 才設成 <code>true</code>。`)
+  .p(`<code>ops.init</code> 是上一回表裡的那個函式。回傳 0 表示成功，負數是錯誤碼。<code>init_res</code> 存<b>正</b>的錯誤碼，只有成功時 ${r('s-o', 'initialized')} 才設成 <code>true</code>。`)
   .p('要查結果就呼叫 <code>device_is_ready</code>，它只讀這個布林值：')
   .code({
     file: H, fn: 'static inline bool z_impl_device_is_ready(const struct device *dev)',
@@ -69,7 +70,6 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
         { id: 's-r', name: 'init_res', val: '0', note: '沒有錯誤' },
         { id: 's-o', name: 'initialized', val: 'true', cls: 'hot' },
       ] },
-      { name: 'ops.init 回傳 0', fields: [ { id: 's-i', name: '來源', val: 'uart_stellaris_init' } ] },
     ],
   })
   .conclude('do_device_init 把錯誤碼存進 state->init_res，成功才把 initialized 設成 true；device_is_ready 只讀它。',
@@ -113,7 +113,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     file: C, fn: 'static int uart_console_init(void)',
     focus: { r: { has: 'if (!device_is_ready(uart_console_dev)) {', refs: ['h-b'] }, h: { has: 'uart_console_hook_install();', refs: ['h-c'] } },
   })
-  .p(`先${r('h-b', '檢查 UART 是否就緒')}，不就緒就回傳 <code>-ENODEV</code>，否則${r('h-c', '安裝 hook')}：`)
+  .p(`先${r('h-b', '檢查 UART 是否就緒')}，不就緒就回傳 <code>-ENODEV</code>，否則${r('h-c', '安裝 hook')}（hook 是預先留好、讓別人填函式指標的位置）：`)
   .code({
     file: C, fn: 'static void uart_console_hook_install(void)',
     focus: { p: { has: '__printk_hook_install(console_out);', refs: ['h-c'] }, o: { has: '__stdout_hook_install(console_out);', refs: ['h-c'] } },
