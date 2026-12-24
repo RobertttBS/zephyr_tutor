@@ -18,3 +18,9 @@ build：`B14`（`build-user-app`，本 repo 的 `apps/userspace`，`mps2/an385`�
 - `CONFIG_DYNAMIC_OBJECTS=y` 的 dlist 查找。
 - `CONFIG_LOG=y` 時印出的權限錯誤訊息。
 - 多核。
+
+## code-walkthrough（codeviz/10-userspace）
+
+- 頁面：intro（8 步 concept）、overview（14 步 narr）、stack（15 步 run）。
+- stack.html 的 port 會把算出的 PSP、LR 和 `verify/ch10-svc.expected` 比對，不一致就建置失敗。
+- 2026-12-25 用 headless Chrome 看過 1100 與 500 寬的抽樣步驟。手機上地圖需左右滑動（viewer 既有行為）。
