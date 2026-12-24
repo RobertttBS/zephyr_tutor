@@ -6,8 +6,8 @@ Zephyr RTOS 核心導讀教材，原始碼固定在 commit `f6d6c71e94a`。
 
 ## 從哪裡開始
 
-- **先懂執行（推薦初學者）**：Ch1 → Ch3 → Ch4 → Ch5 → Ch6 → Ch7，最後再讀 Ch2。Ch2 講 Kconfig 和 devicetree 怎麼產生設定，不影響理解執行緒與排程。
-- **照建置順序**：Ch1 → Ch2 → Ch3 → Ch4 → Ch5 → Ch6 → Ch7。適合已經在改板子設定的人。
+- **先懂執行（推薦初學者）**：Ch1 → Ch3 → Ch4 → Ch5 → Ch6 → Ch7 → Ch8 → Ch9 → Ch10 → Ch11，最後再讀 Ch2。Ch2 講 Kconfig 和 devicetree 怎麼產生設定，不影響理解執行緒與排程。
+- **照建置順序**：Ch1 → Ch2 → Ch3 → Ch4 → Ch5 → Ch6 → Ch7 → Ch8 → Ch9 → Ch10 → Ch11。適合已經在改板子設定的人。
 
 每一回開頭有一題「先猜一題」，每一章最後有一個「動手改」實驗。實驗用的程式在 [apps/lab](https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab)。
 
@@ -20,6 +20,7 @@ Zephyr RTOS 核心導讀教材，原始碼固定在 commit `f6d6c71e94a`。
 | Ch5 確定性排程器 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/05-sched/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/05-sched/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/05-sched/overview.html) · [bitmask + ctz 細看](https://robertttbs.github.io/zephyr_tutor/codeviz/05-sched/ctz.html) |
 | Ch6 中斷處理與延遲執行 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/06-irq/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/06-irq/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/06-irq/overview.html) |
 | Ch7 核心同步與鎖機制 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/07-sync/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/07-sync/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/07-sync/overview.html) · [等待與叫醒細看](https://robertttbs.github.io/zephyr_tutor/codeviz/07-sync/pend-wake.html) |
+| Ch8 執行緒間通訊與資料傳遞 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/08-ipc/index.html) | [繼承 intro](https://robertttbs.github.io/zephyr_tutor/codeviz/08-ipc/pi-intro.html) · [繼承 overview](https://robertttbs.github.io/zephyr_tutor/codeviz/08-ipc/pi-overview.html) · [繼承細看](https://robertttbs.github.io/zephyr_tutor/codeviz/08-ipc/pi-detail.html) · [msgq intro](https://robertttbs.github.io/zephyr_tutor/codeviz/08-ipc/msgq-intro.html) · [msgq overview](https://robertttbs.github.io/zephyr_tutor/codeviz/08-ipc/msgq-overview.html) |
 | Ch9 記憶體配置器與物件池 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/09-heap/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/09-heap/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/09-heap/overview.html) · [切開與合併細看](https://robertttbs.github.io/zephyr_tutor/codeviz/09-heap/split-merge.html) |
 | Ch10 使用者模式與硬體記憶體保護 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/10-userspace/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/10-userspace/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/10-userspace/overview.html) · [堆疊切換細看](https://robertttbs.github.io/zephyr_tutor/codeviz/10-userspace/stack.html) |
 | Ch11 時間管理與計時器子系統 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/11-timer/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/11-timer/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/11-timer/overview.html) · [差分串列細看](https://robertttbs.github.io/zephyr_tutor/codeviz/11-timer/delta.html) |

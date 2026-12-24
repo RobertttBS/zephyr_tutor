@@ -72,6 +72,10 @@ Current blocking issue: 無
   Scope: 所有量 tick 的章節
   Evidence: 2026-12-25 `verify/ch11-*`。
 
+- Fact: Ch8 的製作已完成（code-story 10 回、CW 5 頁），待審查。重跑：`PORT=24800 verify/run.sh ch08-…`（8 支）。`k_busy_wait` 量的是經過時間，不是該執行緒用掉的 CPU 時間；`orig_prio`、`held_mutexes`、`mutex_pended_on` 是 `k_thread` 的欄位，不在 `.base` 裡；`B11` 沒開 `CONFIG_ASSERT`；GDB 在 `msg_q.c` 下行號中斷點不可靠。
+  Scope: Ch8
+  Evidence: 2026-12-25 `codestory/08-ipc/measurements.md`。
+
 ## Architecture and decisions
 
 ### 2026-12-04: Source root 使用 `~/zephyrproject`
@@ -257,6 +261,9 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: Ch10 剩下的 P2：`gen-stack.js` 的 xPSR 副本畫得比 `svc.S:367` 晚；建議第 3 回加「3 個返回位址」對照表。`arch_syscall_oops` 讀 `ssf_contents[3]` 是否超出特權堆疊頂端未確認（GDB 停在該處讀位址）。
   Priority: 3
   Next action: 使用者要求時再查。
+- TODO: 公開頁面的頁尾含本機路徑 `/Users/robert/…`，已發布的 Ch1–Ch7 也有。
+  Priority: 2
+  Next action: 最後回報請使用者決定是否移除。
 - TODO: `layout-check.js` 回報產生器模板的按鈕高度小於 32px。
   Priority: 3
   Next action: 8 章完成後改 `tools/` 的模板。

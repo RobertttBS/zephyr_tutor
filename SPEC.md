@@ -32,7 +32,7 @@
 | `B8` | `build-isr` | `qemu_cortex_m3` | `zephyr/tests/arch/common/gen_isr_table` | `-DCONFIG_NULL_POINTER_EXCEPTION_DETECTION_NONE=y`（tests.yaml 的 arm_mainline） | Ch6 第 1–5 回 | 已驗證 |
 | `B9` | `build-work` | `qemu_cortex_m3` | `zephyr/samples/subsys/tracing/basic` | `-DCONFIG_TRACING=n -DCONFIG_SEMIHOST=n` | Ch6 第 6 回 | 已驗證 |
 | `B10` | `build-lab` | `qemu_cortex_m3` | 本 repo 的 `apps/lab` | 無 | Ch7；Ch5 第 2、6 回和 Ch6 第 6 回的部分小節；「動手改」（Ch8 起改用各章自己的 app）；Ch8、Ch11 改用 `B11`、`B12` | 已驗證 |
-| `B11` | `build-ipc` | `qemu_cortex_m3` | 本 repo 的 `apps/ipc` | 無 | Ch8 | 未開始 |
+| `B11` | `build-ipc` | `qemu_cortex_m3` | 本 repo 的 `apps/ipc` | 無 | Ch8 | 已驗證 |
 | `B12` | `build-timeout` | `qemu_cortex_m3` | 本 repo 的 `apps/timeout` | 無 | Ch11 | 已驗證 |
 | `B13` | `build-heap-app` | `qemu_cortex_m3` | 本 repo 的 `apps/heap` | 無 | Ch9 | 已驗證 |
 | `B14` | `build-user-app` | `mps2/an385` | 本 repo 的 `apps/userspace` | 無 | Ch10 | 已驗證 |
