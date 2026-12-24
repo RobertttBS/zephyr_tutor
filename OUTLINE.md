@@ -243,7 +243,7 @@
   - `zephyr/kernel/smp/sched_smp.c`
   - `zephyr/kernel/sched.c`
 - ⚠ 主要 build 用 `B17`，因為把 thread 固定在某個 CPU 需要 `CONFIG_SCHED_CPU_MASK`。
-- ⚠ 全域 `irq_lock` 不是每次換人都放開：只有 `z_swap_switch_irqlock` 這條路徑會放開，跟 `doc/kernel/services/smp/smp.rst` 的說法不同，以原始碼為準。
+- ⚠ 全域 `irq_lock` 不是每次換人都放開：只有 `z_swap_switch_irqlock` 這條路徑會放開，跟 `doc/kernel/services/smp/smp.rst` 的說法不同，以原始碼為準。這條路徑不看目前是誰拿著鎖，所以另一個 CPU 改優先級換人時會清掉持有者的鎖。
 - CW 候選：CPU1 喚醒一個 thread，送出 IPI，然後 CPU0 重新排程。
 
 ### Ch15 核心追蹤與除錯基礎設施 — `B6`（`apps/debug`）、`B18`

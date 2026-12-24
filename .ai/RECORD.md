@@ -88,7 +88,7 @@ Current blocking issue: 無
   Scope: Ch15
   Evidence: 2026-12-25 `codestory/15-debug/measurements.md`。
 
-- Fact: Ch14 的製作已完成（code-story 5 回、CW 3 頁），待審查。重跑：`PORT=25400 verify/ch14-run.sh`（`verify/run.sh` 不帶名稱時會一起跑）。在這個 commit，全域 `irq_lock` 只在 `z_swap_switch_irqlock` 換人時放開，`k_msleep`、`k_sem_take` 不放開；誤用會讓系統卡死。
+- Fact: Ch14 的製作已完成（code-story 5 回、CW 3 頁），2026-12-25 審查修後通過（`ad4fdbe`）。重跑：`PORT=25400 verify/ch14-run.sh`（`verify/run.sh` 不帶名稱時會一起跑）。在這個 commit，全域 `irq_lock` 只在 `z_swap_switch_irqlock` 換人時放開，`k_msleep`、`k_sem_take` 不放開；誤用會讓系統卡死。這條放鎖路徑不看目前是誰拿著鎖（`kernel/smp/smp.c:90-95`），所以另一個 CPU 用 `k_thread_priority_set` 換人會清掉持有者的鎖，`B17` 實測 `other_got_lock_inside=1`。看起來像上游缺陷，是否有人回報過未確認（查 upstream issue）。
   Scope: Ch14
   Evidence: 2026-12-25 `codestory/14-smp/measurements.md`。
 
