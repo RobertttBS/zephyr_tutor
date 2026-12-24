@@ -65,6 +65,13 @@ Current blocking issue: 無
   Scope: Ch10
   Evidence: 2026-12-25 `codestory/10-userspace/measurements.md`。
 
+- Fact: Ch11 的製作已完成（code-story 5 回、CW 3 頁），待審查。重跑：`PORT=25100 verify/run.sh ch11-…`（7 個 `ch11-*`）。
+  Scope: Ch11
+  Evidence: 2026-12-25 `codestory/11-timer/measurements.md`。
+- Fact: GDB 停下再繼續時，`-icount sleep=off` 會讓虛擬時間跳到下一個計時器期限（`curr_tick` 每停一次多 100）。量 tick 數用 `sleep=on`；不帶 `-icount` 而多個 QEMU 平行跑時，tick 數會抖動。QEMU icount 下 SysTick 一次最多定 1 秒，所以 `k_msleep(1000)` 進 2 次 ISR。
+  Scope: 所有量 tick 的章節
+  Evidence: 2026-12-25 `verify/ch11-*`。
+
 ## Architecture and decisions
 
 ### 2026-12-04: Source root 使用 `~/zephyrproject`
@@ -241,6 +248,9 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: Ch9、Ch10 的回偏短（估計 5–8 分鐘，`SPEC.md` §3 寫 15–20 分鐘）。
   Priority: 3
   Next action: 最後回報給使用者決定要不要加長。
+- TODO: 圖解頁圖例把中斷寫成「中斷（MSI-X）」，對 SysTick 是錯的（`tools/code-walkthrough`）。
+  Priority: 2
+  Next action: 8 章製作完後改模板並重建全部頁面。
 - TODO: `layout-check.js` 回報產生器模板的按鈕高度小於 32px。
   Priority: 3
   Next action: 8 章完成後改 `tools/` 的模板。

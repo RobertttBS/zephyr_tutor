@@ -198,6 +198,8 @@
   - `zephyr/kernel/timeout.c`
   - `zephyr/kernel/timer.c`
   - `zephyr/drivers/timer/cortex_m_systick.c`
+  - `zephyr/kernel/timeout/list.h`（差分串列）
+  - `zephyr/drivers/timer/system_timer_generic.h`（定時換算）
 - CW 候選：插入 3 個 timeout 之後差分串列的樣子，以及 tick 到期時的處理（detail 頁）。
 
 ### Ch12 電源管理架構 — `B5`
