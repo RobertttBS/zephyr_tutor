@@ -6,6 +6,7 @@ Status: Ch1–Ch7 已完成（code-story 40 回、7 個目錄頁、code-walkthro
 Current milestone: Ch8（執行緒間通訊與資料傳遞），還沒開始
 Last meaningful update: 2026-12-22（T1–T6 完成；`tools/build-all.sh` 0 fail 0 warn，`verify/run.sh` 16 組全部 ok）
 Current blocking issue: 無
+`tutor` branch：蘇格拉底家教原型（`tutor/`，只有 Ch5 第 5 回），等使用者在自己電腦試過，還沒合併到 `main`。
 
 ## Active goals
 
@@ -114,6 +115,14 @@ Context: 標籤原本固定放在連線中點，會壓到方框裡的文字。
 Decision: `tools/code-walkthrough/assets/viewer.template.html` 先畫完整張圖，量出既有文字的範圍，再沿連線挑重疊最少的點；放不下時省略類別字首（例如「CPU 寫 RAM」），類別仍可從線色和圖例看出。
 Verification: 64 頁在 1100 與 500 寬自動檢查 0 個問題，先前重疊的步驟放大看過。
 
+### 2026-12-24: 蘇格拉底家教（`tutor/`，在 `tutor` branch）
+
+Status: Accepted（使用者確認流程「先探底，再講，再確認」，要求先寫 SPEC 再做原型，並同意推 `tutor` branch）
+Decision: 公開頁只放選擇題，不含 AI 與金鑰。語音家教只在本機跑（`node tutor/server.js`），金鑰放 `tutor/.env`，瀏覽器只拿短期 token，模型用 `gemini-live-1`。題庫獨立成 `tutor/bank/<章>/<回>.json`，由 `tutor/inject.js` 在建置之後加進 HTML，不改 `tools/`。先只做 Ch5 第 5 回。
+Impact: 重建 `codestory/05-sched` 之後（包括 `tools/build-all.sh`），要再執行 `node tutor/inject.js` 和 `node tutor/check.js`，否則第 5 回的題目會消失。
+與「先猜一題」的分工: `predict` 是每回 1 題、放在頁首、展開看答案；探底是每節 1 題、點選後給對應的回應。Ch5 第 5 回兩者問的內容沒有重複，都保留。
+Verification: 在 `7c0f3f6` 的頁面上，`tutor/check.js` 通過；`node --test tutor/test/*.test.js` 全部通過，語音連線接假的 Gemini 測試；jsdom 走過作答流程與家教面板。未用真的金鑰、麥克風和真實瀏覽器試過。題目依據只核對頁面裡的程式碼摘錄與實測值，沒有另外讀 source root。
+
 ## Constraints and conventions
 
 - Constraint: push 到任何遠端之前必須先問使用者。
@@ -157,6 +166,9 @@ T1–T6 已在 2026-12-22 全部完成。push 必須另外問使用者。
 
 以下項目等使用者要求或寫到該章時才做。
 
+- TODO: 家教原型待使用者試用（`tutor/README.md`），並決定 `tutor/SPEC.md` §9 的 6 個問題。
+  Priority: 2
+  Next action: 使用者試過公開頁題目和至少 2 節語音課後，決定是否合併到 `main`、再擴到其他回；收到 skill 的 Note structure 後改 `tutor/lib/note.js`。
 - TODO: Meta-IRQ（Ch5 第 2 回）只讀過原始碼，沒有實測。
   Priority: 3
   Next action: 需要另一個開 `NUM_METAIRQ_PRIORITIES` 的 build。
