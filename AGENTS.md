@@ -23,6 +23,9 @@
 5. 一章的 code-story 符合 `SPEC.md` §5 的完成條件時：載入 `code-walkthrough`，依照 `SPEC.md` §3 的規則，做該章「CW 候選」的 intro 頁、overview 頁和 detail 頁。每做完一頁，執行 `build.js`，更新 `.ai/RECORD.md`，然後在本機 commit。
 6. 一章的 code-walkthrough 也都做完時：在 `.ai/RECORD.md` 把這一章標成已完成，在 `README.md` 的表格加上這一章的連結，並把下一章加進 `Open TODOs`。
 
+### 改到讀者看得到的東西時
+- 新增或修改面板、選擇題、版型或互動之後，先照 `.claude/skills/pm-review/SKILL.md` 把關並修完，才能說完成或請使用者試用。
+
 ### 使用者要求審查章節時
 - 依照 `SPEC.md` §6 的 5 個評估維度，對指定章節逐項核對原始碼、建置產物與實際產出 HTML，輸出評分、分級問題清單（P1 / P2）與最大新手卡關點。
 

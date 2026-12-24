@@ -34,7 +34,8 @@ class Lesson {
   }
 
   /** 依目前進度決定下一題，模型只能說要探底還是確認 */
-  showQuestion({ kind }) {
+  /** said：上次判定之後家教講了幾個字，由畫面回報。太少代表還沒講解，不能直接出確認題 */
+  showQuestion({ kind, said }) {
     const r = this.record, s = this.section;
     if (this.pending) return { ...this.view(this.pending.q, this.pending.kind), note: '這一題已經在畫面上，等使用者回答。' };
     let q;
@@ -44,6 +45,7 @@ class Lesson {
     } else if (kind === 'confirm') {
       if (!r.probe) throw new ToolError('還沒探底。請先用 kind=probe 出探底題。');
       if (r.status !== 'open') throw new ToolError('這一節已經確認完了。請呼叫 next_section。');
+      if (said < 60) throw new ToolError('還沒講解。先把這一節的重點講完整，再出確認題。');
       q = s.confirm[r.confirm.length];
     } else throw new ToolError('kind 只能是 probe 或 confirm');
     this.pending = { q, kind };

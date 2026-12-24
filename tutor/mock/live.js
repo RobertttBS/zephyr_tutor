@@ -72,9 +72,14 @@ async function startMock(opts = {}) {
     c.speak = speak; c.turn = turn; c.call = call;
 
     const follow = r => {
-      if (r.kind === 'probe') { speak('（示範）我依你的想法講這一節的重點。講完了，來確認一下。'); return call('show_question', { kind: 'confirm' }); }
+      if (r.kind === 'probe') {
+        const pm = si.match(/〔(\d+)〕\n【程式碼】[^\n]*\n(?:…[^\n]*\n)*(\d+):/);
+        if (pm) call('point_at', { block: Number(pm[1]), from: Number(pm[2]), to: Number(pm[2]) + 1 });
+        speak('（示範）我依你的想法講這一節的重點。真的上課時，這裡會用講的解釋畫面上標出來的那幾行程式碼，並接著你剛才的想法往下說。講完了，來確認一下。');
+        return call('show_question', { kind: 'confirm' });
+      }
       if (r.correct || r.answer) { speak(r.correct ? '（示範）對，你抓到重點了。' : `（示範）答案是 ${r.answer.key}，這一節先記成待複習。`); return /end_session/.test(r.directive) ? call('end_session', { summary: '（示範）走完這一回。', takeaways: [] }) : call('next_section'); }
-      speak('（示範）這是常見的想法。換個角度看一次，再試一題。'); call('show_question', { kind: 'confirm' });
+      speak('（示範）這是常見的想法。真的上課時，這裡會先說明這個選項為什麼不對，再換一個角度，用比喻和實際數字把同一個觀念重新講一次。講完了，再試一題。'); call('show_question', { kind: 'confirm' });
     };
     const hear = text => {
       const m = text.match(/判定結果：(\{.*\})$/s);

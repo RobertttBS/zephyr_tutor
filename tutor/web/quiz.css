@@ -45,3 +45,26 @@ nav.toc a .tq-mark.ok{color:var(--good-ink)} nav.toc a .tq-mark.re{color:var(--n
 .tq-btn[hidden]{display:none}
 .tq{scroll-margin-top:72px}
 .tv .tq-btn,.tv-x{flex:none}
+/* 面板打開時正文讓出空間，不能蓋住正在對照的內容。上課中只留面板裡的題目，避免同一題出現兩份 */
+body.tv-live article .tq{display:none}
+@media(min-width:900px){
+  .tv{top:0;right:0;bottom:0;width:400px;max-height:none;border-width:0 0 0 1px;border-radius:0;box-shadow:none}
+  body.tv-on{padding-right:400px}
+}
+@media(min-width:900px) and (max-width:1359px){body.tv-on .wrap{grid-template-columns:minmax(0,1fr)} body.tv-on nav.toc{display:none}}
+@media(max-width:899px){
+  .tv{left:0;right:0;bottom:0;width:auto;max-height:50vh;border-radius:14px 14px 0 0}
+  body.tv-on{padding-bottom:50vh}
+}
+.tv-mic{flex:none;width:48px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.tv-mic.off{opacity:.3}
+.tv-mic i{display:block;height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .08s linear}
+/* 講解同步標示 */
+.tq-btn:disabled{opacity:.45;cursor:not-allowed}
+.tv-now{outline:2px solid var(--accent);outline-offset:6px;border-radius:8px;transition:background-color .25s ease}
+.code .ln.tv-line,.code .ln.fx.tv-line{background:var(--accent-soft);border-left-color:var(--accent)}
+.code:has(.tv-line) .ln:not(.tv-line){opacity:.55}
+.tv-back{position:fixed;left:50%;bottom:16px;z-index:19;transform:translateX(-50%);box-shadow:0 4px 16px rgba(0,0,0,.25)}
+@media(min-width:900px){.tv-on .tv-back{left:calc((100vw - 400px)/2)}}
+@media(max-width:899px){.tv-back{bottom:76px;white-space:nowrap} .tv-on .tv-back{bottom:calc(50vh + 12px)}}
+@media(prefers-reduced-motion:reduce){.tv-now{transition:none}}

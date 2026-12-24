@@ -26,16 +26,26 @@ export class Mic {
     this.stop();
     const run = this.run = {};
     await this.allow();
-    const ctx = new AudioContext();
+    const ctx = new AudioContext({ sampleRate: 16000 }); // Live API 要 16 kHz，由瀏覽器轉換
+    if (ctx.state !== 'running') await ctx.resume();
     await ctx.audioWorklet.addModule(new URL('./mic-worklet.js', import.meta.url));
     if (this.run !== run) return void ctx.close();
     const src = ctx.createMediaStreamSource(this.stream);
     const tap = new AudioWorkletNode(ctx, 'mic-tap', { numberOfOutputs: 0 });
-    // 用裝置原本的取樣率送出，Live API 會自己轉換
-    tap.port.onmessage = ev => { if (this.run === run) onChunk(toBase64(floatToPcm16(ev.data).buffer), `audio/pcm;rate=${ctx.sampleRate}`); };
+    tap.port.onmessage = ev => {
+      if (this.run !== run) return;
+      this.onLevel?.(ev.data.reduce((m, v) => Math.max(m, Math.abs(v)), 0));
+      onChunk(toBase64(floatToPcm16(ev.data).buffer), `audio/pcm;rate=${ctx.sampleRate}`);
+    };
     src.connect(tap);
     this.ctx = ctx;
   }
+  /** 看預設輸出是不是耳機。認不出來就當成喇叭，比較不會出錯 */
+  async headphones() {
+    const out = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput');
+    return /head(phone|set)|ear(phone|bud|pod)|airpods|buds|耳機/i.test((out.find(d => d.deviceId === 'default') || out[0])?.label || '');
+  }
+  get label() { return this.stream?.getAudioTracks()[0]?.label || '未知的麥克風'; }
   stop() { this.run = null; if (this.ctx) { this.ctx.close(); this.ctx = null; } }
   /** 整堂課結束時才放掉麥克風，瀏覽器的錄音標示也會消失 */
   release() { this.stop(); if (this.stream) this.stream.getTracks().forEach(t => t.stop()); this.stream = null; }
@@ -54,6 +64,13 @@ export class Speaker {
     n.start(this.at); this.at += buf.duration;
     this.nodes.add(n); n.onended = () => this.nodes.delete(n);
   }
+  /** 多算 0.4 秒，等房間裡的餘音散掉 */
+  playing() { return !!this.ctx && this.at > 0 && this.ctx.currentTime < this.at + 0.4; }
   clear() { for (const n of this.nodes) { n.onended = null; try { n.stop(); } catch { /* 已經停了 */ } } this.nodes.clear(); this.at = 0; }
-  drained() { const ms = this.ctx ? Math.max(0, this.at - this.ctx.currentTime) * 1000 : 0; return new Promise(r => setTimeout(r, Math.min(ms, 15000))); }
+  /** 等到現在已排進來的聲音播完；中途被 clear() 清掉就立刻結束 */
+  async drained() {
+    const end = this.at, left = () => (this.ctx && this.at ? (end - this.ctx.currentTime) * 1000 : 0);
+    const stop = Date.now() + left() + 1000; // 音效裝置停住時也不會一直等
+    while (left() > 0 && Date.now() < stop) await new Promise(r => setTimeout(r, Math.min(left(), 100)));
+  }
 }

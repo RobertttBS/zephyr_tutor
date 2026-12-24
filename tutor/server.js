@@ -7,12 +7,12 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { REPO, loadPage } = require('./lib/page');
+const { REPO, loadPage, pointTarget } = require('./lib/page');
 const { listBanks, loadBank, checkBank } = require('./lib/bank');
 const { Lesson, ToolError } = require('./lib/engine');
 const { buildSetup } = require('./lib/prompt');
 const { mintToken, liveUrl } = require('./lib/gemini');
-const { saveNote } = require('./lib/note');
+const { saveNote, saveTranscript } = require('./lib/note');
 const { loadConfig } = require('./lib/config');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.md': 'text/markdown; charset=utf-8' };
@@ -36,9 +36,12 @@ function createServer(cfg) {
   }
 
   function home(res) {
-    const li = listBanks().map(id => { const b = loadBank(id); return `<li><a href="/${b.page}">${id}：${b.title}</a></li>`; }).join('');
+    const banks = listBanks().map(id => loadBank(id));
+    // 只有一回時不用選，直接打開那一回和家教面板
+    if (banks.length === 1) { res.writeHead(302, { location: `/${banks[0].page}?tutor` }); return res.end(); }
+    const li = banks.map(b => `<li><a href="/${b.page}?tutor">${b.title}</a></li>`).join('');
     res.writeHead(200, { 'content-type': MIME['.html'] });
-    res.end(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zephyr 家教</title><body style="font:18px/1.8 system-ui;max-width:640px;margin:40px auto;padding:0 16px"><h1>Zephyr 家教</h1><p>有題庫的回：</p><ul>${li}</ul></body></html>`);
+    res.end(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zephyr 家教</title><body style="font:18px/1.8 system-ui;max-width:640px;margin:40px auto;padding:0 16px"><h1>Zephyr 家教</h1><p>選一回開始：</p><ul>${li}</ul></body></html>`);
   }
 
   async function readJson(req) {
@@ -59,6 +62,8 @@ function createServer(cfg) {
       x.lesson.ended = { file: path.basename(file), wip: !x.lesson.complete };
       console.log(`筆記已存：${file}`);
     }
+    // 道別在存筆記之後才說，所以每次都用最新的內容重寫這堂課自己的逐字稿
+    if (x.transcript.length) x.lesson.ended.transcript = saveTranscript({ dir: cfg.notesDir, note: x.lesson.ended.file, page: x.page, lines: x.transcript });
     return { saved: true, ...x.lesson.ended };
   }
 
@@ -68,6 +73,11 @@ function createServer(cfg) {
     next_section: (x, a) => x.lesson.nextSection(a),
     defer_topic: (x, a) => x.lesson.deferTopic(a),
     end_session: (x, a) => ({ ...endLesson(x, a), directive: '筆記已經存好。說一句簡短的道別就停下來。' }),
+    point_at: (x, a) => {
+      const target = pointTarget(x.page.sections[x.lesson.section.n - 1], a.block, a.from, a.to);
+      if (!target) throw new ToolError('沒有這個編號。請用這一節教材裡〔〕的編號。');
+      return { target };
+    },
   };
 
   const API = {
@@ -78,7 +88,7 @@ function createServer(cfg) {
       const err = checkBank(bank, page);
       if (err.length) throw new HttpError(409, `題庫和頁面對不上，請先執行 node tutor/check.js：${err[0]}`);
       const lesson = new Lesson({ id: crypto.randomUUID(), bank, start: Number(section) });
-      lessons.set(lesson.id, { lesson, page });
+      lessons.set(lesson.id, { lesson, page, transcript: [] });
       return lesson.snapshot();
     },
     // 每次連線都換一個新的短期 token；指令和教材鎖在 token 裡，不經過瀏覽器
@@ -96,12 +106,12 @@ function createServer(cfg) {
       return { url: liveUrl(cfg, token), model: `models/${cfg.model}`, lesson: x.lesson.snapshot() };
     },
     // 模型的工具呼叫。規則不允許的動作回傳 error 給模型，不當成伺服器錯誤
-    tool({ id, name, args }) {
+    tool({ id, name, args, said }) {
       const x = find(id);
       if (!Object.hasOwn(TOOL, name)) return { result: { error: `沒有這個工具：${name}` }, lesson: x.lesson.snapshot() };
       try {
         if (x.lesson.ended && name !== 'end_session') throw new ToolError('這堂課已經結束');
-        return { result: TOOL[name](x, args && typeof args === 'object' ? args : {}), lesson: x.lesson.snapshot() };
+        return { result: TOOL[name](x, { ...(args && typeof args === 'object' ? args : {}), said }), lesson: x.lesson.snapshot() };
       } catch (e) {
         if (!(e instanceof ToolError)) throw e;
         return { result: { error: e.message }, lesson: x.lesson.snapshot() };
@@ -112,6 +122,15 @@ function createServer(cfg) {
       const x = find(id);
       return { result: x.lesson.submitAnswer({ question_id, choice, source: 'click' }), lesson: x.lesson.snapshot() };
     },
+    // 對話全文只留在記憶體，下課時寫進筆記資料夾
+    transcript({ id, lines }) {
+      const x = find(id);
+      if (!Array.isArray(lines)) throw new HttpError(400, 'lines 要是陣列');
+      x.transcript.push(...lines);
+      return {};
+    },
+    // 診斷用：只記事件和音量，不記說了什麼
+    log({ line }) { console.log(`${new Date().toTimeString().slice(0, 8)} ${String(line).replace(/\s+/g, ' ').slice(0, 200)}`); return {}; },
     end({ id }) { return { result: endLesson(find(id)), lesson: find(id).lesson.snapshot() }; },
   };
 

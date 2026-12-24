@@ -66,7 +66,30 @@ function sectionText(s) {
   const head = [`小節：${s.title}`];
   if (s.goal) head.push(`目標：${strip(s.goal)}`);
   if (s.problem) head.push(`問題：${strip(s.problem)}`);
-  return [...head, ...s.blocks.map(blockText)].filter(Boolean).join('\n\n');
+  const body = s.blocks.map((b, i) => {
+    const t = blockText(b);
+    return t ? `〔${i + 1}〕\n${t}` : '';
+  });
+  return [...head, ...body].filter(Boolean).join('\n\n');
+}
+
+// 把教材編號〔k〕與可選的程式碼行號轉成畫面標示目標
+function pointTarget(s, k, from, to) {
+  if (!s || !Number.isInteger(k) || k < 1 || k > s.blocks.length) return null;
+  const idx = k - 1, b = s.blocks[idx];
+  if (!blockText(b)) return null;
+  let nth = 0;
+  for (let i = 0; i < idx; i++) if (s.blocks[i].type === b.type) nth++;
+  const text = b.type === 'p' ? norm(strip(b.html)).slice(0, 40) : '';
+  let lines = null;
+  if (b.type === 'code' && Number.isInteger(from)) {
+    const end = to == null ? from : to;
+    if (Number.isInteger(end)) {
+      const lo = Math.min(from, end), hi = Math.max(from, end);
+      if (b.lines.some(l => !l.gap && l.n >= lo && l.n <= hi)) lines = [lo, hi];
+    }
+  }
+  return { type: b.type, nth, text, lines };
 }
 
 function conclusion(s) {
@@ -78,4 +101,4 @@ function loadPage(rel, repo = REPO) {
   return extractData(fs.readFileSync(path.join(repo, rel), 'utf8'));
 }
 
-module.exports = { REPO, extractData, strip, norm, sectionText, conclusion, loadPage };
+module.exports = { REPO, extractData, strip, norm, sectionText, pointTarget, conclusion, loadPage };

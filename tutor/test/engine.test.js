@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPage } = require('../lib/page');
+const { loadPage, sectionText, pointTarget } = require('../lib/page');
 const { loadBank } = require('../lib/bank');
 const { Lesson } = require('../lib/engine');
 const { renderNote } = require('../lib/note');
@@ -24,6 +24,12 @@ test('順序：沒探底不能確認，沒確認不能往下', () => {
   assert.throws(() => l.showQuestion({ kind: 'probe' }), /已經探底/);
   assert.equal(confirm(l, true).correct, true);
   assert.equal(l.nextSection({}).section.n, 2);
+});
+
+test('還沒講解就不能出確認題', () => {
+  const l = lesson(); probe(l);
+  assert.throws(() => l.showQuestion({ kind: 'confirm', said: 10 }), /還沒講解/);
+  assert.equal(l.showQuestion({ kind: 'confirm', said: 60 }).kind, 'confirm');
 });
 
 test('作答之前，給模型的內容不含答案', () => {
@@ -96,10 +102,47 @@ test('連線設定只帶當節教材；欄位鎖定不含續接', () => {
   const m = fieldMask(s).split(',');
   assert.ok(m.includes('model') && m.includes('tools') && m.includes('systemInstruction.parts') && m.includes('generationConfig.speechConfig'));
   assert.ok(!m.some(x => x.startsWith('sessionResumption')));
-  assert.ok(TOOLS.every(t => t.behavior === 'BLOCKING'));
+  // 會改變進度的工具要等結果；標示和默記不能讓說話停下來
+  assert.deepEqual(TOOLS.filter(t => t.behavior !== 'BLOCKING').map(t => t.name).sort(), ['defer_topic', 'point_at']);
   assert.equal(buildSetup({ lesson: l, page, cfg: { model: 'm', lang: 'x' }, plain: true }).generationConfig.speechConfig, undefined);
 });
 
 test('.env 解析', () => {
   assert.deepEqual(parseEnv('# c\nGEMINI_API_KEY="ab=c"\nexport TUTOR_PORT=1 # x\nbad line\nTUTOR_VOICE='), { GEMINI_API_KEY: 'ab=c', TUTOR_PORT: '1', TUTOR_VOICE: '' });
+});
+
+test('pointTarget：有效、無效編號與行號', () => {
+  const s2 = page.sections[1]; // code, p, p, fig, p, fig, aside, conclude
+  const codeIdx = s2.blocks.findIndex(b => b.type === 'code');
+  const codeNums = s2.blocks[codeIdx].lines.filter(l => !l.gap).map(l => l.n);
+  const a = codeNums[0], b = codeNums[1];
+  assert.deepEqual(pointTarget(s2, codeIdx + 1, a, b), { type: 'code', nth: 0, text: '', lines: [a, b] });
+  assert.deepEqual(pointTarget(s2, codeIdx + 1, b, a), { type: 'code', nth: 0, text: '', lines: [a, b] });
+  assert.deepEqual(pointTarget(s2, codeIdx + 1, a), { type: 'code', nth: 0, text: '', lines: [a, a] });
+  assert.deepEqual(pointTarget(s2, codeIdx + 1, 999999, 999999), { type: 'code', nth: 0, text: '', lines: null });
+  assert.deepEqual(pointTarget(s2, codeIdx + 1, a, 1.5), { type: 'code', nth: 0, text: '', lines: null });
+  assert.deepEqual(pointTarget(s2, codeIdx + 1, '1', '2'), { type: 'code', nth: 0, text: '', lines: null });
+  const fig2Idx = s2.blocks.map(x => x.type).lastIndexOf('fig');
+  assert.deepEqual(pointTarget(s2, fig2Idx + 1), { type: 'fig', nth: 1, text: '', lines: null });
+  const pIdx = s2.blocks.findIndex(x => x.type === 'p');
+  const pt = pointTarget(s2, pIdx + 1, a, b);
+  assert.equal(pt.type, 'p'); assert.equal(pt.nth, 0); assert.equal(pt.lines, null);
+  assert.ok(pt.text.length > 0 && pt.text.length <= 40);
+  for (const bad of [0, -1, 1.5, NaN, '1', s2.blocks.length + 1]) assert.equal(pointTarget(s2, bad), null);
+  assert.equal(pointTarget({ blocks: [{ type: 'other' }] }, 1), null);
+});
+
+test('4 節 sectionText 的每個〔k〕都能由 pointTarget 解析', () => {
+  assert.equal(page.sections.length, 4);
+  for (const s of page.sections) {
+    const text = sectionText(s);
+    const nums = [...text.matchAll(/^〔(\d+)〕$/gm)].map(m => Number(m[1]));
+    assert.ok(nums.length > 0);
+    assert.ok(!/^〔\d+〕$/m.test(text.split('\n\n').slice(0, 3).join('\n')));
+    for (const k of nums) {
+      const t = pointTarget(s, k);
+      assert.ok(t, `第 ${s.title} 節的〔${k}〕無法解析`);
+      assert.equal(t.type, s.blocks[k - 1].type);
+    }
+  }
 });

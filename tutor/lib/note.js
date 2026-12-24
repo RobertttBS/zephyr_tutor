@@ -56,4 +56,19 @@ function saveNote({ dir, lesson, page, summary, takeaways, now = new Date() }) {
   }
 }
 
-module.exports = { renderNote, saveNote };
+const WHO = { me: '我', tutor: '家教', question: '題目', graded: '作答' };
+/** 對話全文，和筆記放在一起。語音轉文字可能聽錯，所以不當成筆記內容 */
+function saveTranscript({ dir, note, page, lines }) {
+  const L = ['---', `title: ${JSON.stringify(`${page.title}（逐字稿）`)}`, 'tags:', '  - zephyr', '  - transcript', '---', '', `筆記：[[${note.replace(/\.md$/, '')}]]。語音自動轉成文字，可能有錯字。`, ''];
+  for (const l of lines) {
+    const text = one(l?.text).replace(/</g, '\\<'), d = new Date(l?.t);
+    if (!text) continue;
+    if (l.who === 'section') L.push(`## ${text}`, '');
+    else if (Object.hasOwn(WHO, l.who)) L.push(`**${isNaN(d) ? '' : `${d.toTimeString().slice(0, 8)} `}${WHO[l.who]}**：${text}`, '');
+  }
+  const file = note.replace(/\.md$/, ' 逐字稿.md');
+  fs.writeFileSync(path.join(dir, file), L.join('\n').trimEnd() + '\n');
+  return file;
+}
+
+module.exports = { renderNote, saveNote, saveTranscript };
