@@ -121,11 +121,18 @@
       "title": "用一個指令敲核心的門",
       "goal": "跟著 k_sem_give 從 user mode 走到核心裡的處理函式。",
       "done": "svc 3 進入例外後，CPU 改用 alice 的特權堆疊、拿掉非特權限制，依號碼 84 查表呼叫 z_mrsh_k_sem_give。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "核心代 alice 執行 k_sem_give 時，用的是 alice 自己那塊堆疊嗎？",
         "a": "不是。換到另一塊只有核心能碰的特權堆疊，alice 改不到核心的區域變數。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "k_sem_give 是建置時產生的包裝：特權模式直接呼叫 z_impl，user mode 改發系統呼叫 84 號。",
+        "svc 3 讓 CPU 進入例外；核心讀指令裡的數字知道這是系統呼叫，號碼在 r6、參數在 r0。",
+        "核心在 alice 的特權堆疊上仿造返回資料，清掉 CONTROL bit 0；例外一結束，就在特權模式執行 z_arm_do_syscall。",
+        "z_arm_do_syscall 用號碼查 _k_syscall_table，呼叫產生的 z_mrsh_k_sem_give，參數原封不動是 0x20000938。"
+      ]
     },
     {
       "n": 4,
