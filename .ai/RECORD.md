@@ -76,6 +76,10 @@ Current blocking issue: 無
   Scope: Ch8
   Evidence: 2026-12-25 `codestory/08-ipc/measurements.md`。
 
+- Fact: Ch13 的製作已完成（code-story 5 回、CW 2 頁），待審查。重跑：`PORT=25300 verify/run.sh ch13-struct ch13-init ch13-poll ch13-poly`。`B1` 的 `struct device` 是 28 B；時脈函式（分區 `50_SUB_0_`）排在裝置的 `50_SUB_00018_` 之後，QEMU 量到它進入時 `RCGC1=0x0`。實體板上的後果未確認（查 datasheet 的 RCGC1 或上板）。
+  Scope: Ch13、Ch3
+  Evidence: 2026-12-25 `codestory/13-device/measurements.md`。
+
 ## Architecture and decisions
 
 ### 2026-12-04: Source root 使用 `~/zephyrproject`

@@ -36,6 +36,7 @@
 | `B12` | `build-timeout` | `qemu_cortex_m3` | 本 repo 的 `apps/timeout` | 無 | Ch11 | 已驗證 |
 | `B13` | `build-heap-app` | `qemu_cortex_m3` | 本 repo 的 `apps/heap` | 無 | Ch9 | 已驗證 |
 | `B14` | `build-user-app` | `mps2/an385` | 本 repo 的 `apps/userspace` | 無 | Ch10 | 已驗證 |
+| `B16` | `build-device-app` | `qemu_cortex_m3` | 本 repo 的 `apps/device` | 無 | Ch13 第 5 回和「動手改」 | 已驗證 |
 
 `ch11-tick` 另用對照組 `build-timeout-tick`：`apps/timeout` 加 `-DCONFIG_TICKLESS_KERNEL=n`。
 

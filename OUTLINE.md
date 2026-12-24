@@ -222,6 +222,10 @@
   - `zephyr/include/zephyr/device.h`
   - `zephyr/kernel/device.c`
   - `B1` 用到的 UART driver
+  - `zephyr/drivers/serial/uart_stellaris.c`
+  - `zephyr/soc/ti/lm3s6965/soc_config.c`
+  - `zephyr/include/zephyr/drivers/uart/uart_internal.h`
+- ⚠ `B1` 上 SoC 打開 UART 時脈的 `SYS_INIT` 排在三個 UART 裝置初始化之後。
 - CW 候選：一次 `uart_poll_out` 從 API 一路到 driver 的過程。
 
 ## 第六部：多核與效能剖析
