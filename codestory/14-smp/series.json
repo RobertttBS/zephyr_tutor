@@ -91,7 +91,7 @@
         "q": "CPU0 和 CPU1 執行同一段程式。它要問「目前的執行緒是誰」時，怎麼知道該讀哪一格？",
         "a": "每個 CPU 有一個自己的暫存器，開機時寫入自己那一格的位址。讀它就知道。"
       },
-      "minutes": 9,
+      "minutes": 10,
       "conclusions": [
         "雙核 build 裡，兩個執行緒可以分別在 cpu 0 和 cpu 1 上執行。",
         "每個 CPU 在 _kernel.cpus[] 有自己的一格，裡面的 current、idle_thread、nested 互不相干。",
@@ -149,7 +149,7 @@
         "q": "waker 在 CPU1 上叫醒 high。waker 比 high 重要，high 要在哪個 CPU 上跑？CPU1 能直接讓另一個 CPU 換人嗎？",
         "a": "要在 CPU0 上跑。CPU1 不能替 CPU0 換人，只能發一個中斷，讓 CPU0 自己挑。"
       },
-      "minutes": 8,
+      "minutes": 9,
       "conclusions": [
         "high 醒來後只有 CPU0 能接手，前提是 CPU0 被通知去換人。",
         "high 進了兩個 CPU 共用的 ready queue，狀態從 0x2 變成 0x80，但 CPU0 還完全不知道。",

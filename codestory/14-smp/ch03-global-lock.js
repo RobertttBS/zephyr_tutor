@@ -90,15 +90,15 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     title: 'do_swap 的最後一行',
     focus: { pick: { has: 'return is_spinlock ? z_swap_switch(key) : z_swap_switch_irqlock(key);', refs: ['w-spin', 'w-irq'] } },
   })
-  .p(`${r('w-irq', '只有 <code>z_swap_irqlock</code> 這條路')}會放全域鎖。${r('w-spin', '帶 spinlock 換人的路')}不放。<code>k_msleep</code> 走的是哪一條？它先拿排程器的 spinlock，再呼叫 <code>z_swap_locked</code>，是第二條。`,
+  .p(`${r('w-irq', '只有 <code>z_swap_irqlock</code> 這條路')}會放全域鎖。${r('w-spin', '帶 spinlock 換人的路')}不放。<code>k_msleep</code> 走的是哪一條？它先拿排程器的 spinlock，再呼叫 <code>z_swap_locked</code>，所以屬於帶 spinlock 的那條，<b>不放</b>。`,
     { cite: [['zephyr/kernel/sleep.c', '(void)z_swap_locked(key);'], [KSWAP, 'return z_swap(&_sched_spinlock, key);'], ['zephyr/kernel/sched.c', 'return swap_switch(key, true);']] })
   .fig({
     type: 'table', id: 'path', title: '兩條換人路徑',
-    cols: ['入口', '例子', '放 global_lock？'],
+    cols: ['入口與例子', '放 global_lock？'],
     rows: [
-      { id: 'w-spin', cells: ['<code>z_swap(lock, key)</code> → <code>z_swap_switch</code>', '<code>k_msleep</code>、<code>k_sem_take</code>（Ch7 的 <code>z_pend_curr</code>）', '<b>不放</b>'], cls: 'hot' },
-      { id: 'w-irq', cells: ['<code>z_swap_irqlock(key)</code> → <code>z_swap_switch_irqlock</code>', '<code>z_reschedule_irqlock</code>', '放（新執行緒沒拿才放）'] },
-      { id: 'w-rel', cells: ['<code>z_smp_release_global_lock</code>', '只由第二條路呼叫', '—'], cls: 'dim' },
+      { id: 'w-spin', cells: ['<code>z_swap</code><br><code>k_msleep</code>、<code>k_sem_take</code>', '<b>不放</b>'], cls: 'hot' },
+      { id: 'w-irq', cells: ['<code>z_swap_irqlock</code><br><code>z_reschedule_irqlock</code>', '新執行緒沒拿才放'] },
+      { id: 'w-rel', cells: ['<code>z_smp_release_global_lock</code>', '只由第二條路呼叫'], cls: 'dim' },
     ],
   })
   .p('實際量一次。<code>B17</code> 的 <code>sleeper</code>（CPU0）拿著 <code>irq_lock</code> 呼叫 <code>k_msleep(50)</code>，<code>other</code>（CPU1）在這期間呼叫 <code>irq_lock</code>：')
@@ -132,7 +132,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ],
     caption: 'sleeper 等計時器，計時器中斷卡在 CPU1，CPU1 等 sleeper 放鎖。三者互相等。',
   })
-  .p('本教材的範例把這兩個執行緒改成<b>合作式優先級</b>（<code>K_PRIO_COOP</code>，數值是負的，不會被時間切片），就能穩定示範「鎖沒放開」而不卡死。這只是示範用的繞法。真正的程式應該改用 <code>k_spinlock</code>（不能睡覺，錯了容易發現），需要睡覺時用 <code>k_mutex</code>。')
+  .p('本教材的範例把這兩個執行緒改成<b>合作式優先級</b>（<code>K_PRIO_COOP</code>，數值是負的，不會被時間切片），就能穩定示範「鎖沒放開」而不卡死。這只是示範用的繞法。真正的程式應該改用 <code>k_spinlock</code>（臨界區裡不能睡覺），需要睡覺時用 <code>k_mutex</code>。')
   .fig({
     type: 'table', id: 'pick', title: '多核時選哪一個',
     cols: ['需要', '用', '原因'],
@@ -148,6 +148,6 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .verify('<p>用 <code>B17</code> 對照本回的完成狀態（<code>verify/ch14-global.gdb64</code>）：</p>' +
     '<ol><li>睡覺前：<code>global_lock=1</code>、<code>sleeper</code> 的層數 1。</li>' +
     '<li>換下 <code>sleeper</code> 時：<code>global_lock=1</code>、狀態 <code>0x4</code>（SLEEPING）。</li>' +
-    '<li>CPU1 再走 3000 條指令：<code>global_lock=1</code>、<code>other_got_lock=0</code>、人在 <code>z_smp_global_lock</code>。</li></ol>')
+    '<li>CPU1 再走 3000 條指令：<code>global_lock=1</code>、<code>other_got_lock=0</code>、人在 <code>z_smp_global_lock</code>。</li></ol><p>重跑方法：<code>west build -b qemu_cortex_a53/qemu_cortex_a53/smp &lt;repo&gt;/apps/smp -d build-smp-app</code>（在 <code>~/zephyrproject</code>），再於 repo 根目錄執行 <code>verify/ch14-run.sh ch14-global</code>。</p>')
   .next('鎖解決了「同時改資料」。還剩本章的主題：CPU1 上的執行緒叫醒了一個該在 CPU0 上跑的人。CPU0 正忙著跑別的，它怎麼知道？')
   .emit();

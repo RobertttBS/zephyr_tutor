@@ -51,16 +51,16 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       { name: '_kernel.cpus[0]', fields: [
         { id: 'c-nest0', name: 'nested', val: '0' }, { id: 'c-stk0', name: 'irq_stack', val: 'CPU0 的中斷堆疊' },
         { id: 'c-cur0', name: 'current', val: 'low', cls: 'hot' }, { id: 'c-idle0', name: 'idle_thread', val: 'idle 00' },
-        { id: 'c-id0', name: 'id', val: '0' }, { id: 'c-swap0', name: 'swap_ok', val: '下面說明' }] },
+        { id: 'c-id0', name: 'id', val: '0' }, { id: 'c-swap0', name: 'swap_ok', val: '第 5 回用到' }] },
       { name: '_kernel.cpus[1]', fields: [
         { id: 'c-nest1', name: 'nested', val: '0' }, { id: 'c-stk1', name: 'irq_stack', val: 'CPU1 的中斷堆疊' },
         { id: 'c-cur1', name: 'current', val: 'waker', cls: 'hot' }, { id: 'c-idle1', name: 'idle_thread', val: 'idle 01' },
-        { id: 'c-id1', name: 'id', val: '1' }, { id: 'c-swap1', name: 'swap_ok', val: '下面說明' }] },
+        { id: 'c-id1', name: 'id', val: '1' }, { id: 'c-swap1', name: 'swap_ok', val: '第 5 回用到' }] },
     ],
-    caption: '這是 B17 裡 waker 正要叫醒別人那一刻的實測值。兩格的 current 不同。',
+    caption: 'nested、current、idle_thread、id 是 waker 正要叫醒別人那一刻的 GDB 實測值。兩格的 current 不同。',
   })
-  .p('每一格在 B17 佔 128 B。結構後面的 <code>Z_DCACHE_ALIGN_SMP_CPU</code> 讓它對齊快取線，這樣兩個 CPU 改各自的欄位時，不會搶同一條快取線。',
-    { cite: [KS, '#define Z_DCACHE_ALIGN_SMP_CPU Z_DCACHE_ALIGN_SMP'] })
+  .p('每一格在 B17 佔 128 B。結構後面的 <code>Z_DCACHE_ALIGN_SMP_CPU</code> 讓它對齊快取線，原始碼註解說明這個填充是為了避免 false sharing：兩個 CPU 改不同的資料，卻因為落在同一條快取線而互相拖慢。',
+    { cite: [KS, '/* CPU records in coherent memory do not need padding to avoid false sharing. */'] })
   .conclude('每個 CPU 在 _kernel.cpus[] 有自己的一格，裡面的 current、idle_thread、nested 互不相干。',
     { proof: 'GDB：<code>cpus[0].current=low</code>、<code>cpus[1].current=waker</code>，idle 分別是 <code>idle 00</code>、<code>idle 01</code>，兩格相距 128 B（<code>verify/ch14-percpu.gdb64</code>）' })
 
@@ -155,6 +155,6 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .verify('<p>用 <code>B17</code> 和 GDB 對照本回的完成狀態（<code>verify/ch14-percpu.gdb64</code>，在 <code>waker</code> 呼叫 give 時停住；GDB 的 thread 1、2 就是 CPU0、CPU1）：</p>' +
     '<ol><li><code>cpus[0]</code>：<code>id=0 current=low idle=idle 00</code>。</li>' +
     '<li><code>cpus[1]</code>：<code>id=1 current=waker idle=idle 01</code>。</li>' +
-    '<li>兩個 CPU 的 <code>tpidrro_el0</code> 各自指向自己那一格。</li></ol>')
+    '<li>兩個 CPU 的 <code>tpidrro_el0</code> 各自指向自己那一格。</li></ol><p>重跑方法：<code>west build -b qemu_cortex_a53/qemu_cortex_a53/smp &lt;repo&gt;/apps/smp -d build-smp-app</code>（在 <code>~/zephyrproject</code>），再於 repo 根目錄執行 <code>verify/ch14-run.sh ch14-percpu</code>。</p>')
   .next('兩個 CPU 共用同一份記憶體。如果它們同時改同一個變數，關中斷還夠用嗎？下一回讓兩邊一起加同一個計數。')
   .emit();

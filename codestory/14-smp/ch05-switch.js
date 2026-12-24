@@ -172,6 +172,6 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .verify('<p>整條路跑完，停在 <code>high</code> 醒來後的第一個寫入（<code>verify/ch14-wake.gdb64</code>、<code>ch14-app</code>）：</p>' +
     '<ol><li><code>high</code> 在 <code>cpu=0</code> 執行，寫下 <code>high_cpu=0</code>；此時 <code>low_finished=0</code>，<code>low</code> 是被中途換下的。</li>' +
     '<li><code>cpus[0].current=high</code>、<code>cpus[1].current=waker</code>，<code>low</code> 在 ready queue（<code>QUEUED</code>）。</li>' +
-    '<li>序列埠 <code>wake: waker_cpu=1 high_cpu=0 low_finished_first=0</code>、<code>latency_under_5ms=1</code>：遠早於 <code>low</code> 的 200 ms。</li></ol>' +
+    '<li>序列埠 <code>wake: waker_cpu=1 high_cpu=0 low_finished_first=0</code>、<code>latency_under_5ms=1</code>：遠早於 <code>low</code> 的 200 ms。</li></ol><p>重跑方法：<code>west build -b qemu_cortex_a53/qemu_cortex_a53/smp &lt;repo&gt;/apps/smp -d build-smp-app</code>（在 <code>~/zephyrproject</code>），再於 repo 根目錄執行 <code>verify/ch14-run.sh ch14-wake ch14-app</code>。</p>' +
     '<p><b>回答本章的問題：</b>CPU1 把 <code>high</code> 放進共用清單、在 <code>pending_ipi</code> 記下要通知誰、寫 <code>ICC_SGI1R</code> 發中斷；CPU0 進中斷，在返回前自己挑到 <code>high</code> 並切換。</p>')
   .emit();

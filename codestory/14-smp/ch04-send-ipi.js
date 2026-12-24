@@ -64,7 +64,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   // ── 3 ────────────────────────────────────────────────
   .section('記下要敲哪些 CPU', {
     goal: '把「需要重新挑人的 CPU」記成一個位元圖。',
-    problem: '直接在這裡發中斷也可以，但這裡還拿著鎖，之後可能又叫醒好幾個人。先記下來，之後一次發完比較好。' })
+    problem: '要通知的對象在這裡就能決定，可是叫醒還沒做完：現在拿著排程器的鎖，CPU1 自己要跑誰也還沒挑。核心在這裡不發中斷，只留一筆紀錄。' })
   .code({
     file: IPI, fn: 'atomic_val_t ipi_mask_create(struct k_thread *thread)', from: 'if (!IS_ENABLED(CONFIG_IPI_OPTIMIZE)) {', to: 'return (CONFIG_MP_MAX_NUM_CPUS > 1) ? IPI_ALL_CPUS_MASK : 0;',
     title: 'ipi_mask_create 節錄（B17 走到的部分）',
@@ -88,7 +88,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .section('等自己這邊挑完人再發', {
     goal: '知道 IPI 是在 waker 自己的 CPU 重新排程的路上送出的。',
     problem: 'give 的最後要重新排程：CPU1 自己也許要換人。如果要換，舊執行緒得先放回清單，才能通知別人來挑。所以發 IPI 的時機要放在挑人之後。' })
-  .p('<code>k_sem_give</code> 發現有人被叫醒，呼叫 <code>z_reschedule</code>。多核時一律走進換人函式，在排程器的鎖裡挑人：')
+  .p('<code>k_sem_give</code> 發現有人被叫醒，呼叫 <code>z_reschedule</code>。多核時只要呼叫端不在 ISR、中斷原本沒關，就一定走進換人函式，在排程器的鎖裡挑人：')
   .code({
     file: SSMP, fn: 'struct k_thread *z_swap_next_thread(void)',
     skip: [['/* When not swapping', '*/']],
@@ -99,7 +99,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .p(`${r('c-up', '<code>next_up</code>')} 在 CPU1 上挑的結果是 <code>waker</code> 自己（它比 <code>high</code> 重要），所以不換人，直接${r('c-sig', '送出記下的 IPI')}。要換人的話，IPI 會延到舊執行緒放回清單之後才送。`,
-    { cite: [SSMP, '* _current gets requeued.'] })
+    { cite: [[SSMP, '* _current gets requeued.'], [SCHED, 'return arch_irq_unlocked(key) && !arch_is_in_isr();']] })
   .fig({
     type: 'chain', id: 'bt', items: [
       { id: 'c-w', fn: 'waker_entry()', depth: 0, note: 'apps/smp' },
@@ -127,7 +127,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       send: { has: 'arch_sched_directed_ipi(cpu_bitmap);', refs: ['s-send'] },
     },
   })
-  .p('<code>atomic_and</code> 把 <code>pending_ipi</code> 和自己的位元做 AND（只留下自己那一位），同時<b>回傳改之前的值</b>。一條指令完成「拿走別人的要求」。')
+  .p('<code>atomic_and</code> 把 <code>pending_ipi</code> 和自己的位元做 AND（只留下自己那一位），同時<b>回傳改之前的值</b>。一步完成「拿走別人的要求、留下自己的」。',
+    { cite: [IPI, '* would silently drop an IPI destined for us, because'] })
   .fig({
     type: 'table', id: 'calc', title: 'CPU1 上的計算',
     cols: ['變數', '二進位', '值'],
@@ -160,6 +161,6 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .verify('<p>整段路（<code>verify/ch14-wake.gdb64</code>，全部在 <code>cpu=1</code>）：</p>' +
     '<ol><li><code>high</code>：<code>0x2</code> → <code>0x80</code>，排在 ready queue 排頭。</li>' +
     '<li><code>pending_ipi</code>：0 → 3 → 2。</li>' +
-    '<li><code>gic_raise_sgi(sgi_id=0, target_list=0x1)</code>：只送給 CPU0。</li></ol>')
+    '<li><code>gic_raise_sgi(sgi_id=0, target_list=0x1)</code>：只送給 CPU0。</li></ol><p>重跑方法：<code>west build -b qemu_cortex_a53/qemu_cortex_a53/smp &lt;repo&gt;/apps/smp -d build-smp-app</code>（在 <code>~/zephyrproject</code>），再於 repo 根目錄執行 <code>verify/ch14-run.sh ch14-wake</code>。</p>')
   .next('中斷飛到 CPU0 了。CPU0 正在跑 low 的空迴圈。處理 IPI 的函式裡會寫「換到 high」嗎？下一回打開它，結果幾乎什麼都沒有。')
   .emit();

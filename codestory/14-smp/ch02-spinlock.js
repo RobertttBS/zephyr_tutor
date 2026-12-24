@@ -142,6 +142,6 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .verify('<p>三種鎖法的第一、二種對照（<code>B17</code> 序列埠，<code>verify/ch14-app.expected</code>）：</p>' +
     '<ol><li><code>local_irq: lost=1</code>：只關自己的中斷，會漏算。</li>' +
     '<li><code>spinlock: count=200000</code>：<code>k_spinlock</code> 一次都沒漏。</li>' +
-    '<li>GDB：持有鎖時 <code>locked=1</code>，另一個 CPU 停在重試迴圈、<code>counter</code> 不動。</li></ol>')
+    '<li>GDB：持有鎖時 <code>locked=1</code>，另一個 CPU 停在重試迴圈、<code>counter</code> 不動。</li></ol><p>重跑方法：<code>west build -b qemu_cortex_a53/qemu_cortex_a53/smp &lt;repo&gt;/apps/smp -d build-smp-app</code>（在 <code>~/zephyrproject</code>），再於 repo 根目錄執行 <code>verify/ch14-run.sh ch14-app ch14-spin</code>。</p>')
   .next('舊程式和不少 driver 用的是 <code>irq_lock()</code>，它沒有參數說是哪一把鎖。多核時它要怎麼保證「只有我」？下一回發現它是一把全系統共用的鎖，而且有一個容易踩到的坑。')
   .emit();
