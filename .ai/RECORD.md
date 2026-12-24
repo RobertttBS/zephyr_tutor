@@ -80,7 +80,7 @@ Current blocking issue: 無
   Scope: Ch13、Ch3
   Evidence: 2026-12-25 `codestory/13-device/measurements.md`。
 
-- Fact: Ch12 的製作已完成（code-story 6 回、CW 2 頁），待審查。重跑：`PORT=25200 verify/run.sh ch12-…`（6 支）。`K_FOREVER` 時 idle 拿到 `0x7fffffff`（`SYSTEM_CLOCK_SLOPPY_IDLE` 沒開）；SysTick 驅動收到扣掉醒來延遲的 tick（31 → 30），沒有改 `LOAD`；UART console 也會呼叫 `pm_device_runtime_get`／`put_async`。`B5` 加 overlay 後多數進 `RUNTIME_IDLE` 的原因未確認（停在 `pm_policy_next_state` 看 `ticks`）。
+- Fact: Ch12 的製作已完成（code-story 6 回、CW 2 頁），2026-12-25 審查修後通過（`e0656d1`）。重跑：`PORT=25200 verify/run.sh ch12-…`（6 支）。`K_FOREVER` 時 idle 拿到 `0x7fffffff`（`SYSTEM_CLOCK_SLOPPY_IDLE` 沒開）；SysTick 驅動收到扣掉醒來延遲的 tick（31 → 30），沒有改 `LOAD`；UART console 也會呼叫 `pm_device_runtime_get`／`put_async`。`B5` 加 overlay 後多數進 `RUNTIME_IDLE` 的原因未確認（停在 `pm_policy_next_state` 看 `ticks`）。
   Scope: Ch12
   Evidence: 2026-12-25 `codestory/12-pm/measurements.md`。
 
@@ -280,9 +280,9 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: 公開頁面的頁尾含本機路徑 `/Users/robert/…`，已發布的 Ch1–Ch7 也有。
   Priority: 2
   Next action: 最後回報請使用者決定是否移除。
-- TODO: `viewer.template.html` 在桌機寬度時，高亮程式行可能落在可視區外（推測 `showCode()` 在泳道畫好前就捲動，未驗證）。
+- TODO: 模板的高亮行出框缺陷已修（`showCode` 移到版面排完之後，Ch11 第 1 步截圖確認），舊頁面尚未重建。
   Priority: 2
-  Next action: 第二批章節完成後修模板並重建全部。
+  Next action: 審查全部完成後跑 `tools/build-all.sh`。
 - TODO: Ch15 的 lab 省 96 byte 而不是 100 byte，原因未確認（看 `worker_entry` 反組譯的 `sub sp`）。coredump 輸出格式可再做 detail 頁（使用者要求時）。
   Priority: 3
   Next action: 使用者要求時再查。

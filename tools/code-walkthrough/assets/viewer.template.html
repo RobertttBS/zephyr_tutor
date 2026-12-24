@@ -1010,7 +1010,6 @@ function render() {
   const pending = isPending(cur);
   const st = pending ? S[cur - 1] : s, prev = pending ? null : S[cur - 1];
   $('main').classList.toggle('nocode', !s.fn);
-  if (s.fn) showCode(s.fn, s.line);
   const say = $('say');
   say.className = 'panel' + (pending ? ' ask' : '');
   say.scrollTop = 0;
@@ -1033,6 +1032,7 @@ function render() {
   say.innerHTML = `<span class="ph">${esc(s.ph)}${bdg}</span>` + body;
   for (const p of D.panels) (p.type === 'kv' ? renderKv : p.type === 'diagram' ? renderDiagram : p.type === 'ds' ? renderDs : renderGrid)(p, st.P[p.id], prev && prev.P[p.id], !pending);
   renderLanes();
+  if (s.fn) showCode(s.fn, s.line); // 說明和泳道排完，程式碼框的高度才確定
   $('slider').value = cur;
   $('count').textContent = `${cur + 1} / ${S.length}`;
   const pi = phases.indexOf(s.ph);
