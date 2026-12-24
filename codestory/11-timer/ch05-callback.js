@@ -40,7 +40,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     },
   })
   .p('在呼叫你的函式前先解鎖，之後再上鎖。這裡的 <code>expiry_fn</code> 就是 <code>K_TIMER_DEFINE</code> 給的第二個參數。')
-  .p('它執行在<b>中斷裡</b>，不屬於任何執行緒。所以回呼必須很短，而且<b>不能睡覺或等待</b>：沒有自己的執行緒可以睡。')
+  .p('它執行在<b>中斷裡</b>，不屬於任何執行緒。CPU 的 <code>IPSR</code> 暫存器記著目前在處理哪一種例外（0 表示一般執行緒），讀到 15 就是 SysTick 中斷。所以回呼必須很短，而且<b>不能睡覺或等待</b>：沒有自己的執行緒可以睡。')
   .conclude('到期函式用 CONTAINER_OF 找回 k_timer，解鎖後呼叫 expiry_fn；它在 SysTick 中斷裡執行。',
     { proof: 'GDB：<code>on_expiry B ipsr=15</code>，<code>A</code>、<code>C</code> 相同（<code>verify/ch11-expire.gdb</code>）；輸出 <code>three: order=BAC at=3,5,10 ipsr=15</code>' })
 
@@ -67,13 +67,13 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   })
   .fig({
     type: 'table', id: 'per', title: '回呼執行時看到的狀態（GDB，B12）',
-    cols: ['第幾次', '第幾個 tick', 'status', '下一個節點的 dticks'],
+    cols: ['第幾次', '第幾個 tick', 'status', 'tm_period 重排後自己的 dticks'],
     rows: [
       { id: 'g-1', cells: ['1', '4', '0x80000001', '3'] },
       { id: 'g-2', cells: ['2', '7', '0x80000002', '3'] },
       { id: 'g-3', cells: ['3', '10', '0x80000003', '1'] },
     ],
-    caption: '第 1 次是 4 而不是 3（啟動時多加的 1），之後每次剛好隔 3。第 3 次的 1 是因為 main 在第 12 個 tick 到期，排在它後面。',
+    caption: '第 1 次是 4 而不是 3（啟動時多加的 1），之後每次剛好隔 3。第 3 次的下一次到期是第 13 個 tick，但 main 在第 12 個 tick 到期、排在它前面，所以它只記和 main 差的 1。',
   })
   .p('<code>k_timer_status_get</code> 回傳到期次數並歸零，所以輸出是 <code>periodic: status=3</code>。')
   .conclude('週期計時器在回呼之前就用絕對時刻排好下一次，之後每隔 3 個 tick 到期一次，不累積誤差。',

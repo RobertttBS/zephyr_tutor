@@ -21,10 +21,10 @@ function st(text, o) {
   T.step(null, text, { exec: 'concept', short: o.short, simple: o.simple, ask: o.ask, answer: o.answer, link: o.link,
     P: { map: { active: o.active || [], focus: o.focus || [], values: o.values || {} }, glo: { ...g } } });
 }
-st('右下角是 SysTick：CPU 裡的倒數計數器。把起點寫進 <code>LOAD</code>，數到 0 就發出中斷。它只記得一個數字。', {
+st('「SysTick 硬體」方框是 CPU 裡的倒數計數器。把起點寫進 <code>LOAD</code>，數到 0 就發出中斷。它只記得一個數字。', {
   short: '硬體鬧鐘', simple: '硬體只有一個倒數鬧鐘。', focus: ['hw'], values: { 'hw.load': '倒數起點' }, add: { SysTick: '倒數計數器', 中斷: '硬體要 CPU 先去執行指定的函式' },
 });
-st('左上是你的程式。它呼叫 <code>k_timer_start</code> 或 <code>k_msleep</code>，意思是「過一會兒做某件事」。', {
+st('「main」方框是你的程式。它呼叫 <code>k_timer_start</code> 或 <code>k_msleep</code>，意思是「過一會兒做某件事」。', {
   short: '要等的人', simple: '程式想等一段時間。', focus: ['app'], active: ['start'], values: { app: '40 ms 後叫我' }, add: { tick: '核心的時間單位，B12 是 10 ms', timeout: '一筆「幾格後呼叫哪個函式」' },
 });
 st('核心把每一筆要等的事放進 <code>timeout_list</code>，依到期先後排。每一筆只記「比前一個晚幾格」。', {

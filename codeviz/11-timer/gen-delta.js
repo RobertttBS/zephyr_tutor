@@ -45,7 +45,7 @@ T.anchors({
 
 T.panel({ id: 'map', type: 'diagram', title: '誰在動串列', layout: LAYOUT, show: ['app', 'core', 'list', 'tick', 'cb', 'start', 'ins', 'tk', 'fn'],
   legend: '細看頁只留和串列有關的方框。' })
- .panel({ id: 'ds', type: 'ds', title: 'timeout_list', legend: '左邊是排頭。每格下方的數字是 dticks：和前一格差幾個 tick。' })
+ .panel({ id: 'ds', type: 'ds', title: 'timeout_list', legend: '左邊是排頭。每格裡「+」後面的數字是 dticks：和前一格差幾個 tick。' })
  .panel({ id: 'v', type: 'kv', title: '變數與累加值' });
 
 // ── port ──────────────────────────────────────────────
@@ -64,7 +64,7 @@ function snap(hl = {}) {
     map: { active: hl.active || [], focus: hl.focus || [], values: {
       app: appv || '—', core: evt || '—', list: txt() || '空', 'tick.cur': String(curr), cb: fnv || '—' } },
     ds: { items: [{ id: 'q', shape: 'array', label: 'timeout_list（排頭 → 尾）', cells, index: false }] },
-    v: { curr_tick: curr, '剩下要通報的 tick': remaining, '還要等幾個 tick（累加）': abs(), '到期的絕對 tick': list.length ? (() => { let a = curr; return list.map((n) => `${n.name}:${(a += n.d)}`).join(' '); })() : '—' },
+    v: { curr_tick: curr, '剩下要通報的 tick': remaining, '還要等幾個 tick（累加）': abs(), '到期的絕對 tick': hl.stale ? '（下一步更新 curr_tick 後才正確）' : list.length ? (() => { let a = curr; return list.map((n) => `${n.name}:${(a += n.d)}`).join(' '); })() : '—' },
   };
 }
 function st(anchor, text, o = {}) {
@@ -111,6 +111,7 @@ T.phase('② 四次中斷，節點一個一個離開');
 appv = '睡眠中';
 const spans = [];
 while (list.length) {
+  fnv = '';
   remaining = list[0].d; spans.push(remaining); evt = `通報 ${remaining} 個 tick`;
   const dt = list[0].d;
   st('ann.gap', `SysTick 中斷通報 <code>${remaining}</code> 個 tick。迴圈讀排頭 ${list[0].name} 還差 <code>${dt}</code> 格。`, {
@@ -119,7 +120,7 @@ while (list.length) {
   });
   list[0].d -= dt;
   st('adv.sub', `只有排頭扣掉 ${dt}，變成 <code>0</code>。其他節點不動。`, {
-    short: `${list[0].name} 歸零`, simple: '只改排頭，到期的人離開。', hl: { w: [list[0].name], active: ['ins'], focus: ['list'] },
+    short: `${list[0].name} 歸零`, simple: '只改排頭，到期的人離開。', hl: { w: [list[0].name], active: ['ins'], focus: ['list'], stale: true },
   });
   curr += dt; remaining -= dt;
   st('ann.cur', `<code>curr_tick</code> 走到 <code>${curr}</code>。`, { short: `curr_tick=${curr}`, simple: '核心的時鐘跟著走到這一格。', hl: { active: ['tk'], focus: ['tick.cur'] } });

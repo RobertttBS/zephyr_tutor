@@ -96,20 +96,20 @@ st('ann.cur', '排頭扣掉 3 變成 0，<code>curr_tick</code> 走到 106，B �
 st('ann.call', '呼叫 B 節點的 <code>fn</code>，也就是 <code>z_timer_expiration_handler</code>。', {
   lane: 1, short: '呼叫 fn', simple: '執行它交代的事。', set: { cb: 'expiry_fn(B)' }, active: ['fn'], focus: ['cb'],
 });
-st('exp.fn', '到期函式找回 <code>tm_b</code>，解鎖後呼叫你的回呼 <code>on_expiry</code>。這裡仍在中斷裡（<code>IPSR = 15</code>）。', {
+st('exp.fn', '到期函式找回 <code>tm_b</code>，解鎖後呼叫你的回呼 <code>on_expiry</code>。這裡仍在中斷裡：CPU 的 <code>IPSR</code> 暫存器是 <code>15</code>，代表 SysTick 中斷。', {
   lane: 1, short: '你的回呼', simple: '最後輪到你寫的函式，它在中斷裡跑。', set: { cb: 'on_expiry(&tm_b)' }, focus: ['cb'],
   ask: '這個回呼裡可以呼叫 k_msleep 嗎？', answer: '<b>不行</b>：它在中斷裡執行（畫面上的 IPSR 是 15），沒有自己的執行緒可以睡。',
 });
 st('rep.set', '處理完，依新的排頭 A 重定：<code>sys_clock_set_timeout(2)</code>。', {
-  lane: 1, short: '定下一次', simple: '看看下一個是誰，再定一次鬧鐘。', set: { drv: '要定 2 格' }, active: ['set'], focus: ['drv'],
+  lane: 1, short: '定下一次', simple: '看看下一個是誰，再定一次鬧鐘。', set: { drv: '要定 2 格', 'hw.load': '約 2 tick' }, active: ['set'], focus: ['drv'],
 });
 
 T.phase('③ 剩下的中斷');
 st('ann.cur', '2 格後：A 到期，<code>curr_tick = 108</code>。再 5 格：C 到期，<code>curr_tick = 113</code>。', {
-  lane: 1, short: 'A、C 到期', simple: '下一個、再下一個，同樣的做法。', set: { list: 'main=6', 'tick.cur': '113', cb: 'on_expiry(&tm_c)', drv: '要定 6 格' }, active: ['tk'], focus: ['tick.cur', 'list'],
+  lane: 1, short: 'A、C 到期', simple: '下一個、再下一個，同樣的做法。', set: { list: 'main=6', 'tick.cur': '113', cb: 'on_expiry(&tm_c)', drv: '要定 6 格', 'hw.load': '約 6 tick' }, active: ['tk'], focus: ['tick.cur', 'list'],
 });
 st('ann.call', '最後 6 格：main 的節點到期，呼叫 <code>z_thread_timeout</code>，main 回到 ready queue。串列清空，下一次定到上限。', {
-  lane: 1, short: 'main 醒來', simple: '睡覺的人也被叫醒，隊伍空了。', set: { list: '空', 'tick.cur': '119', cb: 'z_thread_timeout(main)', drv: '要定 2147483647' }, active: ['fn'], focus: ['list', 'cb'],
+  lane: 1, short: 'main 醒來', simple: '睡覺的人也被叫醒，隊伍空了。', set: { list: '空', 'tick.cur': '119', cb: 'z_thread_timeout(main)', drv: '要定 2147483647', 'hw.load': '1 秒上限' }, active: ['fn'], focus: ['list', 'cb'],
   cite: [TO, 'reprogram_next(0);'],
 });
 T.emit(__dirname + '/overview.html');

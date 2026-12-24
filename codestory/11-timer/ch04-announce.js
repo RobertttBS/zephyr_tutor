@@ -73,7 +73,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .fig({
     type: 'memory', id: 'pop', walk: { href: '../../codeviz/11-timer/delta.html', label: '逐步看四次中斷' }, title: '第一次中斷：B 到期', states: [
       { name: '扣時間前', note: '通報 3 之前，curr_tick = 103。', regions: [HEAD, node('p-b', 'B', 'dticks=3', 'hot'), node('p-a', 'A', 'dticks=2', 'data'), node('p-c', 'C', '5', 'data'), node('p-m', 'main', '6', 'data')], ptrs: [] },
-      { name: '扣完', note: '只有排頭被扣成 0。curr_tick = 106。', regions: [HEAD, node('p-b', 'B', 'dticks=0', 'hot'), node('p-a', 'A', 'dticks=2', 'data'), node('p-c', 'C', '5', 'data'), node('p-m', 'main', '6', 'data')], ptrs: [] },
+      { name: '扣完', note: '只有排頭被扣成 0。緊接著的下一行把 curr_tick 加到 106。', regions: [HEAD, node('p-b', 'B', 'dticks=0', 'hot'), node('p-a', 'A', 'dticks=2', 'data'), node('p-c', 'C', '5', 'data'), node('p-m', 'main', '6', 'data')], ptrs: [] },
       { name: '摘下 B', note: 'B 離開串列。A 的 2 本來就是從 B 算起，現在剛好是從現在算起。', regions: [HEAD, node('p-a', 'A', 'dticks=2', 'hot'), node('p-c', 'C', '5', 'data'), node('p-m', 'main', '6', 'data')], ptrs: [] },
     ],
   })
@@ -89,7 +89,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     ],
   })
   .p('注意<b>呼叫 handler 之前先解鎖</b>（程式碼中的 <code>k_spin_unlock</code>），做完再上鎖。這樣回呼裡可以安全地啟動或停掉其他計時器。')
-  .aside('<code>inflight_timeout</code> 記著「現在正在執行哪一個」。別人在這時取消它，只會做記號，讓多核上的取消者知道要等。單核時沒有另一個 CPU。', { kind: 'deep', title: '進階（可跳過）：執行中的節點' })
+  .aside('<code>inflight_timeout</code> 記著「現在正在執行哪一個」。到期函式執行時鎖是放開的，別人可能在這時取消它（例如更高優先級的中斷）。核心會在這個指標上做記號，讓到期函式查得出「我已經被取消了」，例如喚醒睡眠執行緒的 <code>z_thread_timeout</code> 查到記號就不叫醒。多核上，另一個 CPU 的取消者還會收到 <code>-EAGAIN</code>，表示函式還在跑。', { kind: 'deep', title: '進階（可跳過）：執行中的節點' })
   .conclude('每一圈只扣排頭、讓 curr_tick 走到下一個到期點，摘下 dticks 為 0 的節點並呼叫它的函式。',
     { proof: 'GDB 在第一次到期時：呼叫前串列 <code>B=3 A=2 C=5 main=6</code>（curr_tick=103），handler 裡是 <code>A=2 C=5 main=6</code>（curr_tick=106）（<code>verify/ch11-expire.gdb</code>）' })
 

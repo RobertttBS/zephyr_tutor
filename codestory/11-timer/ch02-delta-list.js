@@ -43,7 +43,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { id: 'd-c', cells: ['C', '90', '9', '<b>10</b>'] },
     ],
   })
-  .aside('在到期處理的迴圈裡重新排隊時（<code>this_cpu_announcing()</code> 成立），本來就站在格線上，所以不加 1。週期計時器靠這點避免每次多一格，第 5 回會看到。<code>else</code> 分支處理「指定絕對 tick」的寫法。', { kind: 'deep', title: '進階（可跳過）：不加 1 的情況' })
+  .aside('在到期處理的迴圈裡重新排隊時（<code>this_cpu_announcing()</code> 成立），本來就站在格線上，所以不加 1。週期計時器靠這點避免每次多一格，第 5 回會看到。同一個函式的 <code>else</code> 分支（上面沒有列出）處理「指定絕對 tick」的寫法。', { kind: 'deep', title: '進階（可跳過）：不加 1 的情況' })
   .conclude('相對時間換成 tick 後再加 1：A、B、C 分別是 5、3、10 個 tick 後到期。',
     { proof: 'GDB 停在 <code>sys_clock_set_timeout</code>：啟動 A 時傳入 5，啟動 B 時傳入 3（<code>verify/ch11-list.gdb</code>）' })
 

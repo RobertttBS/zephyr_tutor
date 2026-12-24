@@ -42,7 +42,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       sub: { has: 'return (dticks > ticks_elapsed) ? (dticks - ticks_elapsed) : 0;', refs: ['n-1'] },
     },
   })
-  .p(`${r('n-1', '讀排頭的 dticks')}，一般情況${r('n-2', '扣掉已經過的格數')}，已經過期就回 0。${r('n-3', '串列是空的、或排頭太遠')}時，回一個很大的上限值 <code>SYS_CLOCK_MAX_WAIT</code>（約 21 億格）。`, { cite: [SYS, '#define SYS_CLOCK_MAX_WAIT'] })
+  .p(`${r('n-1', '讀排頭的 dticks')}，一般情況${r('n-1', '扣掉已經過的格數')}，已經過期就${r('n-2', '回 0')}。${r('n-3', '串列是空的、或排頭太遠')}時，回一個很大的上限值 <code>SYS_CLOCK_MAX_WAIT</code>（約 21 億格）。`, { cite: [SYS, '#define SYS_CLOCK_MAX_WAIT'] })
   .fig({
     type: 'table', id: 'nx', title: '三種情況',
     cols: ['情況', '回傳', 'B12 的例子'],
@@ -72,6 +72,16 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     },
   })
   .p(`${r('x-want', '<code>want</code> 是「從上次中斷到目標時刻」的 cycle 數')}，${r('x-done', '<code>done</code> 是上次中斷到現在已經走掉的')}，${r('x-rel', '相減才是還要倒數的量')}。超過硬體或模擬器的上限就${r('x-cap', '截短')}，分好幾次走完。最後由驅動程式寫進暫存器：`)
+  .fig({
+    type: 'table', id: 'tm', title: '四個量（以啟動 B 為例）',
+    cols: ['名稱', '意思', '啟動 B 時'],
+    rows: [
+      { id: 'x-want', cells: ['want', '上次中斷到目標時刻', '3 × 120000 = 360,000'] },
+      { id: 'x-done', cells: ['done', '上次中斷到現在已經走掉的', '約 1,000'] },
+      { id: 'x-rel', cells: ['rel', 'want − done，寫進 <code>LOAD</code> 的是 rel − 1', '約 359,000'] },
+      { id: 'x-cap', cells: ['上限', 'rel 超過就截短（B12 在 QEMU 上是 1 秒）', '沒有超過'] },
+    ],
+  })
   .code({
     file: ST, fn: 'static void timer_driver_set_reload(uint32_t cycles)',
     from: 'last_load = cycles;', to: 'SysTick->VAL = 0U;',
@@ -85,12 +95,12 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     type: 'table', id: 'ld', title: 'B12 實際寫進 LOAD 的值',
     cols: ['時刻', 'LOAD（cycle）', '約幾個 tick', '對應的量'],
     rows: [
-      { id: 'x-want', cells: ['啟動 A 之後', '599,284', '5', 'want = 5 × 120000'] },
-      { id: 'x-done', cells: ['啟動 B 之後', '359,027', '3', 'want = 3 × 120000'] },
-      { id: 'x-rel', cells: ['啟動 C 之後', '359,027', '3', '沒有重設'] },
-      { id: 'x-cap', cells: ['main 睡 1 秒（第 1 回）', '約 1,200 萬', '100', '101 tick 被 1 秒上限截短'] },
+      { cells: ['啟動 A 之後', '599,284', '5', 'want = 5 × 120000'] },
+      { cells: ['啟動 B 之後', '359,027', '3', 'want = 3 × 120000'] },
+      { cells: ['啟動 C 之後', '359,027', '3', '沒有重設'] },
+      { cells: ['main 睡 1 秒（第 1 回）', '約 1,200 萬', '100', '101 tick 被 1 秒上限截短'] },
     ],
-    caption: '599,284 比 600,000 少一點，少的那段就是 done。',
+    caption: '599,284 比 600,000 少一點：少掉的是 done，再加上寫入時減的 1。',
   })
   .aside('<code>timer_core_arm</code> 開頭還有一個捷徑：如果這次算出的目標 tick 和硬體裡的一樣，就不重寫。重寫會讓倒數歸零重來，太頻繁時中斷可能永遠到不了。另外，剩餘量小到硬體抓不住時，會改用一個最小值。', { kind: 'deep', title: '進階（可跳過）：兩個保護' })
   .conclude('硬體倒數值是「目標時刻減掉已經走掉的 cycle」，超過上限就分段；插入 B 後 LOAD 約等於 3 個 tick。',
