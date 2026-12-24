@@ -1,0 +1,12 @@
+ch9 sizeof(k_mem_slab)=28 buffer=0x20001e10 block=32 num=4 waitq_empty=1
+ch9 step 10: used=0 free_list=+0 chain: +0 +32 +64 +96
+ch9 step 11: used=1 free_list=+32 chain: +32 +64 +96
+ch9 step 12: used=2 free_list=+64 chain: +64 +96
+ch9 step 13: used=3 free_list=+96 chain: +96
+ch9 step 14: used=4 free_list=+-1 chain:
+ch9 step 15: used=3 free_list=+32 chain: +32
+ch9 step 16: used=2 free_list=+96 chain: +96 +32
+ch9 step 17: used=3 free_list=+32 chain: +32
+ch9 step 18: used=4 free_list=+-1 chain:
+ch9 waiter pending: state=0x2 in slab waitq=1
+ch9 step 19: used=4 free_list=+-1 chain:

@@ -1,0 +1,5 @@
+ch9 first alloc: sz=6 avail=0x10
+ch9 alloc60: sz=8 avail=0x5 b3.next=0
+ch9 alloc60 returns chunk 0
+ch9 retry60: sz=8 avail=0x11 b3.next=0 b4.next=6
+ch9 retry60 returns chunk 6

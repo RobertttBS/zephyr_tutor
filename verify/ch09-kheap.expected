@@ -1,0 +1,7 @@
+ch9 before init: heap=(nil) init_bytes=256
+ch9 after init: heap set=1 buf offset=0 end=31
+ch9 both waiting: a=0x2 b=0x2 head is a=1 free=36
+ch9 unpend_all from k_heap_free: free=196
+ch9 pend again: current is b=1 got_a set=1 b=(nil) free=36
+ch9 step 21: a set=1 b=(nil) b state=0x2 head is b=1
+ch9 step 22: b set=1 b==a=1
