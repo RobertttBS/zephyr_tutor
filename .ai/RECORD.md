@@ -57,7 +57,7 @@ Current blocking issue: 無
   Scope: 所有跟中斷先後有關的量測
   Evidence: `build/build.ninja` 的 QEMU 命令列，以及 `verify/ch04-icount*`、`ch04-noicount`。
 
-- Fact: Ch9 的製作已完成（code-story 6 回、CW 3 頁），待審查。重跑：`PORT=24900 verify/run.sh ch09-frag ch09-bucket ch09-slab ch09-kheap`。`k_heap_free` 叫醒全部等待者讓它們重試；`k_mem_slab_free` 把區塊直接交給排頭。
+- Fact: Ch9 的製作已完成（code-story 6 回、CW 3 頁），2026-12-25 審查修後通過（4 個 P1 已修）。重跑：`PORT=24900 verify/run.sh ch09-frag ch09-bucket ch09-slab ch09-kheap`。`k_heap_free` 叫醒全部等待者讓它們重試；`k_mem_slab_free` 把區塊直接交給排頭。
   Scope: Ch9
   Evidence: 2026-12-25 `codestory/09-heap/measurements.md`。
 
@@ -251,6 +251,9 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: 圖解頁圖例的「中斷（MSI-X）」已在模板改成「中斷」，舊頁面尚未重建。
   Priority: 2
   Next action: 這批章節完成後跑 `tools/build-all.sh`。
+- TODO: Ch9 審查剩下的 P2：`gen-intro.js:20` 下一步出現反黃空欄位、`gen-overview.js:88` 高亮行和圖不同步、`ch02-mem-slab.js:93` 睡眠路徑只有 cite；建議在 `ch03-chunk.js` 加「40／48／44 B」對照表。
+  Priority: 3
+  Next action: 使用者要求時再修。
 - TODO: `layout-check.js` 回報產生器模板的按鈕高度小於 32px。
   Priority: 3
   Next action: 8 章完成後改 `tools/` 的模板。
