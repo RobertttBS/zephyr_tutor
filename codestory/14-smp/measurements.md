@@ -23,3 +23,9 @@ build：`B17`（`build-smp-app`，本 repo 的 `apps/smp`），對照 `B4`（`bu
 - `arch_spin_relax` 的 FPU flush、ticket spinlock、IPI_OPTIMIZE、IPI work queue、halt 遠端執行緒。
 - 實體硬體上的時序和快取行為。QEMU 不模擬快取。
 - `z_sched_switch_spin` 真的轉圈的情況（需要兩個 CPU 剛好撞在一起）。
+
+## code-walkthrough（codeviz/14-smp）
+
+- `intro.html`（7 步）、`overview.html`（12 步）、`handoff.html`（13 步，`run`）。`handoff` 產生時比對 `verify/ch14-wake.expected`。
+- 版面：1440、1024、390 三個寬度、深淺兩色跑 `layout-check.js`，沒有遮擋和橫向溢出。
+- `layout-check.js` 回報按鈕高度不到 32px，來自共用版型（`tools/`），本章沒有改。
