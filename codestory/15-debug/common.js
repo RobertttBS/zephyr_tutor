@@ -1,0 +1,25 @@
+const S = require('../../tools/code-story/scripts/story-lib.js');
+const project = build => S.project({ root: '/Users/robert/zephyrproject',
+  config: `/Users/robert/zephyrproject/${build}/zephyr/.config` });
+module.exports = {
+  project,
+  r: (id, h) => `<span data-ref="${id}">${h}</span>`,
+  APP: 'apps/debug/src/main.c',
+  SEM: 'zephyr/kernel/sem.c',
+  TM: 'zephyr/include/zephyr/tracing/tracing_macros.h',
+  TH: 'zephyr/include/zephyr/tracing/tracing.h',
+  HOOKS: 'zephyr/include/zephyr/tracing/tracing_hooks.h',
+  UH: 'zephyr/subsys/tracing/user/tracing_user.h',
+  UC: 'zephyr/subsys/tracing/user/tracing_user.c',
+  THR: 'zephyr/kernel/thread.c',
+  SWAP: 'zephyr/kernel/include/kswap.h',
+  EXC: 'zephyr/arch/arm/core/cortex_m/exc_exit.c',
+  FAT: 'zephyr/kernel/fatal.c',
+  TA: 'zephyr/subsys/debug/thread_analyzer/thread_analyzer.c',
+  FAULT: 'zephyr/arch/arm/core/cortex_m/fault.c',
+  FS: 'zephyr/arch/arm/core/cortex_m/fault_s.S',
+  AFAT: 'zephyr/arch/arm/core/fatal.c',
+  CD: 'zephyr/subsys/debug/coredump/coredump_core.c',
+  CDLOG: 'zephyr/subsys/debug/coredump/coredump_backend_logging.c',
+  CDARM: 'zephyr/arch/arm/core/cortex_m/coredump.c',
+};
