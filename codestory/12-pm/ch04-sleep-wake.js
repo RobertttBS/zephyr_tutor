@@ -94,6 +94,6 @@ P.chapter({ series, n: 4 })
   .conclude('idle 打開中斷後 sys_clock_isr 才執行，這時電源狀態已經清成 NULL。',
     { proof: 'GDB：<code>sys_clock_isr basepri=0x0 state_ptr=0 idle=0</code>（<code>verify/ch12-sleep.gdb</code>）' })
 
-  .verify('<p>把 B 行的一次睡眠從頭停到尾：</p><pre>ch12 idle_enter: ticks=6 state_ptr_set=1\nch12 pm_state_set: state=1 basepri=0x20 primask=0 idle=0 sched_locked=0xff post_ops=1\nch12 woke: primask=1 basepri=0x0 systick_pending=1 key=0x20\nch12 pm_system_resume: primask=0 basepri=0x20 post_ops=1\nch12 step: pm_state_exit_post_ops basepri=0x20\nch12 step: sys_clock_idle_exit basepri=0x20\nch12 step: sys_clock_isr basepri=0x0 state_ptr=0 idle=0</pre><p>QEMU 只能證明順序和暫存器的值。真實晶片的省電量和醒來時間未確認；確認方法：在實體板子上用電流表量各狀態，用邏輯分析儀量喚醒到 ISR 的時間。</p>')
+  .verify('<p>把 B 行的一次睡眠從頭停到尾：</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">ch12 idle_enter: ticks=6 state_ptr_set=1\nch12 pm_state_set: state=1 basepri=0x20 primask=0 idle=0 sched_locked=0xff post_ops=1\nch12 woke: primask=1 basepri=0x0 systick_pending=1 key=0x20\nch12 pm_system_resume: primask=0 basepri=0x20 post_ops=1\nch12 step: pm_state_exit_post_ops basepri=0x20\nch12 step: sys_clock_idle_exit basepri=0x20\nch12 step: sys_clock_isr basepri=0x0 state_ptr=0 idle=0</pre><p>QEMU 只能證明順序和暫存器的值。真實晶片的省電量和醒來時間未確認；確認方法：在實體板子上用電流表量各狀態，用邏輯分析儀量喚醒到 ISR 的時間。</p>')
   .next('整個系統睡覺的部分走完了。可是系統醒著的時候，沒在用的裝置也在耗電。下一回看單一裝置怎麼自己開關。')
   .emit();

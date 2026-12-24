@@ -58,12 +58,11 @@ P.chapter({ series, n: 3 })
              m: { has: 'ticks = ticks_expiring_sooner(kernel_ticks, events_ticks);', refs: ['q-min'] } } })
   .p(`${r('q-any', '第一個檢查')}只看兩個 mask，沒有任何可用的狀態就直接回傳 <code>false</code>。接著${r('q-ev', '問有沒有預先登記的事件')}（<code>pm_policy_event_register</code> 登記的），和核心的 tick ${r('q-min', '取比較早的那個')}。「沒有事件」用 -1 表示，取較早者時會略過。範例沒有登記事件，所以結果就是 idle 給的數字。`,
      { cite: [[PM, 'if (ticks1 < 0) {'], [EV, 'int64_t ticks = -1;']] })
-  .fig({ type: 'flow', id: 'quick', title: '挑狀態之前',
-    nodes: [ { id: 'q-any', label: '還有狀態可用？', sub: 'pm_policy_state_any_active', kind: 'note', col: 0, row: 0 },
-             { id: 'q-ev', label: '預定事件', sub: '沒有 = -1', kind: 'mem', col: 1, row: 0 },
-             { id: 'q-min', label: '取較早者', sub: 'ticks', kind: 'code', col: 2, row: 0 },
-             { id: 'q-no', label: 'return false', kind: 'bad', col: 0, row: 1 } ],
-    edges: [ { from: 'q-any', to: 'q-ev', kind: 'pass', label: '有' }, { from: 'q-ev', to: 'q-min', kind: 'data' }, { from: 'q-any', to: 'q-no', kind: 'drop', label: '沒有' } ] })
+  .fig({ type: 'chain', id: 'quick', title: '挑狀態之前', items: [
+    { id: 'q-any', fn: '還有狀態可用嗎', depth: 0 },
+    { id: 'q-no', fn: '沒有：return false', depth: 1, cls: 'bad' },
+    { id: 'q-ev', fn: '有：查預定事件', depth: 0, note: '沒有事件 = -1' },
+    { id: 'q-min', fn: '取較早者，交給 policy', depth: 0, cls: 'ok' } ] })
   .p('舉例：核心的 timeout 說還有 81 個 tick，某驅動登記了一個 20 個 tick 後的事件，policy 拿到的就是 20，於是最多選 suspend-to-idle。事件只影響「選多深」，它本身不會設定鬧鐘。這是依原始碼讀出的行為，範例沒有跑這條路。')
   .conclude('PM 核心先排除「全部不可用」，再把核心 timeout 和預定事件取較早者，才交給 policy。',
     { proof: '範例沒有登記事件，policy 收到的 tick 跟 idle 給的相同：剩 81 個 tick 選到第 3 個狀態（<code>verify/ch12-policy.gdb</code>）。事件路徑只讀原始碼，未確認；確認方法：在範例呼叫 <code>pm_policy_event_register</code>，再停在 <code>pm_policy_next_state</code> 看 <code>ticks</code>' })

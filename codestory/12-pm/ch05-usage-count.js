@@ -70,6 +70,6 @@ P.chapter({ series, n: 5 })
   .conclude('put 把計數減到 0 時才呼叫暫停；已經是 0 再 put 會得到 -EALREADY，計數不動。',
     { proof: '<code>put#1: usage=1 state=0</code>、<code>put#2: usage=0 state=1</code>；序列埠 <code>put        ret=-120 usage=0 state=suspended</code>（<code>verify/ch12-device.gdb</code>）' })
 
-  .verify('<p><code>B15</code> 序列埠的計數全程：</p><pre>  sensor: suspend\nenable     ret=0 usage=0 state=suspended\n  sensor: resume\nget        ret=0 usage=1 state=active\nget        ret=0 usage=2 state=active\nput        ret=0 usage=1 state=active\n  sensor: suspend\nput        ret=0 usage=0 state=suspended\nput        ret=-120 usage=0 state=suspended</pre><p><code>resume</code> 和 <code>suspend</code> 只出現在計數離開 0 和回到 0 的時候（第一行的 suspend 是 enable 做的）。</p>')
+  .verify('<p><code>B15</code> 序列埠的計數全程：</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">  sensor: suspend\nenable     ret=0 usage=0 state=suspended\n  sensor: resume\nget        ret=0 usage=1 state=active\nget        ret=0 usage=2 state=active\nput        ret=0 usage=1 state=active\n  sensor: suspend\nput        ret=0 usage=0 state=suspended\nput        ret=-120 usage=0 state=suspended</pre><p><code>resume</code> 和 <code>suspend</code> 只出現在計數離開 0 和回到 0 的時候（第一行的 suspend 是 enable 做的）。</p>')
   .next('立刻暫停很直接，但如果 1 ms 後又有人要用，剛關就得再開。能不能等一下再關？')
   .emit();

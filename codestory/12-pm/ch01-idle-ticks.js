@@ -15,12 +15,11 @@ P.chapter({ series, n: 1 })
     focus: { lk: { has: 'unsigned int key = arch_irq_lock();', refs: ['i-lock'] } } })
   .p(`它是一個永遠不結束的迴圈。第一件事是${r('i-lock', '關中斷')}：接下來要看「離下一件事還有多久」，如果中途有中斷進來加了新的計時器，算出來的數字就舊了。<code>SMP</code> 那一段是多核心用的，這裡是單核。`)
   .p('idle thread 是核心開機時建立的一般執行緒，有自己的堆疊。特別的是它的優先級排在所有執行緒之後，而且永遠不會去等任何東西，所以排程器任何時候都找得到一個能跑的執行緒。省電的決定放在這裡很自然：只要 CPU 跑到這一段，就代表現在沒有別的工作。')
-  .fig({ type: 'flow', id: 'loop', title: 'idle 迴圈一圈',
-    nodes: [ { id: 'i-lock', label: '關中斷', sub: 'arch_irq_lock', kind: 'code', col: 0, row: 0 },
-             { id: 'i-calc', label: '還能睡多久', sub: '_kernel.idle', kind: 'mem', col: 1, row: 0 },
-             { id: 'i-ask', label: '問 PM', sub: 'pm_system_suspend', kind: 'code', col: 2, row: 0 },
-             { id: 'i-wfi', label: 'PM 沒接手', sub: 'k_cpu_idle', kind: 'note', col: 2, row: 1 } ],
-    edges: [ { from: 'i-lock', to: 'i-calc', kind: 'call' }, { from: 'i-calc', to: 'i-ask', kind: 'call' }, { from: 'i-ask', to: 'i-wfi', kind: 'call', label: 'false' } ] })
+  .fig({ type: 'chain', id: 'loop', title: 'idle 迴圈一圈', items: [
+    { id: 'i-lock', fn: '關中斷：arch_irq_lock', depth: 0 },
+    { id: 'i-calc', fn: '算還能睡多久：_kernel.idle', depth: 0 },
+    { id: 'i-ask', fn: '問 PM：pm_system_suspend', depth: 0 },
+    { id: 'i-wfi', fn: '回傳 false 才走：k_cpu_idle', depth: 1 } ] })
   .aside('<p><b>中斷</b>是硬體打斷 CPU、叫它先去執行另一段程式的機制，那段程式叫 ISR（interrupt service routine）。「關中斷」不是讓硬體不發出訊號，而是讓 CPU 暫時不理；訊號會掛著等。<code>arch_irq_lock</code> 回傳的 <code>key</code> 記著上鎖前的狀態，之後交給 <code>arch_irq_unlock</code> 還原。</p>', { kind: 'note', title: '先補兩個詞：中斷和關中斷' })
   .conclude('沒有其他執行緒要跑時，CPU 執行 idle thread；它每一圈先關中斷，再做後面的判斷。',
     { proof: 'GDB 停在 <code>pm_system_suspend</code>：目前執行緒是 idle thread、<code>BASEPRI=0x20</code>（<code>verify/ch12-idle.gdb</code>）' })
@@ -55,7 +54,7 @@ P.chapter({ series, n: 1 })
   .section('PM 不接手時照常待命', {
     goal: '看懂 pm_system_suspend 回傳 true 和 false 各走哪條路。',
     problem: '不是每次閒下來都值得進電源狀態。只剩 10 ms 時，進出深度睡眠的時間可能比睡到的還長。idle 要能知道「PM 有沒有處理掉這次睡眠」。' })
-  .code({ file: IDLE, fn: 'void idle(void *unused1, void *unused2, void *unused3)', from: 'if (system_suspended) {', to: '#else',
+  .code({ file: IDLE, fn: 'void idle(void *unused1, void *unused2, void *unused3)', from: 'if (system_suspended) {', to: '}', toNear: 75,
     title: 'idle（分成兩條路）（節錄）',
     focus: { y: { has: 'arch_irq_unlock(key);', refs: ['p-true'] }, n: { has: 'k_cpu_idle();', refs: ['p-false'] } } })
   .p(`<code>true</code> 代表 PM 已經睡過一次、也醒來了，idle 只要${r('p-true', '打開中斷')}。<code>false</code> 代表 PM 什麼都沒做，idle ${r('p-false', '呼叫 <code>k_cpu_idle</code>')}。它在 Cortex-M 上執行 <code>WFI</code> 指令（wait for interrupt，停住 CPU 直到有中斷），返回時中斷是打開的。`,
@@ -69,6 +68,6 @@ P.chapter({ series, n: 1 })
   .conclude('pm_system_suspend 回傳 false 時，idle 改用 k_cpu_idle 做最普通的待命；回傳 true 時 idle 只負責打開中斷。',
     { proof: 'GDB：剩 2 個 tick 那次停在 <code>arch_cpu_idle</code>；序列埠 <code>A sleep 10 ms -&gt; k_cpu_idle</code>（<code>verify/ch12-idle.gdb</code>）' })
 
-  .verify('<p>在 <code>B15</code> 上停在 idle 的兩個點，驗收本回目標：它先算出 tick 數，再問 PM，PM 不接手時走一般待命。</p><pre>ch12 A: ticks=2 idle=2 basepri=0x20 cur_is_idle=1\nch12 A: not suspended, arch_cpu_idle, _kernel.idle=2\nch12 B: ticks=6</pre><p>重跑：<code>verify/run.sh ch12-idle</code>。</p>')
+  .verify('<p>在 <code>B15</code> 上停在 idle 的兩個點，驗收本回目標：它先算出 tick 數，再問 PM，PM 不接手時走一般待命。</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">ch12 A: ticks=2 idle=2 basepri=0x20 cur_is_idle=1\nch12 A: not suspended, arch_cpu_idle, _kernel.idle=2\nch12 B: ticks=6</pre><p>重跑：<code>verify/run.sh ch12-idle</code>。</p>')
   .next('idle 把「還能睡幾個 tick」交出去了。PM 手上有好幾個電源狀態，深淺不同。它用什麼規則挑一個？')
   .emit();

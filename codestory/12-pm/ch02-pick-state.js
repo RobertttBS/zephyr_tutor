@@ -47,7 +47,7 @@ P.chapter({ series, n: 2 })
             { id: 'r31', cells: ['31', '過', '過', '不夠', 'suspend-to-idle'], cls: 'ok' },
             { id: 'r81', cells: ['81', '過', '過', '過', 'standby'], cls: 'ok' } ] })
   .aside('<p>這段 <code>break</code> 依賴清單由淺到深。把深的狀態寫在前面，剩下時間較短時會在第一個就跳出，淺狀態永遠看不到。</p>', { kind: 'warn', title: '順序寫反會怎樣' })
-  .p('用 C 行走一次：剩 31 個 tick。第 1 圈比 <code>nap</code>，31 不小於 3，<code>out_state = nap</code>。第 2 圈比 <code>doze</code>，31 不小於 11，<code>out_state</code> 改成 <code>doze</code>。第 3 圈比 <code>deep</code>，31 小於 52，跳出。回傳 <code>doze</code>。這裡的 100 ms 加 10 ms 是 110 ms，每個 tick 10 ms，所以是 11 個 tick。')
+  .p('拿 C 行（睡 300 ms）走一次：剩 31 個 tick。第 1 圈比 <code>nap</code>，31 不小於 3，<code>out_state = nap</code>。第 2 圈比 <code>doze</code>，31 不小於 11，<code>out_state</code> 改成 <code>doze</code>。第 3 圈比 <code>deep</code>，31 小於 52，跳出。回傳 <code>doze</code>。這裡的 100 ms 加 10 ms 是 110 ms，每個 tick 10 ms，所以是 11 個 tick。')
   .conclude('門檻是最短停留加醒來延遲；policy 由淺到深走訪，回傳最後一個通過的狀態。',
     { proof: 'GDB：<code>ticks=6</code> 後 <code>state=1</code>、<code>ticks=31</code> 後 <code>state=2</code>、<code>ticks=81</code> 後 <code>state=3</code>（<code>verify/ch12-policy.gdb</code>）。<code>enum pm_state</code> 的 1、2、3 是 runtime-idle、suspend-to-idle、standby' })
 
@@ -62,18 +62,17 @@ P.chapter({ series, n: 2 })
              n: { has: 'if (z_cpus_pm_state[id] == NULL) {', refs: ['sm-no'] } } })
   .p(`正常情況呼叫${r('sm-pick', ' policy')}，結果記在 <code>z_cpus_pm_state</code>。沒有挑到就是 <code>NULL</code>，${r('sm-no', '回傳 <code>false</code>')}，idle 走 <code>k_cpu_idle</code>。上面的 <code>if</code> 是另一條路：應用程式可以用 <code>pm_state_force</code> 指定下一次要進哪個狀態，指定了就不問 policy。範例沒有用。`,
      { cite: [PM, 'bool pm_state_force(uint8_t cpu, const struct pm_state_info *info)'] })
-  .fig({ type: 'flow', id: 'sm', title: '挑狀態的結果',
-    nodes: [ { id: 'sm-in', label: '剩下的 tick', kind: 'mem', col: 0, row: 0 },
-             { id: 'sm-pick', label: 'policy', sub: 'pm_policy_next_state', kind: 'code', col: 1, row: 0 },
-             { id: 'sm-yes', label: '記下狀態', sub: 'z_cpus_pm_state', kind: 'ok', col: 2, row: 0 },
-             { id: 'sm-no', label: 'return false', sub: 'idle 走 k_cpu_idle', kind: 'bad', col: 1, row: 1 } ],
-    edges: [ { from: 'sm-in', to: 'sm-pick', kind: 'call' }, { from: 'sm-pick', to: 'sm-yes', kind: 'pass' }, { from: 'sm-pick', to: 'sm-no', kind: 'drop', label: 'NULL' } ] })
+  .fig({ type: 'chain', id: 'sm', title: '挑狀態的結果', items: [
+    { id: 'sm-in', fn: '剩下的 tick', depth: 0 },
+    { id: 'sm-pick', fn: 'pm_policy_next_state', depth: 0 },
+    { id: 'sm-yes', fn: '有挑到：記在 z_cpus_pm_state', depth: 1, cls: 'ok' },
+    { id: 'sm-no', fn: 'NULL：return false', depth: 1, cls: 'bad', note: 'idle 走 k_cpu_idle' } ] })
   .aside('<p>Zephyr 也可以換掉整個規則：選 <code>CONFIG_PM_POLICY_CUSTOM</code> 後，由你自己實作 <code>pm_policy_next_state</code>。這個 build 用預設的 <code>CONFIG_PM_POLICY_DEFAULT</code>。</p>',
      { kind: 'deep', title: '進階（可跳過）：自己寫規則', })
   .p('注意 <code>false</code> 不是錯誤。它只代表「這次不值得」，下一次 idle 迴圈會拿新的 tick 數重新問一次。<code>pm_forced_state_lock</code> 這把 spinlock 保護「指定狀態」那個變數，因為別的執行緒可能正在寫它。')
   .conclude('沒有任何狀態通過門檻時 policy 回傳 NULL，pm_system_suspend 回傳 false。',
     { proof: '序列埠 <code>A sleep 10 ms -&gt; k_cpu_idle</code>；GDB：<code>ticks=2</code> 後 <code>-&gt; k_cpu_idle</code>（<code>verify/ch12-policy.gdb</code>）' })
 
-  .verify('<p>同一份清單，4 個不同的剩餘時間得到 4 種結果：</p><pre>A sleep 10 ms -&gt; k_cpu_idle\nB sleep 50 ms -&gt; runtime-idle\nC sleep 300 ms -&gt; suspend-to-idle\nD sleep 800 ms -&gt; standby</pre><p>這是 <code>B15</code> 的序列埠輸出。三個名稱只說明核心選了誰；範例的 <code>pm_state_set</code> 對三者都只執行 <code>WFI</code>。</p>')
+  .verify('<p>同一份清單，4 個不同的剩餘時間得到 4 種結果：</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">A sleep 10 ms -&gt; k_cpu_idle\nB sleep 50 ms -&gt; runtime-idle\nC sleep 300 ms -&gt; suspend-to-idle\nD sleep 800 ms -&gt; standby</pre><p>這是 <code>B15</code> 的序列埠輸出。三個名稱只說明核心選了誰；範例的 <code>pm_state_set</code> 對三者都只執行 <code>WFI</code>。</p>')
   .next('時間夠就選最深的。但有時候時間夠，仍然不該睡那麼深：某個裝置正在收資料，或應用程式要求很快回應。怎麼表達？')
   .emit();
