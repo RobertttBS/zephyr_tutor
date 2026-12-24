@@ -1,0 +1,6 @@
+# 金鑰與個人筆記只留在自己的電腦
+.env
+.env.*
+!.env.example
+tutor/notes/
+.DS_Store
