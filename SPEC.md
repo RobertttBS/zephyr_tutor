@@ -25,7 +25,7 @@
 | `B1` | `build` | `qemu_cortex_m3` | `zephyr/samples/hello_world` | 無 | Ch2–4, 13（Ch1 只當對照） | 已驗證 |
 | `B2` | `build-heap` | `qemu_cortex_m3` | `zephyr/samples/basic/sys_heap` | 無 | Ch9 | 已驗證 |
 | `B3` | `build-user` | `mps2/an385` | `zephyr/samples/userspace/hello_world_user` | 無 | Ch10 | 已驗證 |
-| `B4` | `build-smp` | `qemu_cortex_a53/qemu_cortex_a53/smp` | `zephyr/samples/synchronization` | 無 | Ch14 | 未開始 |
+| `B4` | `build-smp` | `qemu_cortex_a53/qemu_cortex_a53/smp` | `zephyr/samples/synchronization` | 無 | Ch14 | 已驗證 |
 | `B5` | `build-pm` | `qemu_cortex_m3` | `zephyr/samples/subsys/pm/latency` | 無 | Ch12（改用 `B15`） | 未確認（沒有 overlay 時不進任何 power state） |
 | `B7` | `build-sync` | `qemu_cortex_m3` | `zephyr/samples/synchronization` | 無 | Ch1, Ch5 | 已驗證 |
 | `B6` | `build-debug` | `qemu_cortex_m3` | 本 repo 的 `apps/debug` | 無 | Ch15 | 已驗證 |
@@ -38,11 +38,14 @@
 | `B14` | `build-user-app` | `mps2/an385` | 本 repo 的 `apps/userspace` | 無 | Ch10 | 已驗證 |
 | `B15` | `build-pm-app` | `qemu_cortex_m3` | 本 repo 的 `apps/pm` | 無 | Ch12 | 已驗證 |
 | `B16` | `build-device-app` | `qemu_cortex_m3` | 本 repo 的 `apps/device` | 無 | Ch13 第 5 回和「動手改」 | 已驗證 |
+| `B17` | `build-smp-app` | `qemu_cortex_a53/qemu_cortex_a53/smp` | 本 repo 的 `apps/smp` | 無 | Ch14 | 已驗證 |
 | `B18` | `build-debug-trace` | `qemu_cortex_m3` | 本 repo 的 `apps/debug` | `-DEXTRA_CONF_FILE=trace.conf` | Ch15 第 1、2 回 | 已驗證 |
 
 `ch11-tick` 另用對照組 `build-timeout-tick`：`apps/timeout` 加 `-DCONFIG_TICKLESS_KERNEL=n`。
 
 Ch15 第 3 回另用對照組 `build-debug-sentinel`：`apps/debug` 加 `-DEXTRA_CONF_FILE=sentinel.conf`。
+
+A53（`B4`、`B17`）的量測用 `verify/ch14-run.sh`，腳本是 `verify/ch14-*.gdb64`。不帶名稱的 `verify/run.sh` 最後會一起跑它。
 
 Build 指令範本（在 `~/zephyrproject` 執行）：
 

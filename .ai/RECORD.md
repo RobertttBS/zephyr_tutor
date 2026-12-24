@@ -88,6 +88,10 @@ Current blocking issue: 無
   Scope: Ch15
   Evidence: 2026-12-25 `codestory/15-debug/measurements.md`。
 
+- Fact: Ch14 的製作已完成（code-story 5 回、CW 3 頁），待審查。重跑：`PORT=25400 verify/ch14-run.sh`（`verify/run.sh` 不帶名稱時會一起跑）。在這個 commit，全域 `irq_lock` 只在 `z_swap_switch_irqlock` 換人時放開，`k_msleep`、`k_sem_take` 不放開；誤用會讓系統卡死。
+  Scope: Ch14
+  Evidence: 2026-12-25 `codestory/14-smp/measurements.md`。
+
 ## Architecture and decisions
 
 ### 2026-12-04: Source root 使用 `~/zephyrproject`

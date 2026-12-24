@@ -6,8 +6,8 @@ Zephyr RTOS 核心導讀教材，原始碼固定在 commit `f6d6c71e94a`。
 
 ## 從哪裡開始
 
-- **先懂執行（推薦初學者）**：Ch1 → Ch3 → Ch4 → Ch5 → Ch6 → Ch7 → Ch8 → Ch9 → Ch10 → Ch11 → Ch12 → Ch13 → Ch15，最後再讀 Ch2。Ch2 講 Kconfig 和 devicetree 怎麼產生設定，不影響理解執行緒與排程。
-- **照建置順序**：Ch1 → Ch2 → Ch3 → Ch4 → Ch5 → Ch6 → Ch7 → Ch8 → Ch9 → Ch10 → Ch11 → Ch12 → Ch13 → Ch15。適合已經在改板子設定的人。
+- **先懂執行（推薦初學者）**：Ch1 → Ch3 → Ch4 → Ch5 → Ch6 → Ch7 → Ch8 → Ch9 → Ch10 → Ch11 → Ch12 → Ch13 → Ch14 → Ch15，最後再讀 Ch2。Ch2 講 Kconfig 和 devicetree 怎麼產生設定，不影響理解執行緒與排程。
+- **照建置順序**：Ch1 → Ch2 → Ch3 → Ch4 → Ch5 → Ch6 → Ch7 → Ch8 → Ch9 → Ch10 → Ch11 → Ch12 → Ch13 → Ch14 → Ch15。適合已經在改板子設定的人。
 
 每一回開頭有一題「先猜一題」，每一章最後有一個「動手改」實驗。實驗用的程式在 [apps/lab](https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab)。
 
@@ -26,6 +26,7 @@ Zephyr RTOS 核心導讀教材，原始碼固定在 commit `f6d6c71e94a`。
 | Ch11 時間管理與計時器子系統 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/11-timer/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/11-timer/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/11-timer/overview.html) · [差分串列細看](https://robertttbs.github.io/zephyr_tutor/codeviz/11-timer/delta.html) |
 | Ch12 電源管理架構 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/12-pm/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/12-pm/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/12-pm/overview.html) |
 | Ch13 統一裝置驅動模型 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/13-device/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/13-device/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/13-device/overview.html) |
+| Ch14 對稱多處理 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/14-smp/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/14-smp/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/14-smp/overview.html) · [換手細看](https://robertttbs.github.io/zephyr_tutor/codeviz/14-smp/handoff.html) |
 | Ch15 核心追蹤與除錯基礎設施 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/15-debug/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/15-debug/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/15-debug/overview.html) |
 
 全部章節的規劃見 [OUTLINE.md](OUTLINE.md)。教材裡的 GDB 數值可以用 `verify/run.sh` 重跑核對，各 build 的建置方式見 [SPEC.md](SPEC.md) §2。

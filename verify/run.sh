@@ -7,6 +7,7 @@ cd "$(dirname "$0")" || exit 1
 ZP=${ZEPHYR_ROOT:-$HOME/zephyrproject}
 GDB=${GDB:-$HOME/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb}
 tmp=$(mktemp -d); port=${PORT:-23450}
+all=; [ $# -gt 0 ] || all=1
 [ $# -gt 0 ] || set -- $(ls *.gdb | sed 's/\.gdb$//')
 one() {
   elf=$ZP/$(sed -n '1s/^# build: //p' "$1.gdb")/zephyr/zephyr.elf
@@ -26,4 +27,6 @@ one() {
 }
 for n in "$@"; do port=$((port+1)); one "$n" $port & done
 wait
+# A53 的量測另有腳本：不帶名稱（跑全部）時一起跑
+[ -n "$all" ] && { PORT=$((port+100)) ./ch14-run.sh || touch "$tmp/fail"; }
 echo "log: $tmp"; [ ! -e "$tmp/fail" ]
