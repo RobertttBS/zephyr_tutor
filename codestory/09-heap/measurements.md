@@ -12,7 +12,7 @@ build：`B13`（`build-heap-app`，本 repo 的 `apps/heap`）、`B2`（`build-h
 - 「動手改」：歸還 D 取代 C，`alloc60=0`；把第一個 60 改成 52，得到 `0x20000314`。用暫存副本 build 並執行過。
 
 ## 只依原始碼、沒有實測的部分
-- `HARDENING_BASIC` 實際觸發 `k_panic`（重複歸還、寫超出範圍）。
+- `HARDENING_BASIC` 實際觸發 `k_panic`（重複歸還）。寫超出範圍已實測（暫存 app）：借 40 B 寫 44 B 正常，寫 45 B 歸還時 `FATAL ERROR 4`。
 - `alloc_chunk` 第一段試滿 3 次、大型 heap、aligned 配置、`k_heap_realloc` 的叫醒。
 
 ## 進度

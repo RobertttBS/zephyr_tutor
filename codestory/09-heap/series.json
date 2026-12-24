@@ -176,11 +176,11 @@
         "q": "歸還一塊時，左右鄰居都是空的。歸還後會多出幾塊空 chunk？",
         "a": "一塊也沒多，反而少一塊：三塊併成一塊。"
       },
-      "minutes": 5,
+      "minutes": 6,
       "conclusions": [
         "sys_heap_alloc 把多出來的尾端切成新的空 chunk，掛回它大小對應的 bucket。",
         "free_chunk 先併右邊、再併左邊，併完才掛回一個 bucket，所以不會有兩個相鄰的空 chunk。",
-        "歸還時檢查使用中旗標和右鄰的 LEFT_SIZE，分別抓重複歸還和寫超出範圍。"
+        "歸還時檢查使用中旗標和右鄰的 LEFT_SIZE，分別抓重複歸還和寫超出 chunk 結尾。"
       ]
     },
     {

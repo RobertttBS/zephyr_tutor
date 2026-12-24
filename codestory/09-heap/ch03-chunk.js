@@ -41,7 +41,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       { id: 'z-s', name: 'free / allocated / max', type: '12 B', val: '196 / 0 / 0', note: '統計，開了 RUNTIME_STATS 才有' },
       { id: 'z-b', name: 'buckets[5]', type: '20 B', val: '…', note: '第 4 回' },
     ],
-    caption: '共 48 B。buckets 的個數由 heap 大小決定。',
+    caption: '共 48 B。buckets 的個數由 heap 大小決定，所以 <code>sizeof(struct z_heap)</code> 不含它：28 B，再加 5 個 bucket 的 20 B。',
   })
   .conclude('sys_heap 把管理用的 struct z_heap 放在使用者陣列的最前面，外面的 struct sys_heap 只留一個指標指過去。',
     { proof: 'GDB：<code>&heap_mem</code> 和 <code>lab_sys_heap.heap</code> 同為 <code>0x20000250</code>，<code>sizeof(struct z_heap)=28</code>（<code>verify/ch09-frag.gdb</code>）' })
@@ -53,7 +53,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .p('<code>sys_heap</code> 把陣列切成 8 B 的<b>單位</b>（<code>CHUNK_UNIT</code>）。連續幾個單位組成一段，叫做 <b>chunk</b>。chunk 用它起點的單位編號當名字（<code>chunkid_t</code>），所以第 6 號 chunk 從陣列的第 48 個位元組開始。', { cite: [F.heaph, '#define CHUNK_UNIT 8U'] })
   .code({
     file: F.heapc, fn: 'void sys_heap_init(struct sys_heap *heap, void *mem, size_t bytes)', title: 'sys_heap_init（節錄）', from: 'int nb_buckets = bucket_idx(h, heap_sz) + 1;', to: 'free_list_add(h, chunk0_size);',
-    skip: [['if (chunk0_size + min_chunk_size(h) > heap_sz) {', 'h->avail_buckets = 0;'], ['#ifdef CONFIG_SYS_HEAP_RUNTIME_STATS', '/* chunk containing our struct z_heap */'], ['if (SYS_HEAP_HARDENING_FULL) {', 'set_chunk_canary(h, 0);']],
+    skip: [['if (chunk0_size + min_chunk_size(h) > heap_sz) {', 'h->avail_buckets = 0;'], ['#ifdef CONFIG_SYS_HEAP_RUNTIME_STATS', '/* chunk containing our struct z_heap */'], ['if (SYS_HEAP_HARDENING_FULL) {', '}']],
     focus: {
       c0: { has: 'set_chunk_size(h, 0, chunk0_size);', refs: ['i-h'] },
       fr: { has: 'set_chunk_size(h, chunk0_size, heap_sz - chunk0_size);', refs: ['i-big'] },

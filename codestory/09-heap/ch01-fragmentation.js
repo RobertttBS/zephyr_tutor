@@ -39,7 +39,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     problem: '現在 A 和 C 已經還回去。heap 裡空著的可用空間是 44 + 44 + 4 = 92 B。接著要借 60 B，92 比 60 大，應該沒問題吧？' })
   .p('範例印出的結果是：')
   .fig({
-    type: 'table', id: 'out', title: 'apps/heap 的序列埠輸出（第一行）',
+    type: 'table', id: 'out', title: 'apps/heap 的序列埠輸出（fragment: 那一行）',
     cols: ['名稱', '位址', '相對 heap_mem 開頭'],
     rows: [
       { id: 'o-a', cells: ['<code>a</code>', '<code>0x20000284</code>', '52'] },
@@ -86,6 +86,6 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .conclude('配置器不能搬動已借出的區塊，因為它改不到程式手上的指標；只能限制大小，或在歸還時合併。',
     { proof: 'GDB：歸還中間的 B 之後，三塊相鄰空間併成一塊（<code>free_bytes=144</code>），同樣借 60 B 回傳 <code>a</code> 原本的位址（step 6、7）' })
 
-  .verify('<p>跑一次 <code>apps/heap</code>，前兩行就是本回的完成狀態：</p><ol><li><code>alloc60=0</code>：空著 92 B，借 60 B 失敗。</li><li><code>merge: alloc60=0x20000284</code>：再還掉中間的 B，同一個要求成功，而且拿到 A 原本的位置。</li></ol>')
+  .verify('<p>跑一次 <code>apps/heap</code>，<code>fragment:</code> 和 <code>merge:</code> 兩行就是本回的完成狀態：</p><ol><li><code>alloc60=0</code>：空著 92 B，借 60 B 失敗。</li><li><code>merge: alloc60=0x20000284</code>：再還掉中間的 B，同一個要求成功，而且拿到 A 原本的位置。</li></ol>')
   .next('先看第一條路：如果每一塊都一樣大，借和還可以簡單到什麼程度？下一回看 <code>k_mem_slab</code>。')
   .emit();

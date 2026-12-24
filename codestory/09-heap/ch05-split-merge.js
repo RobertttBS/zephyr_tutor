@@ -88,23 +88,23 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     problem: '表頭和使用者資料緊緊相鄰。程式多寫幾個位元組，就會蓋掉右邊 chunk 的表頭；同一塊還兩次，會讓它被掛進串列兩次。這些錯誤如果不當場抓到，之後會在完全無關的地方爆炸。' })
   .code({
     file: F.heapc, fn: 'void sys_heap_free(struct sys_heap *heap, void *mem)', title: 'sys_heap_free（節錄：BASIC 等級會執行的檢查）',
-    from: 'if (SYS_HEAP_HARDENING_BASIC && !chunk_used(h, c)) {', to: 'k_panic();', toNear: 335,
+    from: 'if (SYS_HEAP_HARDENING_BASIC && !chunk_used(h, c)) {', to: '}', toNear: 336,
     focus: { d: { has: 'if (SYS_HEAP_HARDENING_BASIC && !chunk_used(h, c)) {', refs: ['ck-d'] } },
     skip: [['IF_ENABLED(CONFIG_SYS_HEAP_RELEASE_HOOK,', '*/']],
   })
-  .p('第二項檢查是 <code>left_chunk(h, right_chunk(h, c)) != c</code>：往右走一步、再往左走回來，應該回到自己。右邊那塊的 <code>LEFT_SIZE</code> 正好緊接在自己資料的後面，多寫就先蓋到它。', { cite: [F.heapc, 'left_chunk(h, right_chunk(h, c)) != c) {', 333] })
+  .p('第二項檢查是 <code>left_chunk(h, right_chunk(h, c)) != c</code>：往右走一步、再往左走回來，應該回到自己。右邊那塊的 <code>LEFT_SIZE</code> 正好緊接在自己 chunk 的後面，寫超出 chunk 就先蓋到它。注意 chunk 會湊成 8 B 的倍數：借 40 B 實際有 44 B 可寫，第 41～44 個位元組蓋不到任何表頭，這項檢查不會有反應；第 45 個才會蓋到。檢查也只在歸還時做，不是寫壞的當下。', { cite: [F.heapc, 'left_chunk(h, right_chunk(h, c)) != c) {', 333] })
   .fig({
     type: 'table', id: 'ck', title: 'CONFIG_SYS_HEAP_HARDENING_BASIC（本章的設定）',
     cols: ['錯誤', '怎麼發現', '結果'],
     rows: [
       { id: 'ck-d', cells: ['同一塊還兩次', '使用中旗標已經是 0', '<code>k_panic()</code>'] },
-      { id: 'ck-o', cells: ['寫超出借到的範圍', '右鄰的 <code>LEFT_SIZE</code> 對不上', '<code>k_panic()</code>'] },
+      { id: 'ck-o', cells: ['寫超出 chunk 的結尾（借 40 B：第 45 個位元組起）', '歸還時，右鄰的 <code>LEFT_SIZE</code> 對不上', '<code>k_panic()</code>'] },
     ],
     caption: '不是所有錯誤都抓得到，例如寫壞的值剛好沒有改到大小。',
   })
   .aside('如果 B 已經被合併到左邊的 chunk，再歸還一次時，舊表頭的位置仍留著舊資料，旗標是 0 才抓得到；若那段記憶體已經重新借出並覆寫，檢查結果就不可預期。未確認：在 GDB 重複呼叫 <code>sys_heap_free</code> 可以觀察。', { kind: 'deep', title: '進階（可跳過）：重複歸還不保證抓得到' })
-  .conclude('歸還時檢查使用中旗標和右鄰的 LEFT_SIZE，分別抓重複歸還和寫超出範圍。',
-    { proof: '<code>.config</code> 的 <code>CONFIG_SYS_HEAP_HARDENING_LEVEL=1</code>；未確認：實際觸發 <code>k_panic</code> 要在範例裡故意寫錯後觀察序列埠', cite: [F.heaph, '#define SYS_HEAP_HARDENING_BASIC'] })
+  .conclude('歸還時檢查使用中旗標和右鄰的 LEFT_SIZE，分別抓重複歸還和寫超出 chunk 結尾。',
+    { proof: '<code>.config</code> 的 <code>CONFIG_SYS_HEAP_HARDENING_LEVEL=1</code>。在 QEMU 實測：借 40 B 後寫 44 B 再歸還，正常；寫 45 B 再歸還，序列埠出現 <code>ZEPHYR FATAL ERROR 4: Kernel panic</code>。', cite: [F.heaph, '#define SYS_HEAP_HARDENING_BASIC'] })
 
   .verify('<p>合併之後再借 60 B（<code>verify/ch09-frag.gdb</code> step 7）：</p><ol><li><code>[c6 size=8 used=1] [c14 size=10 used=0 left=8]</code>：18 單位切成 8 和 10。</li><li><code>buckets=30,0,0,14,0</code>、<code>avail=0x9</code>。</li><li>回傳的位址在 <code>heap_mem + 52</code>，就是原本 A 的位置。</li></ol>')
   .next('到這裡的 <code>sys_heap</code> 沒有鎖，要不到就只回傳 NULL。下一回看核心的 <code>k_heap</code> 在外面加了什麼。')

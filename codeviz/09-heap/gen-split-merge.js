@@ -87,9 +87,9 @@ function split(lc, rc) {
   C(right(rc)).left = rsz; hook('split.ll', right(rc), rsz);
 }
 function merge(lc, rc) {
-  const n = C(lc).size + C(rc).size;
-  C(lc).size = n; C(lc).used = 0; hook('merge.sz', lc, n);
-  C(right(rc)).left = n; delete s.ch[rc]; hook('merge.left', right(lc), n);
+  const n = C(lc).size + C(rc).size, rr = right(rc);
+  C(lc).size = n; C(lc).used = 0; delete s.ch[rc]; hook('merge.sz', lc, n);   // rc 的表頭併完就不算一個 chunk
+  C(rr).left = n; hook('merge.left', rr, n);
 }
 function allocChunk(sz) {
   const bi = bidx(sz);
@@ -158,7 +158,7 @@ function snap(hl = {}) {
   };
   const values = {};
   for (const [k, v] of Object.entries(raw)) values[k] = (hl.w || []).includes(k) ? [v, 'hw'] : (hl.r || []).includes(k) ? [v, 'hr'] : v;
-  const rows = ids.map((c) => ({ id: 'c' + c, at: c * 8, size: Math.max(C(c).size, 1) * 8,
+  const rows = ids.map((c) => ({ id: 'c' + c, at: c * 8, size: c === END ? 4 : C(c).size * 8,   // 結尾記號只有 4 B 表頭
     label: c === END ? '結尾記號' : `chunk ${c}${c === 0 ? '（管理）' : names[c] && C(c).used ? '（' + names[c] + '）' : ''}`,
     val: c === END ? `left=${C(c).left}` : `${C(c).size} 單位 · ${C(c).used ? '使用中' : '空'}`,
     cls: c === END || c === 0 ? 'home' : C(c).used ? 'need' : 'good' }));
@@ -207,16 +207,16 @@ hook = (k, a, b) => {
     st(k, `chunk ${a} 打開使用中旗標，回傳 <code>heap_mem + ${a * 8 + 4}</code>。`, { short: `${tag}：交出`, simple: '貼上「使用中」，把位置交給使用者。', hl: { w: ['hdr.size', 'app'], mark: ['c' + a], active: ['a-h'], focus: ['hdr'] } }); }
   else if (k === 'free.un') { hdrOf = a; st(k, `歸還 chunk ${a}：指標減 4 再除以 8 得到編號 ${a}，先清掉使用中旗標。`, { short: `${tag}：清旗標`, simple: '撕掉「使用中」。', hl: { w: ['hdr.size'], mark: ['c' + a], active: ['f-h', 'u-fr'], focus: ['hdr'] } }); }
   else if (k === 'fc.rc') { hdrOf = a; st(k, `看右鄰 chunk ${a}：<code>used = ${C(a).used}</code>，${C(a).used ? '使用中，不併。' : '是空的，要併進來。'}`, {
-    short: tag === '還 B' && !C(a).used ? '併右邊' : `${tag}：看右鄰`, simple: tag === '還 B' && !C(a).used ? '右邊是空的，黏起來。' : '先看右邊有沒有人用。', hl: { r: ['hdr.size'], mark: ['c' + a], active: ['f-h'], focus: ['hdr'] } }); }
+    short: tag === '還 B' && !C(a).used ? '併右邊' : `${tag}：看右鄰`, simple: tag === '還 B' && !C(a).used ? '右邊是空的，黏起來。' : '先看右邊有沒有人用。', hl: { r: ['hdr.size'], mark: ['c' + a], focus: ['hdr'] } }); }
   else if (k === 'fc.lc') { hdrOf = a; st(k, `看左鄰 chunk ${a}（用 <code>LEFT_SIZE</code> 往回算）：<code>used = ${C(a).used}</code>，${C(a).used ? '使用中，不併。' : '是空的，併過去。'}`, {
-    short: `${tag}：看左鄰`, simple: '再看左邊。', hl: { r: ['hdr.size'], mark: ['c' + a], active: ['f-h'], focus: ['hdr'] } }); }
+    short: `${tag}：看左鄰`, simple: '再看左邊。', hl: { r: ['hdr.size'], mark: ['c' + a], focus: ['hdr'] } }); }
   else if (k === 'merge.sz') { hdrOf = a; st(k, `chunk ${a} 的大小變成兩者之和：<b>${b} 單位</b>。右邊那張舊表頭從此只是普通資料。`, {
     short: `${tag}：併成 ${b}`, simple: '前面那段的標籤改成兩段的總和。', hl: { w: ['hdr.size'], mark: ['c' + a], active: [who === 'free' ? 'f-h' : 'a-h'], focus: ['hdr'] } }); }
   else if (k === 'merge.left') { hdrOf = a; st(k, `併完的右邊鄰居 chunk ${a}：<code>LEFT_SIZE = ${b}</code>，這樣它往左仍找得到起點。`, {
     short: `${tag}：通知右鄰 ${b}`, simple: '右邊的人也要更新左鄰居的大小。', hl: { w: ['hdr.left'], mark: ['c' + a], active: ['f-h'], focus: ['hdr.left'] } }); }
 };
 
-const doAlloc = (name, bytes) => { who = 'alloc'; tag = '借 ' + name; return alloc(bytes); };
+const doAlloc = (name, bytes) => { who = 'alloc'; tag = '借 ' + name; frV = '—'; return alloc(bytes); };
 const doFree = (name, c) => { who = 'free'; tag = '還 ' + name; alV = '—'; appV = `free(${name})`; frV = `c = ${c}`; free(c); };
 
 T.phase('① 借 A（40 B）：切開');
@@ -235,12 +235,12 @@ doFree('A', A); check(3);
 doFree('C', Cc); check(4);
 
 T.phase('④ 借 60 B：失敗');
-who = 'alloc'; tag = '借 60'; const E0 = alloc(60); assert.equal(E0, 0); check(5);
+who = 'alloc'; tag = '借 60'; frV = '—'; const E0 = alloc(60); assert.equal(E0, 0); check(5);
 
 T.phase('⑤ 歸還 B：併右、併左');
 doFree('B', B); check(6);
 
 T.phase('⑥ 再借 60 B：切開 18 單位');
-who = 'alloc'; tag = '再借 60'; const E = alloc(60); assert.equal(E, 6); check(7);
+who = 'alloc'; tag = '再借 60'; frV = '—'; const E = alloc(60); assert.equal(E, 6); check(7);
 
 T.emit(__dirname + '/split-merge.html');

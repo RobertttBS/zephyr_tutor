@@ -11,7 +11,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .p('<code>k_heap</code> 是三樣東西包在一起：一個 <code>sys_heap</code>、一條等待隊伍、一把 spinlock。')
   .code({
     file: F.kh, fn: 'struct k_heap {',
-    skip: [['/**', '*/']],
+    skip: [['/**', '*/'], ['/**', '*/', 6590, 6592]],
     focus: {
       h: { has: 'struct sys_heap heap;', refs: ['kh-h'] },
       w: { has: '_wait_q_t wait_q;', refs: ['kh-w'] },
@@ -51,7 +51,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .p('<code>sys_heap</code> 的文件寫明它內部不做同步，鎖要由使用者提供。', { cite: [F.sysh, 'The sys_heap implementation is not internally synchronized.', 142] })
   .code({
     file: F.kheap, fn: 'static void *z_heap_alloc_helper(', title: 'z_heap_alloc_helper（節錄）',
-    from: 'k_spinlock_key_t key = k_spin_lock(&heap->lock);', to: 'return ret;',
+    from: 'k_timepoint_t end = sys_timepoint_calc(timeout);', to: 'return ret;',
     skip: [['__ASSERT(!arch_is_in_isr()', '__ASSERT(!arch_is_in_isr()'], ['if (!blocked_alloc) {', 'Trace attempt to avoid empty trace segments', 100], ['*/', '}', 103]],
     focus: {
       lk: { has: 'k_spinlock_key_t key = k_spin_lock(&heap->lock);', refs: ['lp-1'] },
@@ -61,7 +61,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       re: { has: 'key = k_spin_lock(&heap->lock);', near: 108, refs: ['lp-1'] },
     },
   })
-  .p('<code>k_heap_alloc</code> 只是呼叫它。流程是：上鎖，試一次；失敗且還有時間，就用 Ch7 的 <code>z_pend_curr</code> 睡覺（同時放開鎖）；醒來重新上鎖，<b>再試一次</b>。醒來不代表一定借得到，所以它是 <code>while</code> 而不是 <code>if</code>。')
+  .p('<code>k_heap_alloc</code> 只是呼叫它。流程是：先用 <code>end</code> 記下最晚等到什麼時候，上鎖，試一次；失敗且還有時間，就用 Ch7 的 <code>z_pend_curr</code> 睡覺（同時放開鎖）；醒來重新上鎖，<b>再試一次</b>。醒來不代表一定借得到，所以它是 <code>while</code> 而不是 <code>if</code>。')
   .fig({
     type: 'flow', id: 'lp', title: 'k_heap_alloc 的迴圈',
     nodes: [

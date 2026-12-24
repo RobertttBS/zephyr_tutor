@@ -39,7 +39,7 @@ T.anchors({
   'pick.none': ['pick', 441, 'return 0;'],
 });
 T.panel({ id: 'map', type: 'diagram', title: '誰改了哪一格', layout: LAYOUT,
-  legend: '值是 GDB 在 B13 上讀到的值。實線外框 = 這一步寫入，虛線 = 讀取。' });
+  legend: '函式返回後的值是 GDB 在 B13 上讀到的值；函式執行中途的值依原始碼推得。實線外框 = 這一步寫入，虛線 = 讀取。' });
 
 const D = 'split-merge.html';
 const v = { app: '', alloc: '—', free: '—', mem: 'c0 管理 | c6 空 25', 'zh.av': '0x10', 'zh.b0': '—', 'zh.b2': '—', 'zh.b3': '—', 'zh.b4': 'c6',
@@ -66,14 +66,14 @@ st('pick.mask', '<code>alloc_chunk</code>：6 單位屬於 bucket 2，那裡是�
   short: '找到大塊', simple: '看開關就知道哪一堆有夠大的。', r: ['zh.av', 'zh.b4'], focus: ['zh'], active: ['a-r'],
   drill: { page: D, short: '借 A：找大塊', label: '切開與合併，逐行看' },
 });
-st('alloc.split', 'chunk 6 有 25 單位，比需要的大：<code>split_chunks</code> 切成 6 和 19 兩段，只改表頭。', {
+st('alloc.split', 'chunk 6 有 25 單位，比需要的大：<code>split_chunks</code> 切成 6 和 19 兩段，只改表頭。這時 <code>alloc_chunk</code> 已經把 chunk 6 從 bucket 4 拿下來，<code>avail_buckets</code> 暫時是 0。', {
   short: '切成兩段', simple: '多的部分切下來，資料不用搬。',
-  set: { alloc: '切 6 | 19', 'hdr.who': 'chunk 12', 'hdr.left': '6', 'hdr.size': '19, 空', mem: 'c0 | c6 (6) | c12 空 19' }, focus: ['hdr', 'mem'], active: ['a-h'],
+  set: { alloc: '切 6 | 19', 'hdr.who': 'chunk 12', 'hdr.left': '6', 'hdr.size': '19, 空', 'hdr.prev': '（未掛）', 'hdr.next': '（未掛）', 'zh.av': '0x0', 'zh.b4': '—', mem: 'c0 | c6 (6) | c12 空 19' }, focus: ['hdr', 'mem'], active: ['a-h'],
   ask: '切開時，chunk 6 原本的 25 單位資料需要搬到別處嗎？', answer: '不需要，只寫大小欄位。位置完全沒變。',
 });
-st('alloc.add', '切下來的 chunk 12（19 單位）掛回 bucket 4，然後把 chunk 6 標成使用中。', {
+st('alloc.add', '切下來的 chunk 12（19 單位）掛回 bucket 4，<code>avail_buckets</code> 回到 <code>0x10</code>。', {
   short: '剩下的掛回', simple: '多出來的放回空位堆。',
-  set: { 'zh.b4': 'c12', 'hdr.prev': '12', 'hdr.next': '12' }, focus: ['zh.b4'], active: ['a-w'],
+  set: { 'zh.av': '0x10', 'zh.b4': 'c12', 'hdr.prev': '12', 'hdr.next': '12' }, focus: ['zh.b4'], active: ['a-w'],
 });
 st('alloc.used', '標成使用中後回傳 <code>chunk 6 + 4</code>，即 <code>heap_mem + 52</code>。', {
   short: '交出指標', simple: '把位置告訴使用者。',
@@ -103,9 +103,9 @@ st('fc.r', '歸還 B（chunk 12）。右邊的 chunk 18 是空的：先把它從
   set: { app: 'free(B)', alloc: '—', free: '併右', 'hdr.who': 'chunk 12', 'hdr.size': '12', 'hdr.prev': '（未掛）', 'hdr.next': '（未掛）', 'zh.b2': 'c6', mem: 'c0|空6|12|D|空1' }, focus: ['hdr'], active: ['f-h', 'f-w'],
   drill: { page: D, short: '併右邊', label: '切開與合併，逐行看' },
 });
-st('fc.l', '左邊的 chunk 6 也是空的：拿掉它，併成 18 單位的 chunk 6。', {
+st('fc.l', '左邊的 chunk 6 也是空的：拿掉它，併成 18 單位的 chunk 6。bucket 2 這時空了，<code>avail_buckets</code> 由 <code>0x5</code> 變成 <code>0x1</code>。', {
   short: '併左邊', simple: '左邊也是空的，再黏起來。',
-  set: { free: '併左', 'hdr.who': 'chunk 6', 'hdr.left': '6', 'hdr.size': '18, 空', 'zh.b2': '—', mem: 'c0|空18|D|空1' }, focus: ['mem'], active: ['f-h', 'f-w'],
+  set: { free: '併左', 'hdr.who': 'chunk 6', 'hdr.left': '6', 'hdr.size': '18, 空', 'zh.av': '0x1', 'zh.b2': '—', mem: 'c0|空18|D|空1' }, focus: ['mem'], active: ['f-h', 'f-w'],
 });
 st('fc.add', '最後只掛一次：18 單位屬於 bucket 4。<code>avail_buckets = 0x11</code>。', {
   short: '掛回一次', simple: '併好之後才放回架上。',
@@ -113,9 +113,9 @@ st('fc.add', '最後只掛一次：18 單位屬於 bucket 4。<code>avail_bucket
 });
 
 T.phase('⑥ 再借 60 B：成功');
-st('alloc.split', '這次 bitmask 清掉低 4 位後剩 <code>0x10</code>，拿 chunk 6（18 單位），切成 8（交出去）和 10（掛回 bucket 3）。', {
+st('alloc.used', '這次 bitmask 清掉低 4 位後剩 <code>0x10</code>，拿 chunk 6（18 單位），切成 8（交出去）和 10（掛回 bucket 3），最後把 chunk 6 標成使用中。', {
   short: '借 60 成功', simple: '合併之後就借得到了。',
-  set: { app: 'B 之後 alloc(60)', alloc: '回傳 +52', 'hdr.who': 'chunk 6', 'hdr.size': '8, 使用中', 'zh.av': '0x9', 'zh.b4': '—', 'zh.b3': 'c14', mem: 'c0|8|空10|D|空1' }, focus: ['zh.b3', 'mem'], active: ['a-h', 'a-w'],
+  set: { app: 'alloc(60)', alloc: '回傳 +52', 'hdr.prev': '（資料）', 'hdr.next': '（資料）', 'hdr.who': 'chunk 6', 'hdr.size': '8, 使用中', 'zh.av': '0x9', 'zh.b4': '—', 'zh.b3': 'c14', mem: 'c0|8|空10|D|空1' }, focus: ['zh.b3', 'mem'], active: ['a-h', 'a-w'],
   ask: '18 單位的 chunk 借出 8 單位後，剩下的 10 單位放在哪個 bucket？', answer: 'bucket 3（8～15 單位）。所以 <code>avail_buckets</code> 由 <code>0x11</code> 變成 <code>0x9</code>。',
 });
 T.emit(__dirname + '/overview.html');
