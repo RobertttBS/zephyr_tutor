@@ -2,7 +2,21 @@
 
 build：`B11`（`build-ipc`，本 repo 的 `apps/ipc`）。重跑：`PORT=24800 verify/run.sh ch08-sem ch08-pi ch08-restore ch08-cvev ch08-queue ch08-msgq ch08-pipe ch08-mbox` 和 `verify/serial.sh ~/zephyrproject/build-ipc/zephyr/zephyr.elf`。
 
+## 2026-12-25 實測
+
+- 序列埠全部 18 行見 `apps/ipc/src/main.c` 各段的 `printk`；重點：`pi_sem: low_prio=8 order=MH high_waited=160ms`、`pi_mutex: low_prio=4 order=HM high_waited=30～40ms`、`pi_two: both=4 after_a=6 after_b=8`、`pi_timeout: ret=-11 low_prio=4 then 8`。毫秒值受 10 ms tick 和 QEMU 影響，只看大小。
+- GDB：`verify/ch08-*.expected`。
+- 「動手改」：`ipc_condvar_demo` 的 `k_condvar_broadcast` 改成 `k_condvar_signal`，輸出 `woken=0 done=1`。用暫存副本 build 並執行過。
+- 第 9 回 close：暫存副本加 `k_pipe_close` 後 `close: write=-32 read=3 read=-32`。
+- `k_busy_wait` 量的是經過時間，被插隊的時間也算在內；範例改用 1 ms 一段的 `work_ms`。
+- `K_MUTEX` 兩把鎖的情節要讓 mid 先排進 b 的隊伍，否則 low 被提高到 4 之後 mid 沒有機會執行。
+
 ## 進度
 
-- 2026-12-25：app、GDB 腳本、回目表（10 回）完成。
-- 2026-12-25：第 1–6 回完成，build.js、check.js 0 fail 0 warn。
+- 第 1–10 回完成，build.js、check.js 0 fail 0 warn。
+
+## 只依原始碼、沒有實測
+
+- 多層等待鏈、死結偵測、`CONFIG_PRIORITY_CEILING` 非預設值。
+- `k_queue_alloc_append`、`k_pipe_reset`、`k_mbox_async_put`、`k_msgq_put_front`。
+- 逾時降級不沿鏈傳遞（第 4 回）。
