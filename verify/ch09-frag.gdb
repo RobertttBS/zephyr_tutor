@@ -22,6 +22,7 @@ dump 0
 continue
 dump 1
 printf "ch9 ptr: a=%p offset=%u\n", pa, (char *)pa - (char *)&heap_mem
+printf "ch9 header of a: left=%u size_and_used=0x%x end marker: size_and_used=0x%x left=%u\n", *(unsigned short *)((char *)pa - 4), *(unsigned short *)((char *)pa - 2), *(unsigned short *)((char *)&heap_mem + 250), *(unsigned short *)((char *)&heap_mem + 248)
 continue
 dump 2
 continue
