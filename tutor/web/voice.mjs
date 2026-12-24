@@ -3,6 +3,7 @@ import { LiveClient } from './live-client.mjs';
 import { Mic, Speaker } from './audio.mjs';
 
 const { status, bank, sections, fmt, KEYS } = window.TUTOR_LOCAL;
+const isClaude = new URLSearchParams(location.search).get('tutor') === 'claude';
 const api = async (name, body) => {
   const r = await fetch(`/api/tutor/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
@@ -100,16 +101,23 @@ addEventListener('scroll', scheduleBack, { passive: true });
 addEventListener('resize', scheduleBack, { passive: true });
 back.addEventListener('click', () => { if (focusEl) scrollToEl(focusEl); back.hidden = true; });
 
-let card = null, where = null;
+let card = null, where = null, claudeLessonId = null;
 function showQuestion(q) {
-  if (card && card.q.question_id === q.question_id) return;
+  if ((card && card.q.question_id === q.question_id) || body.querySelector(`[data-qid="${q.question_id}"]`)) return;
   talk = null;
-  const el = document.createElement('div'); el.className = 'tq'; el.setAttribute('role', 'group');
-  el.innerHTML = `<div class="tq-h"><b>${q.kind === 'probe' ? '先想一想' : '確認一下'}</b><span>點選，或直接說出答案</span></div><p class="tq-q">${fmt(q.question)}</p>
+  const el = document.createElement('div'); el.className = 'tq'; el.dataset.qid = q.question_id; el.setAttribute('role', 'group');
+  el.innerHTML = `<div class="tq-h"><b>${q.kind === 'probe' ? '先想一想' : '確認一下'}</b><span>${isClaude ? '點選，或在通話裡說出答案' : '點選，或直接說出答案'}</span></div><p class="tq-q">${fmt(q.question)}</p>
     <div class="tq-opts">${q.options.map(o => `<button type="button" class="tq-opt" data-k="${o.key}"><span class="k">${o.key}</span><span>${fmt(o.text)}</span></button>`).join('')}</div><div class="tq-out"></div>`;
   el.querySelectorAll('.tq-opt').forEach(b => b.addEventListener('click', async () => {
     el.querySelectorAll('.tq-opt').forEach(x => { x.disabled = true; });
-    try { await client.pick(q.question_id, b.dataset.k); }
+    try {
+      if (isClaude) {
+        const res = await api('answer', { id: claudeLessonId, question_id: q.question_id, choice: b.dataset.k });
+        showGrade(res.result);
+      } else {
+        await client.pick(q.question_id, b.dataset.k);
+      }
+    }
     catch (e) { note(e.message, 'err'); if (!el.dataset.done) el.querySelectorAll('.tq-opt').forEach(x => { x.disabled = false; }); }
   }));
   body.append(el); body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; // 從題目開頭看起
@@ -154,8 +162,7 @@ setInterval(() => {
   btn.hush.hidden = !talking || client.duplex; $('.tv-mic').classList.toggle('off', talking && !client.duplex);
 }, 150);
 const setDuplex = async () => { if (client) { client.duplex = await mic.headphones(); client.log(client.duplex ? '耳機：可直接插話' : '喇叭：講話時不收音'); } };
-navigator.mediaDevices?.addEventListener('devicechange', setDuplex);
-const mic = status.mock ? silent : new Mic(), speaker = new Speaker();
+const mic = isClaude || status.mock ? silent : new Mic(), speaker = isClaude ? null : new Speaker();
 // 音量條：看得出麥克風有沒有收到聲音。8 秒完全無聲就直接說是哪一支麥克風
 let quiet = 0, top = 0, frames = 0;
 mic.onLevel = v => {
@@ -197,11 +204,82 @@ btn.pause.addEventListener('click', () => client.pause());
 btn.resume.addEventListener('click', async () => { try { await mic.allow(); await client.resume(); } catch (e) { note(e.message, 'err'); } });
 btn.stop.addEventListener('click', () => client.stop().catch(e => note(e.message, 'err')));
 say.addEventListener('submit', ev => { ev.preventDefault(); const i = say.querySelector('input'); const t = i.value.trim(); if (t) client.type(t); i.value = ''; });
-opener.addEventListener('click', () => { panel.hidden = false; opener.hidden = true; reflow('tv-on', true); scheduleBack(); [...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent).focus(); });
+opener.addEventListener('click', () => { panel.hidden = false; opener.hidden = true; reflow('tv-on', true); scheduleBack(); ([...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent) || $('.tv-x')).focus(); });
 $('.tv-x').addEventListener('click', () => { panel.hidden = true; opener.hidden = false; reflow('tv-on', false); scheduleBack(); opener.focus(); });
-addEventListener('beforeunload', ev => { if (client && ['connecting', 'live', 'paused'].includes(client.state)) ev.preventDefault(); }); // 離開會丟掉還沒存的筆記
 
-render({ state: 'idle' });
-if (status.mock) note('示範模式：假的模型，只有字幕，沒有聲音。用來試出題和作答的流程。');
-else if (!status.hasKey) { btn.start.disabled = true; $('.tv-st').textContent = '還不能開始'; note('還沒有金鑰。請把 tutor/.env.example 複製成 tutor/.env，填好後重新啟動服務。', 'err'); }
-if (new URLSearchParams(location.search).has('tutor')) opener.click();
+if (isClaude) {
+  const st = $('.tv-st');
+  panel.setAttribute('aria-label', 'Claude 語音上課');
+  $('.tv-hd b').textContent = 'Claude 語音上課';
+  opener.textContent = 'Claude 語音上課';
+  pick.hidden = true; say.hidden = true; $('.tv-mic').hidden = true;
+  Object.values(btn).forEach(b => { b.hidden = true; });
+  panel.querySelector('.tv-ft:not(.tv-say)').hidden = true;
+  st.textContent = '等待連線';
+  let lastSection = null;
+  const setClaudeSection = (sec, instant) => {
+    if (!sec) return;
+    where = sec.n;
+    if (lastSection === sec.n) return;
+    lastSection = sec.n; clearPoint();
+    note(`第 ${sec.n} 節：${sec.title}`);
+    document.getElementById('s' + sec.n)?.scrollIntoView({ behavior: instant || reduced() ? 'instant' : 'smooth' });
+  };
+  const es = new EventSource('/api/tutor/events');
+  es.addEventListener('open', () => { st.textContent = claudeLessonId ? '已連線，上課中' : '等待上課'; });
+  es.addEventListener('error', () => { st.textContent = '連線中斷，請確認 node tutor/server.js 還在跑'; });
+  es.addEventListener('message', e => {
+    let ev;
+    try { ev = JSON.parse(e.data); } catch { return; }
+    if (ev.bank && ev.bank !== bank) return;
+    if (ev.page && !location.pathname.endsWith('/' + ev.page)) return;
+    const l = ev.lesson;
+    if (l?.id && l.id !== claudeLessonId) {
+      body.replaceChildren(); clearPoint(); card = null; talk = null; lastSection = null; where = null;
+      claudeLessonId = l.id;
+    }
+    if (claudeLessonId) reflow('tv-live', true);
+    if (ev.type === 'start') {
+      st.textContent = l?.ended ? '已結束' : '已連線，上課中';
+      setClaudeSection(l?.section, !!ev.replay);
+    } else if (ev.type === 'tool') {
+      if (l?.section) setClaudeSection(l.section, !!ev.replay);
+      if (ev.name === 'point_at') pointAt(ev.result?.target);
+      else if (ev.name === 'show_question') showQuestion(ev.result);
+      else if (ev.name === 'submit_answer') showGrade(ev.result);
+      else if (ev.name === 'next_section') {
+        if (ev.result?.moved) card = null;
+        else if (ev.result?.finished) note('這是最後一節。');
+      } else if (ev.name === 'end_session') {
+        clearPoint(); card = null; st.textContent = '已結束';
+        note(ev.result?.file ? `筆記已存：${ev.result.file}` : '已結束。');
+      }
+    } else if (ev.type === 'answer') {
+      if (l?.section) setClaudeSection(l.section, !!ev.replay);
+      showGrade(ev.result);
+    }
+  });
+  opener.click();
+} else {
+  // 讓使用者隨時知道現在輪到誰說話
+  setInterval(() => {
+    if (client?.state !== 'live') return;
+    const talking = speaker.playing(), s = `${talking}${client.duplex}`;
+    if (s === turnState) return;
+    turnState = s;
+    $('.tv-st').textContent = !talking ? TEXT.live : client.duplex ? '家教正在講，可以直接插話' : '家教正在講';
+    btn.hush.hidden = !talking || client.duplex; $('.tv-mic').classList.toggle('off', talking && !client.duplex);
+  }, 150);
+  navigator.mediaDevices?.addEventListener('devicechange', setDuplex);
+  mic.onLevel = v => {
+    $('.tv-mic i').style.transform = `scaleX(${Math.min(1, v * 6)})`;
+    top = Math.max(top, v); quiet = v > 0.001 ? 0 : quiet + 1;
+    if (quiet === 200) note(`沒有收到麥克風的聲音。目前用的是「${mic.label}」，請到 Chrome 網址列旁的麥克風設定換一支，或檢查是否靜音。`, 'err');
+    if (++frames % 125 === 0) { client?.log(`麥克風 ${mic.label} 5 秒內最大音量 ${top.toFixed(4)}`); top = 0; }
+  };
+  addEventListener('beforeunload', ev => { if (client && ['connecting', 'live', 'paused'].includes(client.state)) ev.preventDefault(); }); // 離開會丟掉還沒存的筆記
+  render({ state: 'idle' });
+  if (status.mock) note('示範模式：假的模型，只有字幕，沒有聲音。用來試出題和作答的流程。');
+  else if (!status.hasKey) { btn.start.disabled = true; $('.tv-st').textContent = '還不能開始'; note('還沒有金鑰。請把 tutor/.env.example 複製成 tutor/.env，填好後重新啟動服務。', 'err'); }
+  if (new URLSearchParams(location.search).has('tutor')) opener.click();
+}

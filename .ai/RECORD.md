@@ -186,6 +186,13 @@ Decision: 雙方說的話、題目、作答附時間存成「<筆記檔名> 逐�
 Status: Accepted（使用者提議交給多個 subagent）
 Decision: 一章一個 subagent，分兩批（Ch8–11、Ch12–15）。共用檔案（`RECORD.md`、`SPEC.md`、`OUTLINE.md`、`README.md`）只由主 agent 寫；各回進度記在該章的 `measurements.md`。Ch8、Ch11 改用新的 `apps/ipc`（`B11`）、`apps/timeout`（`B12`），不擴充 `apps/lab`。回目表不等使用者確認；每章做完後另找沒看過製作過程的 subagent 依 `SPEC.md` §6 審查；可以 push `main`。
 
+### 2026-12-25: Claude 語音上課實驗（`tutor-claude-voice` branch）
+
+Status: Trial（使用者同意做最小實驗）
+Decision: Claude Code 語音通話用 `tutor/claude.js` 驅動本機面板（`?tutor=claude`，SSE 加 long poll）。判對錯仍用 `lib/engine.js`。Gemini 模式保留。
+Verification: `node --test tutor/test/*.test.js` 39 項通過；用 CLI 加 headless Chrome 走過高亮、出題、點選、答錯回饋，看過 1440、1280、1024、390；Gemini mock 模式可開始上課。未用真的語音通話試過。
+Known gap: 390 寬時面板會蓋住高亮的程式碼行。
+
 ## Constraints and conventions
 
 - Constraint: push `main` 之前必須先問使用者。修缺陷不用先問，測試全過就 push `tutor`（2026-12-25 使用者決定，細節在 `SPEC.md`）。
@@ -280,6 +287,6 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - Ch8 起各章有自己的 app（`apps/<名稱>`），build ID 見 `SPEC.md` §2。A53 的量測用 `verify/ch14-run.sh`。
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 使用者試用 Claude Desktop 的 Claude Code 語音通話（Talk to Claude），看能否取代語音家教的聲音。`fix/local-paths` 已於 2026-12-25 合併並 push。
+Current priority: 使用者在 `tutor-claude-voice` branch 試用 Claude 語音上課（`tutor/README.md`），回答 4 件事：高亮和聲音是否對得上、點選後 Claude 是否主動接話、延遲、講解是否照 skill。結果決定合併或丟掉。實驗版只在本機 commit，未 push。`fix/local-paths` 已於 2026-12-25 合併並 push。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；圖解產生器讀原始碼的預設編碼是 `utf8`；`.config` 沒列出的 `CONFIG_*` 一律視為沒定義，會反灰，不能當 focus。

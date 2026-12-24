@@ -21,8 +21,30 @@ const PUBLIC = ['codestory', 'codeviz', 'tutor/web'];
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
 function createServer(cfg) {
-  const lessons = new Map(); // id -> { lesson, page }
+  const lessons = new Map(); // id -> { lesson, page, transcript, remote, lastPoint }
+  const subscribers = new Set(); // SSE responses
+  const waiters = new Map(); // `${id}:${question_id}` -> Set<fn>
+  let activeRemote = null;
   const localHost = h => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(h || '');
+
+  const sendSse = (res, data) => {
+    if (res.writableEnded || res.destroyed) { subscribers.delete(res); return; }
+    res.write(`data: ${JSON.stringify(data)}\n\n`);
+  };
+  const broadcast = (x, type, name, result, snap) => {
+    if (!x.remote) return;
+    const msg = { type, name, result, bank: x.lesson.bank.id, page: x.lesson.bank.page, lesson: snap };
+    for (const res of [...subscribers]) sendSse(res, msg);
+  };
+  const resolveWaiters = (id, question_id, result) => {
+    if (result.already_answered) return;
+    lessons.get(id).results.set(question_id, result); // 比 wait 早作答時，完整結果留著給它
+    const key = `${id}:${question_id}`;
+    const set = waiters.get(key);
+    if (!set) return;
+    waiters.delete(key);
+    for (const fn of [...set]) fn(result);
+  };
 
   function serveFile(req, res, pathname) {
     const rel = path.posix.normalize(decodeURIComponent(pathname)).replace(/^\/+/, '');
@@ -82,14 +104,17 @@ function createServer(cfg) {
 
   const API = {
     // 開一堂課
-    start({ bank: id, section = 1 }) {
+    start({ bank: id, section = 1, remote = false }) {
       if (typeof id !== 'string' || !listBanks().includes(id)) throw new HttpError(400, '這一回還沒有題庫');
       const bank = loadBank(id), page = loadPage(bank.page);
       const err = checkBank(bank, page);
       if (err.length) throw new HttpError(409, `題庫和頁面對不上，請先執行 node tutor/check.js：${err[0]}`);
       const lesson = new Lesson({ id: crypto.randomUUID(), bank, start: Number(section) });
-      lessons.set(lesson.id, { lesson, page, transcript: [] });
-      return lesson.snapshot();
+      const x = { lesson, page, transcript: [], remote: remote === true, lastPoint: null, results: new Map() };
+      lessons.set(lesson.id, x);
+      const snap = lesson.snapshot();
+      if (x.remote) { activeRemote = x; broadcast(x, 'start', 'start', snap, snap); }
+      return snap;
     },
     // 每次連線都換一個新的短期 token；指令和教材鎖在 token 裡，不經過瀏覽器
     async connect({ id, plain = false }) {
@@ -111,7 +136,15 @@ function createServer(cfg) {
       if (!Object.hasOwn(TOOL, name)) return { result: { error: `沒有這個工具：${name}` }, lesson: x.lesson.snapshot() };
       try {
         if (x.lesson.ended && name !== 'end_session') throw new ToolError('這堂課已經結束');
-        return { result: TOOL[name](x, { ...(args && typeof args === 'object' ? args : {}), said }), lesson: x.lesson.snapshot() };
+        const result = TOOL[name](x, { ...(args && typeof args === 'object' ? args : {}), said });
+        const snap = x.lesson.snapshot();
+        if (x.remote) {
+          if (name === 'point_at') x.lastPoint = result;
+          else if ((name === 'next_section' && result.moved) || name === 'end_session') x.lastPoint = null;
+          broadcast(x, 'tool', name, result, snap);
+        }
+        if (name === 'submit_answer') resolveWaiters(id, result.question_id, result);
+        return { result, lesson: snap };
       } catch (e) {
         if (!(e instanceof ToolError)) throw e;
         return { result: { error: e.message }, lesson: x.lesson.snapshot() };
@@ -120,7 +153,11 @@ function createServer(cfg) {
     // 使用者在畫面上點選
     answer({ id, question_id, choice }) {
       const x = find(id);
-      return { result: x.lesson.submitAnswer({ question_id, choice, source: 'click' }), lesson: x.lesson.snapshot() };
+      const result = x.lesson.submitAnswer({ question_id, choice, source: 'click' });
+      const snap = x.lesson.snapshot();
+      broadcast(x, 'answer', 'answer', result, snap);
+      resolveWaiters(id, result.question_id, result);
+      return { result, lesson: snap };
     },
     // 對話全文只留在記憶體，下課時寫進筆記資料夾
     transcript({ id, lines }) {
@@ -142,6 +179,50 @@ function createServer(cfg) {
       if (pathname.startsWith('/api/tutor/')) {
         const name = pathname.slice('/api/tutor/'.length);
         if (name === 'status' && req.method === 'GET') return json(200, { tutor: true, hasKey: !!cfg.key, model: cfg.model, mock: !!cfg.mock });
+        if (name === 'events' && req.method === 'GET') {
+          res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+          res.flushHeaders?.();
+          subscribers.add(res);
+          res.on('close', () => subscribers.delete(res));
+          if (activeRemote) {
+            const { lesson, lastPoint } = activeRemote;
+            const snap = lesson.snapshot();
+            const base = { bank: lesson.bank.id, page: lesson.bank.page, lesson: snap, replay: true };
+            sendSse(res, { ...base, type: 'start', name: 'start', result: snap });
+            if (lastPoint) sendSse(res, { ...base, type: 'tool', name: 'point_at', result: lastPoint });
+            if (snap.pending) sendSse(res, { ...base, type: 'tool', name: 'show_question', result: snap.pending });
+          } else res.write(': ok\n\n');
+          return;
+        }
+        if (name === 'wait' && req.method === 'POST') {
+          const { id, question_id, timeout_ms } = await readJson(req);
+          const x = find(id);
+          if (typeof question_id !== 'string' || !question_id) throw new HttpError(400, '缺少 question_id');
+          const done = x.results.get(question_id) || x.lesson.findAnswer(question_id);
+          if (done) return json(200, done);
+          const ms = timeout_ms == null ? 90000 : Math.min(Math.max(1, Number(timeout_ms) || 90000), 100000);
+          const key = `${id}:${question_id}`;
+          return await new Promise(resolve => {
+            let settled = false;
+            const finish = body => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              const set = waiters.get(key);
+              if (set) { set.delete(onAnswer); if (!set.size) waiters.delete(key); }
+              res.off('close', onClose);
+              if (!res.writableEnded && !res.destroyed) json(200, body);
+              resolve();
+            };
+            const onAnswer = result => finish(result);
+            const onClose = () => finish({ waiting: true });
+            const timer = setTimeout(() => finish({ waiting: true }), ms);
+            timer.unref?.();
+            if (!waiters.has(key)) waiters.set(key, new Set());
+            waiters.get(key).add(onAnswer);
+            res.on('close', onClose);
+          });
+        }
         if (!Object.hasOwn(API, name)) throw new HttpError(404, '沒有這個功能');
         if (req.method !== 'POST') throw new HttpError(405, '只接受 POST');
         return json(200, await API[name](await readJson(req)));

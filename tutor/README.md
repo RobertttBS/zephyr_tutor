@@ -40,6 +40,12 @@
 
 免費層的對話內容，Google 可能拿去改進產品。不想這樣，就用付費層的金鑰。
 
+## 用 Claude 的聲音上課（實驗版）
+
+在 Claude Desktop 開一個 Claude Code session，選這個資料夾，按「Talk to Claude」，說「開始上課」。
+Claude 照 `.claude/skills/tutor-voice/SKILL.md`，用 `node tutor/claude.js` 控制頁面的高亮和選擇題。
+不需要 Gemini 金鑰。目前只有 Ch5 第 5 回，不存筆記。
+
 ## 教材重建之後
 
 `build.js` 和 `tools/build-all.sh` 都會覆寫 HTML，所以要再加一次題目：

@@ -3,4 +3,5 @@
 .env.*
 !.env.example
 tutor/notes/
+tutor/.claude-lesson
 .DS_Store
