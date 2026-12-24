@@ -167,13 +167,13 @@
         "q": "一個裝置初始化失敗。之後直接對它呼叫 uart_poll_out，核心會擋下來嗎？",
         "a": "不會。uart_poll_out 只做查表和跳轉。要先自己用 device_is_ready 檢查。"
       },
-      "minutes": 9,
+      "minutes": 10,
       "conclusions": [
         "uart_driver_api 是 UART 這一類的函式清單；每個 driver 用 DEVICE_API 填一份，struct device 的 api 指向它。",
         "uart_poll_out 展開後就是讀 dev->api、讀表裡的 poll_out、跳過去，沒有任何 if 或字串比較。",
         "寫一個 driver 只需要 config、data、init、函式表，再用 DEVICE_DEFINE 把它們接成一個裝置。",
         "say() 的程式碼沒有任何分支，換一個 dev 就換一個實作。",
-        "init 失敗只影響 device_is_ready 和 device_get_binding；uart_poll_out 不會擋，使用前要自己檢查。"
+        "init 失敗只記在 state，device_is_ready 和 device_get_binding 會看它；uart_poll_out 不看，使用前要自己檢查。"
       ]
     }
   ],

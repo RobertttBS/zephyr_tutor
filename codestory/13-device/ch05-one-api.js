@@ -159,10 +159,10 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   })
   .p(`所以用 <code>DEVICE_DT_GET</code> 或 <code>DEVICE_GET</code> 拿到指標後，第一步應該呼叫 <code>device_is_ready</code>。<code>uart_poll_out</code> 連 NULL 都不檢查：driver 沒填 <code>poll_out</code>，就會呼叫 NULL 指標（這個情況未實測）。`,
      { cite: [U, 'DEVICE_API_GET(uart, dev)->poll_out(dev, out_char);'] })
-  .conclude('init 失敗只影響 device_is_ready 和 device_get_binding；uart_poll_out 不會擋，使用前要自己檢查。',
+  .conclude('init 失敗只記在 state，device_is_ready 和 device_get_binding 會看它；uart_poll_out 不看，使用前要自己檢查。',
     { proof: '序列埠：<code>ready: con=1 ram=1 broken=0</code>、<code>broken: init_res=5 binding=0</code>、<code>broken: len=1</code>、<code>err_check: ram=-88</code>' })
 
-  .verify('<p><code>west build -d build-device-app -t run</code> 的完整輸出：</p><pre>say: hello\nram: buf=hello len=5\nready: con=1 ram=1 broken=0\nbroken: init_res=5 binding=0\nbroken: len=1\nerr_check: ram=-88</pre>',
+  .verify('<p>在 <code>~/zephyrproject</code> 建置並執行（<code>&lt;repo&gt;</code> 換成本教材 repo 的路徑）：</p><pre>west build -b qemu_cortex_m3 \\\n  &lt;repo&gt;/apps/device \\\n  -d build-device-app\nwest build -d build-device-app -t run</pre><p>開機橫幅 <code>*** Booting Zephyr OS …</code> 之後的輸出：</p><pre>say: hello\nram: buf=hello len=5\nready: con=1 ram=1 broken=0\nbroken: init_res=5 binding=0\nbroken: len=1\nerr_check: ram=-88</pre>',
     { fig: {
       type: 'table', id: 'v', title: '全系列回顧：一次輸出經過的東西', cols: ['回', '內容'],
       rows: [

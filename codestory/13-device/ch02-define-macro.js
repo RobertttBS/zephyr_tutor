@@ -121,13 +121,13 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     file: H, fn: '#define DEVICE_DT_GET(node_id) (&DEVICE_DT_NAME_GET(node_id))', end: '#define DEVICE_DT_GET(node_id)',
     focus: { n: { has: '&DEVICE_DT_NAME_GET(node_id)', refs: ['g-a'] } },
   })
-  .p('所以整行展開後是 <code>&amp;__device_dts_ord_18</code>。位址由 <b>linker</b>（把各個編譯好的檔案接成一個程式的工具）填上。節點不存在時，沒有這個名字，連結就會失敗。',
+  .p('所以整行展開後是 <code>&amp;__device_dts_ord_18</code>。位址由 <b>linker</b>（把各個編譯好的檔案接成一個程式的工具）填上。寫錯節點時，程式裡沒有這個名字，編譯就停在 <code>undeclared</code> 錯誤。節點存在但沒有任何 driver 定義它時，換成連結階段失敗。',
      { cite: [H, '#define DEVICE_DT_GET(node_id)'] })
   .fig({
     type: 'table', id: 'g', title: '兩種取得裝置的方法',
     cols: ['寫法', '什麼時候找到', '打錯時'],
     rows: [
-      { id: 'g-a', cells: ['<code>DEVICE_DT_GET(…)</code>', '編譯和連結時', 'build 失敗'], cls: 'ok' },
+      { id: 'g-a', cells: ['<code>DEVICE_DT_GET(…)</code>', '編譯和連結時', 'build 失敗（編譯或連結）'], cls: 'ok' },
       { id: 'g-b', cells: ['<code>device_get_binding("名字")</code>', '執行時，逐一比字串', '回傳 NULL'] },
     ],
     caption: '第二種寫法在第 5 回會用到。',

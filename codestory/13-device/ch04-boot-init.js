@@ -53,7 +53,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       ok: { has: 'dev->state->initialized = true;', refs: ['s-o'] },
     },
   })
-  .p(`<code>ops.init</code> 是上一回表裡的那個函式。回傳 0 表示成功，負數是錯誤碼。<code>init_res</code> 存<b>正</b>的錯誤碼，只有成功時 ${r('s-o', 'initialized')} 才設成 <code>true</code>。`)
+  .p(`<code>ops.init</code> 是第 1 回 <code>struct device</code> 表裡的那個函式。回傳 0 表示成功，負數是錯誤碼。<code>init_res</code> 存<b>正</b>的錯誤碼，只有成功時 ${r('s-o', 'initialized')} 才設成 <code>true</code>。`)
   .p('要查結果就呼叫 <code>device_is_ready</code>，它只讀這個布林值：')
   .code({
     file: H, fn: 'static inline bool z_impl_device_is_ready(const struct device *dev)',
@@ -87,7 +87,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     file: SOC, fn: 'SYS_INIT(uart_stellaris_init, PRE_KERNEL_1, CONFIG_KERNEL_INIT_PRIORITY_DEVICE);', end: 'SYS_INIT(uart_stellaris_init,',
     focus: { p: { has: 'SYS_INIT(uart_stellaris_init, PRE_KERNEL_1, CONFIG_KERNEL_INIT_PRIORITY_DEVICE);', refs: ['o-4'] } },
   })
-  .p('它的優先級是 <code>CONFIG_KERNEL_INIT_PRIORITY_DEVICE</code>，也是 50。<code>SYS_INIT</code> 的子順序固定是 <code>0</code>，裝置的子順序是 <code>00018</code> 這種 5 位數。linker 比的是字串：',
+  .p('它的優先級是 <code>CONFIG_KERNEL_INIT_PRIORITY_DEVICE</code>，也是 50。<code>SYS_INIT</code> 是把一個普通函式登記到開機清單的巨集，它的子順序固定是 <code>0</code>，裝置的子順序是 <code>00018</code> 這種 5 位數。linker 比的是字串：',
      { cite: [['build/zephyr/.config', 'CONFIG_KERNEL_INIT_PRIORITY_DEVICE=50'], [LD, 'KEEP(*(SORT(.z_##object##_##level##_P_??_*)));']] })
   .fig({
     type: 'table', id: 'o', title: '清單前 5 筆（位址由低到高）',

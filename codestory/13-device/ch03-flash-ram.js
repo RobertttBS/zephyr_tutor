@@ -42,13 +42,13 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     rows: [
       { id: 'm-il', cells: ['0x20ac', '開機清單'] },
       { id: 'm-dev', cells: ['0x20ec', '裝置表 ×3'], cls: 'hot' },
-      { id: 'm-isr', cells: ['0x2140', '軟體中斷表（Ch6）'] },
+      { id: 'm-isr', cells: ['0x2140', '中斷處理函式表（Ch6）'] },
       { id: 'm-api', cells: ['0x2298', 'api 表'] },
       { id: 'm-ro', cells: ['0x22ac 起', '唯讀資料：名字、config'] },
     ],
     caption: '三個名字字串在 0x2775 起，各 14 B；config 在 0x22b0 起，各 8 B。',
   })
-  .p('唯讀資料裡有名字字串和 config：它們也宣告成 <code>static const</code>。api 表由 <code>DEVICE_API</code> 巨集放進自己的分區，第 5 回細看。')
+  .p('唯讀資料裡有名字字串和 config。名字是字串常值（程式裡用引號寫的文字），config 宣告成 <code>static const</code>。api 表由 <code>DEVICE_API</code> 巨集放進自己的分區，第 5 回細看。')
   .code({
     file: D, fn: '#define UART_STELLARIS_INIT(n)', from: 'static const struct uart_stellaris_config uart_stellaris_dev_cfg_##n = {', to: 'IF_ENABLED(CONFIG_UART_INTERRUPT_DRIVEN,                                           \\',
     title: 'config 的宣告（節錄）',
@@ -69,7 +69,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     file: RAM, fn: 'SECTION_DATA_PROLOGUE(device_states,,)', end: '__device_states_end', title: 'linker script：RAM 裡的 state 區',
     focus: { k: { has: 'KEEP(*(".z_devstate"));', refs: ['r-st'] } },
   })
-  .p(`data 是一般的 <code>static</code> 變數，有初值 <code>.baud_rate</code>。C 的規定是「有初值的全域變數」開機時要先填好；核心在開機早期把初值從 Flash 抄到 RAM（Ch3）。`)
+  .p(`data 是一般的 <code>static</code> 變數，有初值 <code>.baud_rate</code>。C 的規定是「有初值的全域變數」開機時要先填好；核心在開機早期把初值從 Flash 抄到 RAM（下一節看那幾行程式）。`)
   .fig({
     type: 'table', id: 'r', title: 'B1 的 RAM（節錄）',
     cols: ['位址', '內容'],
@@ -87,7 +87,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 
   .section('在開機早期把初值搬進 RAM', {
     goal: '知道 data 和 state 的初值是誰、用哪幾行搬過去的。',
-    problem: 'RAM 斷電後內容不保證。<code>data_0.baud_rate = 115200</code> 這個初值只存在 Flash，任何函式讀 data 之前，必須先搬過去。' })
+    problem: 'RAM 斷電後內容不保證。<code>uart_stellaris_dev_data_0.baud_rate = 115200</code> 這個初值只存在 Flash，任何函式讀 data 之前，必須先搬過去。' })
   .code({
     file: 'zephyr/arch/common/xip.c', fn: 'void arch_data_copy(void)', to: '__data_region_end - __data_region_start);',
     title: 'arch_data_copy（前半）',
