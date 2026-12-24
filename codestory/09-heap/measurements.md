@@ -7,3 +7,4 @@ build：`B13`（`build-heap-app`，本 repo 的 `apps/heap`）、`B2`（`build-h
 - 第 1 回（01-fragmentation.html）完成，build/check 通過。
 - 第 2 回（02-mem-slab.html）完成，build/check 通過。
 - 第 3 回（03-chunk.html）完成，build/check 通過。
+- 第 4 回（04-bucket.html）完成，build/check 通過。
