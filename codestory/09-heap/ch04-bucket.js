@@ -15,7 +15,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     problem: '空 chunk 有大有小，散在陣列各處。如果全部串成一條，找一塊夠大的可能要走完整條，花的時間跟碎片數量成正比。即時系統需要能說出「最慢要多久」。' })
   .p('<code>sys_heap</code> 準備好幾條串列，每條只收某個大小範圍的空 chunk。一條叫一個 <b>bucket</b>（桶子），範圍是 2 的次方：')
   .code({
-    file: F.heaph, fn: 'static inline int bucket_idx(struct z_heap *h, chunksz_t sz)', end: 'return 31 - __builtin_clz(usable_sz);',
+    file: F.heaph, fn: 'static inline int bucket_idx(struct z_heap *h, chunksz_t sz)',
     focus: {
       u: { has: 'unsigned int usable_sz = sz - min_chunk_size(h) + 1;' },
       c: { has: 'return 31 - __builtin_clz(usable_sz);', refs: ['t-2'] },
@@ -44,7 +44,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     problem: '大的 heap 有十幾個 bucket。要找「第一個有東西、而且夠大的組」，一組一組檢查雖然有上限，但每次都要讀記憶體。' })
   .p('<code>struct z_heap</code> 裡的 <code>avail_buckets</code> 是一個 <b>bitmask</b>：把整數的每個位元當成一個開關。第 <code>i</code> 位是 1，代表 bucket <code>i</code> 至少有一個 chunk。加入和移除串列時順手維護：')
   .code({
-    file: F.heapc, fn: 'static void free_list_add_bidx(struct z_heap *h, chunkid_t c, int bidx)', title: 'free_list_add_bidx（串列原本是空的）',
+    file: F.heapc, fn: 'static void free_list_add_bidx(struct z_heap *h, chunkid_t c, int bidx)', title: 'free_list_add_bidx（節錄：串列原本是空的）',
     from: 'if (b->next == 0U) {', to: 'set_next_free_chunk(h, c, c);',
     focus: {
       s: { has: 'h->avail_buckets |= BIT(bidx);', refs: ['m-2'] },
@@ -52,7 +52,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .code({
-    file: F.heapc, fn: 'static void free_list_remove_bidx(struct z_heap *h, chunkid_t c, int bidx)', title: 'free_list_remove_bidx（拿走最後一個）',
+    file: F.heapc, fn: 'static void free_list_remove_bidx(struct z_heap *h, chunkid_t c, int bidx)', title: 'free_list_remove_bidx（節錄：拿走最後一個）',
     from: 'if (next_free_chunk(h, c) == c) {', to: 'b->next = 0;',
     focus: { c: { has: 'h->avail_buckets &= ~BIT(bidx);' } },
   })

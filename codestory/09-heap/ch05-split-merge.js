@@ -25,7 +25,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .p('<code>bytes_to_chunksz</code> 把位元組數加上 4 B 表頭，再往上湊成單位數：40 B 是 6 單位，60 B 是 8 單位。', { cite: [F.heaph, 'static ALWAYS_INLINE chunksz_t bytes_to_chunksz'] })
   .p('切開只是改表頭的四個數字，資料完全沒有搬動：')
   .code({
-    file: F.heapc, fn: 'static void split_chunks(struct z_heap *h, chunkid_t lc, chunkid_t rc)', from: 'chunksz_t sz0 = chunk_size(h, lc);',
+    file: F.heapc, fn: 'static void split_chunks(struct z_heap *h, chunkid_t lc, chunkid_t rc)', title: 'split_chunks（節錄）', from: 'chunksz_t sz0 = chunk_size(h, lc);',
     focus: {
       a: { has: 'set_chunk_size(h, lc, lsz);' },
       b: { has: 'set_chunk_size(h, rc, rsz);' },
@@ -49,7 +49,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     goal: '相鄰的空 chunk 永遠不會並存。',
     problem: 'A、C 已經空著，中間夾著使用中的 B。現在 B 也要還。如果只把 B 標成空的，三段 6 單位並排，仍然放不下 8 單位。' })
   .code({
-    file: F.heapc, fn: 'static void free_chunk(struct z_heap *h, chunkid_t c)', from: 'chunkid_t rc = right_chunk(h, c);',
+    file: F.heapc, fn: 'static void free_chunk(struct z_heap *h, chunkid_t c)', title: 'free_chunk（節錄）', from: 'chunkid_t rc = right_chunk(h, c);',
     skip: [['} else if (SYS_HEAP_HARDENING_FULL) {', 'verify_chunk_canary(h, lc, chunk_mem(h, lc));'], ['if (SYS_HEAP_HARDENING_FULL) {', 'poison_chunk_canary(h, c);', 214]],
     focus: {
       r: { has: 'if (!chunk_used(h, rc)) {', state: 'mg:right' },
@@ -87,7 +87,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     goal: '知道預設開著的兩項檢查能抓到哪兩種錯誤。',
     problem: '表頭和使用者資料緊緊相鄰。程式多寫幾個位元組，就會蓋掉右邊 chunk 的表頭；同一塊還兩次，會讓它被掛進串列兩次。這些錯誤如果不當場抓到，之後會在完全無關的地方爆炸。' })
   .code({
-    file: F.heapc, fn: 'void sys_heap_free(struct sys_heap *heap, void *mem)', title: 'sys_heap_free（BASIC 等級會執行的檢查）',
+    file: F.heapc, fn: 'void sys_heap_free(struct sys_heap *heap, void *mem)', title: 'sys_heap_free（節錄：BASIC 等級會執行的檢查）',
     from: 'if (SYS_HEAP_HARDENING_BASIC && !chunk_used(h, c)) {', to: 'LOG_ERR("heap corruption (buffer overflow?) at %p", mem);',
     focus: { d: { has: 'if (SYS_HEAP_HARDENING_BASIC && !chunk_used(h, c)) {', refs: ['ck-d'] } },
     skip: [['IF_ENABLED(CONFIG_SYS_HEAP_RELEASE_HOOK,', 'round-trip fails if either side was corrupted.']],

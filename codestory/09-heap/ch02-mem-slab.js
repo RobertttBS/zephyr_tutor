@@ -47,7 +47,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     problem: '要知道哪些格子空著，可以另外放一個陣列記錄，但借的時候就得一格一格找。空著的格子反正沒有人用，能不能把資訊直接寫在格子裡？' })
   .p('開機時，<code>create_free_list</code> 把每一塊的<b>前 4 個位元組</b>寫成「下一個空格子的位址」。這種藏在空區塊裡的串列叫做 <b>free list</b>。')
   .code({
-    file: F.slab, fn: 'static int create_free_list(struct k_mem_slab *slab)', from: 'slab->free_list = NULL;', to: 'p -= slab->info.block_size;',
+    file: F.slab, fn: 'static int create_free_list(struct k_mem_slab *slab)', title: 'create_free_list（節錄）', from: 'slab->free_list = NULL;', to: 'p -= slab->info.block_size;',
     focus: {
       n: { has: '*(char **)p = slab->free_list;', refs: ['f-b0'] },
       h: { has: 'slab->free_list = p;', refs: ['f-h'] },
@@ -56,7 +56,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .p(`<code>*(char **)p = …</code> 的意思是「把 <code>p</code> 指的前 4 B 當成一個指標來寫」。迴圈從最後一塊往前做，每次把新的一塊插到隊伍最前面，所以做完之後 ${r('f-h', '<code>free_list</code>')} 指向第 1 塊。`)
   .p('有了這條串列，借和還都只改串列頭：')
   .code({
-    file: F.slab, fn: 'int k_mem_slab_alloc(struct k_mem_slab *slab, void **mem, k_timeout_t timeout)', title: 'k_mem_slab_alloc（拿得到的路）',
+    file: F.slab, fn: 'int k_mem_slab_alloc(struct k_mem_slab *slab, void **mem, k_timeout_t timeout)', title: 'k_mem_slab_alloc（節錄：拿得到的路）',
     from: 'if (slab->free_list != NULL) {', to: 'slab->info.num_used++;',
     focus: {
       t: { has: '*mem = slab->free_list;' },
@@ -64,7 +64,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     },
   })
   .code({
-    file: F.slab, fn: 'void k_mem_slab_free(struct k_mem_slab *slab, void *mem)', title: 'k_mem_slab_free（沒有人在等的路）',
+    file: F.slab, fn: 'void k_mem_slab_free(struct k_mem_slab *slab, void *mem)', title: 'k_mem_slab_free（節錄：沒有人在等的路）',
     from: '*(char **) mem = slab->free_list;', to: 'slab->info.num_used--;',
     focus: {
       w: { has: '*(char **) mem = slab->free_list;' },
@@ -92,7 +92,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     problem: '四塊都借出去了，另一個執行緒又想要一塊，而且願意等。之後有人歸還時，如果只是插回串列，等的人怎麼知道？而且別人可能搶先拿走。' })
   .p('呼叫端給了等待時間（不是 <code>K_NO_WAIT</code>）時，<code>k_mem_slab_alloc</code> 走 Ch7 的老路：把目前執行緒排進 <code>wait_q</code> 睡覺。醒來後的指標放在 <code>_current-&gt;base.swap_data</code>。', { cite: [F.slab, '*mem = _current->base.swap_data;'] })
   .code({
-    file: F.slab, fn: 'void k_mem_slab_free(struct k_mem_slab *slab, void *mem)', from: 'if (unlikely(slab->free_list == NULL) && IS_ENABLED(CONFIG_MULTITHREADING)) {', to: 'z_reschedule(&slab->lock, key);',
+    file: F.slab, fn: 'void k_mem_slab_free(struct k_mem_slab *slab, void *mem)', title: 'k_mem_slab_free（節錄：有人在等的路）', from: 'if (unlikely(slab->free_list == NULL) && IS_ENABLED(CONFIG_MULTITHREADING)) {', to: 'z_reschedule(&slab->lock, key);',
     focus: {
       e: { has: 'if (unlikely(slab->free_list == NULL) && IS_ENABLED(CONFIG_MULTITHREADING)) {' },
       w: { has: 'if (z_sched_wake(&slab->wait_q, 0, mem)) {', refs: ['h-w'] },

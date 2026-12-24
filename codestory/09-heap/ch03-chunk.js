@@ -19,12 +19,12 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   })
   .p('<code>struct sys_heap</code> 本身幾乎是空的：真正有用的只有一個指向陣列內部的指標。所有管理資料（<code>struct z_heap</code>）就<b>放在陣列的最前面</b>。')
   .code({
-    file: F.sysh, fn: 'struct sys_heap {', end: 'size_t init_bytes;',
+    file: F.sysh, fn: 'struct sys_heap {',
     focus: { h: { has: 'struct z_heap *heap;', refs: ['z-h'] } },
     note: '<code>init_mem</code>、<code>init_bytes</code> 只給靜態宣告暫存參數用（第 6 回）。',
   })
   .code({
-    file: F.heaph, fn: 'struct z_heap {', end: 'struct z_heap_bucket buckets[];',
+    file: F.heaph, fn: 'struct z_heap {',
     focus: {
       e: { has: 'chunkid_t end_chunk;', refs: ['z-e'] },
       a: { has: 'uint32_t avail_buckets;', refs: ['z-a'] },
@@ -52,7 +52,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     problem: '如果用位元組記每段的位置和長度，要用比較大的整數，也會出現歪掉的位址。需要一個固定的小單位，並且讓整個陣列從頭到尾都分得清楚誰是誰。' })
   .p('<code>sys_heap</code> 把陣列切成 8 B 的<b>單位</b>（<code>CHUNK_UNIT</code>）。連續幾個單位組成一段，叫做 <b>chunk</b>。chunk 用它起點的單位編號當名字（<code>chunkid_t</code>），所以第 6 號 chunk 從陣列的第 48 個位元組開始。', { cite: [F.heaph, '#define CHUNK_UNIT 8U'] })
   .code({
-    file: F.heapc, fn: 'void sys_heap_init(struct sys_heap *heap, void *mem, size_t bytes)', from: 'int nb_buckets = bucket_idx(h, heap_sz) + 1;', to: 'free_list_add(h, chunk0_size);',
+    file: F.heapc, fn: 'void sys_heap_init(struct sys_heap *heap, void *mem, size_t bytes)', title: 'sys_heap_init（節錄）', from: 'int nb_buckets = bucket_idx(h, heap_sz) + 1;', to: 'free_list_add(h, chunk0_size);',
     skip: [['if (chunk0_size + min_chunk_size(h) > heap_sz) {', 'h->avail_buckets = 0;'], ['#ifdef CONFIG_SYS_HEAP_RUNTIME_STATS', '/* chunk containing our struct z_heap */'], ['if (SYS_HEAP_HARDENING_FULL) {', 'set_chunk_canary(h, 0);']],
     focus: {
       c0: { has: 'set_chunk_size(h, 0, chunk0_size);', refs: ['i-h'] },
@@ -82,12 +82,12 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     problem: '<code>sys_heap_free(p)</code> 只給指標，沒有給大小。合併時還要知道左右兩邊是誰。這些資訊必須能從 <code>p</code> 直接算出來。' })
   .p('每個 chunk 的開頭有<b>表頭</b>（header）。本章的 heap 小於 256 KB，表頭是兩個 16 位元的數字，共 4 B：左邊鄰居的大小，以及自己的大小和「使用中」旗標。空的 chunk 另外用緊接著的 4 B 存串列指標。', { cite: [F.heaph, 'SIZE_AND_USED: the total size (including header) of the chunk in'] })
   .code({
-    file: F.heaph, fn: 'static inline bool chunk_used(struct z_heap *h, chunkid_t c)', end: 'return chunk_field(h, c, SIZE_AND_USED) & 1U;',
+    file: F.heaph, fn: 'static inline bool chunk_used(struct z_heap *h, chunkid_t c)',
     focus: { u: { has: 'return chunk_field(h, c, SIZE_AND_USED) & 1U;', refs: ['k-size'] } },
   })
   .code({
     file: F.heaph, fn: 'static inline chunkid_t left_chunk(struct z_heap *h, chunkid_t c)', end: 'return c + chunk_size(h, c);',
-    title: '找左右鄰居',
+    title: '找左右鄰居（節錄）',
     focus: {
       l: { has: 'return c - chunk_field(h, c, LEFT_SIZE);', refs: ['k-left'] },
       rr: { has: 'return c + chunk_size(h, c);', refs: ['k-size'] },

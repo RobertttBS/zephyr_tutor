@@ -10,7 +10,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     problem: '宣告一個全域的 heap 時，C 只能填入常數，沒辦法跑 <code>sys_heap_init</code>。可是 <code>main</code> 一開始就要能借。' })
   .p('<code>k_heap</code> 是三樣東西包在一起：一個 <code>sys_heap</code>、一條等待隊伍、一把 spinlock。')
   .code({
-    file: F.kh, fn: 'struct k_heap {', end: 'struct k_spinlock lock;',
+    file: F.kh, fn: 'struct k_heap {',
     skip: [['/**', '*/']],
     focus: {
       h: { has: 'struct sys_heap heap;', refs: ['kh-h'] },
@@ -20,7 +20,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   })
   .code({
     file: F.kh, fn: '#define Z_HEAP_DEFINE_IN_SECT(name, bytes, in_section)', end: '.init_bytes = MAX(bytes, Z_HEAP_MIN_SIZE),',
-    title: 'K_HEAP_DEFINE 展開的主要部分',
+    title: 'K_HEAP_DEFINE 展開（節錄）',
     focus: {
       b: { has: 'kheap_##name[MAX(bytes, Z_HEAP_MIN_SIZE)];', refs: ['kh-h'] },
       s: { has: 'STRUCT_SECTION_ITERABLE(k_heap, name) = {' },
