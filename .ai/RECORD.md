@@ -72,7 +72,7 @@ Current blocking issue: 無
   Scope: 所有量 tick 的章節
   Evidence: 2026-12-25 `verify/ch11-*`。
 
-- Fact: Ch8 的製作已完成（code-story 10 回、CW 5 頁），待審查。重跑：`PORT=24800 verify/run.sh ch08-…`（8 支）。`k_busy_wait` 量的是經過時間，不是該執行緒用掉的 CPU 時間；`orig_prio`、`held_mutexes`、`mutex_pended_on` 是 `k_thread` 的欄位，不在 `.base` 裡；`B11` 沒開 `CONFIG_ASSERT`；GDB 在 `msg_q.c` 下行號中斷點不可靠。
+- Fact: Ch8 的製作已完成（code-story 10 回、CW 5 頁），2026-12-25 審查修後通過（`11e9231`）。圖解產生器讀原始碼的預設編碼改為 `utf8`。重跑：`PORT=24800 verify/run.sh ch08-…`（8 支）。`k_busy_wait` 量的是經過時間，不是該執行緒用掉的 CPU 時間；`orig_prio`、`held_mutexes`、`mutex_pended_on` 是 `k_thread` 的欄位，不在 `.base` 裡；`B11` 沒開 `CONFIG_ASSERT`；GDB 在 `msg_q.c` 下行號中斷點不可靠。
   Scope: Ch8
   Evidence: 2026-12-25 `codestory/08-ipc/measurements.md`。
 
