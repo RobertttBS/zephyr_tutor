@@ -9,5 +9,7 @@ run() { # <產生器> <資料夾…>
 }
 run tools/code-walkthrough/scripts/build.js codeviz/*/
 run tools/code-story/scripts/build.js codestory/*/
+# 重建會洗掉家教題庫，建完要加回去
+node tutor/inject.js >"$log/tutor_inject" 2>&1 || { cat "$log/tutor_inject"; touch "$log/fail"; }
 grep -hE 'FAIL|failed|Error|warn |^check:|^build:' "$log"/code* ; [ -e "$log/fail" ] && rc=1
 echo "log: $log  exit: $rc"; exit $rc
