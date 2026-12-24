@@ -61,6 +61,10 @@ Current blocking issue: 無
   Scope: Ch9
   Evidence: 2026-12-25 `codestory/09-heap/measurements.md`。
 
+- Fact: Ch10 的製作已完成（code-story 5 回、CW 3 頁），待審查。重跑：`PORT=25000 verify/run.sh ch10-kobj ch10-svc ch10-deny ch10-b3`。mps2 的 verify 腳本用第二行 `# qemu: -machine mps2-an385` 覆蓋機型；MPU 暫存器要在特權模式下用 GDB 讀。
+  Scope: Ch10
+  Evidence: 2026-12-25 `codestory/10-userspace/measurements.md`。
+
 ## Architecture and decisions
 
 ### 2026-12-04: Source root 使用 `~/zephyrproject`
@@ -234,6 +238,9 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: `HARDENING_BASIC` 在重複歸還、寫超出範圍時是否觸發 `k_panic`，未實測（Ch9）。
   Priority: 3
   Next action: 在 `apps/heap` 暫存副本製造錯誤後用 GDB 停在 `z_fatal_error`。
+- TODO: Ch9、Ch10 的回偏短（估計 5–8 分鐘，`SPEC.md` §3 寫 15–20 分鐘）。
+  Priority: 3
+  Next action: 最後回報給使用者決定要不要加長。
 - TODO: `layout-check.js` 回報產生器模板的按鈕高度小於 32px。
   Priority: 3
   Next action: 8 章完成後改 `tools/` 的模板。

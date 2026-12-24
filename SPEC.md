@@ -24,7 +24,7 @@
 |---|---|---|---|---|---|---|
 | `B1` | `build` | `qemu_cortex_m3` | `zephyr/samples/hello_world` | 無 | Ch2–4, 13（Ch1 只當對照） | 已驗證 |
 | `B2` | `build-heap` | `qemu_cortex_m3` | `zephyr/samples/basic/sys_heap` | 無 | Ch9 | 已驗證 |
-| `B3` | `build-user` | `mps2/an385` | `zephyr/samples/userspace/hello_world_user` | 無 | Ch10 | 未開始 |
+| `B3` | `build-user` | `mps2/an385` | `zephyr/samples/userspace/hello_world_user` | 無 | Ch10 | 已驗證 |
 | `B4` | `build-smp` | `qemu_cortex_a53/qemu_cortex_a53/smp` | `zephyr/samples/synchronization` | 無 | Ch14 | 未開始 |
 | `B5` | `build-pm` | 未確認 | 未確認（候選：`zephyr/samples/subsys/pm/latency`） | 未確認 | Ch12 | 未確認 |
 | `B7` | `build-sync` | `qemu_cortex_m3` | `zephyr/samples/synchronization` | 無 | Ch1, Ch5 | 已驗證 |
@@ -35,6 +35,7 @@
 | `B11` | `build-ipc` | `qemu_cortex_m3` | 本 repo 的 `apps/ipc` | 無 | Ch8 | 未開始 |
 | `B12` | `build-timeout` | `qemu_cortex_m3` | 本 repo 的 `apps/timeout` | 無 | Ch11 | 未開始 |
 | `B13` | `build-heap-app` | `qemu_cortex_m3` | 本 repo 的 `apps/heap` | 無 | Ch9 | 已驗證 |
+| `B14` | `build-user-app` | `mps2/an385` | 本 repo 的 `apps/userspace` | 無 | Ch10 | 已驗證 |
 
 Build 指令範本（在 `~/zephyrproject` 執行）：
 

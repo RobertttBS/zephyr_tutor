@@ -170,7 +170,7 @@
   - `zephyr/kernel/mem_slab.c`
 - CW 候選：`sys_heap_alloc` 與 `free` 時，chunk 怎麼切開與合併（detail 頁）。
 
-### Ch10 使用者模式與硬體記憶體保護 — `B3`
+### Ch10 使用者模式與硬體記憶體保護 — `B3`、`B14`（`apps/userspace`，因為 `hello_world_user` 沒有使用任何 kernel object）
 - 問題：user thread 呼叫 `k_sem_give` 時，核心怎麼檢查它有沒有權限？
 - 內容：
   - `k_mem_domain` 與 MPU region。
@@ -182,7 +182,7 @@
   - `zephyr/scripts/build/gen_kobject_list.py`
   - `zephyr/arch/arm/core/cortex_m/svc.S`
   - `zephyr/arch/arm/core/mpu/arm_mpu.c`
-- 未確認：`k_object` 的查找方式（gperf 或 rbtree）必須讀 `userspace.c` 才能確定。
+- ⚠ 修正：這個 commit 的 `k_object` 查找沒有用 rbtree。`CONFIG_DYNAMIC_OBJECTS` 關閉時（`B3`、`B14`），`k_object_find` 是 gperf 完美雜湊；開啟時，執行期建立的物件另外走 `zephyr/kernel/userspace/userspace.c` 的 dlist 線性查找。
 - CW 候選：一次 syscall 的完整來回。
 
 ## 第五部：時間、電源與裝置驅動模型
