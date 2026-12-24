@@ -90,9 +90,9 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .p('<code>z_fatal_error</code> 在呼叫處理函式前後做的事完整版在第 5 回。這裡只需要知道：處理函式返回，就代表「這個執行緒不要了，其他照舊」。如果出事的是中斷處理程式（不屬於任何執行緒），就沒有東西可以單獨丟掉。')
   .fig({ type: 'flow', id: 'fork', title: '處理函式的兩種結局',
     nodes: [
-      { id: 'k-h', label: 'handler', sub: 'reason = 2', kind: 'hook', col: 1, row: 0 },
+      { id: 'k-h', label: 'handler', sub: 'reason = 2', kind: 'code', col: 0, row: 0 },
       { id: 'k-halt', label: '不返回', sub: '停住整個系統', kind: 'bad', col: 0, row: 1 },
-      { id: 'k-abort', label: '返回', sub: 'abort 目前執行緒', kind: 'ok', col: 2, row: 1 },
+      { id: 'k-abort', label: '返回', sub: 'abort 目前執行緒', kind: 'ok', col: 1, row: 1 },
     ],
     edges: [{ from: 'k-h', to: 'k-halt', kind: 'drop', label: '預設' }, { from: 'k-h', to: 'k-abort', kind: 'pass', label: '範例' }] })
   .fig({ type: 'table', id: 'after', title: 'greedy 的狀態位元', cols: ['時間點', 'thread_state', '意思'],
@@ -103,6 +103,6 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .conclude('處理函式返回後，核心只結束出事的執行緒；main 和其他執行緒照常執行。',
     { proof: '序列埠：<code>handler: reason=2 thread=greedy</code> 接著 <code>main: still alive, greedy state=0xc</code>' })
 
-  .verify('<p><code>west build -d build-debug-sentinel -t run</code>，關鍵幾行：</p><pre>greedy: sentinel=0xf0f0f0f0\ngreedy: overwritten, now sleeping\nE: >>> ZEPHYR FATAL ERROR 2: Stack overflow on CPU 0\nhandler: reason=2 thread=greedy\nmain: still alive, greedy state=0xc</pre><p><code>greedy: never printed</code> 沒有出現。</p>')
+  .verify('<p><code>west build -d build-debug-sentinel -t run</code>，關鍵幾行：</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">greedy: sentinel=0xf0f0f0f0\ngreedy: overwritten, now sleeping\nE: >>> ZEPHYR FATAL ERROR 2: Stack overflow on CPU 0\nhandler: reason=2 thread=greedy\nmain: still alive, greedy state=0xc</pre><p><code>greedy: never printed</code> 沒有出現。</p>')
   .next('記號只能回答「爆了沒」。下一回回答更有用的問題：每個執行緒離爆掉還有多遠？')
   .emit();

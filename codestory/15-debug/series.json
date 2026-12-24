@@ -21,7 +21,7 @@
         "id": "m2",
         "label": "追蹤點打開",
         "sub": "走到你的函式",
-        "kind": "hook",
+        "kind": "code",
         "col": 1,
         "row": 0,
         "ch": 2
@@ -96,7 +96,7 @@
   },
   "lab": {
     "title": "讓 worker 少用 100 byte 堆疊",
-    "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/debug\"><code>apps/debug</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>現在 thread analyzer 印出 <code>worker</code> 的 <code>unused 160 usage 352 / 512</code>。在 <code>src/main.c</code> 找到 <code>volatile uint8_t scratch[200];</code>，把 200 改成 100，<code>unused</code> 會變成多少？剛好多 100 嗎？</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/debug -d build-debug\nwest build -d build-debug -t run</pre>",
+    "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/debug\"><code>apps/debug</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>現在 thread analyzer 印出 <code>worker</code> 的 <code>unused 160 usage 352 / 512</code>。在 <code>src/main.c</code> 找到 <code>volatile uint8_t scratch[200];</code>，把 200 改成 100，<code>unused</code> 會變成多少？剛好多 100 嗎？</p><pre style=\"white-space:pre-wrap;overflow-wrap:anywhere\">cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/debug -d build-debug\nwest build -d build-debug -t run</pre>",
     "answer": "<p>實測是 <code>unused 256 usage 256 / 512</code>，多了 96，不是 100。可能的原因是編譯器替堆疊框保留空間時要對齊（未確認：比較兩次 build 的 <code>worker_entry</code> 反組譯裡 <code>sub sp</code> 的數字）。</p>"
   },
   "chapters": [

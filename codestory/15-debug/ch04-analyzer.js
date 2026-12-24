@@ -46,23 +46,21 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     } })
   .p('函式開頭先取兩個值：要檢查的起點和長度。起點就是 <code>stack_info.start</code>，也就是最低位址。開了 sentinel 時，最低 4 byte 是記號不是塗料，程式會跳過它們再數。', { cite: ['zephyr/kernel/thread.c', 'checked_stack += 4;'] })
   .p(`一個 byte 一個 byte 往高位址看，${r('cnt-u', '是 0xAA 就加 1')}，${r('cnt-s', '遇到第一個不是的就停')}。結果是 <b>unused</b>；<b>used</b> 等於堆疊大小減掉它。`)
-  .fig({ type: 'queue', id: 'cnt', slots: [
-    { id: 'cnt-u', label: '0xAA', idx: '0', cls: 'free' },
-    { id: 'cnt-1', label: '0xAA', idx: '1', cls: 'free' },
-    { id: 'cnt-2', label: '…', idx: '', cls: 'free' },
-    { id: 'cnt-3', label: '0xAA', idx: '159', cls: 'free' },
-    { id: 'cnt-s', label: '0x18', idx: '160', cls: 'hot' },
-    { id: 'cnt-4', label: '…', idx: '', cls: 'data' },
-  ], ptrs: [{ id: 'cnt-p', label: '停在這裡', at: 4 }] })
+  .fig({ type: 'table', id: 'cnt', title: 'worker 堆疊從最低端開始數', cols: ['offset', '值', '動作'],
+    rows: [
+      { id: 'cnt-u', cells: ['0～159', '<code>0xAA</code>', 'unused 加 1'] },
+      { id: 'cnt-s', cells: ['160', '<code>0x18</code>', '停在這裡'], cls: 'hot' },
+      { cells: ['161～511', '沒有讀', '—'], cls: 'dim' },
+    ] })
   .aside('這是「看到的」深度。某個函式在堆疊上保留空間卻沒寫入，或寫入的值剛好是 <code>0xAA</code>，數出來會比實際少。沒執行到的程式路徑也量不到。', { kind: 'warn', title: '讀數字時要記得' })
   .p('為什麼從低往高數，不從高往低找：堆疊的使用是<b>不連續</b>的。函式可能保留一大塊空間卻只寫幾個 byte，中間會夾著沒被改過的 <code>0xAA</code>。從最低端數，只要遇到第一個改過的 byte 就停，中間的空洞不影響結果。')
-  .fig({ type: 'memory', id: 'gap', title: '中間有空洞時', regions: [
-      { id: 'g-free', label: '0xAA', sub: '數到這裡', w: 5, cls: 'free' },
-      { id: 'g-a', label: '寫過', w: 3, cls: 'data' },
-      { id: 'g-hole', label: '0xAA', sub: '空洞', w: 3, cls: 'dim' },
-      { id: 'g-b', label: '寫過', w: 5, cls: 'data' },
-    ], ptrs: [{ id: 'g-p', label: 'start', at: 'g-free' }],
-    caption: '左邊是低位址。空洞算在 used 裡。' })
+  .fig({ type: 'table', id: 'gap', title: '中間有空洞時（由低位址往高）', cols: ['區段', '內容', '算在哪裡'],
+    rows: [
+      { cells: ['最低端', '<code>0xAA</code>', 'unused'], cls: 'hot' },
+      { cells: ['接著', '寫過', 'used'] },
+      { cells: ['空洞', '<code>0xAA</code>', 'used（已經停止往上數）'] },
+      { cells: ['最高端', '寫過', 'used'] },
+    ] })
   .conclude('unused 是最低端連續的 0xAA 個數；worker 是 160，所以 used 是 512 − 160 = 352。',
     { proof: 'GDB：<code>worker size=512 unused=160 used=352</code>（<code>verify/ch15-analyzer.gdb</code>）' })
 

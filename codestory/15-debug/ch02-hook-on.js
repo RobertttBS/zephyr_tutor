@@ -9,7 +9,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     goal: '知道 k_sem 和 give 這兩個字最後拼出哪個名字。',
     problem: '巨集拿到的是 <code>k_sem</code>、<code>give</code>、<code>sem</code> 三段文字。核心有幾百個追蹤點，不可能每個都單獨寫一套替換規則。怎麼用一條規則拼出不同的名字？' })
   .p('兩個 build 的差別只有 <code>trace.conf</code>：')
-  .p('<pre>CONFIG_TRACING=y\nCONFIG_TRACING_USER=y</pre>')
+  .p('<pre style="white-space:pre-wrap;overflow-wrap:anywhere">CONFIG_TRACING=y\nCONFIG_TRACING_USER=y</pre>')
   .p('第一行讓追蹤巨集不再是空的。第二行選「格式」：追蹤到的事件交給誰處理。Zephyr 另有給分析工具用的格式（例如 SystemView、CTF）；本章用 <code>USER</code>，因為它直接呼叫一般的 C 函式，最容易看清楚。', { cite: [TH, '#elif defined CONFIG_TRACING_CTF'] })
   .fig({ type: 'table', id: 'fmt', title: 'tracing.h 依設定挑一份標頭檔', cols: ['設定', '用哪個檔', '事件去哪'],
     rows: [
@@ -49,9 +49,8 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .code({ file: TM, fn: '#if defined(CONFIG_TRACING_SEMAPHORE)', end: '#if defined(CONFIG_TRACING_MUTEX)', to: '#endif', toNear: 95,
     focus: {
       y: { has: '#define sys_port_trace_type_mask_k_sem(trace_call) trace_call', refs: ['k-y'] },
-      n: { has: '#define sys_port_trace_type_mask_k_sem(trace_call)', refs: ['k-n'] },
     } })
-  .p(`同一個名字有兩種定義。有開 <code>CONFIG_TRACING_SEMAPHORE</code> 時，${r('k-y', '原樣放回')}傳進來的呼叫；沒開時，${r('k-n', '右邊是空的')}，呼叫就不見了。B18 有開（預設值），其他種類各自有一個開關。`)
+  .p(`同一個名字有兩種定義。有開 <code>CONFIG_TRACING_SEMAPHORE</code> 時，${r('k-y', '原樣放回')}傳進來的呼叫；沒開時，${r('k-n', '右邊是空的')}（灰色那行，B18 沒有編譯它），呼叫就不見了。B18 有開（預設值），其他種類各自有一個開關。`)
   .fig({ type: 'table', id: 'mask', cols: ['CONFIG_TRACING_SEMAPHORE', 'type_mask_k_sem(呼叫) 換成'],
     rows: [
       { id: 'k-y', cells: ['y（B18）', '呼叫本身'], cls: 'hot' },
@@ -105,6 +104,6 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .conclude('3 輪之後兩個計數器都是 3，追蹤點沒有漏掉任何一次。',
     { proof: '序列埠：<code>trace: give=3 take=3</code>；GDB：<code>give=3 take=3</code>' })
 
-  .verify('<p><code>west build -d build-debug-trace -t run</code> 的輸出多了一行，表示兩個自訂函式各被呼叫 3 次：</p><pre>trace: give=3 take=3</pre><p>GDB 量到的值相同（<code>verify/ch15-hook-on.gdb</code>）。</p>')
+  .verify('<p><code>west build -d build-debug-trace -t run</code> 的輸出多了一行，表示兩個自訂函式各被呼叫 3 次：</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">trace: give=3 take=3</pre><p>GDB 量到的值相同（<code>verify/ch15-hook-on.gdb</code>）。</p>')
   .next('追蹤說的是「發生了什麼」。下一回看另一類問題：某個執行緒的堆疊寫爆了，沒有硬體幫忙，核心怎麼發現？')
   .emit();

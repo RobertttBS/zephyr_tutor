@@ -41,6 +41,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     goal: '讓後面的程式只需要看一個數字就知道出了什麼事。',
     problem: '各種 CPU 的錯誤暫存器長得不同。通用的核心程式不該認得它們。需要在架構層翻成統一的代號，並把現場整理成一份結構。' })
   .p('跳到哪裡由<b>向量表</b>決定：一張放在固定位置的函式位址表，每種例外一格（Ch3）。usage fault 那一格指向 <code>z_arm_usage_fault</code>。它和 hard fault、bus fault 共用同一段組合語言。', { cite: [FS, 'SECTION_SUBSEC_FUNC(TEXT,__fault,z_arm_usage_fault)'] })
+  .p('例外入口用組合語言寫，先把 MSP、PSP 和 <code>EXC_RETURN</code>（記錄剛才用哪個堆疊的特殊值）傳給 C 函式 <code>z_arm_fault</code>。')
   .code({ file: FS, title: '例外入口（節錄）', fn: 'mrs r0, MSP', end: 'bl z_arm_fault',
     focus: { m: { has: 'mrs r1, PSP', refs: ['rg-p'] }, e: { has: 'mov r2, lr /* EXC_RETURN */', refs: ['rg-e'] }, c: { has: 'push {r4-r11}', refs: ['rg-c'] } } })
   .p('<code>mrs</code> 把特殊暫存器讀進一般暫存器，<code>mov</code> 在暫存器之間搬資料，<code>bl</code> 呼叫函式。硬體沒有自動存的 <code>r4</code>–<code>r11</code>，在這裡手動推進堆疊（<code>CONFIG_EXTRA_EXCEPTION_INFO</code> 有開）。')
@@ -51,7 +52,6 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'rg-e', cells: ['<code>r2</code>', 'EXC_RETURN'] },
       { id: 'rg-c', cells: ['<code>r3</code>', '存著 r4–r11 的位置'] },
     ] })
-  .p('例外入口用組合語言寫，先把 MSP、PSP 和 <code>EXC_RETURN</code>（記錄剛才用哪個堆疊的特殊值）傳給 C 函式 <code>z_arm_fault</code>。')
   .code({ file: FAULT, title: 'usage_fault()（節錄）', fn: 'static uint32_t usage_fault(const struct arch_esf *esf)',
     from: 'uint32_t reason = K_ERR_ARM_USAGE_GENERIC;', to: 'PR_FAULT_INFO("  Division by zero");',
     focus: { c: { has: 'if ((SCB->CFSR & SCB_CFSR_DIVBYZERO_Msk) != 0) {', refs: ['q-bit'] }, v: { has: 'reason = K_ERR_ARM_USAGE_DIV_0;', refs: ['q-num'] } } })
@@ -91,6 +91,6 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .conclude('z_fatal_error 依序關中斷、印訊息、做 coredump、交給處理函式；B6 的結局是停機。',
     { proof: '序列埠最後一行 <code>E: Halting system</code>；GDB 在 <code>arch_system_halt</code> 看到 <code>reason=30</code>' })
 
-  .verify('<p><code>west build -d build-debug -t run</code> 的錯誤段落（節錄）：</p><pre>E: ***** USAGE FAULT *****\nE:   Division by zero\nE: r0/a1:  0x0000cafe  r1/a2:  0x00000000  r2/a3:  0x00000000\nE: Faulting instruction address (r15/pc): 0x00003c12\nE: >>> ZEPHYR FATAL ERROR 30: Unknown error on CPU 0\nE: Current thread: 0x20000068 (crasher)\n…（coredump）\nE: Halting system</pre><p><code>r0</code> 是 <code>total</code>（0xCAFE），<code>r1</code> 是 <code>count</code>（0）。位址在重新 build 後可能不同。</p>')
+  .verify('<p><code>west build -d build-debug -t run</code> 的錯誤段落（節錄）：</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">E: ***** USAGE FAULT *****\nE:   Division by zero\nE: r0/a1:  0x0000cafe  r1/a2:  0x00000000  r2/a3:  0x00000000\nE: Faulting instruction address (r15/pc): 0x00003c12\nE: >>> ZEPHYR FATAL ERROR 30: Unknown error on CPU 0\nE: Current thread: 0x20000068 (crasher)\n…（coredump）\nE: Halting system</pre><p><code>r0</code> 是 <code>total</code>（0xCAFE），<code>r1</code> 是 <code>count</code>（0）。位址在重新 build 後可能不同。</p>')
   .next('印出的暫存器只是一瞬間。下一回看 <code>…（coredump）</code> 那一大段，怎麼讓你在電腦上像沒停機一樣查變數。')
   .emit();

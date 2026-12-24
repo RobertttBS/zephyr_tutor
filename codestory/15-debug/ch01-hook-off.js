@@ -16,9 +16,9 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .p(`函式開頭有 ${r('f-in', '進入點')}，結尾有 ${r('f-out', '離開點')}。這兩行全大寫的名字是<b>巨集</b>（macro）：編譯器真正編譯之前，前置處理器會先把它換成另一段文字。換成什麼，看設定而定。`)
   .fig({ type: 'flow', id: 'pts', title: 'k_sem_give 裡的兩個追蹤點',
     nodes: [
-      { id: 'f-in', label: '進入點', sub: 'ENTER(k_sem, give, sem)', kind: 'hook', col: 0, row: 0 },
+      { id: 'f-in', label: '進入點', sub: 'ENTER(k_sem, give, sem)', kind: 'code', col: 0, row: 0 },
       { id: 'f-mid', label: '原本的工作', sub: '叫醒人或 count+1', kind: 'code', col: 0, row: 1 },
-      { id: 'f-out', label: '離開點', sub: 'EXIT(k_sem, give, sem)', kind: 'hook', col: 0, row: 2 },
+      { id: 'f-out', label: '離開點', sub: 'EXIT(k_sem, give, sem)', kind: 'code', col: 0, row: 2 },
     ],
     edges: [{ from: 'f-in', to: 'f-mid', kind: 'call' }, { from: 'f-mid', to: 'f-out', kind: 'call' }] })
   .p('名字怎麼讀：<code>SYS_PORT_TRACING_</code> 是固定開頭；<code>OBJ_FUNC</code> 表示「某個核心物件的某個函式」；<code>ENTER</code> 是進入點。括號裡依序是物件種類、動作、物件本身。')
@@ -39,7 +39,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .p('一個 <code>.c</code> 檔要經過三步才變成晶片上的程式。巨集在<b>第一步</b>就處理完，後面的步驟根本看不到它原本的名字。')
   .fig({ type: 'flow', id: 'build', title: '原始碼到晶片',
     nodes: [
-      { id: 'b-pre', label: '前置處理', sub: '換巨集、刪掉 #if 不成立的段落', kind: 'hook', col: 0, row: 0 },
+      { id: 'b-pre', label: '前置處理', sub: '換巨集、刪掉 #if 不成立的段落', kind: 'code', col: 0, row: 0 },
       { id: 'b-cc', label: '編譯', sub: '產生機器指令', kind: 'code', col: 0, row: 1 },
       { id: 'b-ld', label: '連結', sub: '接成 zephyr.elf', kind: 'code', col: 0, row: 2 },
     ],
@@ -76,11 +76,11 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     ] })
   .p('這 12 byte 不只是兩個呼叫指令。打開後，函式要在呼叫前後保住 <code>sem</code> 這個參數，所以多用了暫存器（CPU 裡的高速儲存格）。')
   .p('想自己看，執行下面的指令。<code>objdump -d</code> 印反組譯；<code>nm</code> 列出程式裡每個函式和變數的名字（稱為<b>符號</b>）。')
-  .p('<pre>cd ~/zephyrproject\nBIN=~/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin\n$BIN/arm-zephyr-eabi-objdump -d build-debug/zephyr/zephyr.elf | grep -A40 \'&lt;z_impl_k_sem_give&gt;:\'</pre>')
+  .p('<pre style="white-space:pre-wrap;overflow-wrap:anywhere">cd ~/zephyrproject\nBIN=~/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin\n$BIN/arm-zephyr-eabi-objdump -d \\\n  build-debug/zephyr/zephyr.elf |\n  grep -A40 \'&lt;z_impl_k_sem_give&gt;:\'</pre>')
   .conclude('在 B6，k_sem_give 是 100 byte，裡面沒有任何追蹤呼叫；打開 tracing 才變成 112 byte。',
     { proof: 'GDB：<code>sizeof give=100</code>（B6）和 <code>sizeof give=112</code>（B18），見 <code>verify/ch15-hook-off.gdb</code>、<code>ch15-hook-on.gdb</code>' })
 
-  .verify('<p>用 <code>verify/run.sh ch15-hook-off</code> 量 B6。<code>B6</code> 的 ELF 裡也找不到任何 <code>sys_trace_</code> 開頭的符號：</p><pre>arm-zephyr-eabi-nm build-debug/zephyr/zephyr.elf | grep sys_trace_   # 沒有輸出</pre>', { fig: {
+  .verify('<p>用 <code>verify/run.sh ch15-hook-off</code> 量 B6。<code>B6</code> 的 ELF 裡也找不到任何 <code>sys_trace_</code> 開頭的符號：</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">arm-zephyr-eabi-nm build-debug/zephyr/zephyr.elf | grep sys_trace_   # 沒有輸出</pre>', { fig: {
     type: 'table', id: 'vt', title: '結果',
     cols: ['檢查', 'B6', 'B18'],
     rows: [

@@ -10,7 +10,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     problem: '電腦上的 GDB 要重建現場，至少要知道：出事原因、CPU 暫存器、相關的記憶體。送出順序固定，另一端才解得開。' })
   .p('先建立直覺：coredump 就是替停住的晶片拍一張「記憶體快照」。快照裡沒有函式名稱，只有位址和值；名稱要靠當初 build 出的 ELF 檔對照。所以兩樣要一起保存，而且必須是<b>同一次</b> build。')
   .p('要開這個功能，範例的 <code>prj.conf</code> 有這幾行：')
-  .p('<pre>CONFIG_DEBUG_COREDUMP=y\nCONFIG_DEBUG_COREDUMP_MEMORY_DUMP_THREADS=y\nCONFIG_EXTRA_EXCEPTION_INFO=y   # 多收 r4–r11</pre>')
+  .p('<pre style="white-space:pre-wrap;overflow-wrap:anywhere">CONFIG_DEBUG_COREDUMP=y\nCONFIG_DEBUG_COREDUMP_MEMORY_DUMP_THREADS=y\nCONFIG_EXTRA_EXCEPTION_INFO=y   # 多收 r4–r11</pre>')
   .code({ file: CD, fn: 'void coredump(unsigned int reason, const struct arch_esf *esf,',
     from: 'dump_header(reason);', to: 'process_memory_region_list(thread);',
     focus: {
@@ -63,16 +63,16 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       l: { has: 'LOG_ERR(COREDUMP_PREFIX_STR "%s", log_buf);', refs: ['h-p'] },
     } })
   .p(`每個 byte 印成${r('h-x', '兩個十六進位字元')}，每 32 byte 換一行，行首加 ${r('h-p', '<code>#CD:</code>')}。開頭和結尾另有 <code>#CD:BEGIN#</code>、<code>#CD:END#</code>。所以混在一般訊息裡也能挑出來。`)
-  .fig({ type: 'memory', id: 'hdr', title: '第一行 5a450200030005001e000000 拆開看',
-    regions: [
-      { id: 'h-x', label: '5a 45', sub: 'ZE', w: 3, cls: 'head' },
-      { id: 'h-v', label: '02 00', sub: '版本 2', w: 3, cls: 'meta' },
-      { id: 'h-t', label: '03 00', sub: 'Cortex-M', w: 3, cls: 'meta' },
-      { id: 'h-s', label: '05', sub: '32 位元', w: 2, cls: 'meta' },
-      { id: 'h-f', label: '00', sub: '旗標', w: 2, cls: 'info' },
-      { id: 'h-p', label: '1e 00 00 00', sub: '原因 30', w: 5, cls: 'hot' },
+  .fig({ type: 'table', id: 'hdr', title: '第一行 5a450200030005001e000000 拆開看', cols: ['byte', '欄位', '值'],
+    rows: [
+      { id: 'h-x', cells: ['<code>5a 45</code>', '開頭字元', 'ZE'] },
+      { id: 'h-v', cells: ['<code>02 00</code>', '版本', '2'] },
+      { id: 'h-t', cells: ['<code>03 00</code>', 'CPU 種類', 'Cortex-M'] },
+      { id: 'h-s', cells: ['<code>05</code>', '指標大小', '2 的 5 次方 = 32 位元'] },
+      { id: 'h-f', cells: ['<code>00</code>', '旗標', '0'] },
+      { id: 'h-p', cells: ['<code>1e 00 00 00</code>', '原因', '30'], cls: 'hot' },
     ],
-    caption: '多 byte 的數字低位在前（little-endian），所以 1e 00 00 00 是 30。指標大小欄 05 表示 2 的 5 次方。' })
+    caption: '多 byte 的數字低位在前（little-endian），所以 1e 00 00 00 是 30。' })
   .p('每一段前面都有一個小標頭。暫存器段開頭是字元 <code>A</code>（<code>41</code>），記憶體段開頭是 <code>M</code>，裡面先寫起始和結束位址，再接內容。所以解讀的一方不需要知道晶片的記憶體配置。', { cite: [CD, 'm.id = COREDUMP_MEM_HDR_ID;'] })
   .conclude('logging 後端把每個 byte 印成兩個十六進位字元，用 #CD: 標記；第一行就看得出原因是 30。',
     { proof: '序列埠：<code>E: #CD:5a450200030005001e000000</code>' })
@@ -82,7 +82,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     goal: '不接開發板，查出錯的函式、參數和其他執行緒。',
     problem: '手上有一份序列埠紀錄和當初 build 出的 <code>zephyr.elf</code>（含函式名稱、型別、行號）。GDB 只會跟「活的目標」說話。' })
   .p('Zephyr 附兩個 Python 腳本。第一個把 <code>#CD:</code> 行還原成二進位檔；第二個假裝自己是一顆停住的晶片，回答 GDB 的讀取要求。（<b>GDB</b> 是除錯器；GDB server 是「被它詢問」的那一端。）')
-  .p('<pre>cd ~/zephyrproject\nP=.venv/bin/python\n$P zephyr/scripts/coredump/coredump_serial_log_parser.py serial.log core.bin\n$P zephyr/scripts/coredump/coredump_gdbserver.py build-debug/zephyr/zephyr.elf core.bin --port 25507\n# 另一個終端機\n~/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb build-debug/zephyr/zephyr.elf\n(gdb) target remote :25507\n(gdb) bt</pre>')
+  .p('<pre style="white-space:pre-wrap;overflow-wrap:anywhere">cd ~/zephyrproject\nP=.venv/bin/python\nS=zephyr/scripts/coredump\nELF=build-debug/zephyr/zephyr.elf\n$P $S/coredump_serial_log_parser.py serial.log core.bin\n$P $S/coredump_gdbserver.py $ELF core.bin --port 25507\n# 另一個終端機\nBIN=~/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin\n$BIN/arm-zephyr-eabi-gdb build-debug/zephyr/zephyr.elf\n(gdb) target remote :25507\n(gdb) bt</pre>')
   .fig({ type: 'table', id: 'gdb', title: '實際查到的結果', cols: ['指令', '結果'],
     rows: [
       { id: 'g-bt', cells: ['<code>bt</code>（呼叫堆疊）', '<code>average (total=51966, count=0)</code> ← <code>handle_packet</code> ← <code>z_thread_entry</code>'], cls: 'hot' },
