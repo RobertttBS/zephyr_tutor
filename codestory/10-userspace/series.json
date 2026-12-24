@@ -85,11 +85,17 @@
       "title": "同一顆 CPU，兩種身分",
       "goal": "知道 user thread 和核心執行緒差在哪裡，違規時會發生什麼。",
       "done": "alice 執行時 CONTROL 是 0x3（非特權、用 PSP）；bob 寫核心變數觸發 MPU fault，核心只中止 bob，變數仍是 42。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "user thread 直接寫一個普通的全域變數，寫得進去嗎？",
         "a": "寫不進去。它只能碰分給它的記憶體；寫別處會觸發硬體例外，寫入不會發生。"
-      }
+      },
+      "minutes": 6,
+      "conclusions": [
+        "bob 寫核心變數時，硬體在寫入發生之前就擋下它：kernel_secret 仍是 42，只有 bob 被中止。",
+        "user thread 在呼叫你的函式之前，先把 CONTROL 的 bit 0 設成 1；之後硬體就用非特權的規則看待它的每一次存取。",
+        "處理函式返回後，核心只中止出錯的執行緒；main 接著印出 kernel_secret 仍是 42。"
+      ]
     },
     {
       "n": 2,
