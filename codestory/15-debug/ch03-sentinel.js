@@ -2,7 +2,7 @@ const { project, r, APP, THR, SWAP, EXC, FAT } = require('./common.js');
 const P = project('build-debug-sentinel');
 
 P.chapter({ series: __dirname + '/series.json', n: 3 })
-  .recall('前兩回處理「發生了什麼」。從這一回開始看「出事了怎麼辦」。第一種事故是堆疊寫爆。<code>qemu_cortex_m3</code> 上沒有 MPU（限制記憶體存取的硬體），所以只能靠軟體檢查。這一回的 build 多開 <code>CONFIG_STACK_SENTINEL</code>。')
+  .recall('前兩回處理「發生了什麼」。從這一回開始看「出事了怎麼辦」。第一種事故是堆疊寫爆。Zephyr 在 <code>qemu_cortex_m3</code> 上不支援 MPU（限制記憶體存取的硬體），所以這裡靠軟體檢查。這一回的 build 多開 <code>CONFIG_STACK_SENTINEL</code>。')
 
   // 1
   .section('在堆疊最低處放一個記號', {
@@ -17,6 +17,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ],
     edges: [{ from: 'o1', to: 'o2', kind: 'pass' }, { from: 'o2', to: 'o3', kind: 'pass', dashed: true }],
     caption: '難查的原因：出事的地方和原因離很遠。' })
+  .p('硬體幫不上忙：這塊板子的 Zephyr 說明文件把 MPU 列在不支援的功能裡。', { cite: ['zephyr/boards/qemu/cortex_m3/doc/index.rst', 'Memory protection through optional MPU.'] })
   .code({ file: THR, fn: 'static inline void set_stack_sentinel(char *buf_start)',
     focus: { s: { has: '*((uint32_t *)buf_start) = STACK_SENTINEL;', refs: ['m-s'] } } })
   .p(`建立執行緒時，把 ${r('m-s', '最低的 4 byte')} 寫成固定值 <code>0xF0F0F0F0</code>。寫爆的堆疊一路往下長，最先碰到的就是這 4 byte。`, { cite: ['zephyr/include/zephyr/kernel_structs.h', '#define STACK_SENTINEL 0xF0F0F0F0'] })
@@ -85,19 +86,19 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     focus: { h: { has: 'k_sys_fatal_error_handler(reason, esf);', refs: ['h-h'] } } })
   .p(`處理函式 ${r('h-h', '如果返回')}，核心接著呼叫 <code>k_thread_abort</code> 結束目前的執行緒。預設版本不返回。它是 <code>__weak</code> 的，所以範例可以換成自己的：`, { cite: [FAT, 'k_thread_abort(thread);'] })
   .code({ file: APP, fn: 'void k_sys_fatal_error_handler(unsigned int reason, const struct arch_esf *esf)',
-    focus: { k: { has: 'if (reason != K_ERR_STACK_CHK_FAIL) {', refs: ['h-k'] } } })
-  .p(`只有堆疊檢查失敗時${r('h-k', '才返回')}；其他原因一律停住。這是範例的選擇，產品要自己決定。`)
+    focus: { k: { has: 'if (reason != K_ERR_STACK_CHK_FAIL) {', refs: ['k-abort'] } } })
+  .p(`只有堆疊檢查失敗時${r('k-abort', '才返回')}；其他原因一律停住。這是範例的選擇，產品要自己決定。`)
   .p('<code>z_fatal_error</code> 在呼叫處理函式前後做的事完整版在第 5 回。這裡只需要知道：處理函式返回，就代表「這個執行緒不要了，其他照舊」。如果出事的是中斷處理程式（不屬於任何執行緒），就沒有東西可以單獨丟掉。')
   .fig({ type: 'flow', id: 'fork', title: '處理函式的兩種結局',
     nodes: [
-      { id: 'k-h', label: 'handler', sub: 'reason = 2', kind: 'code', col: 0, row: 0 },
-      { id: 'k-halt', label: '不返回', sub: '停住整個系統', kind: 'bad', col: 0, row: 1 },
-      { id: 'k-abort', label: '返回', sub: 'abort 目前執行緒', kind: 'ok', col: 1, row: 1 },
+      { id: 'k-halt', label: '不返回', sub: '停住整個系統', kind: 'bad', col: 0, row: 0 },
+      { id: 'k-h', label: 'handler', sub: 'reason = 2', kind: 'code', col: 0, row: 1 },
+      { id: 'k-abort', label: '返回', sub: 'abort 目前執行緒', kind: 'ok', col: 0, row: 2 },
     ],
     edges: [{ from: 'k-h', to: 'k-halt', kind: 'drop', label: '預設' }, { from: 'k-h', to: 'k-abort', kind: 'pass', label: '範例' }] })
   .fig({ type: 'table', id: 'after', title: 'greedy 的狀態位元', cols: ['時間點', 'thread_state', '意思'],
     rows: [
-      { id: 'h-k', cells: ['發現當下', '<code>0x4</code>', 'SLEEPING：k_msleep 已經標好'] },
+      { id: 'ts-found', cells: ['發現當下', '<code>0x4</code>', 'SLEEPING：k_msleep 已經標好'] },
       { id: 'h-h', cells: ['處理函式返回、abort 之後', '<code>0xc</code>', '多了 <code>0x8</code> DEAD，不會再被排程'], cls: 'hot' },
     ] })
   .conclude('處理函式返回後，核心只結束出事的執行緒；main 和其他執行緒照常執行。',

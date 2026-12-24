@@ -59,18 +59,18 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   .code({ file: CDLOG, title: 'coredump_logging_backend_buffer_output()（節錄）', fn: 'static void coredump_logging_backend_buffer_output(uint8_t *buf, size_t buflen)',
     from: 'while (remaining > 0) {', to: 'log_ptr = 0;', toNear: 90,
     focus: {
-      h: { has: 'if (hex2char(buf[i] >> 4, &log_buf[log_ptr]) < 0) {', refs: ['h-x'] },
-      l: { has: 'LOG_ERR(COREDUMP_PREFIX_STR "%s", log_buf);', refs: ['h-p'] },
+      h: { has: 'if (hex2char(buf[i] >> 4, &log_buf[log_ptr]) < 0) {', refs: ['hdr'] },
+      l: { has: 'LOG_ERR(COREDUMP_PREFIX_STR "%s", log_buf);', refs: ['hdr'] },
     } })
-  .p(`每個 byte 印成${r('h-x', '兩個十六進位字元')}，每 32 byte 換一行，行首加 ${r('h-p', '<code>#CD:</code>')}。開頭和結尾另有 <code>#CD:BEGIN#</code>、<code>#CD:END#</code>。所以混在一般訊息裡也能挑出來。`)
+  .p(`每個 byte 印成${r('hdr', '兩個十六進位字元')}，每 32 byte 換一行，行首加 ${r('hdr', '<code>#CD:</code>')}。開頭和結尾另有 <code>#CD:BEGIN#</code>、<code>#CD:END#</code>。所以混在一般訊息裡也能挑出來。`)
   .fig({ type: 'table', id: 'hdr', title: '第一行 5a450200030005001e000000 拆開看', cols: ['byte', '欄位', '值'],
     rows: [
-      { id: 'h-x', cells: ['<code>5a 45</code>', '開頭字元', 'ZE'] },
-      { id: 'h-v', cells: ['<code>02 00</code>', '版本', '2'] },
-      { id: 'h-t', cells: ['<code>03 00</code>', 'CPU 種類', 'Cortex-M'] },
-      { id: 'h-s', cells: ['<code>05</code>', '指標大小', '2 的 5 次方 = 32 位元'] },
-      { id: 'h-f', cells: ['<code>00</code>', '旗標', '0'] },
-      { id: 'h-p', cells: ['<code>1e 00 00 00</code>', '原因', '30'], cls: 'hot' },
+      { id: 'hdr-ze', cells: ['<code>5a 45</code>', '開頭字元', 'ZE'] },
+      { id: 'hdr-v', cells: ['<code>02 00</code>', '版本', '2'] },
+      { id: 'hdr-t', cells: ['<code>03 00</code>', 'CPU 種類', 'Cortex-M'] },
+      { id: 'hdr-s', cells: ['<code>05</code>', '指標大小', '2 的 5 次方 = 32 位元'] },
+      { id: 'hdr-f', cells: ['<code>00</code>', '旗標', '0'] },
+      { id: 'hdr-reason', cells: ['<code>1e 00 00 00</code>', '原因', '30'], cls: 'hot' },
     ],
     caption: '多 byte 的數字低位在前（little-endian），所以 1e 00 00 00 是 30。' })
   .p('每一段前面都有一個小標頭。暫存器段開頭是字元 <code>A</code>（<code>41</code>），記憶體段開頭是 <code>M</code>，裡面先寫起始和結束位址，再接內容。所以解讀的一方不需要知道晶片的記憶體配置。', { cite: [CD, 'm.id = COREDUMP_MEM_HDR_ID;'] })
@@ -80,9 +80,9 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   // 4
   .section('在電腦上用 GDB 重看現場', {
     goal: '不接開發板，查出錯的函式、參數和其他執行緒。',
-    problem: '手上有一份序列埠紀錄和當初 build 出的 <code>zephyr.elf</code>（含函式名稱、型別、行號）。GDB 只會跟「活的目標」說話。' })
+    problem: '手上有一份序列埠紀錄和當初 build 出的 <code>zephyr.elf</code>（含函式名稱、型別、行號）。GDB 讀不懂序列埠上的這種文字格式，它習慣向一個「停住的目標」發問。' })
   .p('Zephyr 附兩個 Python 腳本。第一個把 <code>#CD:</code> 行還原成二進位檔；第二個假裝自己是一顆停住的晶片，回答 GDB 的讀取要求。（<b>GDB</b> 是除錯器；GDB server 是「被它詢問」的那一端。）')
-  .p('<pre style="white-space:pre-wrap;overflow-wrap:anywhere">cd ~/zephyrproject\nP=.venv/bin/python\nS=zephyr/scripts/coredump\nELF=build-debug/zephyr/zephyr.elf\n$P $S/coredump_serial_log_parser.py serial.log core.bin\n$P $S/coredump_gdbserver.py $ELF core.bin --port 25507\n# 另一個終端機\nBIN=~/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin\n$BIN/arm-zephyr-eabi-gdb build-debug/zephyr/zephyr.elf\n(gdb) target remote :25507\n(gdb) bt</pre>')
+  .p('<pre style="white-space:pre-wrap;overflow-wrap:anywhere">cd ~/zephyrproject\n# 先存下序列埠輸出；看到 Halting system 後按 Ctrl+A 再按 X\nwest build -d build-debug -t run | tee serial.log\nP=.venv/bin/python\nS=zephyr/scripts/coredump\nELF=build-debug/zephyr/zephyr.elf\n$P $S/coredump_serial_log_parser.py serial.log core.bin\n$P $S/coredump_gdbserver.py $ELF core.bin --port 25507\n# 另一個終端機（上一個指令會停在那裡等 GDB）\ncd ~/zephyrproject\nBIN=~/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin\n$BIN/arm-zephyr-eabi-gdb build-debug/zephyr/zephyr.elf\n(gdb) target remote :25507\n(gdb) bt</pre>')
   .fig({ type: 'table', id: 'gdb', title: '實際查到的結果', cols: ['指令', '結果'],
     rows: [
       { id: 'g-bt', cells: ['<code>bt</code>（呼叫堆疊）', '<code>average (total=51966, count=0)</code> ← <code>handle_packet</code> ← <code>z_thread_entry</code>'], cls: 'hot' },
@@ -92,16 +92,17 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ] })
   .p(`${r('g-bt', '呼叫堆疊')}直接指到除法那一行和兩個參數。${r('g-gl', '全域變數查不到')}，因為第 2 節的清單裡沒有它。想查全域變數，改用預設的 <code>MEMORY_DUMP_LINKER_RAM</code>，代價是資料量大很多。`)
   .aside('GDB 怎麼知道其他睡著的執行緒停在哪？它讀每個 <code>k_thread</code> 裡存下的堆疊指標，從那塊堆疊裡取回暫存器。所以堆疊和結構兩段缺一不可。', { kind: 'deep', title: '進階（可跳過）：其他執行緒的呼叫堆疊' })
-  .conclude('coredump 加上 ELF，GDB 能重建呼叫堆疊、參數、區域變數和每個執行緒；沒送出的記憶體查不到。',
-    { proof: '本機實跑：<code>#0 average (total=51966, count=0)</code>，<code>p samples</code> 得 <code>0</code>，資料共 5957 byte' })
-
-  .verify('<p>整條路：除以 0 → usage fault → 代號 30 → <code>#CD:</code> 文字 → <code>core.bin</code> → GDB 停在 <code>average</code>。</p>', { fig: {
+  .fig({
     type: 'flow', id: 'all', title: '這一章的當機路徑',
     nodes: [
       { id: 'e1', label: 'usage fault', sub: 'count = 0', kind: 'bad', col: 0, row: 0 },
-      { id: 'e2', label: 'z_fatal_error', sub: '原因 30', kind: 'code', col: 1, row: 0 },
-      { id: 'e3', label: 'coredump', sub: '#CD: 文字', kind: 'code', col: 1, row: 1 },
-      { id: 'e4', label: 'GDB', sub: '電腦上重看', kind: 'ok', col: 0, row: 1 },
+      { id: 'e2', label: 'z_fatal_error', sub: '原因 30', kind: 'code', col: 0, row: 1 },
+      { id: 'e3', label: 'coredump', sub: '#CD: 文字', kind: 'code', col: 0, row: 2 },
+      { id: 'e4', label: 'GDB', sub: '電腦上重看', kind: 'ok', col: 0, row: 3 },
     ],
-    edges: [{ from: 'e1', to: 'e2', kind: 'pass' }, { from: 'e2', to: 'e3', kind: 'call' }, { from: 'e3', to: 'e4', kind: 'data' }] } })
+    edges: [{ from: 'e1', to: 'e2', kind: 'pass' }, { from: 'e2', to: 'e3', kind: 'call' }, { from: 'e3', to: 'e4', kind: 'data' }] })
+  .conclude('coredump 加上 ELF，GDB 能重建呼叫堆疊、參數、區域變數和每個執行緒；沒送出的記憶體查不到。',
+    { proof: '本機實跑：<code>#0 average (total=51966, count=0)</code>，<code>p samples</code> 得 <code>0</code>，資料共 5957 byte' })
+
+  .verify('<p>整條路：除以 0 → usage fault → 代號 30 → <code>#CD:</code> 文字 → <code>core.bin</code> → GDB 停在 <code>average</code>。</p>')
   .emit();

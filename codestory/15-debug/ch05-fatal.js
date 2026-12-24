@@ -16,23 +16,23 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     { id: 'rd4', fn: 'coredump()', depth: 3, note: '下一回' },
   ] })
   .code({ file: APP, fn: '__noinline uint32_t average(uint32_t total, uint32_t count)', focus: { d: { has: 'return total / count;', refs: ['x-1'] } } })
-  .p('Cortex-M3 有一個開關控制除以 0 要不要報錯。Zephyr 開機時把它打開：')
   .p('<code>volatile</code> 讓範例裡的 <code>samples</code> 每次都真的從記憶體讀。少了它，編譯器在編譯時就看得出除數是 0，可能產生別的程式碼。')
   .code({ file: APP, fn: '__noinline void handle_packet(uint32_t length)', focus: { z: { has: 'volatile uint32_t samples = 0;', refs: ['x-1'] } } })
   .p('<code>__noinline</code> 要求編譯器保留獨立的函式，不要把內容搬進呼叫端。這樣 GDB 的呼叫堆疊才看得到兩層。')
+  .p('Cortex-M3 有一個開關控制除以 0 要不要報錯。Zephyr 開機時把它打開：')
   .code({ file: FAULT, title: 'z_arm_fault_init()（節錄）', fn: 'void z_arm_fault_init(void)', to: 'SCB->CCR |= SCB_CCR_DIV_0_TRP_Msk;',
     focus: { t: { has: 'SCB->CCR |= SCB_CCR_DIV_0_TRP_Msk;', refs: ['x-0'] } } })
   .p('之後一執行除法指令就觸發 <b>usage fault</b>，一種<b>例外</b>（exception）：CPU 放下手上的工作，跳到事先登記的處理程式。跳之前，硬體自動把 8 個暫存器推進目前的堆疊，其中 <code>pc</code> 是出事指令的位址、<code>lr</code> 是返回位址。這疊資料叫 <b>exception stack frame</b>。')
   .fig({ type: 'flow', id: 'hw', title: '出事的瞬間',
     nodes: [
       { id: 'x-0', label: '開機', sub: '打開除以 0 陷阱', kind: 'note', col: 0, row: 0 },
-      { id: 'x-1', label: 'total / count', sub: 'count = 0', kind: 'bad', col: 1, row: 0 },
-      { id: 'x-2', label: '硬體', sub: '推 8 個暫存器進 PSP', kind: 'hw', col: 1, row: 1 },
-      { id: 'x-3', label: 'z_arm_fault', sub: '換用 MSP 執行', kind: 'code', col: 0, row: 1 },
+      { id: 'x-1', label: 'total / count', sub: 'count = 0', kind: 'bad', col: 0, row: 1 },
+      { id: 'x-2', label: '硬體', sub: '推 8 個暫存器進 PSP', kind: 'hw', col: 0, row: 2 },
+      { id: 'x-3', label: 'z_arm_fault', sub: '換用 MSP 執行', kind: 'code', col: 0, row: 3 },
     ],
     edges: [{ from: 'x-0', to: 'x-1', kind: 'data', dashed: true }, { from: 'x-1', to: 'x-2', kind: 'pass' }, { from: 'x-2', to: 'x-3', kind: 'call' }],
     caption: 'PSP 是執行緒用的堆疊指標，MSP 是例外和中斷用的（Ch3）。' })
-  .p('<code>0xaaaaaaaa</code> 出現在某些暫存器時不用緊張：<code>B6</code> 開了 <code>INIT_STACKS</code>（上一回的塗料），沒寫過的堆疊內容就是這個值。', { cite: ['zephyr/kernel/thread.c', 'memset(buf_start, 0xaa, buf_size);'] })
+  .p('序列埠的完整輸出裡，<code>r12</code> 是 <code>0xaaaaaaaa</code>，不用緊張。新執行緒第一次執行時，暫存器的初值是從堆疊取回的；核心沒有填 <code>r12</code> 那一格，格子裡還是上一回的塗料。', { cite: ['zephyr/kernel/thread.c', 'memset(buf_start, 0xaa, buf_size);'] })
   .conclude('除法指令在 count 為 0 時讓 CPU 進入 usage fault（例外編號 6），現場的暫存器已經存在 crasher 的堆疊上。',
     { proof: 'GDB 停在 <code>z_arm_fault</code>：<code>ipsr=6 cfsr=0x2000000</code>；堆疊上 <code>r0=0xcafe r1=0x0</code>，存下的 pc 就是 <code>average</code>' })
 
@@ -72,7 +72,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     problem: '現在有原因代號和現場。要印出來讓人看、留存記憶體，最後決定系統的命運。順序不能亂：停機之後什麼都做不了。' })
   .code({ file: FAT, title: 'z_fatal_error()（節錄）', fn: 'void z_fatal_error(unsigned int reason, const struct arch_esf *esf)',
     from: 'unsigned int key = arch_irq_lock();', to: 'k_sys_fatal_error_handler(reason, esf);',
-    skip: [['/* The printk lock is not', '*/'], ['/* twister looks for', '*/'], ['/* FIXME: This doesn', '#endif /* CONFIG_ARCH_HAS_NESTED_EXCEPTION_DETECTION */'], ['* Must use preprocessor guard', '#else', 142, 153]],
+    skip: [['/* The printk lock is not', '*/'], ['/* twister looks for', '*/'], ['/* FIXME: This doesn', '#endif /* CONFIG_ARCH_HAS_NESTED_EXCEPTION_DETECTION */'], ['/*', '#else', 141, 153], ['#endif', '#endif', 155, 155]],
     focus: {
       l: { has: 'unsigned int key = arch_irq_lock();', refs: ['s-1'] },
       p: { has: 'EXCEPTION_DUMP(">>> ZEPHYR FATAL ERROR %d: %s on CPU %d"', refs: ['s-2'] },
@@ -87,7 +87,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   ] })
   .p('預設的處理函式印出 <code>Halting system</code>，呼叫 <code>arch_system_halt</code>：關中斷，然後空迴圈。<code>B6</code> 沒有覆寫它，也沒有開 <code>CONFIG_RESET_ON_FATAL_ERROR</code>。', { cite: [FAT, 'for (;;) {'] })
   .p('<b>為什麼要先關中斷</b>：印訊息和倒記憶體要花很多時間，這段期間如果讓其他執行緒繼續跑，它們會改掉正在記錄的資料。原始碼註解也寫明這段程式不能被搶走。', { cite: [FAT, "We can't allow this code to be preempted"] })
-  .p('<code>EXCEPTION_DUMP</code> 是核心在出事時用的印訊息巨集，本章的 build 會印出 <code>E:</code> 開頭的行。在它之前，核心先呼叫 <code>printk_panic()</code>，放棄輸出用的鎖：出事的程式可能正好拿著它，等它只會卡死。', { cite: [FAT, 'printk_panic();'] })
+  .p('<code>EXCEPTION_DUMP</code> 是核心在出事時用的印訊息巨集，本章的 build 會印出 <code>E:</code> 開頭的行。在它之前，核心先呼叫 <code>printk_panic()</code>，意思是放棄輸出用的鎖：出事的程式可能正好拿著它，等它只會卡死。<code>B6</code> 沒開 <code>CONFIG_PRINTK_SYNC</code>，本來就沒有這把鎖，所以這個呼叫在本章是空的。', { cite: [FAT, 'printk_panic();'] })
   .conclude('z_fatal_error 依序關中斷、印訊息、做 coredump、交給處理函式；B6 的結局是停機。',
     { proof: '序列埠最後一行 <code>E: Halting system</code>；GDB 在 <code>arch_system_halt</code> 看到 <code>reason=30</code>' })
 

@@ -65,21 +65,23 @@ st('avg.div', '<code>crasher</code> 執行緒走到 <code>average</code> 裡的�
 });
 st('arm.esf', 'CPU 進入 usage fault，硬體先把暫存器推進 crasher 的堆疊。<code>z_arm_fault</code> 找到這疊資料，稱為 exception stack frame。', {
   short: '硬體存現場', lane: 1, simple: '晶片自己把手上的數字存好，再跳去處理錯誤的程式。',
-  set: { 'cpu.ipsr': '6', 'esf.r0': '0xcafe', 'esf.r1': '0x0', 'esf.pc': '&average', fault: 'z_arm_fault' },
+  set: { 'cpu.ipsr': '6', 'cpu.cfsr': '0x02000000', 'esf.r0': '0xcafe', 'esf.r1': '0x0', 'esf.pc': '&average', fault: 'z_arm_fault' },
   active: ['push', 'exc'], focus: ['esf'],
-  deep: 'GDB：<code>ipsr=6</code>、<code>exc_return=0xfffffffd</code>。<code>r0</code> 是第一個參數 <code>total</code>，<code>r1</code> 是 <code>count</code>。',
+  deep: 'GDB：<code>ipsr=6</code>、<code>cfsr=0x02000000</code>（硬體在出事當下設好「除以 0」位元）、<code>exc_return=0xfffffffd</code>。<code>r0</code> 是第一個參數 <code>total</code>，<code>r1</code> 是 <code>count</code>。',
   ask: '現場存在哪一個堆疊：crasher 自己的，還是中斷用的？',
   answer: 'crasher 自己的。出事時 CPU 正在跑執行緒，硬體推進目前的堆疊（PSP）。處理程式本身才換用中斷堆疊。',
 });
 st('usage.div', '<code>usage_fault</code> 讀 <code>CFSR</code>，看到除以 0 的位元，把原因設成 <code>K_ERR_ARM_USAGE_DIV_0</code>。', {
   short: '翻成代號 30', lane: 1, simple: '把晶片的訊號翻成一個大家看得懂的編號。',
-  set: { 'cpu.cfsr': '0x02000000', fault: '原因 30' }, r: ['cpu.cfsr'], active: ['rd'], focus: ['cpu.cfsr'],
+  set: { fault: '原因 30' }, r: ['cpu.cfsr'], active: ['rd'], focus: ['cpu.cfsr'],
   deep: '架構專屬代號從 <code>K_ERR_ARCH_START</code>（16）開始。',
   cite: [['zephyr/include/zephyr/fatal_types.h', 'K_ERR_ARCH_START = 16']],
 });
 st('afat.go', 'ARM 層印出暫存器，把原因和現場交給通用的 <code>z_fatal_error</code>。', {
   short: '交給通用核心', lane: 1, simple: '處理晶片細節的部分做完了，交給不分晶片的部分。',
-  set: { fatal: 'reason=30' }, active: ['c1'], focus: ['fatal'],
+  set: { fatal: 'reason=30', 'cpu.cfsr': '0' }, active: ['c1'], focus: ['fatal'],
+  deep: '<code>usage_fault</code> 返回前把 <code>CFSR</code> 的旗標清掉，所以暫存器回到 0。序列埠印出的 <code>CFSR: 0x02000000</code> 是清掉之前存下的副本。',
+  cite: [['zephyr/arch/arm/core/cortex_m/fault.c', 'SCB->CFSR |= SCB_CFSR_USGFAULTSR_Msk;']],
 });
 
 T.phase('② 記錄');

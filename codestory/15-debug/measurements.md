@@ -10,7 +10,7 @@ Build：B6 `build-debug`（apps/debug）、B18 `build-debug-trace`（+trace.conf
 - `z_impl_k_sem_give`：B6 100 byte、B18 112 byte；B6 的 ELF 沒有 `sys_trace_` 符號。
 - B18：`trace: give=3 take=3`；hook 內 `basepri=0x20`。
 - sentinel：`greedy` 在 `k_msleep` 的換人路徑被抓到，`thread_state` 0x4 → abort 後 0xc。
-- analyzer（`west build -t run`）：worker 160 / 352 / 512。把 `scratch[200]` 改成 100：256 / 256 / 512。
+- analyzer（`west build -t run`）：worker 160 / 352 / 512。把 `scratch[200]` 改成 100：256 / 256 / 512（`worker_entry` 的 `sub sp` 由 #200 變 #104）。
 - fatal：ipsr=6、CFSR=0x02000000、reason=30。
 - coredump：9 段記憶體，`core.bin` 5957 byte；GDB `bt` 得 `average (total=51966, count=0)`，`p samples`=0，`p dbg_sem.count` 讀不到。
 
