@@ -248,9 +248,9 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: Ch9、Ch10 的回偏短（估計 5–8 分鐘，`SPEC.md` §3 寫 15–20 分鐘）。
   Priority: 3
   Next action: 最後回報給使用者決定要不要加長。
-- TODO: 圖解頁圖例把中斷寫成「中斷（MSI-X）」，對 SysTick 是錯的（`tools/code-walkthrough`）。
+- TODO: 圖解頁圖例的「中斷（MSI-X）」已在模板改成「中斷」，舊頁面尚未重建。
   Priority: 2
-  Next action: 8 章製作完後改模板並重建全部頁面。
+  Next action: 這批章節完成後跑 `tools/build-all.sh`。
 - TODO: `layout-check.js` 回報產生器模板的按鈕高度小於 32px。
   Priority: 3
   Next action: 8 章完成後改 `tools/` 的模板。
