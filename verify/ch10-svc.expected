@@ -1,0 +1,10 @@
+ch10 user wrapper: control=0x3 psp=0x20002fd8 r0(sem)=0x20000938 count=0
+ch10 svc entry: ipsr=11 control=0x1 psp=0x20002fa8 r6=84
+ch10 user frame: r0=0x20000938 lr=0x51bd pc=0x51c4 svc_imm=3
+ch10 do_syscall: ipsr=0 control=0x2 psp=0x20003bf8 priv_start=0x20003800 r6=84 r8=0x51c4 mode=0x0
+ch10 priv stack top: [psp]=0x20002fc8 [psp+4]=0x51bd
+ch10 mrsh: arg0=0x20000938 syscall_frame_before=(nil) psp=0x20003bec
+ch10 find result: ko=0x200009c4 name=0x20000938 type=8 flags=0x1 perms=0x0001 otype=8 init=0
+ch10 validate ret=0
+ch10 impl: sem=0x20000938 count=0 syscall_frame_set=1
+ch10 back in user: control=0x3 psp=0x20002fc8 count=1 syscall_frame=(nil) ipsr=0

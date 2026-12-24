@@ -1,0 +1,50 @@
+ch10 obj[0] addr=0x6ad8 type=117 flags=0x9 perms=0x0000
+ch10 obj[1] addr=0x69f8 type=19 flags=0x9 perms=0x0000
+ch10 obj[2] addr=0x69dc type=19 flags=0x9 perms=0x0000
+ch10 obj[3] addr=0x6abc type=117 flags=0x9 perms=0x0000
+ch10 obj[4] addr=0x6aa0 type=117 flags=0x9 perms=0x0000
+ch10 obj[5] addr=0x6a84 type=19 flags=0x9 perms=0x0000
+ch10 obj[6] addr=0x6a68 type=19 flags=0x9 perms=0x0000
+ch10 obj[7] addr=0x6a4c type=19 flags=0x9 perms=0x0000
+ch10 obj[8] addr=0x20000948 type=8 flags=0x1 perms=0x0000
+ch10 obj[9] addr=0x20000938 type=8 flags=0x1 perms=0x0001
+ch10 obj[10] addr=0x6a30 type=19 flags=0x9 perms=0x0000
+ch10 obj[11] addr=0x20003000 type=12 flags=0x1 perms=0x0000
+ch10 obj[12] addr=0x20002c00 type=12 flags=0x1 perms=0x0000
+ch10 obj[13] addr=0x20002800 type=12 flags=0x1 perms=0x0000
+ch10 obj[14] addr=0x20000924 type=4 flags=0x3 perms=0x0000
+ch10 obj[15] addr=0x6a14 type=19 flags=0x9 perms=0x0000
+ch10 obj[16] addr=0x20000ed8 type=10 flags=0x0 perms=0x0000
+ch10 obj[17] addr=0x20000e10 type=10 flags=0x1 perms=0x0004
+ch10   thread_id=2
+ch10 obj[18] addr=0x20000d48 type=10 flags=0x1 perms=0x0008
+ch10 obj[19] addr=0x20000c60 type=10 flags=0x1 perms=0x0001
+ch10   thread_id=0
+ch10 obj[20] addr=0x20000b98 type=10 flags=0x1 perms=0x0002
+ch10   thread_id=1
+ch10 obj[21] addr=0x20000828 type=15 flags=0x0 perms=0x0000
+ch10 sym granted_sem=0x20000938 other_sem=0x20000948 alice=0x20000c60 bob=0x20000b98 main=0x20000e10 alice_stack=0x20002c00 priv_stacks=0x20003400
+ch10 sym K_OBJ_SEM=8 K_OBJ_THREAD=10 K_OBJ_THREAD_STACK_ELEMENT=12
+ch10 domain partitions=2 current_is_alice=1 alice_domain_is_app=1 main_domain_is_default=1
+ch10 part[0] start=0x20000840 size=0x20
+ch10 part[1] start=0x20000800 size=0x40
+ch10 alice stack_obj=0x20002c00 start=0x20002c00 size=1024 priv_stack_start=0x20003800
+ch10 user: control=0x3 psp=0x20002fe8 mode=0x1
+ch10 mpu TYPE=0x800 CTRL=0x5
+ch10 mpu alice [0] RBAR=0x00000000 RASR=0x0602002b
+ch10 mpu alice [1] RBAR=0x20000001 RASR=0x110b002b
+ch10 mpu alice [2] RBAR=0x20000842 RASR=0x130b0009
+ch10 mpu alice [3] RBAR=0x20000803 RASR=0x130b000b
+ch10 mpu alice [4] RBAR=0x20002c04 RASR=0x130b0013
+ch10 mpu alice [5] RBAR=0x00000005 RASR=0x00000000
+ch10 mpu alice [6] RBAR=0x00000006 RASR=0x00000000
+ch10 mpu alice [7] RBAR=0x00000007 RASR=0x00000000
+ch10 main: priv_stack_start=0x0
+ch10 mpu main [0] RBAR=0x00000000 RASR=0x0602002b
+ch10 mpu main [1] RBAR=0x20000001 RASR=0x110b002b
+ch10 mpu main [2] RBAR=0x20000802 RASR=0x130b000b
+ch10 mpu main [3] RBAR=0x20000803 RASR=0x00000000
+ch10 mpu main [4] RBAR=0x20002c04 RASR=0x00000000
+ch10 mpu main [5] RBAR=0x00000005 RASR=0x00000000
+ch10 mpu main [6] RBAR=0x00000006 RASR=0x00000000
+ch10 mpu main [7] RBAR=0x00000007 RASR=0x00000000

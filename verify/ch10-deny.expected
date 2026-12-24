@@ -1,0 +1,8 @@
+ch10 second give: arg0=0x20000948 other_sem=0x20000948
+ch10 deny ko perms=0x0000 flags=0x1 thread_id=alice:0
+ch10 deny validate ret=-1
+Temporary breakpoint 4 at 0x0: k_sys_fatal_error_handler. (2 locations)
+ch10 oops handler: reason=3 current_is_alice=1 other_count=0
+ch10 fault: CFSR=0x82 MMFAR=0x20000868 kernel_secret=42 current_is_bob=1
+Temporary breakpoint 6 at 0x0: k_sys_fatal_error_handler. (2 locations)
+ch10 fault handler: reason=19 kernel_secret=42
