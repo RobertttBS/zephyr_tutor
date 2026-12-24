@@ -88,7 +88,7 @@ function xref(html, dir) {
 }
 
 function writePage(outFile, D) {
-  const html = fs.readFileSync(TEMPLATE, 'utf8').replace('/*__DATA__*/null', () => JSON.stringify(D).replace(/</g, '\\u003c'));
+  const html = fs.readFileSync(TEMPLATE, 'utf8').replace('/*__DATA__*/null', () => JSON.stringify(D).replaceAll(require('os').homedir(), '~').replace(/</g, '\\u003c'));
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, html);
   return html.length;
@@ -337,8 +337,8 @@ function project(cfg) {
         const codeN = sections.reduce((n, s) => n + s.blocks.filter(b => b.type === 'code').length, 0);
         const figN = sections.reduce((n, s) => n + s.blocks.filter(b => b.type === 'fig').length, 0);
         console.log(`${path.basename(out)}: sections=${sections.length} code=${codeN} figs=${figN} ~${minutes} min size=${(size / 1024).toFixed(0)}KB`);
-        if (minutes < 8) console.log(`  note: ~${minutes} min is short for a chapter (target 15–20); is a section missing its picture or its line-by-line walk?`);
-        if (minutes > 25) console.log(`  note: ~${minutes} min is long (target 15–20); consider splitting the chapter in the outline`);
+        if (minutes < 5) console.log(`  note: ~${minutes} min is short for a chapter (target 5–20); is a section missing its picture or its line-by-line walk?`);
+        if (minutes > 25) console.log(`  note: ~${minutes} min is long (target 5–20); consider splitting the chapter in the outline`);
         return C;
       },
     };

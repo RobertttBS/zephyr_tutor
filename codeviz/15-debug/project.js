@@ -3,6 +3,6 @@
 'use strict';
 const lib = require('../../tools/code-walkthrough/scripts/gen-lib.js');
 module.exports = lib.project({
-  root: '/Users/robert/zephyrproject',
-  config: '/Users/robert/zephyrproject/build-debug/zephyr/.config',
+  root: require('os').homedir() + '/zephyrproject',
+  config: require('os').homedir() + '/zephyrproject/build-debug/zephyr/.config',
 });

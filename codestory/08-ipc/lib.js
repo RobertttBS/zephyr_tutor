@@ -1,7 +1,7 @@
 // Ch8 各回共用的設定
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build-ipc/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build-ipc/zephyr/.config' });
 const K = 'zephyr/kernel/';
 module.exports = {
   chapter: n => {

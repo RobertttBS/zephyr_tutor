@@ -1,7 +1,7 @@
 // Ch11 共用：B12（qemu_cortex_m3 / apps/timeout）
 const S = require('../../tools/code-story/scripts/story-lib.js');
-exports.P = S.project({ root: '/Users/robert/zephyrproject',
-                        config: '/Users/robert/zephyrproject/build-timeout/zephyr/.config' });
+exports.P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                        config: require('os').homedir() + '/zephyrproject/build-timeout/zephyr/.config' });
 exports.r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 exports.APP = 'apps/timeout/src/main.c';
 exports.TO = 'zephyr/kernel/timeout.c';

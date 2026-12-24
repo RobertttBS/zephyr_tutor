@@ -1,7 +1,7 @@
 // 第 1 回：讓 CPU 知道中斷來了要跳去哪
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build-isr/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build-isr/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 
 const VT = 'zephyr/arch/arm/core/cortex_m/vector_table.S';

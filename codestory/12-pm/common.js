@@ -1,7 +1,7 @@
 // 各回共用的設定
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build-pm-app/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build-pm-app/zephyr/.config' });
 module.exports = {
   P,
   series: __dirname + '/series.json',

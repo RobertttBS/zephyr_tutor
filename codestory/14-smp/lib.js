@@ -1,7 +1,7 @@
 // Ch14 各回共用：project 設定、檔案路徑、小工具。
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build-smp-app/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build-smp-app/zephyr/.config' });
 const Z = 'zephyr/';
 module.exports = {
   P,

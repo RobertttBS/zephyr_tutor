@@ -1,7 +1,7 @@
 // 第 6 回：把做不完的事交給執行緒（大完結）
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build-work/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build-work/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 
 const APP = 'zephyr/samples/subsys/tracing/basic/src/main.c';

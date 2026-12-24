@@ -1,7 +1,7 @@
 // 第 1 回：把一條 west build 拆成設定和建置兩步
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 
 const BP = 'zephyr/scripts/west_commands/build.py';
@@ -57,7 +57,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
      '<br><code>origin</code> 是板子名稱的來源。板子名稱如果是從 <code>CMakeCache.txt</code> 讀回來的（第二次 build 沒寫 <code>-b</code>），west 就不再加 <code>-DBOARD</code>，因為 cache 裡已經有了。',
      { kind: 'deep' })
   .conclude('west 把 -b、-d、來源目錄和預設的 Ninja 翻成 -DBOARD、-B、-S、-G，加上 -- 之後的參數，組成一條 cmake 指令。',
-    { proof: '<code>west -v build -n -p always -b qemu_cortex_m3 zephyr/samples/hello_world -d build -- -DCMAKE_EXPORT_COMPILE_COMMANDS=ON</code>（<code>-n</code> 只印不跑）→ <code>Dry run: cmake -DWEST_PYTHON=… -DWEST_TOPDIR=/Users/robert/zephyrproject -DWEST_VERSION=1.5.0 -B/Users/robert/zephyrproject/build -GNinja … -DBOARD=qemu_cortex_m3 -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -S/Users/robert/zephyrproject/zephyr/samples/hello_world</code>',
+    { proof: '<code>west -v build -n -p always -b qemu_cortex_m3 zephyr/samples/hello_world -d build -- -DCMAKE_EXPORT_COMPILE_COMMANDS=ON</code>（<code>-n</code> 只印不跑）→ <code>Dry run: cmake -DWEST_PYTHON=… -DWEST_TOPDIR=~/zephyrproject -DWEST_VERSION=1.5.0 -B~/zephyrproject/build -GNinja … -DBOARD=qemu_cortex_m3 -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -S~/zephyrproject/zephyr/samples/hello_world</code>',
       cite: [KC, 'set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE CACHE BOOL'] })
 
   // ── 2 ────────────────────────────────────────────────
@@ -108,7 +108,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .aside('<code>B1</code> 的建置指令有 <code>-p always</code>，所以 west 會先執行 <code>cmake -P zephyr/cmake/pristine.cmake</code> 把 build 目錄清空，再走「第一次」那條路。乾淨重建的判斷還有 <code>build.pristine=auto</code> 這個設定：換了板子或來源目錄時自動清空，<code>B1</code> 沒用到。',
      { kind: 'deep' })
   .conclude('west 用 run_cmake 決定要不要重跑 CMake 設定，然後一律執行 cmake --build；B1 的 -p always 讓它依序跑 pristine、設定、建置三條指令。',
-    { proof: '同一條 dry-run 依序印出 3 行：<code>cmake -DBINARY_DIR=…/build -DSOURCE_DIR=…/hello_world -P …/pristine.cmake</code>、上一節的設定指令、<code>cmake --build /Users/robert/zephyrproject/build --</code>' })
+    { proof: '同一條 dry-run 依序印出 3 行：<code>cmake -DBINARY_DIR=…/build -DSOURCE_DIR=…/hello_world -P …/pristine.cmake</code>、上一節的設定指令、<code>cmake --build ~/zephyrproject/build --</code>' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('讓應用程式的 CMakeLists 找到 Zephyr', {
@@ -145,7 +145,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .aside('<code>find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})</code> 的 <code>HINTS</code> 只是提示：環境變數 <code>ZEPHYR_BASE</code> 有設，就先去那裡找。<code>B1</code> 的應用程式本身就在 <code>zephyr/</code> 樹裡，ZephyrConfig.cmake 發現「專案在 Zephyr repository 裡」，直接把 <code>ZEPHYR_BASE</code> 設成這棵樹。',
      { kind: 'deep' })
   .conclude('hello_world 的 CMakeLists 只寫了 find_package(Zephyr)；CMake 執行 ZephyrConfig.cmake，再 include zephyr_default，Zephyr 的流程從這裡開始。',
-    { proof: '設定階段 log 第 3、6 行：<code>-- Application: /Users/robert/zephyrproject/zephyr/samples/hello_world</code>、<code>-- Zephyr version: 4.5.99 (/Users/robert/zephyrproject/zephyr)</code>（這兩行都由 <code>zephyr_default</code> 和它載入的 <code>version</code> 模組印出）',
+    { proof: '設定階段 log 第 3、6 行：<code>-- Application: ~/zephyrproject/zephyr/samples/hello_world</code>、<code>-- Zephyr version: 4.5.99 (~/zephyrproject/zephyr)</code>（這兩行都由 <code>zephyr_default</code> 和它載入的 <code>version</code> 模組印出）',
       cite: [ZD, 'message(STATUS "Application: ${APPLICATION_SOURCE_DIR}")'] })
 
   // ── 4 ────────────────────────────────────────────────

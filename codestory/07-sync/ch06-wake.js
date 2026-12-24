@@ -1,7 +1,7 @@
 // 第 6 回：叫醒一個人，或等到逾時（大完結）
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build-lab/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build-lab/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 
 const APP = 'apps/lab/src/main.c';

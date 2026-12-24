@@ -1,7 +1,7 @@
 // 各回共用的路徑與設定。B14 = build-user-app（mps2/an385，apps/userspace）。
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build-user-app/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build-user-app/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 const F = {
   APP: 'apps/userspace/src/main.c',

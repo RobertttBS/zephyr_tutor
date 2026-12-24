@@ -1,7 +1,7 @@
 // 第 3 回：讓連結器把同類物件排成一個陣列
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build-sync/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build-sync/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 
 const LIT = 'zephyr/include/zephyr/linker/iterable_sections.h';

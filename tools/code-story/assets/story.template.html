@@ -473,7 +473,8 @@ document.addEventListener('click', ev => {
 
 // 線上讀者連到 GitHub 上固定 commit 的檔案；從本機開檔時連到 VS Code。build 產物與 module 沒有線上來源。
 function srcHref(file, abs, sha, n) {
-  if (location.protocol === 'file:') return `vscode://file/${encodeURI(abs)}:${n}`;
+  // 頁面裡的家目錄寫成 ~，不公開本機路徑；本機開檔時從頁面自己的位置展開
+  if (location.protocol === 'file:') return `vscode://file/${encodeURI(abs.replace(/^~/, (decodeURI(location.pathname).match(/^\/(Users|home)\/[^/]+/) || ['~'])[0]))}:${n}`;
   if (file.startsWith('zephyr/') && /^[0-9a-f]{40}$/.test(sha || '')) return `https://github.com/zephyrproject-rtos/zephyr/blob/${sha}/${encodeURI(file.slice(7))}#L${n}`;
   if (file.startsWith('apps/')) return `https://github.com/RobertttBS/zephyr_tutor/blob/main/${encodeURI(file)}#L${n}`;
   return null;

@@ -1,6 +1,6 @@
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const project = build => S.project({ root: '/Users/robert/zephyrproject',
-  config: `/Users/robert/zephyrproject/${build}/zephyr/.config` });
+const project = build => S.project({ root: require('os').homedir() + '/zephyrproject',
+  config: `${require('os').homedir()}/zephyrproject/${build}/zephyr/.config` });
 module.exports = {
   project,
   r: (id, h) => `<span data-ref="${id}">${h}</span>`,

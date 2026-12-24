@@ -1,7 +1,7 @@
 // 第 4 回：第一個真正的執行緒怎麼誕生並接手 CPU？
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 const st = (s, h) => `<span data-state="${s}">${h}</span>`;
 

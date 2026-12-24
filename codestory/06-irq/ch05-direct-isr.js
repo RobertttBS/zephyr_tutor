@@ -1,7 +1,7 @@
 // 第 5 回：跳過查表：direct ISR 與 ISR 的限制
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build-isr/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build-isr/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 
 const TEST = 'zephyr/tests/arch/common/gen_isr_table/src/main.c';

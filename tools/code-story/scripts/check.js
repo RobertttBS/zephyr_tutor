@@ -18,7 +18,8 @@ let fail = 0, warn = 0;
 const F = m => { fail++; console.log('  FAIL ' + m); };
 const W = m => { warn++; console.log('  warn ' + m); };
 const cache = {};
-const lines = abs => (cache[abs] ??= fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8').split(/\r?\n/).map(l => l.replace(/\t/g, '    ')) : null);
+const home = p => p.replace(/^~(?=\/)/, require('os').homedir());
+const lines = p => { const abs = home(p); return (cache[abs] ??= fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8').split(/\r?\n/).map(l => l.replace(/\t/g, '    ')) : null); };
 
 // Balance of #if/#endif and braces over the lines a block shows (skipped gaps are not shown, so a skip that eats an #if leaves an orphan).
 const PARTIAL = /前半|後半|節錄|片段|開頭|只列/;

@@ -1,7 +1,7 @@
 // 第 6 回：讓每個 .c 同時看見兩份產物（大完結）
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 
 const ZCM = 'zephyr/CMakeLists.txt';
@@ -40,7 +40,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     caption: '<code>-imacros</code> 檔案在原始碼之前處理，所以原始碼的第一行就能用 <code>CONFIG_*</code>。<code>B1</code> 還多一個 <code>zephyr_stdint.h</code>，同樣用 <code>-imacros</code>。',
   })
   .conclude('zephyr/CMakeLists.txt 用 zephyr_compile_options 對 C、C++、組語都加上 -imacros autoconf.h；B1 的 106 條編譯指令全部帶著它。',
-    { proof: '解析 <code>build/compile_commands.json</code>：106 筆，含 <code>-imacros /Users/robert/zephyrproject/build/zephyr/include/generated/zephyr/autoconf.h</code> 的也是 106 筆（其中 7 筆是 <code>.S</code>）' })
+    { proof: '解析 <code>build/compile_commands.json</code>：106 筆，含 <code>-imacros ~/zephyrproject/build/zephyr/include/generated/zephyr/autoconf.h</code> 的也是 106 筆（其中 7 筆是 <code>.S</code>）' })
 
   // ── 2 ────────────────────────────────────────────────
   .section('讓用到硬體描述的檔案拿到 DT 巨集', {
@@ -65,7 +65,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     caption: '兩份產物進入 C 檔的方式不同：Kconfig 是強制的，DTS 是用到才有。',
   })
   .conclude('devicetree.h 第一個 include 就是 devicetree_generated.h，編譯指令的 -I …/include/generated 讓它找得到；device.h 又 include devicetree.h，所以每個驅動都拿得到 DT 巨集。',
-    { proof: '106 筆編譯指令都含 <code>-I/Users/robert/zephyrproject/build/zephyr/include/generated</code>；第 3 回對 <code>uart_stellaris.c</code> 做 <code>-E -P</code> 的結果已經出現 <code>1073790976U</code>，證明它拿到了 <code>devicetree_generated.h</code>' })
+    { proof: '106 筆編譯指令都含 <code>-I~/zephyrproject/build/zephyr/include/generated</code>；第 3 回對 <code>uart_stellaris.c</code> 做 <code>-E -P</code> 的結果已經出現 <code>1073790976U</code>，證明它拿到了 <code>devicetree_generated.h</code>' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('讓 console 找到 UART0 這個裝置', {

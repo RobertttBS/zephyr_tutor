@@ -554,7 +554,7 @@ function project(cfg) {
             config: CONFIG, count,
           },
         };
-        const html = fs.readFileSync(template, 'utf8').replace('/*__TRACE__*/null', () => JSON.stringify(D).replace(/</g, '\\u003c'));
+        const html = fs.readFileSync(template, 'utf8').replace('/*__TRACE__*/null', () => JSON.stringify(D).replaceAll(require('os').homedir(), '~').replace(/</g, '\\u003c'));
         fs.mkdirSync(outDir, { recursive: true });
         fs.writeFileSync(outFile, html);
         const pend = steps.filter(s => s.drill && !s.drill.href).length;

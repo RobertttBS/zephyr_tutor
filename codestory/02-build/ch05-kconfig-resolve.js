@@ -1,7 +1,7 @@
 // 第 5 回：決定每一個 Kconfig 符號的值
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build/zephyr/.config' });
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 
 const KR = 'zephyr/Kconfig';
@@ -60,7 +60,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
      '<code>Kconfig.zephyr</code> 註解提到，各層的 <code>Kconfig.defconfig</code>（板子、SoC）要先被接進來，因為同一個符號可以在多處定義，kconfiglib 採用「第一個條件成立的 <code>default</code>」。<code>B1</code> 的 <code>CONFIG_NUM_IRQS=43</code> 就是 <code>soc/ti/lm3s6965/Kconfig.defconfig</code> 先定的預設值。',
      { kind: 'deep' })
   .conclude('kconfiglib 從 zephyr/Kconfig 出發，沿著 source、rsource、osource 讀進整棵樹；B1 一共解析 5343 個 Kconfig 檔，Kconfig.stellaris 在 if SERIAL 底下。',
-    { proof: '<code>build/zephyr/kconfig/sources.txt</code>（<code>kconfig.py</code> 寫出、已去重的檔案清單）共 5343 行，含 <code>…/build/Kconfig/Kconfig.dts</code>、<code>…/zephyr/Kconfig</code>、<code>…/drivers/serial/Kconfig.stellaris</code>；設定 log 第一行 <code>Parsing /Users/robert/zephyrproject/zephyr/Kconfig</code>',
+    { proof: '<code>build/zephyr/kconfig/sources.txt</code>（<code>kconfig.py</code> 寫出、已去重的檔案清單）共 5343 行，含 <code>…/build/Kconfig/Kconfig.dts</code>、<code>…/zephyr/Kconfig</code>、<code>…/drivers/serial/Kconfig.stellaris</code>；設定 log 第一行 <code>Parsing ~/zephyrproject/zephyr/Kconfig</code>',
       cite: [LM, 'default 43'] })
 
   // ── 2 ────────────────────────────────────────────────

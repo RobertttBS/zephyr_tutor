@@ -74,7 +74,7 @@ zephyr_tutor/
 ```
 
 - `<NN>` 是 OUTLINE 的章號，固定兩位數，例如 `03-boot`。
-- outline 的 1 章對應 1 個 code-story 系列。1 回回答 1 個小問題，每章 4～6 回，每回閱讀時間 15～20 分鐘。
+- outline 的 1 章對應 1 個 code-story 系列。1 回回答 1 個小問題，每章 4～6 回，每回閱讀時間約 5～20 分鐘，以回答完 1 個小問題為準，不為湊時間加內容（2026-12-25 使用者決定）。
 - code-walkthrough 的製作規則（決策日期：2026-12-04）：
   1. 一章的 code-story 完成之後，接著為該章每一個「CW 候選」做 intro 頁和 overview 頁，不需要等使用者要求。
   2. 標了「（detail 頁）」的 CW 候選，overview 完成之後，接著做它的 detail 頁，不需要等使用者要求。
@@ -86,8 +86,8 @@ zephyr_tutor/
 - generator 的 project 設定：
 
 ```js
-project({ root: '/Users/robert/zephyrproject',
-          config: '/Users/robert/zephyrproject/<build 目錄>/zephyr/.config' })
+project({ root: os.homedir() + '/zephyrproject',
+          config: os.homedir() + '/zephyrproject/<build 目錄>/zephyr/.config' })
 ```
 
 - 每章只能使用 OUTLINE 指定給它的那個 build 的 `.config`。`variant` 欄位必須寫出 build ID 和 commit。

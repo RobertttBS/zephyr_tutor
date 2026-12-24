@@ -1,7 +1,7 @@
 // Ch9 各回共用的設定和圖
 const S = require('../../tools/code-story/scripts/story-lib.js');
-const P = S.project({ root: '/Users/robert/zephyrproject',
-                      config: '/Users/robert/zephyrproject/build-heap-app/zephyr/.config' });
+const P = S.project({ root: require('os').homedir() + '/zephyrproject',
+                      config: require('os').homedir() + '/zephyrproject/build-heap-app/zephyr/.config' });
 const APP = 'apps/heap/src/main.c';
 const F = {
   app: APP,

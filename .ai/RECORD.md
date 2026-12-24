@@ -92,6 +92,12 @@ Current blocking issue: 無
 
 ## Architecture and decisions
 
+### 2026-12-25: 公開檔案不放本機家目錄；回的長度不加長
+
+Status: Accepted（使用者：「都照你的推薦」）
+Decision: 兩個產生器寫 HTML 時把家目錄換成 `~`，檢查器讀檔前展開，頁面用 `file:` 開啟時從自己的位置展開。generator `.js` 改用 `require('os').homedir()`。回的閱讀時間改為約 5–20 分鐘（`SPEC.md` §3）。git 歷史裡的舊版本仍含路徑，不改寫歷史。
+Verification: `tools/build-all.sh` 回傳 0，`verify/run.sh` 59 組 ok，`node --test tutor/test/*.test.js` 34 項通過；`*.html`、`*.js` 查不到家目錄。
+
 ### 2026-12-04: Source root 使用 `~/zephyrproject`
 
 Status: Accepted
@@ -251,18 +257,12 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: `HARDENING_BASIC` 在重複歸還、寫超出範圍時是否觸發 `k_panic`，未實測（Ch9）。
   Priority: 3
   Next action: 在 `apps/heap` 暫存副本製造錯誤後用 GDB 停在 `z_fatal_error`。
-- TODO: Ch8–Ch15 的回偏短（估計 5–9 分鐘，`SPEC.md` §3 寫 15–20 分鐘）。
-  Priority: 3
-  Next action: 最後回報給使用者決定要不要加長。
 - TODO: Ch9 審查剩下的 P2：`gen-intro.js:20` 下一步出現反黃空欄位、`gen-overview.js:88` 高亮行和圖不同步、`ch02-mem-slab.js:93` 睡眠路徑只有 cite；建議在 `ch03-chunk.js` 加「40／48／44 B」對照表。
   Priority: 3
   Next action: 使用者要求時再修。
 - TODO: Ch10 剩下的 P2：`gen-stack.js` 的 xPSR 副本畫得比 `svc.S:367` 晚；建議第 3 回加「3 個返回位址」對照表。`arch_syscall_oops` 讀 `ssf_contents[3]` 是否超出特權堆疊頂端未確認（GDB 停在該處讀位址）。
   Priority: 3
   Next action: 使用者要求時再查。
-- TODO: 公開頁面的頁尾含本機路徑 `/Users/robert/…`，已發布的 Ch1–Ch7 也有。
-  Priority: 2
-  Next action: 最後回報請使用者決定是否移除。
 - TODO: Ch15 的 lab 省 96 byte 而不是 100 byte，原因未確認（看 `worker_entry` 反組譯的 `sub sp`）。coredump 輸出格式可再做 detail 頁（使用者要求時）。
   Priority: 3
   Next action: 使用者要求時再查。
@@ -280,6 +280,6 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - Ch8 起各章有自己的 app（`apps/<名稱>`），build ID 見 `SPEC.md` §2。A53 的量測用 `verify/ch14-run.sh`。
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 使用者試讀 Ch8–Ch15，決定各回是否加長（目前估計 5–9 分鐘，`SPEC.md` §3 寫 15–20 分鐘），以及是否移除公開頁面裡的本機路徑。
+Current priority: 把 `fix/local-paths` 合併到 `main`（等使用者同意），之後使用者試讀 Ch8–Ch15。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；圖解產生器讀原始碼的預設編碼是 `utf8`；`.config` 沒列出的 `CONFIG_*` 一律視為沒定義，會反灰，不能當 focus。

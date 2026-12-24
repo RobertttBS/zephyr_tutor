@@ -64,7 +64,8 @@ function checkPage(file) {
   // same encoding as the generator used; pages built before it was recorded were read as latin1
   const enc = D.meta.encoding || 'latin1';
   const srcCache = {};
-  const srcLines = abs => (srcCache[abs] ??= fs.existsSync(abs) ? fs.readFileSync(abs, enc).split(/\r?\n/) : null);
+  const home = p => p.replace(/^~(?=\/)/, require('os').homedir());
+  const srcLines = p => { const abs = home(p); return (srcCache[abs] ??= fs.existsSync(abs) ? fs.readFileSync(abs, enc).split(/\r?\n/) : null); };
   let cites = 0;
 
   D.steps.forEach((s, i) => {
@@ -121,8 +122,8 @@ function checkPage(file) {
 
   let stale = 0, checked = 0;
   for (const F of Object.values(D.fns)) {
-    if (!fs.existsSync(F.abs)) { warns.push(`source not found, staleness not checked: ${F.abs}`); continue; }
-    const cur = fs.readFileSync(F.abs, enc).split(/\r?\n/);
+    if (!fs.existsSync(home(F.abs))) { warns.push(`source not found, staleness not checked: ${F.abs}`); continue; }
+    const cur = fs.readFileSync(home(F.abs), enc).split(/\r?\n/);
     for (const [n, text] of Object.entries(F.lines)) {
       checked++;
       if ((cur[n - 1] || '').replace(/\t/g, '    ') !== text) { if (stale++ < 3) errs.push(`stale: ${F.file}:${n} no longer matches the page`); }
@@ -131,8 +132,8 @@ function checkPage(file) {
   if (stale > 3) errs.push(`stale: ${stale} embedded source lines differ in total — regenerate the page`);
   const C = D.meta.config;
   if (C) {
-    if (!fs.existsSync(C.path)) warns.push(`.config not found, greying not re-checked: ${C.path}`);
-    else if (sha1(C.path) !== C.hash) errs.push(`stale: ${C.path} changed since the page was generated — regenerate (greyed #if blocks may differ)`);
+    if (!fs.existsSync(home(C.path))) warns.push(`.config not found, greying not re-checked: ${C.path}`);
+    else if (sha1(home(C.path)) !== C.hash) errs.push(`stale: ${C.path} changed since the page was generated — regenerate (greyed #if blocks may differ)`);
   }
 
   const cnt = D.meta.count || { run: D.steps.filter(s => s.exec === 'run').length };
