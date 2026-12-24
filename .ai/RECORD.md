@@ -61,7 +61,7 @@ Current blocking issue: 無
   Scope: Ch9
   Evidence: 2026-12-25 `codestory/09-heap/measurements.md`。
 
-- Fact: Ch10 的製作已完成（code-story 5 回、CW 3 頁），待審查。重跑：`PORT=25000 verify/run.sh ch10-kobj ch10-svc ch10-deny ch10-b3`。mps2 的 verify 腳本用第二行 `# qemu: -machine mps2-an385` 覆蓋機型；MPU 暫存器要在特權模式下用 GDB 讀。
+- Fact: Ch10 的製作已完成（code-story 5 回、CW 3 頁），2026-12-25 審查修後通過（4 個 P1 已修，`002e615`）。重跑：`PORT=25000 verify/run.sh ch10-kobj ch10-svc ch10-deny ch10-b3`。mps2 的 verify 腳本用第二行 `# qemu: -machine mps2-an385` 覆蓋機型；MPU 暫存器要在特權模式下用 GDB 讀。
   Scope: Ch10
   Evidence: 2026-12-25 `codestory/10-userspace/measurements.md`。
 
@@ -254,6 +254,9 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: Ch9 審查剩下的 P2：`gen-intro.js:20` 下一步出現反黃空欄位、`gen-overview.js:88` 高亮行和圖不同步、`ch02-mem-slab.js:93` 睡眠路徑只有 cite；建議在 `ch03-chunk.js` 加「40／48／44 B」對照表。
   Priority: 3
   Next action: 使用者要求時再修。
+- TODO: Ch10 剩下的 P2：`gen-stack.js` 的 xPSR 副本畫得比 `svc.S:367` 晚；建議第 3 回加「3 個返回位址」對照表。`arch_syscall_oops` 讀 `ssf_contents[3]` 是否超出特權堆疊頂端未確認（GDB 停在該處讀位址）。
+  Priority: 3
+  Next action: 使用者要求時再查。
 - TODO: `layout-check.js` 回報產生器模板的按鈕高度小於 32px。
   Priority: 3
   Next action: 8 章完成後改 `tools/` 的模板。
