@@ -19,6 +19,5 @@ define dl
     printf "=%d", (int)$t->dticks
     set $p = $p->next
   end
-  set $load = *(unsigned *)0xE000E014
-  printf "  curr_tick=%d LOAD=%u ticks\n", (int)curr_tick, ($load + 60000) / 120000
+  printf "  curr_tick=%d\n", (int)curr_tick
 end

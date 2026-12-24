@@ -1,4 +1,5 @@
 # build: build-timeout-tick
+# qemu: -icount shift=6,align=off,sleep=on
 # 對照組 CONFIG_TICKLESS_KERNEL=n
 break lab_idle_second
 continue

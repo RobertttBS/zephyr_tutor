@@ -1,4 +1,5 @@
 # build: build-timeout
+# qemu: -icount shift=6,align=off,sleep=on
 # 第 1 回：main 睡 1 秒，計時器中斷進來幾次
 source ch11-dl.inc
 break lab_idle_second
@@ -15,6 +16,7 @@ commands
   set $n = $n + 1
   printf "ch11 isr %d\n", $n
   dl
+  printf "ch11   SysTick LOAD=%u ticks\n", (*(unsigned *)0xE000E014 + 119999) / 120000
   continue
 end
 break lab_three

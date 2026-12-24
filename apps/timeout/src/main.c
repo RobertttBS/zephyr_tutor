@@ -45,11 +45,17 @@ static void reset_log(void)
 	start_tick = k_uptime_ticks();
 }
 
+/* 第 3 回：每次啟動之後，SysTick 的 LOAD 暫存器被設成多少 cycle */
+volatile uint32_t load_after[3];
+
 __noinline void lab_start_three(void)
 {
 	k_timer_start(&tm_a, K_MSEC(40), K_NO_WAIT);
+	load_after[0] = SysTick->LOAD;
 	k_timer_start(&tm_b, K_MSEC(20), K_NO_WAIT);
+	load_after[1] = SysTick->LOAD;
 	k_timer_start(&tm_c, K_MSEC(90), K_NO_WAIT);
+	load_after[2] = SysTick->LOAD;
 }
 
 /* 第 2–4 回：3 個到期時間不同的 timeout */
@@ -57,6 +63,8 @@ __noinline void lab_three(void)
 {
 	reset_log();
 	lab_start_three();
+	printk("load: %u,%u,%u ticks\n", (load_after[0] + 60000) / 120000,
+	       (load_after[1] + 60000) / 120000, (load_after[2] + 60000) / 120000);
 	k_msleep(150);
 	printk("three: order=%c%c%c at=%d,%d,%d ipsr=%u\n",
 	       fired_name[0], fired_name[1], fired_name[2],

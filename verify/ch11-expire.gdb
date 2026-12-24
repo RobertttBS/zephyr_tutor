@@ -1,4 +1,5 @@
 # build: build-timeout
+# qemu: -icount shift=6,align=off,sleep=on
 # 第 3、4、5 回：3 個 timeout 到期時的中斷與回呼
 source ch11-dl.inc
 break lab_start_three

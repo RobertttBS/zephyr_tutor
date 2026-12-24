@@ -1,4 +1,5 @@
 # build: build-timeout
+# qemu: -icount shift=6,align=off,sleep=on
 # 第 5 回：週期計時器在回呼之前就排好下一次；status_sync 讓執行緒停下來等
 source ch11-dl.inc
 break lab_periodic

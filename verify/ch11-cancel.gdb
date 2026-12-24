@@ -1,4 +1,5 @@
 # build: build-timeout
+# qemu: -icount shift=6,align=off,sleep=on
 # 第 2 回：取消排在中間的 A，它的 dticks 併給後面的 C
 source ch11-dl.inc
 break lab_cancel

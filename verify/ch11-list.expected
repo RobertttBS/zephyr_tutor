@@ -1,15 +1,15 @@
 ch11 before:
-ch11   list:  curr_tick=103 LOAD=100 ticks
+ch11   list:  curr_tick=103
 ch11 sizeof(struct _timeout)=24 sizeof(struct k_timer)=56 sizeof(dticks)=8
 ch11 next call: k_timer_start, duration=4 ticks; list so far:
-ch11   list:  curr_tick=103 LOAD=100 ticks
+ch11   list:  curr_tick=103
 ch11   sys_clock_set_timeout(5)
 ch11 next call: k_timer_start, duration=2 ticks; list so far:
-ch11   list: A=5  curr_tick=103 LOAD=4 ticks
+ch11   list: A=5  curr_tick=103
 ch11   sys_clock_set_timeout(3)
 ch11 next call: k_timer_start, duration=9 ticks; list so far:
-ch11   list: B=3 A=2  curr_tick=103 LOAD=2 ticks
+ch11   list: B=3 A=2  curr_tick=103
 ch11 after A, B, C:
-ch11   list: B=3 A=2 C=5  curr_tick=103 LOAD=2 ticks
+ch11   list: B=3 A=2 C=5  curr_tick=103
 ch11 main asleep:
-ch11   list: B=3 A=2 C=5 main=6  curr_tick=103 LOAD=2 ticks
+ch11   list: B=3 A=2 C=5 main=6  curr_tick=103

@@ -1,4 +1,5 @@
 # build: build-timeout
+# qemu: -icount shift=6,align=off,sleep=on
 # 第 2、3 回：依序插入 A(40 ms)、B(20 ms)、C(90 ms)
 source ch11-dl.inc
 break lab_start_three

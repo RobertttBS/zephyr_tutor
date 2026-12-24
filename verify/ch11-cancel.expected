@@ -1,5 +1,5 @@
 ch11 before stop A:
-ch11   list: B=3 A=2 C=5  curr_tick=121 LOAD=3 ticks
+ch11   list: B=3 A=2 C=5  curr_tick=121
 ch11 after stop A:
-ch11   list: B=3 C=7  curr_tick=121 LOAD=3 ticks
+ch11   list: B=3 C=7  curr_tick=121
 ch11 A linked=0 status=0x0
