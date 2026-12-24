@@ -86,7 +86,7 @@ function st(anchor, text, o = {}) {
 T.phase('① 進去');
 st('inv.svc', `呼叫前：<code>PSP</code> 是 ${hx(s.psp)}，在 alice 自己的堆疊裡；<code>CONTROL</code> 是 <code>0x3</code>。`, {
   short: '呼叫前', simple: '出發前：在自己的桌上，權限低。',
-  hl: { focus: ['cpu.psp', 'cpu.ctl'] }, deep: `這裡的 PSP 是硬體壓資料之前的值，${hx(ORIG)}。`,
+  hl: { focus: ['cpu.psp', 'cpu.ctl'] }, deep: `這裡的 PSP 是硬體壓資料之前的值，${hx(ORIG)}。總覽頁寫的 <code>0x20002fd8</code> 是剛進包裝函式時的值；函式開頭又壓了 4 個暫存器（16 B）。`,
 });
 s.psp = userFrame; s.ipsr = 11; s.ctl = 0x1; svcTxt = 'z_arm_svc'; userTxt = '停在 svc';
 WORDS.forEach((w, i) => put(s.u, userFrame + i * 4, v[w], '壓好的 ' + w));
@@ -117,10 +117,10 @@ st('svc.cpy', '把前面幾個字抄到特權堆疊。<code>pc</code> 那一格�
   hl: { w: ['pstk'], active: ['svc-ustk', 'svc-pstk'], focus: ['pstk'] },
 });
 assert.strictEqual(LR, num(/\[psp\+4\]=0x([0-9a-f]+)/), '返回位址和 GDB 不同');
-put(s.p, ip + FRAME + 4, hx(LR), '原呼叫者的 LR');
+put(s.p, ip + FRAME + 4, hx(LR), '原本的 lr');
 st('svc.lr', `把 alice 原本的 <code>lr</code>（${hx(LR)}）存到 <code>ip+36</code>。`, {
-  short: '存 lr', simple: '再記下客人原本要回哪裡。', hl: { w: ['pstk'], focus: ['pstk'] },
-  deep: 'r8 在這裡是 32（紙條大小），加 4 成為 36。副本和原本的 6 個字是用兩次 <code>ldmia</code>/<code>stmia</code> 抄的。',
+  short: '存 lr', simple: '再抄下客人的一個暫存器 lr，回程原樣還她。', hl: { w: ['pstk'], focus: ['pstk'] },
+  deep: '這個 <code>lr</code> 不是回到 alice 的位址；回程跳的是硬體壓的 <code>pc</code>（放在 <code>r8</code>）。r8 在這裡是 32（紙條大小），加 4 成為 36。副本和原本的 6 個字是用兩次 <code>ldmia</code>/<code>stmia</code> 抄的。',
 });
 put(s.p, ip + 24, 'z_arm_do_syscall', '副本 pc（改掉）'); s.p[ip + 24].cls = 'need';
 st('svc.pc', '副本的 <code>pc</code> 那一格寫 <code>z_arm_do_syscall</code>，不是 alice 的下一行。', {

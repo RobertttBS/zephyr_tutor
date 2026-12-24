@@ -6,7 +6,7 @@ P.chapter({ series: SER, n: 1 })
   .section('看見一次寫入被擋下', {
     goal: '執行範例，看到哪個執行緒做了什麼事之後被中止。',
     problem: '到目前為止，每個執行緒都能讀寫任何位址：一個指標寫錯，就可能改掉排程器的資料，整個系統一起壞。' +
-      'Zephyr 可以把一部分執行緒降級成 <b>user thread</b>（用 <code>K_USER</code> 建立），只准它碰分給它的東西。降級之後，原本合法的一行 C 會變成什麼樣子？' })
+      'Zephyr 可以把一部分執行緒降級成 <b>user thread</b>（用 <code>K_USER</code> 建立），只准它碰分給它的東西。擋住它的硬體叫 <b>MPU</b>（記憶體保護單元，第 2 回細看）。降級之後，原本合法的一行 C 會變成什麼樣子？' })
   .code({
     file: F.APP, fn: 'static void bob_entry(void *p1, void *p2, void *p3)', title: 'bob：直接寫核心的變數',
     focus: { w: { has: 'kernel_secret = 0;', refs: ['o-bob'] } },
@@ -38,7 +38,7 @@ P.chapter({ series: SER, n: 1 })
   .section('讓執行緒交出特權', {
     goal: '看懂 user thread 從出生到執行自己的函式之間，多做了哪一步。',
     problem: '硬體要能分辨「現在是誰在執行」。Cortex-M 用一個特殊暫存器 <code>CONTROL</code> 記這件事：' +
-      '<b>bit 0（nPRIV）</b>是 1 代表非特權（user mode），bit 1（SPSEL）是 1 代表用 PSP 這一條堆疊指標。' +
+      '<b>bit 0（nPRIV）</b>是 1 代表非特權（user mode），bit 1（SPSEL）是 1 代表用 PSP 這一條堆疊指標（CPU 有兩個堆疊指標：執行緒用 PSP，例外處理用 MSP）。' +
       '非特權程式不能自己把 bit 0 改回 0。所以核心只需要在執行 bob 的函式之前，把這個位元設成 1。誰來做、什麼時候做？' })
   .code({
     file: F.TC, fn: 'void arch_new_thread(struct k_thread *thread, k_thread_stack_t *stack,', title: '建立執行緒時，決定第一個要執行的函式',
@@ -48,7 +48,8 @@ P.chapter({ series: SER, n: 1 })
       u: { has: 'entry_wrapper = (void *)arch_user_mode_enter;' },
     },
   })
-  .p('一般執行緒第一次上場，直接進 <code>z_thread_entry</code>（它再呼叫你給的函式）。user thread 則先進 <code>arch_user_mode_enter</code>。這時還是特權模式，它準備好特權堆疊（第 3 回用到），再呼叫組語函式 <code>z_arm_userspace_enter</code> 完成降級：')
+  .p('一般執行緒第一次上場，直接進 <code>z_thread_entry</code>（它再呼叫你給的函式）。user thread 則先進 <code>arch_user_mode_enter</code>。這時還是特權模式。它呼叫組語函式 <code>z_arm_userspace_enter</code> 完成降級。第 3 回要用的特權堆疊，在建立執行緒時就已經準備好了：',
+     { cite: [F.TC, 'setup_priv_stack(thread);'] })
   .code({
     file: F.US, fn: 'SECTION_FUNC(TEXT,z_arm_userspace_enter)', end: 'bx ip',
     title: 'z_arm_userspace_enter：放下特權（節錄）',
@@ -111,7 +112,7 @@ P.chapter({ series: SER, n: 1 })
       { id: 'v-m', cells: ['main（一般執行緒）', '0：特權', '可以寫'] },
       { id: 'v-b', cells: ['bob（user thread）', '1：非特權', 'MPU fault，bob 被中止'], cls: 'bad' },
     ],
-    caption: '第一列是依 CPU 規則與上面的輸出推得：main 讀寫 kernel_secret 沒有觸發例外。',
+    caption: '實測的是兩件事：bob 的寫入被擋下，main 之後讀到 42。main 只讀過這個變數；「可以寫」是依特權模式的權限推得，沒有實測。',
   } })
   .next('bob 寫不進 kernel_secret，alice 卻寫得進 shared_count。兩個變數都是全域變數，差在哪裡？下一回看硬體的通行清單。')
   .emit();

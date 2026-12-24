@@ -79,7 +79,7 @@ st('svc.num', '<code>z_arm_svc</code> 從壓好的返回位址往回 2 個位元
 T.phase('② 換桌子、拿通行證');
 st('svc.psp', '核心在 alice 的特權堆疊上仿造一份返回資料，返回位址改成 <code>z_arm_do_syscall</code>，然後把 <code>PSP</code> 指過去。', {
   short: '換到特權堆疊', simple: '不在客人的桌上辦事，換到只有員工能碰的桌子。',
-  lane: 1, set: { pstk: '仿造的返回資料', 'cpu.psp': '0x20003bd8' }, w: ['pstk', 'cpu.psp'], active: ['svc-pstk'], focus: ['pstk'],
+  lane: 1, set: { pstk: '仿造的返回資料', ustk: '壓好的 8 字', 'cpu.psp': '0x20003bd8' }, w: ['pstk', 'cpu.psp'], active: ['svc-pstk'], focus: ['pstk'],
   drill: { page: D, short: 'PSP 換到特權堆疊', label: '堆疊上到底放了什麼' },
 });
 st('svc.ctl', '清掉 <code>CONTROL</code> 的 bit 0，再用 <code>bx lr</code> 結束例外。結束後就在特權模式。', {
@@ -126,7 +126,7 @@ st('ret.ctl', '把 <code>CONTROL</code> bit 0 設回 1，跳回 <code>svc</code>
 T.phase('⑤ 沒有鑰匙的那一次');
 st('val.perm', 'alice 接著 <code>k_sem_give(&amp;other_sem)</code>，走同一條路。這次 <code>perms</code> 是 <code>0x0000</code>，<code>validate</code> 回 -1（<code>-EPERM</code>）。', {
   short: '權限是 0', simple: '名冊上沒有你的名字。',
-  lane: 2, set: { user: 'k_sem_give(&other_sem)', chk: 'validate = -1', 'obj.name': '0x20000948', 'obj.perms': '0x0000', 'sem.cnt': 'other_sem: 0', 'cpu.psp': '特權堆疊', 'cpu.ctl': '0x2' }, r: ['obj.perms'], active: ['chk-obj'], focus: ['obj.perms'],
+  lane: 2, set: { user: 'k_sem_give(&other_sem)', svc: 'z_arm_do_syscall', ustk: '停在 svc', pstk: '處理函式的堆疊', chk: 'validate = -1', 'obj.name': '0x20000948', 'obj.perms': '0x0000', 'sem.cnt': 'other_sem: 0', 'cpu.psp': '特權堆疊', 'cpu.ctl': '0x2' }, r: ['obj.perms'], active: ['chk-obj'], focus: ['obj.perms'],
   ask: 'k_sem_give 沒有回傳值。沒通過時，alice 會收到什麼？',
   answer: '什麼都收不到。<code>K_OOPS</code> 讓核心中止 alice；畫面上 <code>perms</code> 是 <code>0x0000</code>。',
 });

@@ -23,4 +23,4 @@ build：`B14`（`build-user-app`，本 repo 的 `apps/userspace`，`mps2/an385`�
 
 - 頁面：intro（8 步 concept）、overview（14 步 narr）、stack（15 步 run）。
 - stack.html 的 port 會把算出的 PSP、LR 和 `verify/ch10-svc.expected` 比對，不一致就建置失敗。
-- 2026-12-25 用 headless Chrome 看過 1100 與 500 寬的抽樣步驟。手機上地圖需左右滑動（viewer 既有行為）。
+- 2026-12-25 章節審查：用 headless Chrome 看過三頁全部 37 步的 1100 與 500 寬。手機上地圖需左右滑動（viewer 既有行為）。

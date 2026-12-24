@@ -86,7 +86,7 @@ P.chapter({ series: SER, n: 3 })
       top: { has: 'add ip, #CONFIG_PRIVILEGED_STACK_SIZE', refs: ['s-top'] },
       sub: { has: 'sub ip, r8', toNear: 291, refs: ['s-new'] },
     },
-    note: '<code>ip</code> 是一個暫存器（r12）。8 個位元組用來記原本的 user 堆疊指標和返回位址，32 個位元組放仿造的那一份。',
+    note: '<code>ip</code> 是一個暫存器（r12）。8 個位元組用來記原本的 user 堆疊指標和 <code>lr</code>（暫存器，平常放返回位址），32 個位元組放仿造的那一份。',
   })
   .code({
     file: SVC, fn: 'SECTION_FUNC(TEXT, z_arm_svc)', end: 'return from SVC to the modified LR',
@@ -97,7 +97,7 @@ P.chapter({ series: SER, n: 3 })
       pc:  { has: 'str r1, [ip, #_EXC_HW_SAVED_BASIC_SF_RETADDR_OFFSET] /* Execution return to z_arm_do_syscall */', refs: ['s-new'] },
       sw:  { has: 'msr PSP, ip', refs: ['s-new'] },
     },
-    note: '<code>r5</code> 是從原資料複製時拿到的返回位址，另外存起來，稍後用它回到 alice。',
+    note: '<code>r5</code> 此時是 alice 原本的 <code>lr</code>，另存一份，回程用它還原 <code>lr</code>。回到 alice 靠的是另一個值：硬體壓的返回位址（<code>svc</code> 的下一條指令），程式把它放進 <code>r8</code>。',
   })
   .code({
     file: SVC, fn: 'SECTION_FUNC(TEXT, z_arm_svc)', end: 'return from SVC to the modified LR',
@@ -117,11 +117,11 @@ P.chapter({ series: SER, n: 3 })
       { id: 's-top', label: '頂端', sub: '0x20003c00', w: 2, cls: 'dim' },
     ],
     ptrs: [
-      { id: 'a', label: '原 PSP 0x20002fa8', at: 's-frame' },
+      { id: 'a', label: '壓完後 PSP 0x20002fa8', at: 's-frame' },
       { id: 'b', label: 'priv_stack_start 0x20003800', at: 's-low' },
       { id: 'c', label: '返回後 PSP 0x20003bf8', at: 's-two', side: 'bottom' },
     ],
-    caption: '寬度不按比例。返回時硬體取走仿造的 32 B，PSP 停在最後 8 B（原本的 user 堆疊指標和返回位址）上。',
+    caption: '寬度不按比例。返回時硬體取走仿造的 32 B，PSP 停在最後 8 B（原本的 user 堆疊指標和 <code>lr</code>）上。',
   })
   .conclude('核心在 alice 的特權堆疊上仿造返回資料，清掉 CONTROL bit 0；例外一結束，就在特權模式執行 z_arm_do_syscall。',
     { proof: 'GDB 停在 <code>z_arm_do_syscall</code>：<code>ipsr=0 control=0x2 psp=0x20003bf8 priv_start=0x20003800</code>（<code>verify/ch10-svc.gdb</code>）' })

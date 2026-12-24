@@ -15,7 +15,7 @@ P.chapter({ series: SER, n: 4 })
       i: { has: 'z_impl_k_sem_give(sem);', refs: ['k-i'] },
     },
   })
-  .p('<code>K_SYSCALL_OBJ</code> 回答「檢查有沒有失敗」，<code>K_OOPS</code> 在失敗時中止呼叫者（第 5 回）。通過了才輪到 <code>z_impl_k_sem_give</code>，也就是特權執行緒直接呼叫的那一個。展開 <code>K_SYSCALL_OBJ</code>，核心是這個巨集：')
+  .p('<code>K_SYSCALL_OBJ</code> 回答「檢查有沒有失敗」，<code>K_OOPS</code> 在失敗時中止呼叫者（第 5 回）。通過了才輪到 <code>z_impl_k_sem_give</code>，也就是特權執行緒直接呼叫的那一個。下面巨集裡的 <code>k_object_validation_check</code> 會呼叫 <code>k_object_validate</code>（第 5 回）。展開 <code>K_SYSCALL_OBJ</code>，核心是這個巨集：')
   .code({
     file: F.SH, fn: '#define K_SYSCALL_IS_OBJ(ptr, type, init)', end: '"access denied")', title: '檢查分兩步：查到，再驗',
     focus: {
