@@ -1,8 +1,6 @@
 // 第 8 回：message queue
 const { chapter, r, tbl, APP, H, MQ } = require('./lib.js');
 
-const slot = (id, label, cls) => ({ id, label, cls });
-
 chapter(8)
   .recall('上回的 fifo 只傳指標，資料要一直活著。')
   .section('用一塊固定大小的陣列繞圈放', {
@@ -27,11 +25,11 @@ chapter(8)
     skip: [['} else {', 'msgq->read_ptr = slot;', 218]],
     focus: { s: { has: 'slot = msgq->write_ptr;', refs: ['p-1'] }, wrap: { has: 'if (next == msgq->buffer_end) {', refs: ['p-3'] }, adv: { has: 'msgq->write_ptr = next;', refs: ['p-2', 'p-3'] }, cp: { has: '(void)memcpy(slot, data, msg_size);', refs: ['p-1'] } } })
   .p(`記下${r('p-1', '要寫的格子')}，${r('p-2', '把寫指標往後一格')}，${r('p-3', '到尾端就跳回開頭')}，增加筆數，最後用 <code>memcpy</code> 把資料抄進去。中斷此時關著，沒有人能看到只寫一半的狀態。`)
-  .fig({ type: 'memory', id: 'ring', title: '3 格的緩衝區', states: [
-    { name: '放 3 筆', note: '寫指標繞回第 0 格；used=3（滿）', regions: [ { id: 'p-1', label: '0x11', w: 1, cls: 'data' }, { id: 'p-2', label: '0x22', w: 1, cls: 'data' }, { id: 'p-3', label: '0x33', w: 1, cls: 'data' } ], ptrs: [ { id: 'rp', label: 'read', at: 'p-1' }, { id: 'wp', label: 'write', at: 'p-1' } ] },
-    { name: '取 1 筆', note: '讀指標到第 1 格；0x11 還在記憶體裡，但已不算資料', regions: [ { id: 'p-1', label: '（0x11）', w: 1, cls: 'dim' }, { id: 'p-2', label: '0x22', w: 1, cls: 'data' }, { id: 'p-3', label: '0x33', w: 1, cls: 'data' } ], ptrs: [ { id: 'rp', label: 'read', at: 'p-2' }, { id: 'wp', label: 'write', at: 'p-1' } ] },
-    { name: '再放 0x44', note: '寫到第 0 格，蓋掉舊值；used=3', regions: [ { id: 'p-1', label: '0x44', w: 1, cls: 'hot' }, { id: 'p-2', label: '0x22', w: 1, cls: 'data' }, { id: 'p-3', label: '0x33', w: 1, cls: 'data' } ], ptrs: [ { id: 'rp', label: 'read', at: 'p-2' }, { id: 'wp', label: 'write', at: 'p-2' } ] },
-  ], caption: '按按鈕看三個狀態。讀取順序是 0x22、0x33、0x44：從 read 開始繞一圈。' })
+  .fig(tbl('ring', '3 格緩衝區的三個時刻', ['時刻', '格0', '格1', '格2', 'read', 'write', 'used'], [
+    ['p-1', ['放 3 筆', '11', '22', '33', '0', '0', '3']],
+    ['p-2', ['取 1 筆', '（11）', '22', '33', '1', '0', '2']],
+    ['p-3', ['再放 0x44', '<b>44</b>', '22', '33', '1', '1', '3'], 'hot'],
+  ], '值是十六進位。括號表示內容還在記憶體，但已不算資料。讀取順序是 22、33、44：從 read 開始繞一圈。'))
   .p('滿了又不願意等的 put 直接回傳 <code>-ENOMSG</code>，不會覆蓋舊資料。', { cite: [MQ, 'result = -ENOMSG;', 239] })
   .p('和 fifo 最大的不同是<b>抄內容</b>。put 返回後，送方的變數可以立刻改掉或離開作用域，佇列裡是獨立的副本。代價是每筆要抄一到兩次，訊息越大越貴；大資料通常改傳指標。')
   .p('另有 <code>k_msgq_put_front</code>，插到最前面：它把<b>讀指標往回退一格</b>再寫，原始碼中被略過的 else 分支就是在做這件事。')

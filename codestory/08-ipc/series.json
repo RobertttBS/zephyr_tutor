@@ -31,8 +31,8 @@
         "label": "優先級升高",
         "sub": "主人變重要",
         "kind": "code",
-        "col": 2,
-        "row": 0,
+        "col": 1,
+        "row": 1,
         "ch": 3
       },
       {
@@ -40,8 +40,8 @@
         "label": "優先級恢復",
         "sub": "重新計算",
         "kind": "code",
-        "col": 3,
-        "row": 0,
+        "col": 0,
+        "row": 1,
         "ch": 4
       },
       {
@@ -49,8 +49,8 @@
         "label": "k_condvar",
         "sub": "放鎖再睡",
         "kind": "code",
-        "col": 3,
-        "row": 1,
+        "col": 0,
+        "row": 2,
         "ch": 5
       },
       {
@@ -58,8 +58,8 @@
         "label": "k_event",
         "sub": "32 個位元",
         "kind": "code",
-        "col": 2,
-        "row": 1,
+        "col": 1,
+        "row": 2,
         "ch": 6
       },
       {
@@ -68,7 +68,7 @@
         "sub": "串使用者資料",
         "kind": "mem",
         "col": 1,
-        "row": 1,
+        "row": 3,
         "ch": 7
       },
       {
@@ -77,7 +77,7 @@
         "sub": "固定大小、環形",
         "kind": "mem",
         "col": 0,
-        "row": 1,
+        "row": 3,
         "ch": 8
       },
       {
@@ -86,7 +86,7 @@
         "sub": "位元組流",
         "kind": "mem",
         "col": 0,
-        "row": 2,
+        "row": 4,
         "ch": 9
       },
       {
@@ -95,7 +95,7 @@
         "sub": "配對再搬",
         "kind": "ok",
         "col": 1,
-        "row": 2,
+        "row": 4,
         "ch": 10
       }
     ],

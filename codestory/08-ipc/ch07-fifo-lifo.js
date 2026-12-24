@@ -7,8 +7,8 @@ chapter(7)
     goal: '知道 fifo 和 lifo 其實是同一個東西。',
     problem: '一邊產生工作，一邊處理工作。有時要先到先做（FIFO），有時要最新的先做（LIFO）。兩者差在哪？需要寫兩套程式嗎？' })
   .code({ file: H, fn: 'struct k_fifo {', to: 'struct k_queue _queue;', focus: { q: { has: 'struct k_queue _queue;', refs: ['f-q'] } } })
-  .code({ file: H, fn: '#define k_fifo_put(fifo, data) \\', end: 'SYS_PORT_TRACING_OBJ_FUNC_EXIT(k_fifo, put, fifo, _data); \\', from: 'k_queue_append(&(fifo)->_queue, _data); \\', to: 'k_queue_append(&(fifo)->_queue, _data); \\', title: 'k_fifo_put 展開後（節錄）', focus: { a: { has: 'k_queue_append(', refs: ['f-a'] } } })
-  .code({ file: H, fn: '#define k_lifo_put(lifo, data) \\', end: 'SYS_PORT_TRACING_OBJ_FUNC_EXIT(k_lifo, put, lifo, _data); \\', from: 'k_queue_prepend(&(lifo)->_queue, _data); \\', to: 'k_queue_prepend(&(lifo)->_queue, _data); \\', title: 'k_lifo_put 展開後（節錄）', focus: { p: { has: 'k_queue_prepend(', refs: ['f-p'] } } })
+  .code({ file: H, fn: '#define k_fifo_put(fifo, data) \\', end: 'SYS_PORT_TRACING_OBJ_FUNC_EXIT(k_fifo, put, fifo, _data); \\', from: 'k_queue_append(&(fifo)->_queue, _data); \\', to: 'k_queue_append(&(fifo)->_queue, _data); \\', title: 'k_fifo_put 展開後', focus: { a: { has: 'k_queue_append(', refs: ['f-a'] } } })
+  .code({ file: H, fn: '#define k_lifo_put(lifo, data) \\', end: 'SYS_PORT_TRACING_OBJ_FUNC_EXIT(k_lifo, put, lifo, _data); \\', from: 'k_queue_prepend(&(lifo)->_queue, _data); \\', to: 'k_queue_prepend(&(lifo)->_queue, _data); \\', title: 'k_lifo_put 展開後', focus: { p: { has: 'k_queue_prepend(', refs: ['f-p'] } } })
   .p(`<code>k_fifo</code> 和 <code>k_lifo</code> 只是在 ${r('f-q', '<code>k_queue</code>')} 外面包一層。差別只有放的位置：fifo ${r('f-a', '接在尾端')}，lifo ${r('f-p', '插在最前面')}。取的一方都從最前面拿。<b>巨集</b>是編譯前的文字替換，呼叫它不會多一層函式。`)
   .fig(tbl('who', '放三筆 A、B、C', ['物件', '放的位置', '取出順序'], [
     ['f-q', ['底下都是 <code>k_queue</code>', '—', '從頭取']],

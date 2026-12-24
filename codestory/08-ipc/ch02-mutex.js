@@ -18,7 +18,7 @@ chapter(2)
   .p('所有 mutex 共用一把核心內部的 spinlock，名字就叫 <code>mutex_lock</code>。原始碼註解說明理由：處理優先級時要讀寫別的 mutex 的欄位。', { cite: [MUT, 'static struct k_spinlock mutex_lock;', 75] })
   .aside('像只有一把的廁所鑰匙：拿到鑰匙的人進去，出來後交給下一位。', { kind: 'analogy', limit: '真的鑰匙可以被別人撿走歸還；mutex 只接受主人本人解鎖。鑰匙也不會讓拿著它的人走得更快，mutex 會（第 3 回）。' })
   .p('和 semaphore 比一比：兩者都有一條等待隊伍，差別在「自己的資料」。semaphore 記的是「還剩幾個」，mutex 記的是「在誰手上」。有了後者，核心才能檢查解鎖的人、讓同一人重複上鎖，以及知道等待者其實是在等哪一個執行緒。')
-  .p('因此 mutex 只能在執行緒裡用。中斷處理函式不是任何執行緒，沒有辦法當主人，原始碼在上鎖和解鎖開頭都用 assert 擋掉。', { cite: [MUT, '__ASSERT(!arch_is_in_isr(), "mutexes cannot be used inside ISRs");', 209] })
+  .p('因此 mutex 只能在執行緒裡用。中斷處理函式不是任何執行緒，沒有辦法當主人，原始碼在上鎖和解鎖開頭都用 assert 檢查這件事。assert 是除錯用的檢查，B11 沒有開啟，所以這裡不會替你擋下。', { cite: [MUT, '__ASSERT(!arch_is_in_isr(), "mutexes cannot be used inside ISRs");', 209] })
   .conclude('mutex 是 wait_q 加上 owner 和 lock_count，B11 上共 20 B。', { proof: 'GDB：<code>sizeof(k_mutex)=20</code>（<code>verify/ch08-sem.gdb</code>）' })
 
   .section('讓主人可以重複上鎖', {

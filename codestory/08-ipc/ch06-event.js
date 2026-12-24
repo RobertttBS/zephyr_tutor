@@ -7,11 +7,11 @@ chapter(6)
     goal: '知道 k_event 裡存了什麼。',
     problem: '一個執行緒要等「網路好了」和「感測器好了」兩件事。每件事只需要記「發生了沒」，而且要記得住：先發生、後來才去等，也要看得到。' })
   .code({ file: H, fn: 'struct k_event {', to: 'struct k_spinlock lock;',
-    focus: { w: { has: '_wait_q_t         wait_q;', refs: ['e-w'] }, e: { has: 'uint32_t          events;', refs: ['e-e'] } } })
-  .p(`<b>event</b> 物件有一個 ${r('e-e', '32 位元的 <code>events</code>')}，每個位元代表一件事，由你定義。例如位元 0 是網路（值 <code>0x1</code>）、位元 1 是感測器（值 <code>0x2</code>），${r('e-w', '等的人')}用 <code>0x3</code> 表示兩件都有興趣。`)
-  .fig({ type: 'queue', id: 'bits', title: 'events 的低 4 個位元（post 0x1 之後）', slots: [
-    { id: 'e-w', label: '0', idx: 'bit 3', cls: 'dim' }, { id: 'bit2', label: '0', idx: 'bit 2', cls: 'dim' },
-    { id: 'bit1', label: '0', idx: 'bit 1' }, { id: 'e-e', label: '1', idx: 'bit 0', cls: 'hot' } ] })
+    focus: { w: { has: '_wait_q_t         wait_q;' }, e: { has: 'uint32_t          events;', refs: ['e-e'] } } })
+  .p(`<b>event</b> 物件有一個 ${r('e-e', '32 位元的 <code>events</code>')}，每個位元代表一件事，由你定義。例如位元 0 是網路（值 <code>0x1</code>）、位元 1 是感測器（值 <code>0x2</code>），等的人用 <code>0x3</code> 表示兩件都有興趣。`)
+  .fig(tbl('bits', 'events 的低 4 個位元（post 0x1 之後）', ['位元', '3', '2', '1', '0'], [
+    ['e-e', ['值', '0', '0', '0', '<b>1</b>'], 'hot'],
+  ]))
   .p('<b>位元運算</b>只需要記兩個：<code>a | b</code> 把兩邊的 1 合起來，<code>a &amp; b</code> 只留下兩邊都是 1 的位元。')
   .p('和 semaphore 的差別：semaphore 記「次數」，give 兩次可以 take 兩次。event 只記「有或沒有」，同一個位元 post 兩次和一次沒有差別。需要數次數時不能用 event。')
   .aside('像一排指示燈：每盞代表一件事，亮了就一直亮，路過的人看一眼就知道。', { kind: 'analogy', limit: '指示燈只能用眼睛看；event 還能讓人睡著等某些燈亮，亮的那一刻核心主動叫醒他。' })
