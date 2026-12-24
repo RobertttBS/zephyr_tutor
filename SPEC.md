@@ -26,7 +26,7 @@
 | `B2` | `build-heap` | `qemu_cortex_m3` | `zephyr/samples/basic/sys_heap` | 無 | Ch9 | 已驗證 |
 | `B3` | `build-user` | `mps2/an385` | `zephyr/samples/userspace/hello_world_user` | 無 | Ch10 | 已驗證 |
 | `B4` | `build-smp` | `qemu_cortex_a53/qemu_cortex_a53/smp` | `zephyr/samples/synchronization` | 無 | Ch14 | 未開始 |
-| `B5` | `build-pm` | 未確認 | 未確認（候選：`zephyr/samples/subsys/pm/latency`） | 未確認 | Ch12 | 未確認 |
+| `B5` | `build-pm` | `qemu_cortex_m3` | `zephyr/samples/subsys/pm/latency` | 無 | Ch12（改用 `B15`） | 未確認（沒有 overlay 時不進任何 power state） |
 | `B7` | `build-sync` | `qemu_cortex_m3` | `zephyr/samples/synchronization` | 無 | Ch1, Ch5 | 已驗證 |
 | `B6` | `build-debug` | `qemu_cortex_m3` | 未確認（候選：`zephyr/samples/subsys/tracing`） | coredump 和 thread analyzer 的設定 | Ch15 | 未確認 |
 | `B8` | `build-isr` | `qemu_cortex_m3` | `zephyr/tests/arch/common/gen_isr_table` | `-DCONFIG_NULL_POINTER_EXCEPTION_DETECTION_NONE=y`（tests.yaml 的 arm_mainline） | Ch6 第 1–5 回 | 已驗證 |
@@ -36,6 +36,7 @@
 | `B12` | `build-timeout` | `qemu_cortex_m3` | 本 repo 的 `apps/timeout` | 無 | Ch11 | 已驗證 |
 | `B13` | `build-heap-app` | `qemu_cortex_m3` | 本 repo 的 `apps/heap` | 無 | Ch9 | 已驗證 |
 | `B14` | `build-user-app` | `mps2/an385` | 本 repo 的 `apps/userspace` | 無 | Ch10 | 已驗證 |
+| `B15` | `build-pm-app` | `qemu_cortex_m3` | 本 repo 的 `apps/pm` | 無 | Ch12 | 已驗證 |
 | `B16` | `build-device-app` | `qemu_cortex_m3` | 本 repo 的 `apps/device` | 無 | Ch13 第 5 回和「動手改」 | 已驗證 |
 
 `ch11-tick` 另用對照組 `build-timeout-tick`：`apps/timeout` 加 `-DCONFIG_TICKLESS_KERNEL=n`。

@@ -202,7 +202,7 @@
   - `zephyr/drivers/timer/system_timer_generic.h`（定時換算）
 - CW 候選：插入 3 個 timeout 之後差分串列的樣子，以及 tick 到期時的處理（detail 頁）。
 
-### Ch12 電源管理架構 — `B5`
+### Ch12 電源管理架構 — `B15`（`apps/pm`）
 - 問題：idle thread 怎麼決定要進入哪一個電源狀態？
 - 內容：
   - System PM 的狀態機。
@@ -211,7 +211,8 @@
   - `zephyr/kernel/idle.c`
   - `zephyr/subsys/pm/pm.c`
   - `zephyr/subsys/pm/device_runtime.c`
-- 未確認：能在 QEMU 上跑 PM 的 board 組合，見 `SPEC.md` §2 的 `B5`。
+- ⚠ 修正：`qemu_cortex_m3` 的 SoC 沒有 PM hook，改用自製的 `apps/pm`；`pm_state_set` 和 3 個 power state 是教材自製，不代表真實晶片。
+- CW 候選：idle 決定電源狀態，從算出剩下的 tick、policy 挑狀態，到睡下去和醒來收尾。
 
 ### Ch13 統一裝置驅動模型 — `B1`
 - 問題：`DEVICE_DT_DEFINE` 產生了哪些物件？它們各放在 Flash 還是 RAM？

@@ -80,6 +80,10 @@ Current blocking issue: 無
   Scope: Ch13、Ch3
   Evidence: 2026-12-25 `codestory/13-device/measurements.md`。
 
+- Fact: Ch12 的製作已完成（code-story 6 回、CW 2 頁），待審查。重跑：`PORT=25200 verify/run.sh ch12-…`（6 支）。`K_FOREVER` 時 idle 拿到 `0x7fffffff`（`SYSTEM_CLOCK_SLOPPY_IDLE` 沒開）；SysTick 驅動收到扣掉醒來延遲的 tick（31 → 30），沒有改 `LOAD`；UART console 也會呼叫 `pm_device_runtime_get`／`put_async`。`B5` 加 overlay 後多數進 `RUNTIME_IDLE` 的原因未確認（停在 `pm_policy_next_state` 看 `ticks`）。
+  Scope: Ch12
+  Evidence: 2026-12-25 `codestory/12-pm/measurements.md`。
+
 ## Architecture and decisions
 
 ### 2026-12-04: Source root 使用 `~/zephyrproject`
