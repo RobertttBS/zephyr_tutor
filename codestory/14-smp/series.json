@@ -164,11 +164,19 @@
       "title": "CPU0 自己換人（大完結）",
       "goal": "看懂 CPU0 收到中斷後在哪裡決定換人，把整條路接起來。",
       "done": "CPU0 在中斷返回前呼叫 z_get_next_switch_handle，從共用 ready queue 挑到 high，low 放回隊伍，high 在 CPU0 上執行。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "處理 IPI 的函式會不會直接呼叫「換到 high」？",
         "a": "不會。它幾乎什麼都不做；換人是每個中斷結束前都會做的檢查。"
-      }
+      },
+      "minutes": 10,
+      "conclusions": [
+        "IPI 就是一個普通中斷：查表後呼叫 z_arm64_sched_ipi_handler，它轉呼叫 z_sched_ipi。",
+        "z_sched_ipi 不挑也不換執行緒；IPI 的價值在於它讓 CPU0 走一次中斷返回的流程。",
+        "不論是哪種中斷，最外層返回前都呼叫 z_get_next_switch_handle 決定要不要換人。",
+        "CPU0 的 current 變成 high，low 回到共用清單；清掉 CPU1 的位元時，順手回敲一次 IPI。",
+        "放回清單的執行緒在 switch_handle 變成非零之前，任何 CPU 都不能開始跑它。"
+      ]
     }
   ],
   "lab": {
