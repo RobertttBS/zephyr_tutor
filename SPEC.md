@@ -31,7 +31,9 @@
 | `B6` | `build-debug` | `qemu_cortex_m3` | 未確認（候選：`zephyr/samples/subsys/tracing`） | coredump 和 thread analyzer 的設定 | Ch15 | 未確認 |
 | `B8` | `build-isr` | `qemu_cortex_m3` | `zephyr/tests/arch/common/gen_isr_table` | `-DCONFIG_NULL_POINTER_EXCEPTION_DETECTION_NONE=y`（tests.yaml 的 arm_mainline） | Ch6 第 1–5 回 | 已驗證 |
 | `B9` | `build-work` | `qemu_cortex_m3` | `zephyr/samples/subsys/tracing/basic` | `-DCONFIG_TRACING=n -DCONFIG_SEMIHOST=n` | Ch6 第 6 回 | 已驗證 |
-| `B10` | `build-lab` | `qemu_cortex_m3` | 本 repo 的 `apps/lab` | 無 | Ch7；Ch5 第 2、6 回和 Ch6 第 6 回的部分小節；每章的「動手改」；Ch8、Ch11 需先擴充 | 已驗證 |
+| `B10` | `build-lab` | `qemu_cortex_m3` | 本 repo 的 `apps/lab` | 無 | Ch7；Ch5 第 2、6 回和 Ch6 第 6 回的部分小節；每章的「動手改」；Ch8、Ch11 改用 `B11`、`B12` | 已驗證 |
+| `B11` | `build-ipc` | `qemu_cortex_m3` | 本 repo 的 `apps/ipc` | 無 | Ch8 | 未開始 |
+| `B12` | `build-timeout` | `qemu_cortex_m3` | 本 repo 的 `apps/timeout` | 無 | Ch11 | 未開始 |
 
 Build 指令範本（在 `~/zephyrproject` 執行）：
 

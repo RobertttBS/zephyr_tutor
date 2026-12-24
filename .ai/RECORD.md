@@ -142,6 +142,11 @@ Decision: 用喇叭時，家教講話期間只送靜音，另有「我要插話�
 Status: 使用者要求；自動測試和示範模式已驗證，真的 Gemini 未驗證（額度用完）
 Decision: 雙方說的話、題目、作答附時間存成「<筆記檔名> 逐字稿.md」，和筆記同資料夾，不進 git。每輪結束先送到本機服務的記憶體，下課才寫檔。沒有正常下課就不會存。終端機紀錄仍然不印對話內容。
 
+### 2026-12-25: Ch8–Ch15 改成平行製作
+
+Status: Accepted（使用者提議交給多個 subagent）
+Decision: 一章一個 subagent，分兩批（Ch8–11、Ch12–15）。共用檔案（`RECORD.md`、`SPEC.md`、`OUTLINE.md`、`README.md`）只由主 agent 寫；各回進度記在該章的 `measurements.md`。Ch8、Ch11 改用新的 `apps/ipc`（`B11`）、`apps/timeout`（`B12`），不擴充 `apps/lab`。回目表不等使用者確認；每章做完後另找沒看過製作過程的 subagent 依 `SPEC.md` §6 審查；可以 push `main`。
+
 ## Constraints and conventions
 
 - Constraint: push `main` 之前必須先問使用者。修缺陷不用先問，測試全過就 push `tutor`（2026-12-25 使用者決定，細節在 `SPEC.md`）。

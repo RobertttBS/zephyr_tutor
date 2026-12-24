@@ -129,8 +129,8 @@
 - ⚠ 修正 1：`B1` 沒有連結 `z_pend_curr` 和 `k_sem_take`，沒有任何執行緒會等待，所以改用 `B10`（`apps/lab`）。
 - ⚠ 修正 2：原稿寫 `z_unpend_first_thread`。這個版本的函式是 `z_unpend_first_thread_locked`（`zephyr/kernel/include/ksched.h:325`），`k_sem_give` 透過 `z_sched_wake`（同檔第 368 行）呼叫它。
 
-### Ch8 執行緒間通訊與資料傳遞 — `B10`（需先擴充 `apps/lab`）
-- ⚠ 修正：`B1`、`B7`、`B9` 都沒有連結 msgq、condvar、event、pipe、mbox、queue 的實作。寫這一章之前，先在 `apps/lab` 加上會用到它們的程式碼。
+### Ch8 執行緒間通訊與資料傳遞 — `B11`（`apps/ipc`）
+- ⚠ 修正：`B1`、`B7`、`B9` 都沒有連結 msgq、condvar、event、pipe、mbox、queue 的實作。改用自製的 `apps/ipc`，不改 `apps/lab`，避免 Ch5–7 的量測值和行號失效。
 - 問題：sem、mutex、msgq 這些 API，怎麼建立在同一個 wait queue 上？
 - 內容：
   - `k_sem`。
@@ -187,8 +187,8 @@
 
 ## 第五部：時間、電源與裝置驅動模型
 
-### Ch11 時間管理與計時器子系統 — `B10`（需先擴充 `apps/lab`）
-- ⚠ 修正：`B1` 沒有連結 `k_timer`，也看不到 3 個 timeout 同時排隊。寫這一章之前，先在 `apps/lab` 加上 3 個到期時間不同的 timeout。
+### Ch11 時間管理與計時器子系統 — `B12`（`apps/timeout`）
+- ⚠ 修正：`B1` 沒有連結 `k_timer`，也看不到 3 個 timeout 同時排隊。改用自製的 `apps/timeout`，放 3 個到期時間不同的 timeout，不改 `apps/lab`。
 - 問題：tickless 核心怎麼決定下一次在什麼時候觸發中斷？
 - 內容：
   - system tick 與 tickless。
