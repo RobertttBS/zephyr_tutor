@@ -23,7 +23,7 @@
 | ID | 目錄 | board | sample | 額外設定 | 用於 | 狀態 |
 |---|---|---|---|---|---|---|
 | `B1` | `build` | `qemu_cortex_m3` | `zephyr/samples/hello_world` | 無 | Ch2–4, 13（Ch1 只當對照） | 已驗證 |
-| `B2` | `build-heap` | `qemu_cortex_m3` | `zephyr/samples/basic/sys_heap` | 無 | Ch9 | 未開始 |
+| `B2` | `build-heap` | `qemu_cortex_m3` | `zephyr/samples/basic/sys_heap` | 無 | Ch9 | 已驗證 |
 | `B3` | `build-user` | `mps2/an385` | `zephyr/samples/userspace/hello_world_user` | 無 | Ch10 | 未開始 |
 | `B4` | `build-smp` | `qemu_cortex_a53/qemu_cortex_a53/smp` | `zephyr/samples/synchronization` | 無 | Ch14 | 未開始 |
 | `B5` | `build-pm` | 未確認 | 未確認（候選：`zephyr/samples/subsys/pm/latency`） | 未確認 | Ch12 | 未確認 |
@@ -31,9 +31,10 @@
 | `B6` | `build-debug` | `qemu_cortex_m3` | 未確認（候選：`zephyr/samples/subsys/tracing`） | coredump 和 thread analyzer 的設定 | Ch15 | 未確認 |
 | `B8` | `build-isr` | `qemu_cortex_m3` | `zephyr/tests/arch/common/gen_isr_table` | `-DCONFIG_NULL_POINTER_EXCEPTION_DETECTION_NONE=y`（tests.yaml 的 arm_mainline） | Ch6 第 1–5 回 | 已驗證 |
 | `B9` | `build-work` | `qemu_cortex_m3` | `zephyr/samples/subsys/tracing/basic` | `-DCONFIG_TRACING=n -DCONFIG_SEMIHOST=n` | Ch6 第 6 回 | 已驗證 |
-| `B10` | `build-lab` | `qemu_cortex_m3` | 本 repo 的 `apps/lab` | 無 | Ch7；Ch5 第 2、6 回和 Ch6 第 6 回的部分小節；每章的「動手改」；Ch8、Ch11 改用 `B11`、`B12` | 已驗證 |
+| `B10` | `build-lab` | `qemu_cortex_m3` | 本 repo 的 `apps/lab` | 無 | Ch7；Ch5 第 2、6 回和 Ch6 第 6 回的部分小節；「動手改」（Ch8 起改用各章自己的 app）；Ch8、Ch11 改用 `B11`、`B12` | 已驗證 |
 | `B11` | `build-ipc` | `qemu_cortex_m3` | 本 repo 的 `apps/ipc` | 無 | Ch8 | 未開始 |
 | `B12` | `build-timeout` | `qemu_cortex_m3` | 本 repo 的 `apps/timeout` | 無 | Ch11 | 未開始 |
+| `B13` | `build-heap-app` | `qemu_cortex_m3` | 本 repo 的 `apps/heap` | 無 | Ch9 | 已驗證 |
 
 Build 指令範本（在 `~/zephyrproject` 執行）：
 
@@ -91,7 +92,7 @@ project({ root: '/Users/robert/zephyrproject',
 - 一般說法跟原始碼不同時，以原始碼為準，並在文中說明差異。OUTLINE 裡標 ⚠ 的項目就是這種情況。
 - 新量到的值要寫進 `verify/<章>-<build>.gdb`，並用 `verify/run.sh` 重跑通過。較長的量測紀錄寫在該章的 `measurements.md`。
 - 每一回在 `series.json` 要有 `predict: {q, a}`：1 題讀者能憑前文猜的問題，附白話答案。`check.js` 會檢查。
-- 每一章在 `series.json` 要有 `lab: {title, html, answer}`：改 `apps/lab` 一處就看得到結果的小實驗。寫進去之前必須實際 build 並執行。
+- 每一章在 `series.json` 要有 `lab: {title, html, answer}`：改 `apps/lab`（Ch8 起可改該章自己的 `apps/<名稱>`）一處就看得到結果的小實驗。寫進去之前必須實際 build 並執行。
 - 十六進位值：主線只留會變化、而且正文要用到的值。其他位址放進驗收、`proof` 或進階 aside。
 - 正文不寫製作過程，例如 OUTLINE 原本怎麼規劃。
 - 不寫設計意圖的推測。原始碼註解或 commit message 有說明的才寫，並加上 `cite`。

@@ -57,6 +57,10 @@ Current blocking issue: 無
   Scope: 所有跟中斷先後有關的量測
   Evidence: `build/build.ninja` 的 QEMU 命令列，以及 `verify/ch04-icount*`、`ch04-noicount`。
 
+- Fact: Ch9 的製作已完成（code-story 6 回、CW 3 頁），待審查。重跑：`PORT=24900 verify/run.sh ch09-frag ch09-bucket ch09-slab ch09-kheap`。`k_heap_free` 叫醒全部等待者讓它們重試；`k_mem_slab_free` 把區塊直接交給排頭。
+  Scope: Ch9
+  Evidence: 2026-12-25 `codestory/09-heap/measurements.md`。
+
 ## Architecture and decisions
 
 ### 2026-12-04: Source root 使用 `~/zephyrproject`
@@ -226,6 +230,13 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: 工具端可選增強（審查報告第三批剩餘項目）：`code-story` `check.js` 程式碼區塊大括號／`#if` 配對檢查。
   Priority: 3
   Next action: 目前 Ch1–Ch6 所有頁面已逐一核對無截斷，後續寫新章節若有需要再擴充工具腳本。
+
+- TODO: `HARDENING_BASIC` 在重複歸還、寫超出範圍時是否觸發 `k_panic`，未實測（Ch9）。
+  Priority: 3
+  Next action: 在 `apps/heap` 暫存副本製造錯誤後用 GDB 停在 `z_fatal_error`。
+- TODO: `layout-check.js` 回報產生器模板的按鈕高度小於 32px。
+  Priority: 3
+  Next action: 8 章完成後改 `tools/` 的模板。
 
 ## Resolved debug summaries
 
