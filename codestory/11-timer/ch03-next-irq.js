@@ -39,7 +39,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     focus: {
       first: { has: 'k_ticks_t next = z_timeout_q_next_expiry();', refs: ['n-1'] },
       cap: { has: 'if (next == K_TICKS_FOREVER || next >= SYS_CLOCK_MAX_WAIT) {', refs: ['n-3'] },
-      sub: { has: 'return (dticks > ticks_elapsed) ? (dticks - ticks_elapsed) : 0;', refs: ['n-2'] },
+      sub: { has: 'return (dticks > ticks_elapsed) ? (dticks - ticks_elapsed) : 0;', refs: ['n-1'] },
     },
   })
   .p(`${r('n-1', '讀排頭的 dticks')}，一般情況${r('n-2', '扣掉已經過的格數')}，已經過期就回 0。${r('n-3', '串列是空的、或排頭太遠')}時，回一個很大的上限值 <code>SYS_CLOCK_MAX_WAIT</code>（約 21 億格）。`, { cite: [SYS, '#define SYS_CLOCK_MAX_WAIT'] })

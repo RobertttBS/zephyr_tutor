@@ -71,7 +71,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     focus: { p: { has: 'sys_dlist_remove(&t->node);', refs: ['p-pop'], state: 'pop:摘下 B' } },
   })
   .fig({
-    type: 'memory', id: 'pop', title: '第一次中斷：B 到期', states: [
+    type: 'memory', id: 'pop', walk: { href: '../../codeviz/11-timer/delta.html', label: '逐步看四次中斷' }, title: '第一次中斷：B 到期', states: [
       { name: '扣時間前', note: '通報 3 之前，curr_tick = 103。', regions: [HEAD, node('p-b', 'B', 'dticks=3', 'hot'), node('p-a', 'A', 'dticks=2', 'data'), node('p-c', 'C', '5', 'data'), node('p-m', 'main', '6', 'data')], ptrs: [] },
       { name: '扣完', note: '只有排頭被扣成 0。curr_tick = 106。', regions: [HEAD, node('p-b', 'B', 'dticks=0', 'hot'), node('p-a', 'A', 'dticks=2', 'data'), node('p-c', 'C', '5', 'data'), node('p-m', 'main', '6', 'data')], ptrs: [] },
       { name: '摘下 B', note: 'B 離開串列。A 的 2 本來就是從 B 算起，現在剛好是從現在算起。', regions: [HEAD, node('p-a', 'A', 'dticks=2', 'hot'), node('p-c', 'C', '5', 'data'), node('p-m', 'main', '6', 'data')], ptrs: [] },

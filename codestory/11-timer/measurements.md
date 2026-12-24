@@ -6,6 +6,8 @@ build：`B12`（`build-timeout`，本 repo 的 `apps/timeout`）。對照組 `bu
 ## 進度
 
 - code-story 5 回完成（回目表 → 第 1–5 回），build.js 和 check.js 0 fail 0 warn。
+- code-walkthrough 完成：`codeviz/11-timer/` 的 intro（7 步）、overview（16 步）、delta（35 步，插入、到期、取消）。delta 的 port 和 `verify/ch11-list`、`ch11-expire`、`ch11-cancel` 比對。
+- 版面：1100 與 500 寬截圖看過抽樣的節與步驟；`layout-check.js` 在 9 頁沒有遮擋和橫向溢出，只回報模板既有的小按鈕。
 
 ## 實測
 

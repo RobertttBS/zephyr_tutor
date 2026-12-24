@@ -115,7 +115,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .conclude('status_sync 讓執行緒睡在計時器的 wait_q 上，到期函式取出它、放回 ready queue。',
     { proof: 'GDB：<code>main state=0x2 waiter is main=1</code>，到期後 <code>main state=0x80 status=0x1</code>（<code>verify/ch11-period.gdb</code>）；輸出 <code>sync: count=1 at=3</code>' })
 
-  .verify('<p>整條路走一遍：啟動時換算成 dticks 排進串列，硬體定到排頭，中斷算出經過格數，摘下到期節點，呼叫到期函式，函式重排、執行回呼、叫醒等待者。</p>', { fig: {
+  .verify('<p><a href="../../codeviz/11-timer/overview.html">用總覽頁一步一步走一遍</a>。整條路：啟動時換算成 dticks 排進串列，硬體定到排頭，中斷算出經過格數，摘下到期節點，呼叫到期函式，函式重排、執行回呼、叫醒等待者。</p>', { fig: {
     type: 'flow', id: 'all', nodes: [
       { id: 'n1', label: 'k_timer_start', sub: 'dticks=5', kind: 'code', col: 0, row: 0 },
       { id: 'n2', label: 'timeout_list', sub: '只記差值', kind: 'mem', col: 1, row: 0 },

@@ -63,7 +63,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   })
   .p('沿路遇到比自己早的節點，就把自己的數字<b>減掉它的差值</b>：那段時間已經由它代表了。遇到比自己晚的節點，插在它前面，再把<b>它</b>的數字減掉我的，因為它和前面的距離變短了。走到尾端就接上去。回傳值說明「我是不是新的排頭」，第 3 回用得到。')
   .fig({
-    type: 'memory', id: 'dl', title: '依序啟動 A、B、C 之後（dticks）', states: [
+    type: 'memory', id: 'dl', walk: { href: '../../codeviz/11-timer/delta.html', label: '逐步看插入怎麼改每個數字' }, title: '依序啟動 A、B、C 之後（dticks）', states: [
       { name: '插入 A', note: 'A 進來：唯一的節點，存 5。', regions: [HEAD, node('m-a', 'A', 'dticks=5', 'hot')], ptrs: [] },
       { name: '插入 B', note: 'B 進來：3 &lt; 5，插在 A 前面；A 改成 5 − 3 = 2。', regions: [HEAD, node('m-b', 'B', 'dticks=3', 'hot'), node('m-a', 'A', 'dticks=2', 'data')], ptrs: [] },
       { name: '插入 C', note: 'C 進來：10 先減 B 的 3、再減 A 的 2，剩 5，接在尾端。', regions: [HEAD, node('m-b', 'B', 'dticks=3', 'data'), node('m-a', 'A', 'dticks=2', 'data'), node('m-c', 'C', 'dticks=5', 'hot')], ptrs: [] },
@@ -83,7 +83,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     from: 'lab_start_three();', to: 'k_timer_stop(&tm_a);',
     focus: { stop: { has: 'k_timer_stop(&tm_a);' } },
   })
-  .p('<code>k_timer_stop</code> 會走到 <code>z_try_abort_timeout</code>，最後呼叫串列的移除函式：', { cite: [TM, '(void)z_try_abort_timeout(&timer->timeout);', 320] })
+  .p('<code>k_timer_stop</code> 會走到 <code>z_try_abort_timeout</code>，最後呼叫串列的移除函式：', { cite: [TM, '(void)z_try_abort_timeout(&timer->timeout);', 354] })
   .code({
     file: LS, fn: 'static inline bool z_timeout_q_remove(struct _timeout *to)',
     focus: {
