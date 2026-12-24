@@ -103,11 +103,17 @@
       "title": "劃出它能碰的記憶體",
       "goal": "看懂 memory domain 和 MPU region 怎麼決定一個執行緒能讀寫哪些位址。",
       "done": "alice 執行時 MPU 開了 5 個 region，其中 3 個讓它能讀寫：分享變數 32 B、libc 64 B、自己的堆疊 1024 B；kernel_secret 不在任何一個裡。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "分給執行緒的區塊，大小可以隨便取嗎？例如 20 B。",
         "a": "不行。這顆 CPU 的 MPU 要求大小是 2 的次方、至少 32 B，起點也要對齊到大小。"
-      }
+      },
+      "minutes": 7,
+      "conclusions": [
+        "分享的變數集中在大小是 2 的次方的區塊裡：app_part 在 0x20000840，32 B；kernel_secret 在 0x20000868，不在裡面。",
+        "alice 和 bob 屬於有 2 個分割區的 app_domain，main 留在預設網域。",
+        "alice 的 MPU 開了 5 個 region，她能寫的只有 32 B、64 B、1024 B 三塊；其餘 SRAM 由 region 1 擋住。"
+      ]
     },
     {
       "n": 3,
