@@ -125,11 +125,18 @@
       "title": "舊的 irq_lock 變成全系統一把鎖",
       "goal": "知道多核的 irq_lock 是什麼，以及拿著它換人時會發生什麼事。",
       "done": "irq_lock 是一把全域鎖加上每個執行緒的層數；拿著它呼叫 k_msleep，鎖不會放開，另一個 CPU 一直等。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "執行緒拿著 irq_lock 呼叫 k_msleep。另一個 CPU 上的 irq_lock 能在它睡覺時成功嗎？",
         "a": "不能。在這個版本的原始碼裡，這條換人路徑不放全域鎖。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "多核的 irq_lock 是「關自己的中斷 ＋ 搶全系統唯一的 global_lock」，兩個不相干的使用者也會互相等。",
+        "層數記在執行緒上，只有最外層真的搶和放 global_lock。",
+        "在這個版本，拿著 irq_lock 呼叫 k_msleep，global_lock 一直是 1，另一個 CPU 原地等到它解鎖。",
+        "拿著全域鎖睡覺不只讓別人多等，還可能讓叫醒它的中斷永遠進不來；新程式用 k_spinlock 或 k_mutex。"
+      ]
     },
     {
       "n": 4,
