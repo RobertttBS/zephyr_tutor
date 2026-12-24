@@ -45,7 +45,8 @@
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);overflow-wrap:break-word;font:16px/1.85 "Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
 code,.mono{font-family:Consolas,"Cascadia Mono","SF Mono",monospace}
-p code,li code,.aside code,.conclude code,td code,.q code{background:var(--accent-soft);border-radius:4px;padding:1px 5px;font-size:.9em}
+p code,li code,.aside code,.conclude code,td code,.q code{background:var(--accent-soft);border-radius:4px;padding:1px 5px;font-size:max(13px,.9em)}
+small{font-size:max(13px,.85em)}
 a{color:var(--accent)}
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}
 .top a{text-decoration:none}
@@ -53,7 +54,7 @@ a{color:var(--accent)}
 .top button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:6px;padding:2px 10px;font:inherit;font-size:13px;cursor:pointer}
 .wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding:24px 16px 80px}
 nav.toc{position:sticky;top:64px;align-self:start;font-size:14px;line-height:1.5;max-height:calc(100vh - 90px);overflow:auto}
-nav.toc .h{color:var(--mute);font-size:12px;letter-spacing:.08em;margin-bottom:6px}
+nav.toc .h{color:var(--mute);font-size:13px;letter-spacing:.08em;margin-bottom:6px}
 nav.toc a{display:block;padding:5px 10px;border-left:2px solid var(--line);color:var(--ink2);text-decoration:none}
 nav.toc a.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 nav.toc details{display:none}
@@ -72,7 +73,7 @@ section.sec .lead{color:var(--mute);margin:0 0 8px}
 article p{margin:14px 0}
 b,strong{font-weight:700}
 .blk-walk{display:inline-block;margin:2px 0 10px;font-size:13px;text-decoration:none;border:1px solid var(--accent);border-radius:999px;padding:1px 10px}
-.cite{font-size:12px;color:var(--mute);margin:-8px 0 12px}
+.cite{font-size:13px;color:var(--mute);margin:-8px 0 12px}
 .cite span{font-family:Consolas,monospace}
 /* code */
 .code{margin:18px 0;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);overflow:hidden}
@@ -85,8 +86,8 @@ b,strong{font-weight:700}
 .code .ln .tx{white-space:pre;flex:1}
 .code .ln.off{opacity:.38}
 .code .ln.fx{background:var(--active);border-left-color:var(--chg)}
-.code .ln .tag{flex:none;margin-left:18px;font:600 11px/1.6 "Segoe UI",sans-serif;color:var(--need-ink);background:var(--need);border-radius:4px;padding:0 6px;align-self:center}
-.code .gap{padding:2px 0 2px 66px;color:var(--mute);font:italic 12px "Segoe UI",sans-serif}
+.code .ln .tag{flex:none;margin-left:18px;font:600 13px/1.6 "Segoe UI",sans-serif;color:var(--need-ink);background:var(--need);border-radius:4px;padding:0 6px;align-self:center}
+.code .gap{padding:2px 0 2px 66px;color:var(--mute);font:italic 13px "Segoe UI",sans-serif}
 .code .note{padding:7px 14px;border-top:1px solid var(--line);font-size:14px;color:var(--ink2)}
 .tk-kw{color:var(--tk-kw)}.tk-str{color:var(--tk-str)}.tk-com{color:var(--tk-com);font-style:italic}.tk-num{color:var(--tk-num)}.tk-pp{color:var(--tk-pp)}.tk-ty{color:var(--tk-ty)}
 /* figures */
@@ -115,12 +116,12 @@ svg .lit text{font-weight:700}
 .code .ln.lit{background:var(--lit);border-left-color:var(--chg)}
 span[data-ref],span[data-state]{border-bottom:2px dotted var(--chg);cursor:help}
 span[data-ref].lit{background:var(--active)}
-.fx-hint{font-size:12px;color:var(--mute);margin-left:auto}
+.fx-hint{font-size:13px;color:var(--mute);margin-left:auto}
 /* chain / struct / table */
 .chain{font-size:14px}
 .chain .it{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;padding:4px 8px;border-radius:6px;position:relative}
 .chain .it .fn{font-family:Consolas,monospace;font-weight:600;min-width:0}
-.chain .it .fl{font-family:Consolas,monospace;font-size:12px;color:var(--mute)}
+.chain .it .fl{font-family:Consolas,monospace;font-size:13px;color:var(--mute)}
 .chain .it .nt{color:var(--ink2);font-size:13.5px}
 .chain .it.d1,.chain .it.d2,.chain .it.d3,.chain .it.d4,.chain .it.d5{border-left:2px solid var(--line);border-radius:0 6px 6px 0}
 .chain .it.cl-hot{background:var(--active)} .chain .it.cl-ok{background:var(--good)} .chain .it.cl-bad{background:var(--bad)} .chain .it.cl-dim{opacity:.55} .chain .it.cl-info{background:var(--need)}
@@ -130,7 +131,7 @@ span[data-ref].lit{background:var(--active)}
 .struct .fr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:4px 10px;border-top:1px solid var(--line)}
 .struct .fr:first-of-type{border-top:0}
 .struct .fr .nm{font-family:Consolas,monospace;font-weight:600}
-.struct .fr .ty{font-family:Consolas,monospace;color:var(--mute);font-size:12px;text-align:right}
+.struct .fr .ty{font-family:Consolas,monospace;color:var(--mute);font-size:13px;text-align:right}
 .struct .fr .vl{grid-column:1/-1;font-family:Consolas,monospace;color:var(--moved-ink)}
 .struct .fr .no{grid-column:1/-1;color:var(--ink2);font-size:13px;line-height:1.5}
 .struct .fr.gap{color:var(--mute);font-style:italic;display:block}
@@ -160,7 +161,7 @@ details.aside.deep{border-style:dashed;background:transparent} details.aside.dee
 .verify{margin-top:48px;padding:16px 20px;border:2px solid var(--good-ink);background:var(--good);border-radius:12px}
 .verify h2{margin:0 0 6px;font-size:22px;color:var(--good-ink)}
 .conclude{margin:22px 0 6px;padding:14px 18px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;font-weight:700;font-size:17px;line-height:1.7}
-.conclude .lb{display:block;font-size:12px;letter-spacing:.1em;color:var(--accent);font-weight:700}
+.conclude .lb{display:block;font-size:13px;letter-spacing:.1em;color:var(--accent);font-weight:700}
 .recap{margin-top:56px;padding:20px 22px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 .recap h2{margin:0 0 6px;font-size:22px}
 .recap ol{margin:8px 0 0;padding-left:22px}
@@ -173,7 +174,7 @@ details.aside.deep{border-style:dashed;background:transparent} details.aside.dee
 .pn .r{text-align:right}
 .pn small{display:block;color:var(--mute)}
 .pn span{opacity:.55}
-.stamp{margin-top:32px;font-size:12px;color:var(--mute);line-height:1.7}
+.stamp{margin-top:32px;font-size:13px;color:var(--mute);line-height:1.7}
 .stamp b{color:var(--ink2)}
 .stamp .w{color:var(--need-ink)}
 /* index */
@@ -185,7 +186,7 @@ details.aside.deep{border-style:dashed;background:transparent} details.aside.dee
 .ch .h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .ch .h .no{font-weight:700;color:var(--accent);font-size:13px;flex:none}
 .ch .h .tt{font-weight:700;font-size:18px}
-.ch .h .st{margin-left:auto;font-size:12px;border-radius:999px;padding:0 10px;border:1px solid var(--line);color:var(--mute)}
+.ch .h .st{margin-left:auto;font-size:13px;border-radius:999px;padding:0 10px;border:1px solid var(--line);color:var(--mute)}
 .ch .h .st.w{background:var(--good);color:var(--good-ink);border-color:transparent}
 .ch .q{color:var(--ink2);margin-top:2px}
 .ch .a{color:var(--mute);font-size:14px;margin-top:4px}
@@ -204,13 +205,17 @@ svg g.go{cursor:pointer}
 }
 @media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  svg [data-ref]{transition:none}
+}
 </style>
 </head>
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
 <script>
-const D = {"v":1,"kind":"index","nav":{"prev":{"title":"Ch2：建置系統與組態引擎","href":"../02-build/index.html"},"next":{"title":"Ch4：執行緒模型與上下文切換","href":"../04-thread/index.html"},"viz":[{"title":"Ch3 開機入門：誰參與、資料在哪裡","href":"../../codeviz/03-boot/intro.html"},{"title":"Ch3 開機總覽：從復位到 main()","href":"../../codeviz/03-boot/overview.html"}]},"lab":{"title":"在 main() 之前印一行字","html":"\u003cp>這個實驗改的是本教材的範例 app：\u003ca href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\">\u003ccode>apps/lab\u003c/code>\u003c/a>。先猜結果，再執行。QEMU 按 \u003ckbd>Ctrl\u003c/kbd>+\u003ckbd>A\u003c/kbd> 再按 \u003ckbd>X\u003c/kbd> 離開。\u003c/p>\u003cp>在 \u003ccode>src/main.c\u003c/code> 的 \u003ccode>main\u003c/code> 前面加上：\u003c/p>\u003cpre>static int lab_hello(void)\n{\n    printk(\"hello from init\\n\");\n    return 0;\n}\nSYS_INIT(lab_hello, APPLICATION, 99);\u003c/pre>\u003cp>沒有任何地方呼叫 \u003ccode>lab_hello\u003c/code>。它會執行嗎？會在開機 banner 之前還是之後？\u003c/p>\u003cpre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\nwest build -d build-lab -t run\u003c/pre>","answer":"\u003cp>會執行，順序是：開機 banner、\u003ccode>hello from init\u003c/code>、\u003ccode>main()\u003c/code> 的第一行輸出。banner 也在 \u003ccode>APPLICATION\u003c/code> 等級，優先級數字比 99 小。\u003c/p>"},"series":{"title":"Ch3：系統啟動與初始化流水線","subtitle":"從 Cortex-M3 的 Reset Vector 到 hello_world 的 main()，一行一行看 Zephyr 怎麼把裸機喚醒成 RTOS","count":5},"gist":"從硬體讀取向量表開始，Zephyr 依序切換堆疊、建立 C 執行環境、把 MSP 交給中斷、按 linker 排好的分級表初始化驅動與子系統，最後建立並切換到 main 執行緒呼叫 main()。","intro":"\u003cp>本系列追蹤 \u003ccode>B1\u003c/code>（\u003ccode>qemu_cortex_m3\u003c/code> / \u003ccode>samples/hello_world\u003c/code>）的真實開機路徑。\u003ccode>B1\u003c/code> 是本教材的 build 代號，不是 Zephyr 官方術語：它指用 \u003ccode>qemu_cortex_m3\u003c/code> 編譯 \u003ccode>hello_world\u003c/code>、不加額外設定的那一份映像檔。文中寫「\u003ccode>B1\u003c/code> 的某某值」，就是在這份 build 上用 QEMU + GDB 量到的結果；換成別的 board 或 sample，結果可以不同。選這個範例是因為它沒有多餘的板級外設干擾，卻完整涵蓋 Cortex-M3 復位、XIP 資料搬移、init 分級表（\u003ccode>SYS_INIT\u003c/code> 與裝置定義共 8 個實際項目）以及多工啟動，每一步都能在 QEMU + GDB 中實際驗證。\u003c/p>","map":{"type":"flow","id":"map","caption":"點方框可跳到該回。上排（第 1–3 回）在還沒有執行緒的環境裡完成堆疊切換、C 環境與驅動初始化；下排（第 4–5 回）建立 main 與 idle 執行緒並切入多工世界。","nodes":[{"id":"reset","label":"Reset Vector","sub":"reset.S","kind":"hw","col":0,"row":0,"ch":1},{"id":"prepc","label":"z_prep_c()","sub":"C 環境 · MSP","kind":"code","col":1,"row":0,"ch":2},{"id":"cstart","label":"z_cstart()","sub":"init 等級","kind":"code","col":2,"row":0,"ch":3},{"id":"swmain","label":"main 執行緒誕生","sub":"main · idle","kind":"stack","col":2,"row":1,"ch":4},{"id":"bgmain","label":"bg_thread_main()","sub":"→ main()","kind":"ok","col":1,"row":1,"ch":5}],"edges":[{"from":"reset","to":"prepc","kind":"call"},{"from":"prepc","to":"cstart","kind":"call"},{"from":"cstart","to":"swmain","kind":"call"},{"from":"swmain","to":"bgmain","kind":"call"}]},"chapters":[{"n":1,"slug":"reset-to-psp","title":"從上電第一條指令到切進 PSP","goal":"讓 CPU 能安全地執行第一行 C 程式。","done":"MSP 指向 z_main_stack 頂端、BASEPRI 擋住一般中斷、C 程式改用 PSP 在 z_interrupt_stacks 上跑，CPU 停在 z_prep_c 第一行。","status":"written","minutes":14,"conclusions":["硬體從向量表第 0 格載入 MSP（指向 z_main_stack 頂端），從第 1 格取得 z_arm_reset 的位址並開始執行。","MSP 一定指向 z_main_stack 頂端，不論 CPU 是從向量表還是被別的程式跳進來。","B1 是 ARMv7-M，BASEPRI=0x20 擋住一般中斷（不是用 cpsid i）；優先級 0 的 fault 仍然可以進來。","PSP 指到 z_interrupt_stacks 頂端，CONTROL.SPSEL=1，C 程式改用 PSP；MSP 空出來，之後可以改指向中斷堆疊。"],"predict":{"q":"剛上電時沒有任何軟體在跑。CPU 怎麼知道第一條指令在哪裡？","a":"硬體固定去讀向量表：第 0 格是堆疊指標，第 1 格是第一條指令的位址。"},"href":"01-reset-to-psp.html","ready":true},{"n":2,"slug":"prep-c-and-arch-init","title":"把裸機變成能跑 C 和接中斷的環境","goal":"讓 C 程式和中斷處理都有能用的執行環境。","done":"VTOR 指向向量表、.bss 已清零、.data 已從 Flash 複製到 RAM、43 個 IRQ 的優先級是 0x20、MSP 指向 z_interrupt_stacks 頂端、PendSV 是最低優先級、三種 fault 已打開。","status":"written","minutes":21,"conclusions":["z_prep_c 在 B1 依序做四件事：設定 VTOR、清零 .bss、複製 .data、設定 NVIC 優先級，然後呼叫不返回的 z_cstart。","relocate_vector_table 把 _vector_start 寫進 SCB->VTOR；B1 的向量表本來就在 0，所以 VTOR 前後都是 0。","arch_bss_zero 把 .bss 填 0，arch_data_copy 把 .data 的初始值從 Flash 0x2888 複製到 RAM 0x20000000，C 的全域變數從此才有正確的值。","z_arm_interrupt_init 把 43 個 IRQ 的優先級從復位值 0 改成 1（暫存器值 0x20），讓 BASEPRI=0x20 真的能擋住它們。","z_cstart 先跑空的 EARLY 等級，再由 arch_kernel_init 把 MSP 設成 z_interrupt_stacks 頂端，中斷從此有了自己的堆疊。","arch_kernel_init 接著把 PendSV 設成最低優先級、SVC 與三種 fault 設成 0，並打開 MemManage、BusFault、UsageFault 與除零陷阱。"],"predict":{"q":"上一回用 \u003ccode>BASEPRI=0x20\u003c/code> 擋中斷，而中斷的優先級復位後都是 0。數字越小越優先，這道門擋得住嗎？","a":"擋不住。0 比 \u003ccode>0x20\u003c/code> 優先，會直接穿過去，所以要先把所有中斷的優先級改成 \u003ccode>0x20\u003c/code>。"},"href":"02-prep-c-and-arch-init.html","ready":true},{"n":3,"slug":"sys-init-levels","title":"init 項目怎麼不用手動註冊就排好執行順序？","goal":"讓核心不用註冊表，就能依序執行每一級的初始化函式。","done":"linker 把 8 個 init_entry 排成一個連續陣列；z_cstart 跑完 PRE_KERNEL_1 和 PRE_KERNEL_2 共 6 個項目：3 個 UART、UART 時脈、console、SysTick。","status":"written","minutes":16,"conclusions":["SYS_INIT 只是定義一個 8 B 的 const init_entry，並把等級與優先級拼進它的 section 名字；沒有任何註冊動作。","裝置也產生 init_entry，但 init_fn 為 NULL、dev 指向裝置，sub_prio 用 devicetree 相依序號，讓被依賴的裝置排在前面。","linker 用 SORT 按 section 名字把 init_entry 排成一個連續陣列，並在每個等級開頭放 __init_\u003clevel>_start 符號；順序在連結期就決定了。","z_sys_init_run_level 只在 levels[level] 與 levels[level+1] 兩個邊界指標之間走一個 for 迴圈，依 entry->dev 決定呼叫 do_device_init 或 init_fn，回傳值不影響開機。","同一等級、同一優先級時，名字排序讓裝置項目排在 SYS_INIT 前面；B1 的 UART 時脈因此在 3 個 UART 裝置之後才打開。"],"predict":{"q":"UART 驅動沒有向任何人註冊。核心怎麼找到它的初始化函式，還知道先後順序？","a":"每個初始化項目都放進名字帶有等級與優先級的 section，連結器依名字排成陣列，核心照順序走一遍。"},"href":"03-sys-init-levels.html","ready":true},{"n":4,"slug":"switch-to-main","title":"第一個真正的執行緒怎麼誕生並接手 CPU？","goal":"讓 CPU 第一次切進一個真正的執行緒。","done":"main 和 idle 兩個執行緒已建立，_current 是 z_main_thread，PSP 在 z_main_stack 上，BASEPRI 歸 0 打開中斷，CPU 在 bg_thread_main 裡執行。","status":"written","minutes":24,"conclusions":["開機期間的 _current 是 _thread_dummy：一個狀態為 _THREAD_DUMMY、永遠不算 ready 的替身，讓核心程式有「目前執行緒」可以參考。","prepare_multithreading 用 z_main_stack 建立 z_main_thread（入口 bg_thread_main、優先級 0），清掉 SLEEPING 後放進 ready queue，並預先把 ready_q.cache 指向它。","arch_new_thread 在 stack_ptr 下方偽造 32 B 的例外 frame：pc 是 z_thread_entry、r0 是真正的入口，並把 frame 位址記在 callee_saved.psp，讓 PendSV 之後能把它「恢復」成第一次執行。","idle 和 main 一樣被建立並清掉 SLEEPING，但不進 ready queue；它記在 cpus[0].idle_thread，ready queue 空時由 next_up 兜底選中。","arch_switch_to_main_thread 把 _current 換成 main、PSP 直接設成 main 的 stack_ptr、BASEPRI 歸 0 打開中斷，再用 bx 跳進 z_thread_entry(bg_thread_main)，開機程式從此不再存在。","z_thread_entry 是所有執行緒共用的入口：在 B1 先設定 TLS 的 z_tls_current，再呼叫真正的函式，函式返回就 abort 自己；main 執行緒也是經由它進入 bg_thread_main。"],"predict":{"q":"核心會建立 main 和 idle 兩個執行緒。兩個都要放進 ready queue 嗎？","a":"只有 main 要。idle 另外記在 CPU 的結構裡，ready queue 空了才選它。"},"href":"04-switch-to-main.html","ready":true},{"n":5,"slug":"bg-to-main-recap","title":"從 bg_thread_main 進入 main() 與開機全景大完結","goal":"讓開機流程走到使用者的 main()。","done":"POST_KERNEL 與 APPLICATION 等級已跑完、開機 banner 已印出，main() 印出 Hello World 後返回，由 idle 接手 CPU。","status":"written","minutes":15,"conclusions":["bg_thread_main 先設定 z_sys_post_kernel、跑 post-init hooks（B1 為空），再跑 POST_KERNEL 等級；B1 在這一級只有 malloc_prepare。","malloc_prepare 把 _end 到 SRAM 結尾之間約 60 KB 初始化成 sys_heap，給 malloc 使用。","APPLICATION 等級在 B1 只有 boot_banner，它是一個普通的 SYS_INIT 項目，用 printk 印出開機 banner；B1 沒有靜態執行緒要啟動。","main() 返回後，bg_thread_main 拿掉 main 執行緒的 K_ESSENTIAL 並返回，z_thread_entry 把它 abort；ready queue 變空，next_up 選中 idle，CPU 交給 idle 執行緒。","B1 的開機路徑是：向量表 → z_arm_reset → z_prep_c → z_cstart（EARLY、arch_kernel_init、PRE_KERNEL_1/2）→ 建立 main 與 idle → 直接切進 main 執行緒 → POST_KERNEL、APPLICATION → main()，main 返回後由 idle 接手。"],"predict":{"q":"使用者的 \u003ccode>main()\u003c/code> 執行完返回之後，系統會停機嗎？","a":"不會。main 執行緒結束自己，CPU 交給 idle 執行緒。"},"href":"05-bg-to-main-recap.html","ready":true}],"variant":"Zephyr 4.5.99 (commit f6d6c71e94a) · B1 (qemu_cortex_m3 / samples/hello_world)","generated":"2026-12-22 01:16"};
+const D = {"v":1,"kind":"index","nav":{"prev":{"title":"Ch2：建置系統與組態引擎","href":"../02-build/index.html"},"next":{"title":"Ch4：執行緒模型與上下文切換","href":"../04-thread/index.html"},"viz":[{"title":"Ch3 開機入門：誰參與、資料在哪裡","href":"../../codeviz/03-boot/intro.html"},{"title":"Ch3 開機總覽：從復位到 main()","href":"../../codeviz/03-boot/overview.html"}]},"lab":{"title":"在 main() 之前印一行字","html":"\u003cp>這個實驗改的是本教材的範例 app：\u003ca href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\">\u003ccode>apps/lab\u003c/code>\u003c/a>。先猜結果，再執行。QEMU 按 \u003ckbd>Ctrl\u003c/kbd>+\u003ckbd>A\u003c/kbd> 再按 \u003ckbd>X\u003c/kbd> 離開。\u003c/p>\u003cp>在 \u003ccode>src/main.c\u003c/code> 的 \u003ccode>main\u003c/code> 前面加上：\u003c/p>\u003cpre>static int lab_hello(void)\n{\n    printk(\"hello from init\\n\");\n    return 0;\n}\nSYS_INIT(lab_hello, APPLICATION, 99);\u003c/pre>\u003cp>沒有任何地方呼叫 \u003ccode>lab_hello\u003c/code>。它會執行嗎？會在開機 banner 之前還是之後？\u003c/p>\u003cpre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\nwest build -d build-lab -t run\u003c/pre>","answer":"\u003cp>會執行，順序是：開機 banner、\u003ccode>hello from init\u003c/code>、\u003ccode>main()\u003c/code> 的第一行輸出。banner 也在 \u003ccode>APPLICATION\u003c/code> 等級，優先級數字比 99 小。\u003c/p>"},"series":{"title":"Ch3：系統啟動與初始化流水線","subtitle":"從 Cortex-M3 的 Reset Vector 到 hello_world 的 main()，一行一行看 Zephyr 怎麼把裸機喚醒成 RTOS","count":5},"gist":"從硬體讀取向量表開始，Zephyr 依序切換堆疊、建立 C 執行環境、把 MSP 交給中斷、按 linker 排好的分級表初始化驅動與子系統，最後建立並切換到 main 執行緒呼叫 main()。","intro":"\u003cp>本系列追蹤 \u003ccode>B1\u003c/code>（\u003ccode>qemu_cortex_m3\u003c/code> / \u003ccode>samples/hello_world\u003c/code>）的真實開機路徑。\u003ccode>B1\u003c/code> 是本教材的 build 代號，不是 Zephyr 官方術語：它指用 \u003ccode>qemu_cortex_m3\u003c/code> 編譯 \u003ccode>hello_world\u003c/code>、不加額外設定的那一份映像檔。文中寫「\u003ccode>B1\u003c/code> 的某某值」，就是在這份 build 上用 QEMU + GDB 量到的結果；換成別的 board 或 sample，結果可以不同。選這個範例是因為它沒有多餘的板級外設干擾，卻完整涵蓋 Cortex-M3 復位、XIP 資料搬移、init 分級表（\u003ccode>SYS_INIT\u003c/code> 與裝置定義共 8 個實際項目）以及多工啟動，每一步都能在 QEMU + GDB 中實際驗證。\u003c/p>","map":{"type":"flow","id":"map","caption":"點方框可跳到該回。上排（第 1–3 回）在還沒有執行緒的環境裡完成堆疊切換、C 環境與驅動初始化；下排（第 4–5 回）建立 main 與 idle 執行緒並切入多工世界。","nodes":[{"id":"reset","label":"Reset Vector","sub":"reset.S","kind":"hw","col":0,"row":0,"ch":1},{"id":"prepc","label":"z_prep_c()","sub":"C 環境 · MSP","kind":"code","col":1,"row":0,"ch":2},{"id":"cstart","label":"z_cstart()","sub":"init 等級","kind":"code","col":2,"row":0,"ch":3},{"id":"swmain","label":"main 執行緒誕生","sub":"main · idle","kind":"stack","col":2,"row":1,"ch":4},{"id":"bgmain","label":"bg_thread_main()","sub":"→ main()","kind":"ok","col":1,"row":1,"ch":5}],"edges":[{"from":"reset","to":"prepc","kind":"call"},{"from":"prepc","to":"cstart","kind":"call"},{"from":"cstart","to":"swmain","kind":"call"},{"from":"swmain","to":"bgmain","kind":"call"}]},"chapters":[{"n":1,"slug":"reset-to-psp","title":"從上電第一條指令到切進 PSP","goal":"讓 CPU 能安全地執行第一行 C 程式。","done":"MSP 指向 z_main_stack 頂端、BASEPRI 擋住一般中斷、C 程式改用 PSP 在 z_interrupt_stacks 上跑，CPU 停在 z_prep_c 第一行。","status":"written","minutes":14,"conclusions":["硬體從向量表第 0 格載入 MSP（指向 z_main_stack 頂端），從第 1 格取得 z_arm_reset 的位址並開始執行。","MSP 一定指向 z_main_stack 頂端，不論 CPU 是從向量表還是被別的程式跳進來。","B1 是 ARMv7-M，BASEPRI=0x20 擋住一般中斷（不是用 cpsid i）；優先級 0 的 fault 仍然可以進來。","PSP 指到 z_interrupt_stacks 頂端，CONTROL.SPSEL=1，C 程式改用 PSP；MSP 空出來，之後可以改指向中斷堆疊。"],"predict":{"q":"剛上電時沒有任何軟體在跑。CPU 怎麼知道第一條指令在哪裡？","a":"硬體固定去讀向量表：第 0 格是堆疊指標，第 1 格是第一條指令的位址。"},"href":"01-reset-to-psp.html","ready":true},{"n":2,"slug":"prep-c-and-arch-init","title":"把裸機變成能跑 C 和接中斷的環境","goal":"讓 C 程式和中斷處理都有能用的執行環境。","done":"VTOR 指向向量表、.bss 已清零、.data 已從 Flash 複製到 RAM、43 個 IRQ 的優先級是 0x20、MSP 指向 z_interrupt_stacks 頂端、PendSV 是最低優先級、三種 fault 已打開。","status":"written","minutes":21,"conclusions":["z_prep_c 在 B1 依序做四件事：設定 VTOR、清零 .bss、複製 .data、設定 NVIC 優先級，然後呼叫不返回的 z_cstart。","relocate_vector_table 把 _vector_start 寫進 SCB->VTOR；B1 的向量表本來就在 0，所以 VTOR 前後都是 0。","arch_bss_zero 把 .bss 填 0，arch_data_copy 把 .data 的初始值從 Flash 0x2888 複製到 RAM 0x20000000，C 的全域變數從此才有正確的值。","z_arm_interrupt_init 把 43 個 IRQ 的優先級從復位值 0 改成 1（暫存器值 0x20），讓 BASEPRI=0x20 真的能擋住它們。","z_cstart 先跑空的 EARLY 等級，再由 arch_kernel_init 把 MSP 設成 z_interrupt_stacks 頂端，中斷從此有了自己的堆疊。","arch_kernel_init 接著把 PendSV 設成最低優先級、SVC 與三種 fault 設成 0，並打開 MemManage、BusFault、UsageFault 與除零陷阱。"],"predict":{"q":"上一回用 \u003ccode>BASEPRI=0x20\u003c/code> 擋中斷，而中斷的優先級復位後都是 0。數字越小越優先，這道門擋得住嗎？","a":"擋不住。0 比 \u003ccode>0x20\u003c/code> 優先，會直接穿過去，所以要先把所有中斷的優先級改成 \u003ccode>0x20\u003c/code>。"},"href":"02-prep-c-and-arch-init.html","ready":true},{"n":3,"slug":"sys-init-levels","title":"init 項目怎麼不用手動註冊就排好執行順序？","goal":"讓核心不用註冊表，就能依序執行每一級的初始化函式。","done":"linker 把 8 個 init_entry 排成一個連續陣列；z_cstart 跑完 PRE_KERNEL_1 和 PRE_KERNEL_2 共 6 個項目：3 個 UART、UART 時脈、console、SysTick。","status":"written","minutes":16,"conclusions":["SYS_INIT 只是定義一個 8 B 的 const init_entry，並把等級與優先級拼進它的 section 名字；沒有任何註冊動作。","裝置也產生 init_entry，但 init_fn 為 NULL、dev 指向裝置，sub_prio 用 devicetree 相依序號，讓被依賴的裝置排在前面。","linker 用 SORT 按 section 名字把 init_entry 排成一個連續陣列，並在每個等級開頭放 __init_\u003clevel>_start 符號；順序在連結期就決定了。","z_sys_init_run_level 只在 levels[level] 與 levels[level+1] 兩個邊界指標之間走一個 for 迴圈，依 entry->dev 決定呼叫 do_device_init 或 init_fn，回傳值不影響開機。","同一等級、同一優先級時，名字排序讓裝置項目排在 SYS_INIT 前面；B1 的 UART 時脈因此在 3 個 UART 裝置之後才打開。"],"predict":{"q":"UART 驅動沒有向任何人註冊。核心怎麼找到它的初始化函式，還知道先後順序？","a":"每個初始化項目都放進名字帶有等級與優先級的 section，連結器依名字排成陣列，核心照順序走一遍。"},"href":"03-sys-init-levels.html","ready":true},{"n":4,"slug":"switch-to-main","title":"第一個真正的執行緒怎麼誕生並接手 CPU？","goal":"讓 CPU 第一次切進一個真正的執行緒。","done":"main 和 idle 兩個執行緒已建立，_current 是 z_main_thread，PSP 在 z_main_stack 上，BASEPRI 歸 0 打開中斷，CPU 在 bg_thread_main 裡執行。","status":"written","minutes":24,"conclusions":["開機期間的 _current 是 _thread_dummy：一個狀態為 _THREAD_DUMMY、永遠不算 ready 的替身，讓核心程式有「目前執行緒」可以參考。","prepare_multithreading 用 z_main_stack 建立 z_main_thread（入口 bg_thread_main、優先級 0），清掉 SLEEPING 後放進 ready queue，並預先把 ready_q.cache 指向它。","arch_new_thread 在 stack_ptr 下方偽造 32 B 的例外 frame：pc 是 z_thread_entry、r0 是真正的入口，並把 frame 位址記在 callee_saved.psp，讓 PendSV 之後能把它「恢復」成第一次執行。","idle 和 main 一樣被建立並清掉 SLEEPING，但不進 ready queue；它記在 cpus[0].idle_thread，ready queue 空時由 next_up 兜底選中。","arch_switch_to_main_thread 把 _current 換成 main、PSP 直接設成 main 的 stack_ptr、BASEPRI 歸 0 打開中斷，再用 bx 跳進 z_thread_entry(bg_thread_main)，開機程式從此不再存在。","z_thread_entry 是所有執行緒共用的入口：在 B1 先設定 TLS 的 z_tls_current，再呼叫真正的函式，函式返回就 abort 自己；main 執行緒也是經由它進入 bg_thread_main。"],"predict":{"q":"核心會建立 main 和 idle 兩個執行緒。兩個都要放進 ready queue 嗎？","a":"只有 main 要。idle 另外記在 CPU 的結構裡，ready queue 空了才選它。"},"href":"04-switch-to-main.html","ready":true},{"n":5,"slug":"bg-to-main-recap","title":"從 bg_thread_main 進入 main() 與開機全景大完結","goal":"讓開機流程走到使用者的 main()。","done":"POST_KERNEL 與 APPLICATION 等級已跑完、開機 banner 已印出，main() 印出 Hello World 後返回，由 idle 接手 CPU。","status":"written","minutes":15,"conclusions":["bg_thread_main 先設定 z_sys_post_kernel、跑 post-init hooks（B1 為空），再跑 POST_KERNEL 等級；B1 在這一級只有 malloc_prepare。","malloc_prepare 把 _end 到 SRAM 結尾之間約 60 KB 初始化成 sys_heap，給 malloc 使用。","APPLICATION 等級在 B1 只有 boot_banner，它是一個普通的 SYS_INIT 項目，用 printk 印出開機 banner；B1 沒有靜態執行緒要啟動。","main() 返回後，bg_thread_main 拿掉 main 執行緒的 K_ESSENTIAL 並返回，z_thread_entry 把它 abort；ready queue 變空，next_up 選中 idle，CPU 交給 idle 執行緒。","B1 的開機路徑是：向量表 → z_arm_reset → z_prep_c → z_cstart（EARLY、arch_kernel_init、PRE_KERNEL_1/2）→ 建立 main 與 idle → 直接切進 main 執行緒 → POST_KERNEL、APPLICATION → main()，main 返回後由 idle 接手。"],"predict":{"q":"使用者的 \u003ccode>main()\u003c/code> 執行完返回之後，系統會停機嗎？","a":"不會。main 執行緒結束自己，CPU 交給 idle 執行緒。"},"href":"05-bg-to-main-recap.html","ready":true}],"variant":"Zephyr 4.5.99 (commit f6d6c71e94a) · B1 (qemu_cortex_m3 / samples/hello_world)","generated":"2026-12-24 17:38"};
 /*__END__*/
 (function () {
 'use strict';
@@ -297,10 +302,10 @@ function drawMemory(f, host, stateName) {
   st.regions.forEach((r, i) => {
     const g = el('g', { 'data-ref': r.id }, svg);
     el('rect', { x: xs[i] + 1, y: y0, width: ws[i] - 2, height: barH, rx: 4, class: 'c-' + (r.cls || 'data').split(' ')[0], 'stroke-width': 1.4 }, g);
-    // shrink the font before truncating; a truncated label keeps its full text as a tooltip
+    // 13px when it fits; narrow boxes shrink before truncating, so no information is lost. Full text is in the tooltip.
     const room = ws[i] - 10, size = s => (tw(s, 13) <= room ? 13 : tw(s, 11.5) <= room ? 11.5 : 10.5);
     const fit = (s, z) => { let t = String(s); while (t.length > 1 && tw(t, z) > room) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
-    const zl = size(r.label), zs = r.sub ? Math.min(11, size(r.sub)) : 11;
+    const zl = size(r.label), zs = r.sub ? size(r.sub) : 13;
     svgText(g, xs[i] + ws[i] / 2, y0 + (r.sub ? barH / 2 - 10 : barH / 2), fit(r.label, zl), { bold: true, size: zl });
     if (r.sub) svgText(g, xs[i] + ws[i] / 2, y0 + barH / 2 + 11, fit(r.sub, zs), { size: zs, cls: 'm' });
     el('title', {}, g).textContent = r.label + (r.sub ? ' · ' + r.sub : '');
@@ -309,7 +314,7 @@ function drawMemory(f, host, stateName) {
     const g = el('g', { 'data-ref': s.id }, svg), dn = s.side === 'bottom';
     const by = dn ? y0 + barH + 8 : y0 - 8, tick = dn ? -5 : 5;
     el('path', { d: `M${s.x1},${by + tick} L${s.x1},${by} L${s.x2},${by} L${s.x2},${by + tick}`, style: 'fill:none;stroke:var(--mute);stroke-width:1.4' }, g);
-    svgText(g, (s.x1 + s.x2) / 2, by + (dn ? 13 : -13), s.label, { size: 12.5, cls: 'm' });
+    svgText(g, (s.x1 + s.x2) / 2, by + (dn ? 13 : -13), s.label, { size: 13, cls: 'm' });
   }
   for (const p of ptrs) {
     const g = el('g', { 'data-ref': p.id }, svg);
@@ -318,7 +323,7 @@ function drawMemory(f, host, stateName) {
     const sy = ly + (p.side === 'top' ? 10 : -10);
     el('path', { d: p.lx === p.x ? `M${p.x},${sy} L${p.x},${ey}` : `M${p.lx},${sy} L${p.lx},${(sy + ey) / 2} L${p.x},${(sy + ey) / 2} L${p.x},${ey}`, style: 'stroke:var(--ptr);stroke-width:1.5;fill:none', 'marker-end': `url(#${mid})` }, g);
     el('rect', { x: p.lx - p.w / 2, y: ly - 10, width: p.w, height: 20, rx: 10, style: 'fill:var(--panel);stroke:var(--ptr);stroke-width:1' }, g);
-    svgText(g, p.lx, ly + 1, p.label, { size: 12.5, cls: 'mono' });
+    svgText(g, p.lx, ly + 1, p.label, { size: 13, cls: 'mono' });
   }
   host.replaceChildren(svg);
   return st;
@@ -331,7 +336,7 @@ function drawFlow(f, host, ctx) {
   // a node is as wide as its label needs (up to its column span), centred in its cell
   const pos = {};
   for (const n of nodes) {
-    const cell = (n.span || 1) * colW, want = Math.max(nw, tw(n.label, 13.5) + 26, n.sub ? tw(n.sub, 11.5) + 20 : 0);
+    const cell = (n.span || 1) * colW, want = Math.max(nw, tw(n.label, 13.5) + 26, n.sub ? tw(n.sub, 13) + 20 : 0);
     const w = n.span > 1 ? cell - (colW - nw) : Math.min(cell - 10, want);
     pos[n.id] = { x: padX + n.col * colW + (cell - w) / 2, y: 12 + n.row * rowH, w, h: nh };
   }
@@ -362,9 +367,9 @@ function drawFlow(f, host, ctx) {
     el('path', { d, style: `fill:none;stroke:${COL[kind]};stroke-width:${kind === 'call' ? 1.5 : 2.2}`, 'stroke-dasharray': e.dashed || kind === 'back' ? '5 4' : null, 'marker-end': `url(#fa-${kind}-${mu})` }, g);
     if (e.label) {
       const lg = el('g', { 'data-ref': e.id || null }, labLayer);
-      const w = tw(e.label, 12) + 12;
+      const w = tw(e.label, 13) + 12;
       el('rect', { x: lx - w / 2, y: ly - 10, width: w, height: 20, rx: 4, style: 'fill:var(--panel);opacity:.92' }, lg);
-      svgText(lg, lx, ly + 1, e.label, { size: 12, cls: kind === 'call' ? 'm' : null }).setAttribute('style', kind === 'call' ? '' : `fill:${COL[kind]};font-weight:600`);
+      svgText(lg, lx, ly + 1, e.label, { size: 13, cls: kind === 'call' ? 'm' : null }).setAttribute('style', kind === 'call' ? '' : `fill:${COL[kind]};font-weight:600`);
     }
   }
   for (const n of nodes) {
@@ -373,10 +378,10 @@ function drawFlow(f, host, ctx) {
     if (href) g.addEventListener('click', () => { location.href = href; });
     const kind = n.kind || 'code';
     el('rect', { x: p.x, y: p.y, width: p.w, height: p.h, rx: kind === 'hook' ? 12 : kind === 'hw' ? 2 : 7, class: 'n-' + kind, 'stroke-width': kind === 'hook' ? 2.2 : 1.4 }, g);
-    if (kind === 'hook') { el('rect', { x: p.x + p.w - 44, y: p.y - 9, width: 40, height: 17, rx: 8, style: 'fill:var(--pool-ink)' }, g); svgText(g, p.x + p.w - 24, p.y, 'eBPF', { size: 10.5, bold: true }).setAttribute('style', 'fill:var(--panel)'); }
+    if (kind === 'hook') { el('rect', { x: p.x + p.w - 48, y: p.y - 9.5, width: 46, height: 19, rx: 9.5, style: 'fill:var(--pool-ink)' }, g); svgText(g, p.x + p.w - 25, p.y, 'eBPF', { size: 13, bold: true }).setAttribute('style', 'fill:var(--panel)'); }
     const fit = (s, size) => { let t = String(s); while (t.length > 1 && tw(t, size) > p.w - 12) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
     svgText(g, p.x + p.w / 2, p.y + (n.sub ? p.h / 2 - 9 : p.h / 2), fit(n.label, 13.5), { bold: true, size: 13.5, cls: /[_()]/.test(n.label) ? 'mono' : null });
-    if (n.sub) svgText(g, p.x + p.w / 2, p.y + p.h / 2 + 11, fit(n.sub, 11.5), { size: 11.5, cls: 'm' });
+    if (n.sub) svgText(g, p.x + p.w / 2, p.y + p.h / 2 + 11, fit(n.sub, 13), { size: 13, cls: 'm' });
     el('title', {}, g).textContent = n.label + (n.sub ? '\n' + n.sub : '');
   }
   host.replaceChildren(svg);
@@ -390,17 +395,17 @@ function drawQueue(f, host) {
   f.slots.forEach((s, i) => {
     const g = el('g', { 'data-ref': s.id }, svg);
     el('rect', { x: x0 + i * sw + 1, y: y0, width: sw - 2, height: sh, rx: 3, class: 'c-' + (s.cls || 'free'), 'stroke-width': 1.3 }, g);
-    svgText(g, x0 + i * sw + sw / 2, y0 + sh / 2, s.label, { size: 12.5, bold: !!s.cls && s.cls !== 'free' });
-    svgText(g, x0 + i * sw + sw / 2, y0 + sh + 11, String(s.idx ?? i), { size: 10.5, cls: 'm mono' });
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh / 2, s.label, { size: 13, bold: !!s.cls && s.cls !== 'free' });
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh + 11, String(s.idx ?? i), { size: 13, cls: 'm mono' });
   });
   if (f.ring) el('path', { d: `M${x0 + sw * n - sw / 2},${y0} C${x0 + sw * n},${y0 - 30} ${x0},${y0 - 30} ${x0 + sw / 2},${y0 - 2}`, style: 'fill:none;stroke:var(--e-back);stroke-dasharray:5 4;stroke-width:1.4', 'marker-end': `url(#${mid})` }, svg);
   const used = {};
   for (const p of f.ptrs || []) {
     const lv = used[p.at] = (used[p.at] || 0) + 1, x = x0 + p.at * sw + sw / 2, y = y0 + sh + 22 + (lv - 1) * 0;
-    const g = el('g', { 'data-ref': p.id }, svg), w = tw(p.label, 12) + 12, ox = (lv - 1) * (w / 2 + 4);
+    const g = el('g', { 'data-ref': p.id }, svg), w = tw(p.label, 13) + 12, ox = (lv - 1) * (w / 2 + 4);
     el('path', { d: `M${x + ox},${y + 6} L${x},${y0 + sh + 18}`, style: 'stroke:var(--ptr);stroke-width:1.4;fill:none', 'marker-end': `url(#${mid})` }, g);
     el('rect', { x: x + ox - w / 2, y: y + 6, width: w, height: 19, rx: 9, style: 'fill:var(--panel);stroke:var(--ptr)' }, g);
-    svgText(g, x + ox, y + 16, p.label, { size: 12, cls: 'mono' });
+    svgText(g, x + ox, y + 16, p.label, { size: 13, cls: 'mono' });
   }
   host.replaceChildren(svg);
 }

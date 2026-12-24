@@ -45,7 +45,8 @@
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);overflow-wrap:break-word;font:16px/1.85 "Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
 code,.mono{font-family:Consolas,"Cascadia Mono","SF Mono",monospace}
-p code,li code,.aside code,.conclude code,td code,.q code{background:var(--accent-soft);border-radius:4px;padding:1px 5px;font-size:.9em}
+p code,li code,.aside code,.conclude code,td code,.q code{background:var(--accent-soft);border-radius:4px;padding:1px 5px;font-size:max(13px,.9em)}
+small{font-size:max(13px,.85em)}
 a{color:var(--accent)}
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}
 .top a{text-decoration:none}
@@ -53,7 +54,7 @@ a{color:var(--accent)}
 .top button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:6px;padding:2px 10px;font:inherit;font-size:13px;cursor:pointer}
 .wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding:24px 16px 80px}
 nav.toc{position:sticky;top:64px;align-self:start;font-size:14px;line-height:1.5;max-height:calc(100vh - 90px);overflow:auto}
-nav.toc .h{color:var(--mute);font-size:12px;letter-spacing:.08em;margin-bottom:6px}
+nav.toc .h{color:var(--mute);font-size:13px;letter-spacing:.08em;margin-bottom:6px}
 nav.toc a{display:block;padding:5px 10px;border-left:2px solid var(--line);color:var(--ink2);text-decoration:none}
 nav.toc a.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 nav.toc details{display:none}
@@ -72,7 +73,7 @@ section.sec .lead{color:var(--mute);margin:0 0 8px}
 article p{margin:14px 0}
 b,strong{font-weight:700}
 .blk-walk{display:inline-block;margin:2px 0 10px;font-size:13px;text-decoration:none;border:1px solid var(--accent);border-radius:999px;padding:1px 10px}
-.cite{font-size:12px;color:var(--mute);margin:-8px 0 12px}
+.cite{font-size:13px;color:var(--mute);margin:-8px 0 12px}
 .cite span{font-family:Consolas,monospace}
 /* code */
 .code{margin:18px 0;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);overflow:hidden}
@@ -85,8 +86,8 @@ b,strong{font-weight:700}
 .code .ln .tx{white-space:pre;flex:1}
 .code .ln.off{opacity:.38}
 .code .ln.fx{background:var(--active);border-left-color:var(--chg)}
-.code .ln .tag{flex:none;margin-left:18px;font:600 11px/1.6 "Segoe UI",sans-serif;color:var(--need-ink);background:var(--need);border-radius:4px;padding:0 6px;align-self:center}
-.code .gap{padding:2px 0 2px 66px;color:var(--mute);font:italic 12px "Segoe UI",sans-serif}
+.code .ln .tag{flex:none;margin-left:18px;font:600 13px/1.6 "Segoe UI",sans-serif;color:var(--need-ink);background:var(--need);border-radius:4px;padding:0 6px;align-self:center}
+.code .gap{padding:2px 0 2px 66px;color:var(--mute);font:italic 13px "Segoe UI",sans-serif}
 .code .note{padding:7px 14px;border-top:1px solid var(--line);font-size:14px;color:var(--ink2)}
 .tk-kw{color:var(--tk-kw)}.tk-str{color:var(--tk-str)}.tk-com{color:var(--tk-com);font-style:italic}.tk-num{color:var(--tk-num)}.tk-pp{color:var(--tk-pp)}.tk-ty{color:var(--tk-ty)}
 /* figures */
@@ -115,12 +116,12 @@ svg .lit text{font-weight:700}
 .code .ln.lit{background:var(--lit);border-left-color:var(--chg)}
 span[data-ref],span[data-state]{border-bottom:2px dotted var(--chg);cursor:help}
 span[data-ref].lit{background:var(--active)}
-.fx-hint{font-size:12px;color:var(--mute);margin-left:auto}
+.fx-hint{font-size:13px;color:var(--mute);margin-left:auto}
 /* chain / struct / table */
 .chain{font-size:14px}
 .chain .it{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;padding:4px 8px;border-radius:6px;position:relative}
 .chain .it .fn{font-family:Consolas,monospace;font-weight:600;min-width:0}
-.chain .it .fl{font-family:Consolas,monospace;font-size:12px;color:var(--mute)}
+.chain .it .fl{font-family:Consolas,monospace;font-size:13px;color:var(--mute)}
 .chain .it .nt{color:var(--ink2);font-size:13.5px}
 .chain .it.d1,.chain .it.d2,.chain .it.d3,.chain .it.d4,.chain .it.d5{border-left:2px solid var(--line);border-radius:0 6px 6px 0}
 .chain .it.cl-hot{background:var(--active)} .chain .it.cl-ok{background:var(--good)} .chain .it.cl-bad{background:var(--bad)} .chain .it.cl-dim{opacity:.55} .chain .it.cl-info{background:var(--need)}
@@ -130,7 +131,7 @@ span[data-ref].lit{background:var(--active)}
 .struct .fr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:4px 10px;border-top:1px solid var(--line)}
 .struct .fr:first-of-type{border-top:0}
 .struct .fr .nm{font-family:Consolas,monospace;font-weight:600}
-.struct .fr .ty{font-family:Consolas,monospace;color:var(--mute);font-size:12px;text-align:right}
+.struct .fr .ty{font-family:Consolas,monospace;color:var(--mute);font-size:13px;text-align:right}
 .struct .fr .vl{grid-column:1/-1;font-family:Consolas,monospace;color:var(--moved-ink)}
 .struct .fr .no{grid-column:1/-1;color:var(--ink2);font-size:13px;line-height:1.5}
 .struct .fr.gap{color:var(--mute);font-style:italic;display:block}
@@ -160,7 +161,7 @@ details.aside.deep{border-style:dashed;background:transparent} details.aside.dee
 .verify{margin-top:48px;padding:16px 20px;border:2px solid var(--good-ink);background:var(--good);border-radius:12px}
 .verify h2{margin:0 0 6px;font-size:22px;color:var(--good-ink)}
 .conclude{margin:22px 0 6px;padding:14px 18px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;font-weight:700;font-size:17px;line-height:1.7}
-.conclude .lb{display:block;font-size:12px;letter-spacing:.1em;color:var(--accent);font-weight:700}
+.conclude .lb{display:block;font-size:13px;letter-spacing:.1em;color:var(--accent);font-weight:700}
 .recap{margin-top:56px;padding:20px 22px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 .recap h2{margin:0 0 6px;font-size:22px}
 .recap ol{margin:8px 0 0;padding-left:22px}
@@ -173,7 +174,7 @@ details.aside.deep{border-style:dashed;background:transparent} details.aside.dee
 .pn .r{text-align:right}
 .pn small{display:block;color:var(--mute)}
 .pn span{opacity:.55}
-.stamp{margin-top:32px;font-size:12px;color:var(--mute);line-height:1.7}
+.stamp{margin-top:32px;font-size:13px;color:var(--mute);line-height:1.7}
 .stamp b{color:var(--ink2)}
 .stamp .w{color:var(--need-ink)}
 /* index */
@@ -185,7 +186,7 @@ details.aside.deep{border-style:dashed;background:transparent} details.aside.dee
 .ch .h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .ch .h .no{font-weight:700;color:var(--accent);font-size:13px;flex:none}
 .ch .h .tt{font-weight:700;font-size:18px}
-.ch .h .st{margin-left:auto;font-size:12px;border-radius:999px;padding:0 10px;border:1px solid var(--line);color:var(--mute)}
+.ch .h .st{margin-left:auto;font-size:13px;border-radius:999px;padding:0 10px;border:1px solid var(--line);color:var(--mute)}
 .ch .h .st.w{background:var(--good);color:var(--good-ink);border-color:transparent}
 .ch .q{color:var(--ink2);margin-top:2px}
 .ch .a{color:var(--mute);font-size:14px;margin-top:4px}
@@ -204,13 +205,17 @@ svg g.go{cursor:pointer}
 }
 @media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  svg [data-ref]{transition:none}
+}
 </style>
 </head>
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
 <script>
-const D = {"v":1,"kind":"index","nav":{"prev":{"title":"Ch1：系統總覽與核心哲學","href":"../01-overview/index.html"},"next":{"title":"Ch3：系統啟動與初始化流水線","href":"../03-boot/index.html"},"viz":[{"title":"Ch2 入門：一個硬體描述經過誰、變成什麼","href":"../../codeviz/02-build/intro.html"},{"title":"Ch2 總覽：UART0 從 .dts 到 DT 巨集","href":"../../codeviz/02-build/overview.html"}]},"lab":{"title":"從命令列改一個 Kconfig 選項","html":"\u003cp>這個實驗改的是本教材的範例 app：\u003ca href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\">\u003ccode>apps/lab\u003c/code>\u003c/a>。先猜結果，再執行。QEMU 按 \u003ckbd>Ctrl\u003c/kbd>+\u003ckbd>A\u003c/kbd> 再按 \u003ckbd>X\u003c/kbd> 離開。\u003c/p>\u003cp>不改任何檔案，只在 build 指令後面加一個設定。\u003ccode>.config\u003c/code> 和 \u003ccode>autoconf.h\u003c/code> 會變成多少？\u003c/p>\u003cpre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab -- -DCONFIG_MAIN_STACK_SIZE=2048\ngrep MAIN_STACK_SIZE build-lab/zephyr/.config build-lab/zephyr/include/generated/zephyr/autoconf.h\u003c/pre>","answer":"\u003cp>兩個檔案都是 2048。命令列設定排在最後，所以蓋掉預設的 1024。\u003c/p>"},"series":{"title":"Ch2：建置系統與組態引擎","subtitle":"west build 怎麼把 Kconfig 和 DTS 變成 autoconf.h 和 devicetree_generated.h？用 hello_world 的 UART0 從頭追到 zephyr.elf","count":6},"gist":"west build 只是組出一條 cmake 指令；真正的工作在 CMake 設定階段：先把板子的 DTS 疊成一棵樹、轉成 DT_* 巨集，再把 Kconfig 片段合併、解析出每個符號的值，最後兩份產物被塞進每一個 .c 的編譯指令，全部在編譯期變成常數。","intro":"\u003cp>本系列沿用 \u003ccode>B1\u003c/code>（\u003ccode>qemu_cortex_m3\u003c/code> / \u003ccode>samples/hello_world\u003c/code>，不加額外設定）。主角是 UART0：它在 \u003ccode>lm3s6965.dtsi\u003c/code> 裡被宣告、在板子的 \u003ccode>.dts\u003c/code> 裡被打開，最後變成 \u003ccode>uart_stellaris_dev_cfg_0\u003c/code> 裡的 \u003ccode>0x4000c000\u003c/code>。同一個 UART0 也決定了 Kconfig 的 \u003ccode>CONFIG_UART_STELLARIS\u003c/code> 要不要開，所以它能把 DTS 和 Kconfig 兩條線串在一起。\u003c/p>\u003cp>\u003cb>DTS 和 Kconfig 的分工\u003c/b>：兩者都是設定，但回答不同的問題。\u003c/p>\u003ctable>\u003ctr>\u003cth>\u003c/th>\u003cth>DTS（Devicetree）\u003c/th>\u003cth>Kconfig\u003c/th>\u003c/tr>\u003ctr>\u003ctd>回答的問題\u003c/td>\u003ctd>硬體長什麼樣：有哪些週邊、位址、中斷號、有沒有啟用\u003c/td>\u003ctd>軟體要編什麼：哪些 \u003ccode>.c\u003c/code> 檔要編、功能開不開、參數多大\u003c/td>\u003c/tr>\u003ctr>\u003ctd>UART0 的例子\u003c/td>\u003ctd>UART0 在 \u003ccode>0x4000c000\u003c/code>，\u003ccode>status = \"okay\"\u003c/code>\u003c/td>\u003ctd>\u003ccode>CONFIG_UART_STELLARIS=y\u003c/code>：要編 UART 驅動\u003c/td>\u003c/tr>\u003ctr>\u003ctd>給 C 程式的結果\u003c/td>\u003ctd>\u003ccode>devicetree_generated.h\u003c/code> 裡的巨集（第 3 回）\u003c/td>\u003ctd>\u003ccode>autoconf.h\u003c/code> 裡的 \u003ccode>CONFIG_*\u003c/code>（第 4–6 回）\u003c/td>\u003c/tr>\u003c/table>\u003cp>章節順序跟著 CMake 實際的執行順序：\u003cb>DTS 先跑、Kconfig 後跑\u003c/b>，因為 Kconfig 要讀 DTS 的結果。所以本章先講 DTS（第 2、3 回），再講 Kconfig（第 4、5 回），和一般資料「先 Kconfig 後 DTS」的介紹順序相反。\u003c/p>\u003cp>本章的實測分兩種：\u003ccode>B1\u003c/code> 本身的產物（\u003ccode>build/zephyr/\u003c/code> 底下的檔案、\u003ccode>nm\u003c/code>、\u003ccode>objdump\u003c/code>、GDB），以及在 scratchpad 另外跑的「只設定、不編譯」實驗（加一個 \u003ccode>.conf\u003c/code> 或 overlay，看結果怎麼變）。實驗的 build 目錄不在 \u003ccode>~/zephyrproject\u003c/code>，用完即丟，不算新的 build ID。\u003c/p>","map":{"type":"flow","id":"map","caption":"點方框可跳到該回。注意第 2 回產生的 edt.pickle 一分為二：一邊在設定階段產生 DT_* 巨集（第 3 回），另一邊餵給 Kconfig 決定驅動開關（第 5 回），最後兩份標頭檔在編譯時會合（第 6 回）。","nodes":[{"id":"west","label":"west build","sub":"組出 cmake 指令","kind":"code","col":0,"row":0,"ch":1},{"id":"mods","label":"CMake 模組清單","sub":"dts → kconfig","kind":"stack","col":1,"row":0,"ch":1},{"id":"tree","label":"DTS → edt.pickle","sub":"疊成一棵有型別的樹","kind":"mem","col":2,"row":0,"ch":2},{"id":"dth","label":"DT 巨集標頭","sub":"devicetree_generated.h","kind":"mem","col":2,"row":1,"ch":3},{"id":"kmerge","label":"Kconfig 片段合併","sub":"defconfig + prj.conf","kind":"code","col":1,"row":1,"ch":4},{"id":"kres","label":".config / autoconf.h","sub":"每個符號一個值","kind":"mem","col":0,"row":1,"ch":5},{"id":"cc","label":"gcc 編譯","sub":"-imacros · -I → zephyr.elf","kind":"ok","col":0,"row":2,"ch":6}],"edges":[{"from":"west","to":"mods","kind":"call"},{"from":"mods","to":"tree","kind":"call"},{"from":"tree","to":"dth","kind":"data"},{"from":"tree","to":"kres","kind":"data","label":"edt.pickle"},{"from":"kmerge","to":"kres","kind":"data"},{"from":"kres","to":"cc","kind":"data"},{"from":"dth","to":"cc","kind":"data","route":"vh"}]},"chapters":[{"n":1,"slug":"west-to-cmake","title":"把一條 west build 拆成設定和建置兩步","goal":"讓一條 west build 變成「CMake 設定」和「cmake --build」兩條指令，並讓設定階段按固定順序載入 Zephyr 的模組。","done":"west 組出 -B build -GNinja -DBOARD=qemu_cortex_m3 -S hello_world 的 cmake 指令，再跑 cmake --build build；hello_world 的 find_package(Zephyr) 依序 include 20 個模組（包含 dts、kconfig）；BOARD 存進 CMakeCache.txt。","status":"written","minutes":15,"conclusions":["west 把 -b、-d、來源目錄和預設的 Ninja 翻成 -DBOARD、-B、-S、-G，加上 -- 之後的參數，組成一條 cmake 指令。","west 用 run_cmake 決定要不要重跑 CMake 設定，然後一律執行 cmake --build；B1 的 -p always 讓它依序跑 pristine、設定、建置三條指令。","hello_world 的 CMakeLists 只寫了 find_package(Zephyr)；CMake 執行 ZephyrConfig.cmake，再 include zephyr_default，Zephyr 的流程從這裡開始。","zephyr_default 用一份有順序的清單 include 每個模組並呼叫它的 _init；boards 先認板子，dts 先跑，kconfig 接著跑，最後 kernel 才偵測編譯器。"],"predict":{"q":"建置時要處理硬體描述（devicetree）和功能選項（Kconfig）。哪一個必須先處理？","a":"硬體描述先。Kconfig 有些預設值要看板子上有哪些硬體。"},"href":"01-west-to-cmake.html","ready":true},{"n":2,"slug":"devicetree-merge","title":"把板子的 DTS 疊成一棵有型別的樹","goal":"讓 SoC 的 .dtsi 和板子的 .dts 疊成一棵樹，每個節點配上 binding，屬性都有型別。","done":"C 前處理器把 lm3s6965.dtsi 併進來，dtlib 讓 &uart0 的 status 從 disabled 改成 okay，edtlib 用 compatible 找到 ti,stellaris-uart.yaml，reg 被切成 addr 0x4000c000、size 0x4c；結果存成 zephyr.dts 和 edt.pickle。","status":"written","minutes":20,"conclusions":["C 前處理器把 qemu_cortex_m3.dts、lm3s6965.dtsi、armv7-m.dtsi 和 freq.h 展開成一個 266 行的 zephyr.dts.pre；UART0 在裡面出現兩次，第一次是 disabled。","dtlib 用 &uart0 找回晶片檔建好的節點，同名屬性清掉舊值再寫新值；UART0 最後只有一個 status = \"okay\"，排在屬性清單最後。","edtlib 用 compatible 找到 ti,stellaris-uart.yaml，只為 binding 宣告的屬性建型別化的值；current-speed 是 int 115200，沒寫的 parity 補成 \"none\"。","edtlib 依 /soc 的 #address-cells=1、#size-cells=1 把 reg 切成 addr=0x4000c000、size=0x4c，再依 NVIC binding 把 interrupts 命名成 irq=5、priority=3。","gen_edt.py 建好 EDT 之後寫出 zephyr.dts（附來源行號）和 edt.pickle；UART0 在依賴順序裡排第 18 號，後面的步驟都從 edt.pickle 讀這棵樹。"],"predict":{"q":"晶片檔把 UART0 寫成 \u003ccode>disabled\u003c/code>，板子檔又把同一個節點寫成 \u003ccode>okay\u003c/code>。合併後留下哪一個？","a":"留下 \u003ccode>okay\u003c/code>。同名屬性以後面讀到的為準，板子檔排在晶片檔後面。"},"href":"02-devicetree-merge.html","ready":true},{"n":3,"slug":"dt-macros","title":"把樹上的每個值變成 C 巨集","goal":"讓 C 程式在編譯期就能用巨集拿到 UART0 的位址、中斷號和鮑率。","done":"gen_defines.py 把 /soc/uart@4000c000 命名成 DT_N_S_soc_S_uart_4000c000，寫出 135 行以它開頭的巨集；驅動的 DT_INST_REG_ADDR(0) 展開成 1073790976；uart_stellaris_dev_cfg_0 在 flash 裡就是 {0x4000c000, 12000000}，執行期不查任何表。","status":"written","minutes":17,"conclusions":["gen_defines.py 把節點路徑的每一層接成 N_S_…，非法字元換成底線，UART0 的節點識別字是 DT_N_S_soc_S_uart_4000c000。","write_regs 和 write_vanilla_props 依「節點識別字 + 位置」機械地命名；UART0 的位址是 _REG_IDX_0_VAL_ADDRESS = 1073790976，鮑率是 _P_current_speed = 115200。","gen_defines.py 為每個節點寫出 alias、標籤、instance 三種別名；instance 編號讓 okay 的節點排在前面、disabled 的排在後面，B1 的 DT_N_INST_0_ti_stellaris_uart 指向 UART0。","DT_INST_REG_ADDR(0) 經過 instance 別名找到 UART0 的節點識別字，再用 DT_CAT4 拼出 _REG_IDX_0_VAL_ADDRESS，最後只剩 1073790976U。","DT_* 巨集在前處理階段就變成整數，UART0 的 config 是 flash 裡 0x22c0 的 8 個位元組 {0x4000c000, 12000000}；執行期不解析、不查表。"],"predict":{"q":"C 程式用 \u003ccode>DT_INST_REG_ADDR(0)\u003c/code> 拿 UART0 的位址。執行時需要查表嗎？","a":"不需要。巨集在前處理階段就展開成一個整數常數。"},"href":"03-dt-macros.html","ready":true},{"n":4,"slug":"kconfig-merge","title":"把設定片段合併成一份 .config","goal":"讓板子的 defconfig 和應用的 prj.conf 合併成一份完整的 .config 和 autoconf.h。","done":"kconfig.cmake 依序列出 qemu_cortex_m3_defconfig、prj.conf，kconfig.py 先 load 第一個、再用 replace=False 合併其餘，後面的值蓋掉前面的；B1 的 .config 有 284 個設定值、422 個 is not set，autoconf.h 有 284 個 #define。","status":"written","minutes":15,"conclusions":["kconfig.cmake 依固定順序把板子 defconfig、應用程式 prj.conf、額外片段和命令列設定排成 merge_config_files；B1 的清單是 qemu_cortex_m3_defconfig、prj.conf。","kconfig.py 先用 replace=True 載入第一份片段，其餘用 replace=False 疊加，同一個符號後設的值生效；多加 a.conf 後 MAIN_STACK_SIZE 從 1024 變成 2048。","指派到不存在的符號會進 kconf.warnings，kconfig.py 印出後以 Aborting due to Kconfig warnings 中止；值被依賴關掉只印警告，設定照樣完成。","kconfig.py 寫出 .config（每個有值的符號一行，n 寫成 is not set）和 autoconf.h（只寫非 n 的符號）；B1 是 284 個值、422 個 n、284 個 #define。","kconfig.cmake 用 import_kconfig 把 .config 讀成 CMake 變數；CONFIG_UART_STELLARIS=y 讓 zephyr_library_sources_ifdef 把 uart_stellaris.c 加進建置。"],"predict":{"q":"板子和應用程式的設定檔，對同一個選項給了不同的值。誰贏？","a":"應用程式贏。設定檔依順序載入，後面的蓋掉前面的。"},"href":"04-kconfig-merge.html","ready":true},{"n":5,"slug":"kconfig-resolve","title":"決定每一個 Kconfig 符號的值","goal":"讓 5343 個 Kconfig 檔裡的每個符號，依 depends on、select、default 得到唯一的值。","done":"CONFIG_UART_STELLARIS 靠 default y 加上 DT_HAS_TI_STELLARIS_UART_ENABLED（讀 edt.pickle）變成 y；SERIAL_HAS_DRIVER 被它 select；SRAM_SIZE 的 64 來自 DTS；SERIAL_HAS_DRIVER 沒有提示文字，不能在片段裡直接指派。","status":"written","minutes":19,"conclusions":["kconfiglib 從 zephyr/Kconfig 出發，沿著 source、rsource、osource 讀進整棵樹；B1 一共解析 5343 個 Kconfig 檔，Kconfig.stellaris 在 if SERIAL 底下。","UART_STELLARIS 沒有使用者值，kconfiglib 取第一個條件成立的 default；外層 if SERIAL 和 depends on 已 AND 進條件，兩者都是 y，所以結果是 y。","select 把 UART_STELLARIS 記進 SERIAL_HAS_DRIVER 的 rev_dep，rev_dep 優先於 default，所以 SERIAL_HAS_DRIVER 被拉成 y；UART_CONSOLE 的兩個依賴因此都成立。","gen_driver_kconfig_dts.py 為 4160 種 compatible 各寫一個 DT_HAS_* 符號，值由 dt_compat_enabled 查 edt.pickle 的 compat2okay 決定；B1 有 11 個是 y，其中包括 TI_STELLARIS_UART。"],"predict":{"q":"沒有任何設定檔寫 \u003ccode>CONFIG_SERIAL_HAS_DRIVER=y\u003c/code>，它最後卻是 y。可能是誰設的？","a":"是另一個選項用 \u003ccode>select\u003c/code> 把它拉成 y。這裡是 \u003ccode>UART_STELLARIS\u003c/code>。"},"href":"05-kconfig-resolve.html","ready":true},{"n":6,"slug":"two-headers","title":"讓每個 .c 同時看見兩份產物（大完結）","goal":"讓每個 .c 在編譯時同時拿到 autoconf.h 和 devicetree_generated.h，把 UART0 的設定變成指令裡的常數。","done":"每條編譯指令都帶 -imacros autoconf.h；CONFIG_UART_CONSOLE 決定 uart_console.c 要不要編；DT_CHOSEN(zephyr_console) 展開成 __device_dts_ord_18（0x2124），console_out 直接載入這個常數；printk 一個字元最後寫到 0x4000c000。","status":"written","minutes":16,"conclusions":["zephyr/CMakeLists.txt 用 zephyr_compile_options 對 C、C++、組語都加上 -imacros autoconf.h；B1 的 106 條編譯指令全部帶著它。","devicetree.h 第一個 include 就是 devicetree_generated.h，編譯指令的 -I …/include/generated 讓它找得到；device.h 又 include devicetree.h，所以每個驅動都拿得到 DT 巨集。","CONFIG_UART_CONSOLE 讓 uart_console.c 被編，DT_CHOSEN(zephyr_console) 經 DEVICE_DT_GET 變成 &__device_dts_ord_18；console_out 裡這個位址是一個寫死的常數 0x2124。","printk 的第一個字元經 console_out → uart_poll_out → uart_stellaris_poll_out，dev 是 0x2124，config 是 0x22c0，最後 str r1, [r3] 把 0x2a 寫進 0x4000c000。","Zephyr 的建置在 CMake 設定階段把硬體描述和功能選擇都算成常數：DTS 先變成 edt.pickle，再分流成 DT 巨集和 Kconfig 的依賴；最後 hello_world 的輸出走的每一步都是編譯期決定好的。"],"predict":{"q":"\u003ccode>printk\u003c/code> 印出一個字，最後一步是 CPU 對某個位址寫入。這個位址是執行時查出來的，還是編譯時就決定的？","a":"編譯時就決定。它是 UART0 的暫存器位址 \u003ccode>0x4000c000\u003c/code>，來自 devicetree。"},"href":"06-two-headers.html","ready":true}],"variant":"Zephyr 4.5.99 (commit f6d6c71e94a) · B1 (qemu_cortex_m3 / samples/hello_world)","generated":"2026-12-22 01:16"};
+const D = {"v":1,"kind":"index","nav":{"prev":{"title":"Ch1：系統總覽與核心哲學","href":"../01-overview/index.html"},"next":{"title":"Ch3：系統啟動與初始化流水線","href":"../03-boot/index.html"},"viz":[{"title":"Ch2 入門：一個硬體描述經過誰、變成什麼","href":"../../codeviz/02-build/intro.html"},{"title":"Ch2 總覽：UART0 從 .dts 到 DT 巨集","href":"../../codeviz/02-build/overview.html"}]},"lab":{"title":"從命令列改一個 Kconfig 選項","html":"\u003cp>這個實驗改的是本教材的範例 app：\u003ca href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\">\u003ccode>apps/lab\u003c/code>\u003c/a>。先猜結果，再執行。QEMU 按 \u003ckbd>Ctrl\u003c/kbd>+\u003ckbd>A\u003c/kbd> 再按 \u003ckbd>X\u003c/kbd> 離開。\u003c/p>\u003cp>不改任何檔案，只在 build 指令後面加一個設定。\u003ccode>.config\u003c/code> 和 \u003ccode>autoconf.h\u003c/code> 會變成多少？\u003c/p>\u003cpre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab -- -DCONFIG_MAIN_STACK_SIZE=2048\ngrep MAIN_STACK_SIZE build-lab/zephyr/.config build-lab/zephyr/include/generated/zephyr/autoconf.h\u003c/pre>","answer":"\u003cp>兩個檔案都是 2048。命令列設定排在最後，所以蓋掉預設的 1024。\u003c/p>"},"series":{"title":"Ch2：建置系統與組態引擎","subtitle":"west build 怎麼把 Kconfig 和 DTS 變成 autoconf.h 和 devicetree_generated.h？用 hello_world 的 UART0 從頭追到 zephyr.elf","count":6},"gist":"west build 只是組出一條 cmake 指令；真正的工作在 CMake 設定階段：先把板子的 DTS 疊成一棵樹、轉成 DT_* 巨集，再把 Kconfig 片段合併、解析出每個符號的值，最後兩份產物被塞進每一個 .c 的編譯指令，全部在編譯期變成常數。","intro":"\u003cp>本系列沿用 \u003ccode>B1\u003c/code>（\u003ccode>qemu_cortex_m3\u003c/code> / \u003ccode>samples/hello_world\u003c/code>，不加額外設定）。主角是 UART0：它在 \u003ccode>lm3s6965.dtsi\u003c/code> 裡被宣告、在板子的 \u003ccode>.dts\u003c/code> 裡被打開，最後變成 \u003ccode>uart_stellaris_dev_cfg_0\u003c/code> 裡的 \u003ccode>0x4000c000\u003c/code>。同一個 UART0 也決定了 Kconfig 的 \u003ccode>CONFIG_UART_STELLARIS\u003c/code> 要不要開，所以它能把 DTS 和 Kconfig 兩條線串在一起。\u003c/p>\u003cp>\u003cb>DTS 和 Kconfig 的分工\u003c/b>：兩者都是設定，但回答不同的問題。\u003c/p>\u003ctable>\u003ctr>\u003cth>\u003c/th>\u003cth>DTS（Devicetree）\u003c/th>\u003cth>Kconfig\u003c/th>\u003c/tr>\u003ctr>\u003ctd>回答的問題\u003c/td>\u003ctd>硬體長什麼樣：有哪些週邊、位址、中斷號、有沒有啟用\u003c/td>\u003ctd>軟體要編什麼：哪些 \u003ccode>.c\u003c/code> 檔要編、功能開不開、參數多大\u003c/td>\u003c/tr>\u003ctr>\u003ctd>UART0 的例子\u003c/td>\u003ctd>UART0 在 \u003ccode>0x4000c000\u003c/code>，\u003ccode>status = \"okay\"\u003c/code>\u003c/td>\u003ctd>\u003ccode>CONFIG_UART_STELLARIS=y\u003c/code>：要編 UART 驅動\u003c/td>\u003c/tr>\u003ctr>\u003ctd>給 C 程式的結果\u003c/td>\u003ctd>\u003ccode>devicetree_generated.h\u003c/code> 裡的巨集（第 3 回）\u003c/td>\u003ctd>\u003ccode>autoconf.h\u003c/code> 裡的 \u003ccode>CONFIG_*\u003c/code>（第 4–6 回）\u003c/td>\u003c/tr>\u003c/table>\u003cp>章節順序跟著 CMake 實際的執行順序：\u003cb>DTS 先跑、Kconfig 後跑\u003c/b>，因為 Kconfig 要讀 DTS 的結果。所以本章先講 DTS（第 2、3 回），再講 Kconfig（第 4、5 回），和一般資料「先 Kconfig 後 DTS」的介紹順序相反。\u003c/p>\u003cp>本章的實測分兩種：\u003ccode>B1\u003c/code> 本身的產物（\u003ccode>build/zephyr/\u003c/code> 底下的檔案、\u003ccode>nm\u003c/code>、\u003ccode>objdump\u003c/code>、GDB），以及在 scratchpad 另外跑的「只設定、不編譯」實驗（加一個 \u003ccode>.conf\u003c/code> 或 overlay，看結果怎麼變）。實驗的 build 目錄不在 \u003ccode>~/zephyrproject\u003c/code>，用完即丟，不算新的 build ID。\u003c/p>","map":{"type":"flow","id":"map","caption":"點方框可跳到該回。注意第 2 回產生的 edt.pickle 一分為二：一邊在設定階段產生 DT_* 巨集（第 3 回），另一邊餵給 Kconfig 決定驅動開關（第 5 回），最後兩份標頭檔在編譯時會合（第 6 回）。","nodes":[{"id":"west","label":"west build","sub":"組出 cmake 指令","kind":"code","col":0,"row":0,"ch":1},{"id":"mods","label":"CMake 模組清單","sub":"dts → kconfig","kind":"stack","col":1,"row":0,"ch":1},{"id":"tree","label":"DTS → edt.pickle","sub":"疊成一棵有型別的樹","kind":"mem","col":2,"row":0,"ch":2},{"id":"dth","label":"DT 巨集標頭","sub":"devicetree_generated.h","kind":"mem","col":2,"row":1,"ch":3},{"id":"kmerge","label":"Kconfig 片段合併","sub":"defconfig + prj.conf","kind":"code","col":1,"row":1,"ch":4},{"id":"kres","label":".config / autoconf.h","sub":"每個符號一個值","kind":"mem","col":0,"row":1,"ch":5},{"id":"cc","label":"gcc 編譯","sub":"-imacros · -I → zephyr.elf","kind":"ok","col":0,"row":2,"ch":6}],"edges":[{"from":"west","to":"mods","kind":"call"},{"from":"mods","to":"tree","kind":"call"},{"from":"tree","to":"dth","kind":"data"},{"from":"tree","to":"kres","kind":"data","label":"edt.pickle"},{"from":"kmerge","to":"kres","kind":"data"},{"from":"kres","to":"cc","kind":"data"},{"from":"dth","to":"cc","kind":"data","route":"vh"}]},"chapters":[{"n":1,"slug":"west-to-cmake","title":"把一條 west build 拆成設定和建置兩步","goal":"讓一條 west build 變成「CMake 設定」和「cmake --build」兩條指令，並讓設定階段按固定順序載入 Zephyr 的模組。","done":"west 組出 -B build -GNinja -DBOARD=qemu_cortex_m3 -S hello_world 的 cmake 指令，再跑 cmake --build build；hello_world 的 find_package(Zephyr) 依序 include 20 個模組（包含 dts、kconfig）；BOARD 存進 CMakeCache.txt。","status":"written","minutes":15,"conclusions":["west 把 -b、-d、來源目錄和預設的 Ninja 翻成 -DBOARD、-B、-S、-G，加上 -- 之後的參數，組成一條 cmake 指令。","west 用 run_cmake 決定要不要重跑 CMake 設定，然後一律執行 cmake --build；B1 的 -p always 讓它依序跑 pristine、設定、建置三條指令。","hello_world 的 CMakeLists 只寫了 find_package(Zephyr)；CMake 執行 ZephyrConfig.cmake，再 include zephyr_default，Zephyr 的流程從這裡開始。","zephyr_default 用一份有順序的清單 include 每個模組並呼叫它的 _init；boards 先認板子，dts 先跑，kconfig 接著跑，最後 kernel 才偵測編譯器。"],"predict":{"q":"建置時要處理硬體描述（devicetree）和功能選項（Kconfig）。哪一個必須先處理？","a":"硬體描述先。Kconfig 有些預設值要看板子上有哪些硬體。"},"href":"01-west-to-cmake.html","ready":true},{"n":2,"slug":"devicetree-merge","title":"把板子的 DTS 疊成一棵有型別的樹","goal":"讓 SoC 的 .dtsi 和板子的 .dts 疊成一棵樹，每個節點配上 binding，屬性都有型別。","done":"C 前處理器把 lm3s6965.dtsi 併進來，dtlib 讓 &uart0 的 status 從 disabled 改成 okay，edtlib 用 compatible 找到 ti,stellaris-uart.yaml，reg 被切成 addr 0x4000c000、size 0x4c；結果存成 zephyr.dts 和 edt.pickle。","status":"written","minutes":20,"conclusions":["C 前處理器把 qemu_cortex_m3.dts、lm3s6965.dtsi、armv7-m.dtsi 和 freq.h 展開成一個 266 行的 zephyr.dts.pre；UART0 在裡面出現兩次，第一次是 disabled。","dtlib 用 &uart0 找回晶片檔建好的節點，同名屬性清掉舊值再寫新值；UART0 最後只有一個 status = \"okay\"，排在屬性清單最後。","edtlib 用 compatible 找到 ti,stellaris-uart.yaml，只為 binding 宣告的屬性建型別化的值；current-speed 是 int 115200，沒寫的 parity 補成 \"none\"。","edtlib 依 /soc 的 #address-cells=1、#size-cells=1 把 reg 切成 addr=0x4000c000、size=0x4c，再依 NVIC binding 把 interrupts 命名成 irq=5、priority=3。","gen_edt.py 建好 EDT 之後寫出 zephyr.dts（附來源行號）和 edt.pickle；UART0 在依賴順序裡排第 18 號，後面的步驟都從 edt.pickle 讀這棵樹。"],"predict":{"q":"晶片檔把 UART0 寫成 \u003ccode>disabled\u003c/code>，板子檔又把同一個節點寫成 \u003ccode>okay\u003c/code>。合併後留下哪一個？","a":"留下 \u003ccode>okay\u003c/code>。同名屬性以後面讀到的為準，板子檔排在晶片檔後面。"},"href":"02-devicetree-merge.html","ready":true},{"n":3,"slug":"dt-macros","title":"把樹上的每個值變成 C 巨集","goal":"讓 C 程式在編譯期就能用巨集拿到 UART0 的位址、中斷號和鮑率。","done":"gen_defines.py 把 /soc/uart@4000c000 命名成 DT_N_S_soc_S_uart_4000c000，寫出 135 行以它開頭的巨集；驅動的 DT_INST_REG_ADDR(0) 展開成 1073790976；uart_stellaris_dev_cfg_0 在 flash 裡就是 {0x4000c000, 12000000}，執行期不查任何表。","status":"written","minutes":17,"conclusions":["gen_defines.py 把節點路徑的每一層接成 N_S_…，非法字元換成底線，UART0 的節點識別字是 DT_N_S_soc_S_uart_4000c000。","write_regs 和 write_vanilla_props 依「節點識別字 + 位置」機械地命名；UART0 的位址是 _REG_IDX_0_VAL_ADDRESS = 1073790976，鮑率是 _P_current_speed = 115200。","gen_defines.py 為每個節點寫出 alias、標籤、instance 三種別名；instance 編號讓 okay 的節點排在前面、disabled 的排在後面，B1 的 DT_N_INST_0_ti_stellaris_uart 指向 UART0。","DT_INST_REG_ADDR(0) 經過 instance 別名找到 UART0 的節點識別字，再用 DT_CAT4 拼出 _REG_IDX_0_VAL_ADDRESS，最後只剩 1073790976U。","DT_* 巨集在前處理階段就變成整數，UART0 的 config 是 flash 裡 0x22c0 的 8 個位元組 {0x4000c000, 12000000}；執行期不解析、不查表。"],"predict":{"q":"C 程式用 \u003ccode>DT_INST_REG_ADDR(0)\u003c/code> 拿 UART0 的位址。執行時需要查表嗎？","a":"不需要。巨集在前處理階段就展開成一個整數常數。"},"href":"03-dt-macros.html","ready":true},{"n":4,"slug":"kconfig-merge","title":"把設定片段合併成一份 .config","goal":"讓板子的 defconfig 和應用的 prj.conf 合併成一份完整的 .config 和 autoconf.h。","done":"kconfig.cmake 依序列出 qemu_cortex_m3_defconfig、prj.conf，kconfig.py 先 load 第一個、再用 replace=False 合併其餘，後面的值蓋掉前面的；B1 的 .config 有 284 個設定值、422 個 is not set，autoconf.h 有 284 個 #define。","status":"written","minutes":15,"conclusions":["kconfig.cmake 依固定順序把板子 defconfig、應用程式 prj.conf、額外片段和命令列設定排成 merge_config_files；B1 的清單是 qemu_cortex_m3_defconfig、prj.conf。","kconfig.py 先用 replace=True 載入第一份片段，其餘用 replace=False 疊加，同一個符號後設的值生效；多加 a.conf 後 MAIN_STACK_SIZE 從 1024 變成 2048。","指派到不存在的符號會進 kconf.warnings，kconfig.py 印出後以 Aborting due to Kconfig warnings 中止；值被依賴關掉只印警告，設定照樣完成。","kconfig.py 寫出 .config（每個有值的符號一行，n 寫成 is not set）和 autoconf.h（只寫非 n 的符號）；B1 是 284 個值、422 個 n、284 個 #define。","kconfig.cmake 用 import_kconfig 把 .config 讀成 CMake 變數；CONFIG_UART_STELLARIS=y 讓 zephyr_library_sources_ifdef 把 uart_stellaris.c 加進建置。"],"predict":{"q":"板子和應用程式的設定檔，對同一個選項給了不同的值。誰贏？","a":"應用程式贏。設定檔依順序載入，後面的蓋掉前面的。"},"href":"04-kconfig-merge.html","ready":true},{"n":5,"slug":"kconfig-resolve","title":"決定每一個 Kconfig 符號的值","goal":"讓 5343 個 Kconfig 檔裡的每個符號，依 depends on、select、default 得到唯一的值。","done":"CONFIG_UART_STELLARIS 靠 default y 加上 DT_HAS_TI_STELLARIS_UART_ENABLED（讀 edt.pickle）變成 y；SERIAL_HAS_DRIVER 被它 select；SRAM_SIZE 的 64 來自 DTS；SERIAL_HAS_DRIVER 沒有提示文字，不能在片段裡直接指派。","status":"written","minutes":19,"conclusions":["kconfiglib 從 zephyr/Kconfig 出發，沿著 source、rsource、osource 讀進整棵樹；B1 一共解析 5343 個 Kconfig 檔，Kconfig.stellaris 在 if SERIAL 底下。","UART_STELLARIS 沒有使用者值，kconfiglib 取第一個條件成立的 default；外層 if SERIAL 和 depends on 已 AND 進條件，兩者都是 y，所以結果是 y。","select 把 UART_STELLARIS 記進 SERIAL_HAS_DRIVER 的 rev_dep，rev_dep 優先於 default，所以 SERIAL_HAS_DRIVER 被拉成 y；UART_CONSOLE 的兩個依賴因此都成立。","gen_driver_kconfig_dts.py 為 4160 種 compatible 各寫一個 DT_HAS_* 符號，值由 dt_compat_enabled 查 edt.pickle 的 compat2okay 決定；B1 有 11 個是 y，其中包括 TI_STELLARIS_UART。"],"predict":{"q":"沒有任何設定檔寫 \u003ccode>CONFIG_SERIAL_HAS_DRIVER=y\u003c/code>，它最後卻是 y。可能是誰設的？","a":"是另一個選項用 \u003ccode>select\u003c/code> 把它拉成 y。這裡是 \u003ccode>UART_STELLARIS\u003c/code>。"},"href":"05-kconfig-resolve.html","ready":true},{"n":6,"slug":"two-headers","title":"讓每個 .c 同時看見兩份產物（大完結）","goal":"讓每個 .c 在編譯時同時拿到 autoconf.h 和 devicetree_generated.h，把 UART0 的設定變成指令裡的常數。","done":"每條編譯指令都帶 -imacros autoconf.h；CONFIG_UART_CONSOLE 決定 uart_console.c 要不要編；DT_CHOSEN(zephyr_console) 展開成 __device_dts_ord_18（0x2124），console_out 直接載入這個常數；printk 一個字元最後寫到 0x4000c000。","status":"written","minutes":16,"conclusions":["zephyr/CMakeLists.txt 用 zephyr_compile_options 對 C、C++、組語都加上 -imacros autoconf.h；B1 的 106 條編譯指令全部帶著它。","devicetree.h 第一個 include 就是 devicetree_generated.h，編譯指令的 -I …/include/generated 讓它找得到；device.h 又 include devicetree.h，所以每個驅動都拿得到 DT 巨集。","CONFIG_UART_CONSOLE 讓 uart_console.c 被編，DT_CHOSEN(zephyr_console) 經 DEVICE_DT_GET 變成 &__device_dts_ord_18；console_out 裡這個位址是一個寫死的常數 0x2124。","printk 的第一個字元經 console_out → uart_poll_out → uart_stellaris_poll_out，dev 是 0x2124，config 是 0x22c0，最後 str r1, [r3] 把 0x2a 寫進 0x4000c000。","Zephyr 的建置在 CMake 設定階段把硬體描述和功能選擇都算成常數：DTS 先變成 edt.pickle，再分流成 DT 巨集和 Kconfig 的依賴；最後 hello_world 的輸出走的每一步都是編譯期決定好的。"],"predict":{"q":"\u003ccode>printk\u003c/code> 印出一個字，最後一步是 CPU 對某個位址寫入。這個位址是執行時查出來的，還是編譯時就決定的？","a":"編譯時就決定。它是 UART0 的暫存器位址 \u003ccode>0x4000c000\u003c/code>，來自 devicetree。"},"href":"06-two-headers.html","ready":true}],"variant":"Zephyr 4.5.99 (commit f6d6c71e94a) · B1 (qemu_cortex_m3 / samples/hello_world)","generated":"2026-12-24 17:38"};
 /*__END__*/
 (function () {
 'use strict';
@@ -297,10 +302,10 @@ function drawMemory(f, host, stateName) {
   st.regions.forEach((r, i) => {
     const g = el('g', { 'data-ref': r.id }, svg);
     el('rect', { x: xs[i] + 1, y: y0, width: ws[i] - 2, height: barH, rx: 4, class: 'c-' + (r.cls || 'data').split(' ')[0], 'stroke-width': 1.4 }, g);
-    // shrink the font before truncating; a truncated label keeps its full text as a tooltip
+    // 13px when it fits; narrow boxes shrink before truncating, so no information is lost. Full text is in the tooltip.
     const room = ws[i] - 10, size = s => (tw(s, 13) <= room ? 13 : tw(s, 11.5) <= room ? 11.5 : 10.5);
     const fit = (s, z) => { let t = String(s); while (t.length > 1 && tw(t, z) > room) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
-    const zl = size(r.label), zs = r.sub ? Math.min(11, size(r.sub)) : 11;
+    const zl = size(r.label), zs = r.sub ? size(r.sub) : 13;
     svgText(g, xs[i] + ws[i] / 2, y0 + (r.sub ? barH / 2 - 10 : barH / 2), fit(r.label, zl), { bold: true, size: zl });
     if (r.sub) svgText(g, xs[i] + ws[i] / 2, y0 + barH / 2 + 11, fit(r.sub, zs), { size: zs, cls: 'm' });
     el('title', {}, g).textContent = r.label + (r.sub ? ' · ' + r.sub : '');
@@ -309,7 +314,7 @@ function drawMemory(f, host, stateName) {
     const g = el('g', { 'data-ref': s.id }, svg), dn = s.side === 'bottom';
     const by = dn ? y0 + barH + 8 : y0 - 8, tick = dn ? -5 : 5;
     el('path', { d: `M${s.x1},${by + tick} L${s.x1},${by} L${s.x2},${by} L${s.x2},${by + tick}`, style: 'fill:none;stroke:var(--mute);stroke-width:1.4' }, g);
-    svgText(g, (s.x1 + s.x2) / 2, by + (dn ? 13 : -13), s.label, { size: 12.5, cls: 'm' });
+    svgText(g, (s.x1 + s.x2) / 2, by + (dn ? 13 : -13), s.label, { size: 13, cls: 'm' });
   }
   for (const p of ptrs) {
     const g = el('g', { 'data-ref': p.id }, svg);
@@ -318,7 +323,7 @@ function drawMemory(f, host, stateName) {
     const sy = ly + (p.side === 'top' ? 10 : -10);
     el('path', { d: p.lx === p.x ? `M${p.x},${sy} L${p.x},${ey}` : `M${p.lx},${sy} L${p.lx},${(sy + ey) / 2} L${p.x},${(sy + ey) / 2} L${p.x},${ey}`, style: 'stroke:var(--ptr);stroke-width:1.5;fill:none', 'marker-end': `url(#${mid})` }, g);
     el('rect', { x: p.lx - p.w / 2, y: ly - 10, width: p.w, height: 20, rx: 10, style: 'fill:var(--panel);stroke:var(--ptr);stroke-width:1' }, g);
-    svgText(g, p.lx, ly + 1, p.label, { size: 12.5, cls: 'mono' });
+    svgText(g, p.lx, ly + 1, p.label, { size: 13, cls: 'mono' });
   }
   host.replaceChildren(svg);
   return st;
@@ -331,7 +336,7 @@ function drawFlow(f, host, ctx) {
   // a node is as wide as its label needs (up to its column span), centred in its cell
   const pos = {};
   for (const n of nodes) {
-    const cell = (n.span || 1) * colW, want = Math.max(nw, tw(n.label, 13.5) + 26, n.sub ? tw(n.sub, 11.5) + 20 : 0);
+    const cell = (n.span || 1) * colW, want = Math.max(nw, tw(n.label, 13.5) + 26, n.sub ? tw(n.sub, 13) + 20 : 0);
     const w = n.span > 1 ? cell - (colW - nw) : Math.min(cell - 10, want);
     pos[n.id] = { x: padX + n.col * colW + (cell - w) / 2, y: 12 + n.row * rowH, w, h: nh };
   }
@@ -362,9 +367,9 @@ function drawFlow(f, host, ctx) {
     el('path', { d, style: `fill:none;stroke:${COL[kind]};stroke-width:${kind === 'call' ? 1.5 : 2.2}`, 'stroke-dasharray': e.dashed || kind === 'back' ? '5 4' : null, 'marker-end': `url(#fa-${kind}-${mu})` }, g);
     if (e.label) {
       const lg = el('g', { 'data-ref': e.id || null }, labLayer);
-      const w = tw(e.label, 12) + 12;
+      const w = tw(e.label, 13) + 12;
       el('rect', { x: lx - w / 2, y: ly - 10, width: w, height: 20, rx: 4, style: 'fill:var(--panel);opacity:.92' }, lg);
-      svgText(lg, lx, ly + 1, e.label, { size: 12, cls: kind === 'call' ? 'm' : null }).setAttribute('style', kind === 'call' ? '' : `fill:${COL[kind]};font-weight:600`);
+      svgText(lg, lx, ly + 1, e.label, { size: 13, cls: kind === 'call' ? 'm' : null }).setAttribute('style', kind === 'call' ? '' : `fill:${COL[kind]};font-weight:600`);
     }
   }
   for (const n of nodes) {
@@ -373,10 +378,10 @@ function drawFlow(f, host, ctx) {
     if (href) g.addEventListener('click', () => { location.href = href; });
     const kind = n.kind || 'code';
     el('rect', { x: p.x, y: p.y, width: p.w, height: p.h, rx: kind === 'hook' ? 12 : kind === 'hw' ? 2 : 7, class: 'n-' + kind, 'stroke-width': kind === 'hook' ? 2.2 : 1.4 }, g);
-    if (kind === 'hook') { el('rect', { x: p.x + p.w - 44, y: p.y - 9, width: 40, height: 17, rx: 8, style: 'fill:var(--pool-ink)' }, g); svgText(g, p.x + p.w - 24, p.y, 'eBPF', { size: 10.5, bold: true }).setAttribute('style', 'fill:var(--panel)'); }
+    if (kind === 'hook') { el('rect', { x: p.x + p.w - 48, y: p.y - 9.5, width: 46, height: 19, rx: 9.5, style: 'fill:var(--pool-ink)' }, g); svgText(g, p.x + p.w - 25, p.y, 'eBPF', { size: 13, bold: true }).setAttribute('style', 'fill:var(--panel)'); }
     const fit = (s, size) => { let t = String(s); while (t.length > 1 && tw(t, size) > p.w - 12) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
     svgText(g, p.x + p.w / 2, p.y + (n.sub ? p.h / 2 - 9 : p.h / 2), fit(n.label, 13.5), { bold: true, size: 13.5, cls: /[_()]/.test(n.label) ? 'mono' : null });
-    if (n.sub) svgText(g, p.x + p.w / 2, p.y + p.h / 2 + 11, fit(n.sub, 11.5), { size: 11.5, cls: 'm' });
+    if (n.sub) svgText(g, p.x + p.w / 2, p.y + p.h / 2 + 11, fit(n.sub, 13), { size: 13, cls: 'm' });
     el('title', {}, g).textContent = n.label + (n.sub ? '\n' + n.sub : '');
   }
   host.replaceChildren(svg);
@@ -390,17 +395,17 @@ function drawQueue(f, host) {
   f.slots.forEach((s, i) => {
     const g = el('g', { 'data-ref': s.id }, svg);
     el('rect', { x: x0 + i * sw + 1, y: y0, width: sw - 2, height: sh, rx: 3, class: 'c-' + (s.cls || 'free'), 'stroke-width': 1.3 }, g);
-    svgText(g, x0 + i * sw + sw / 2, y0 + sh / 2, s.label, { size: 12.5, bold: !!s.cls && s.cls !== 'free' });
-    svgText(g, x0 + i * sw + sw / 2, y0 + sh + 11, String(s.idx ?? i), { size: 10.5, cls: 'm mono' });
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh / 2, s.label, { size: 13, bold: !!s.cls && s.cls !== 'free' });
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh + 11, String(s.idx ?? i), { size: 13, cls: 'm mono' });
   });
   if (f.ring) el('path', { d: `M${x0 + sw * n - sw / 2},${y0} C${x0 + sw * n},${y0 - 30} ${x0},${y0 - 30} ${x0 + sw / 2},${y0 - 2}`, style: 'fill:none;stroke:var(--e-back);stroke-dasharray:5 4;stroke-width:1.4', 'marker-end': `url(#${mid})` }, svg);
   const used = {};
   for (const p of f.ptrs || []) {
     const lv = used[p.at] = (used[p.at] || 0) + 1, x = x0 + p.at * sw + sw / 2, y = y0 + sh + 22 + (lv - 1) * 0;
-    const g = el('g', { 'data-ref': p.id }, svg), w = tw(p.label, 12) + 12, ox = (lv - 1) * (w / 2 + 4);
+    const g = el('g', { 'data-ref': p.id }, svg), w = tw(p.label, 13) + 12, ox = (lv - 1) * (w / 2 + 4);
     el('path', { d: `M${x + ox},${y + 6} L${x},${y0 + sh + 18}`, style: 'stroke:var(--ptr);stroke-width:1.4;fill:none', 'marker-end': `url(#${mid})` }, g);
     el('rect', { x: x + ox - w / 2, y: y + 6, width: w, height: 19, rx: 9, style: 'fill:var(--panel);stroke:var(--ptr)' }, g);
-    svgText(g, x + ox, y + 16, p.label, { size: 12, cls: 'mono' });
+    svgText(g, x + ox, y + 16, p.label, { size: 13, cls: 'mono' });
   }
   host.replaceChildren(svg);
 }

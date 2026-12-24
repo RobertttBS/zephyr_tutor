@@ -2,6 +2,7 @@
 
 ## Current state
 
+- 2026-12-25：兩個產生器模板字級至少 13px（記憶體圖窄格放不下時仍會縮到 10.5/11.5px，避免截斷），加上 `prefers-reduced-motion`，全部頁面已重建，`tools/build-all.sh` 通過。淺色模式、互動各步驟尚未做 pm-review 走查。
 Status: Ch1–Ch7 已完成（code-story 40 回、7 個目錄頁、code-walkthrough 17 頁）。2026-12-22 的改版、Ch7 與 T1–T6 已在 2026-12-24 push 到 `main`。
 Current milestone: Ch8（執行緒間通訊與資料傳遞），還沒開始
 Last meaningful update: 2026-12-22（T1–T6 完成；`tools/build-all.sh` 0 fail 0 warn，`verify/run.sh` 16 組全部 ok）

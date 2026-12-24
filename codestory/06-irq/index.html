@@ -45,7 +45,8 @@
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);overflow-wrap:break-word;font:16px/1.85 "Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
 code,.mono{font-family:Consolas,"Cascadia Mono","SF Mono",monospace}
-p code,li code,.aside code,.conclude code,td code,.q code{background:var(--accent-soft);border-radius:4px;padding:1px 5px;font-size:.9em}
+p code,li code,.aside code,.conclude code,td code,.q code{background:var(--accent-soft);border-radius:4px;padding:1px 5px;font-size:max(13px,.9em)}
+small{font-size:max(13px,.85em)}
 a{color:var(--accent)}
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}
 .top a{text-decoration:none}
@@ -53,7 +54,7 @@ a{color:var(--accent)}
 .top button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:6px;padding:2px 10px;font:inherit;font-size:13px;cursor:pointer}
 .wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding:24px 16px 80px}
 nav.toc{position:sticky;top:64px;align-self:start;font-size:14px;line-height:1.5;max-height:calc(100vh - 90px);overflow:auto}
-nav.toc .h{color:var(--mute);font-size:12px;letter-spacing:.08em;margin-bottom:6px}
+nav.toc .h{color:var(--mute);font-size:13px;letter-spacing:.08em;margin-bottom:6px}
 nav.toc a{display:block;padding:5px 10px;border-left:2px solid var(--line);color:var(--ink2);text-decoration:none}
 nav.toc a.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 nav.toc details{display:none}
@@ -72,7 +73,7 @@ section.sec .lead{color:var(--mute);margin:0 0 8px}
 article p{margin:14px 0}
 b,strong{font-weight:700}
 .blk-walk{display:inline-block;margin:2px 0 10px;font-size:13px;text-decoration:none;border:1px solid var(--accent);border-radius:999px;padding:1px 10px}
-.cite{font-size:12px;color:var(--mute);margin:-8px 0 12px}
+.cite{font-size:13px;color:var(--mute);margin:-8px 0 12px}
 .cite span{font-family:Consolas,monospace}
 /* code */
 .code{margin:18px 0;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);overflow:hidden}
@@ -85,8 +86,8 @@ b,strong{font-weight:700}
 .code .ln .tx{white-space:pre;flex:1}
 .code .ln.off{opacity:.38}
 .code .ln.fx{background:var(--active);border-left-color:var(--chg)}
-.code .ln .tag{flex:none;margin-left:18px;font:600 11px/1.6 "Segoe UI",sans-serif;color:var(--need-ink);background:var(--need);border-radius:4px;padding:0 6px;align-self:center}
-.code .gap{padding:2px 0 2px 66px;color:var(--mute);font:italic 12px "Segoe UI",sans-serif}
+.code .ln .tag{flex:none;margin-left:18px;font:600 13px/1.6 "Segoe UI",sans-serif;color:var(--need-ink);background:var(--need);border-radius:4px;padding:0 6px;align-self:center}
+.code .gap{padding:2px 0 2px 66px;color:var(--mute);font:italic 13px "Segoe UI",sans-serif}
 .code .note{padding:7px 14px;border-top:1px solid var(--line);font-size:14px;color:var(--ink2)}
 .tk-kw{color:var(--tk-kw)}.tk-str{color:var(--tk-str)}.tk-com{color:var(--tk-com);font-style:italic}.tk-num{color:var(--tk-num)}.tk-pp{color:var(--tk-pp)}.tk-ty{color:var(--tk-ty)}
 /* figures */
@@ -115,12 +116,12 @@ svg .lit text{font-weight:700}
 .code .ln.lit{background:var(--lit);border-left-color:var(--chg)}
 span[data-ref],span[data-state]{border-bottom:2px dotted var(--chg);cursor:help}
 span[data-ref].lit{background:var(--active)}
-.fx-hint{font-size:12px;color:var(--mute);margin-left:auto}
+.fx-hint{font-size:13px;color:var(--mute);margin-left:auto}
 /* chain / struct / table */
 .chain{font-size:14px}
 .chain .it{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;padding:4px 8px;border-radius:6px;position:relative}
 .chain .it .fn{font-family:Consolas,monospace;font-weight:600;min-width:0}
-.chain .it .fl{font-family:Consolas,monospace;font-size:12px;color:var(--mute)}
+.chain .it .fl{font-family:Consolas,monospace;font-size:13px;color:var(--mute)}
 .chain .it .nt{color:var(--ink2);font-size:13.5px}
 .chain .it.d1,.chain .it.d2,.chain .it.d3,.chain .it.d4,.chain .it.d5{border-left:2px solid var(--line);border-radius:0 6px 6px 0}
 .chain .it.cl-hot{background:var(--active)} .chain .it.cl-ok{background:var(--good)} .chain .it.cl-bad{background:var(--bad)} .chain .it.cl-dim{opacity:.55} .chain .it.cl-info{background:var(--need)}
@@ -130,7 +131,7 @@ span[data-ref].lit{background:var(--active)}
 .struct .fr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:4px 10px;border-top:1px solid var(--line)}
 .struct .fr:first-of-type{border-top:0}
 .struct .fr .nm{font-family:Consolas,monospace;font-weight:600}
-.struct .fr .ty{font-family:Consolas,monospace;color:var(--mute);font-size:12px;text-align:right}
+.struct .fr .ty{font-family:Consolas,monospace;color:var(--mute);font-size:13px;text-align:right}
 .struct .fr .vl{grid-column:1/-1;font-family:Consolas,monospace;color:var(--moved-ink)}
 .struct .fr .no{grid-column:1/-1;color:var(--ink2);font-size:13px;line-height:1.5}
 .struct .fr.gap{color:var(--mute);font-style:italic;display:block}
@@ -160,7 +161,7 @@ details.aside.deep{border-style:dashed;background:transparent} details.aside.dee
 .verify{margin-top:48px;padding:16px 20px;border:2px solid var(--good-ink);background:var(--good);border-radius:12px}
 .verify h2{margin:0 0 6px;font-size:22px;color:var(--good-ink)}
 .conclude{margin:22px 0 6px;padding:14px 18px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;font-weight:700;font-size:17px;line-height:1.7}
-.conclude .lb{display:block;font-size:12px;letter-spacing:.1em;color:var(--accent);font-weight:700}
+.conclude .lb{display:block;font-size:13px;letter-spacing:.1em;color:var(--accent);font-weight:700}
 .recap{margin-top:56px;padding:20px 22px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 .recap h2{margin:0 0 6px;font-size:22px}
 .recap ol{margin:8px 0 0;padding-left:22px}
@@ -173,7 +174,7 @@ details.aside.deep{border-style:dashed;background:transparent} details.aside.dee
 .pn .r{text-align:right}
 .pn small{display:block;color:var(--mute)}
 .pn span{opacity:.55}
-.stamp{margin-top:32px;font-size:12px;color:var(--mute);line-height:1.7}
+.stamp{margin-top:32px;font-size:13px;color:var(--mute);line-height:1.7}
 .stamp b{color:var(--ink2)}
 .stamp .w{color:var(--need-ink)}
 /* index */
@@ -185,7 +186,7 @@ details.aside.deep{border-style:dashed;background:transparent} details.aside.dee
 .ch .h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .ch .h .no{font-weight:700;color:var(--accent);font-size:13px;flex:none}
 .ch .h .tt{font-weight:700;font-size:18px}
-.ch .h .st{margin-left:auto;font-size:12px;border-radius:999px;padding:0 10px;border:1px solid var(--line);color:var(--mute)}
+.ch .h .st{margin-left:auto;font-size:13px;border-radius:999px;padding:0 10px;border:1px solid var(--line);color:var(--mute)}
 .ch .h .st.w{background:var(--good);color:var(--good-ink);border-color:transparent}
 .ch .q{color:var(--ink2);margin-top:2px}
 .ch .a{color:var(--mute);font-size:14px;margin-top:4px}
@@ -204,13 +205,17 @@ svg g.go{cursor:pointer}
 }
 @media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  svg [data-ref]{transition:none}
+}
 </style>
 </head>
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
 <script>
-const D = {"v":1,"kind":"index","nav":{"prev":{"title":"Ch5：確定性排程器","href":"../05-sched/index.html"},"next":{"title":"Ch7：核心同步與鎖機制","href":"../07-sync/index.html"},"viz":[{"title":"Ch6 k_work 入門：一件工作、一條清單、一個專門做事的執行緒","href":"../../codeviz/06-irq/intro.html"},{"title":"Ch6 k_work 總覽：送出一件工作，到 handler 被執行","href":"../../codeviz/06-irq/overview.html"}]},"lab":{"title":"在 ISR 裡把同一件工作送出兩次","html":"\u003cp>這個實驗改的是本教材的範例 app：\u003ca href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\">\u003ccode>apps/lab\u003c/code>\u003c/a>。先猜結果，再執行。QEMU 按 \u003ckbd>Ctrl\u003c/kbd>+\u003ckbd>A\u003c/kbd> 再按 \u003ckbd>X\u003c/kbd> 離開。\u003c/p>\u003cp>把 \u003ccode>lab_timer_isr\u003c/code> 裡送出工作的那一行換成：\u003c/p>\u003cpre>submit_ret = k_work_submit(&amp;lab_work);\nsubmit_ret = submit_ret * 10 + k_work_submit(&amp;lab_work);\u003c/pre>\u003cp>原本輸出 \u003ccode>ret=1\u003c/code>。現在十位數是第一次的回傳值，個位數是第二次的。會印出多少？\u003c/p>\u003cpre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\nwest build -d build-lab -t run\u003c/pre>","answer":"\u003cp>印出 \u003ccode>ret=10\u003c/code>：第一次回傳 1（已排入），第二次回傳 0（已經在排隊，不重複加入）。ISR 還沒結束，工作執行緒沒有機會把它取走。\u003c/p>"},"series":{"title":"Ch6：中斷處理與延遲執行","subtitle":"IRQ_CONNECT 寫下的 ISR，最後怎麼變成向量表裡的一格？ISR 做不完的事又交給誰？","count":6},"gist":"IRQ_CONNECT 只在 ELF 的 .intList 留下一筆紀錄，gen_isr_tables.py 在第二次連結前把它們排成向量表和 _sw_isr_table；中斷來時 _isr_wrapper 用 IPSR 查表呼叫 ISR，direct ISR 則跳過查表；ISR 不能等待，所以做不完的事用 k_work 交給 workqueue 執行緒。","intro":"\u003cp>本章不用前面幾章的 \u003ccode>B1\u003c/code>（hello_world）。\u003ccode>B1\u003c/code> 的 \u003ccode>_sw_isr_table\u003c/code> 43 格全是 \u003ccode>z_irq_spurious\u003c/code>，沒有任何驅動呼叫 \u003ccode>IRQ_CONNECT\u003c/code>；\u003ccode>k_work\u003c/code> 的程式碼也沒有被連結進去。所以本系列改用兩個 build，board 都是 \u003ccode>qemu_cortex_m3\u003c/code>：第 1–5 回用 \u003ccode>B8\u003c/code>（\u003ccode>tests/arch/common/gen_isr_table\u003c/code>），它在第 39、40 格各放一個 \u003ccode>IRQ_CONNECT\u003c/code> 的 ISR、第 41、42 格各放一個 direct ISR，並用軟體觸發中斷；第 6 回用 \u003ccode>B9\u003c/code>（\u003ccode>samples/subsys/tracing/basic\u003c/code>，關掉 tracing），thread_a 會送出一個 \u003ccode>k_work\u003c/code>。\u003c/p>","map":{"type":"flow","id":"map","nodes":[{"id":"vt","label":"兩張表","sub":"向量表 · _sw_isr_table","kind":"mem","col":0,"row":0,"ch":1},{"id":"conn","label":"IRQ_CONNECT","sub":".intList 紀錄","kind":"code","col":1,"row":0,"ch":2},{"id":"gen","label":"gen_isr_tables.py","sub":"第二次連結前產表","kind":"code","col":2,"row":0,"ch":3},{"id":"wrap","label":"_isr_wrapper","sub":"IPSR → 查表 → ISR(arg)","kind":"code","col":2,"row":1,"ch":4},{"id":"direct","label":"direct ISR","sub":"向量直達 · ISR 的限制","kind":"note","col":1,"row":1,"ch":5},{"id":"work","label":"k_work","sub":"交給 workqueue 執行緒","kind":"ok","col":0,"row":1,"ch":6}],"edges":[{"from":"vt","to":"conn","kind":"data"},{"from":"conn","to":"gen","kind":"data"},{"from":"gen","to":"wrap","kind":"data"},{"from":"wrap","to":"direct","kind":"call"},{"from":"direct","to":"work","kind":"call"}],"caption":"點任何一格可直接跳到該回；由左而右再折返讀完兩張表、編譯期紀錄、產表腳本、共用入口、direct ISR 與 k_work。"},"chapters":[{"n":1,"slug":"two-tables","title":"讓 CPU 知道中斷來了要跳去哪","goal":"知道 Cortex-M 怎麼用中斷號碼找到要執行的程式，以及 Zephyr 為什麼準備兩張表。","done":"向量表前 16 格是系統例外、後 43 格是外部中斷，硬體只認這張表；B8 第 0–40 格指向 _isr_wrapper、第 41、42 格直接指向 isr2、isr1；_sw_isr_table 每格是 8 B 的 {arg, isr}，第 39、40 格是 isr4、isr3 和它們的參數。","status":"written","minutes":12,"conclusions":["向量表第 n 格放例外 n 的處理函式位址；CPU 收到例外 n 時讀 VTOR + 4 × n，跳到那個位址。","_irq_vector_table 的 43 格由 linker 接在 16 格系統例外後面，從 0x40 開始；IRQ n 在第 16 + n 格。","_sw_isr_table 每格 8 B 的 {arg, isr}，以 IRQ 號碼為索引；B8 第 39、40 格是 isr4、isr3 和它們的參數，其他都是 z_irq_spurious。","外部中斷有兩條路：向量指向 _isr_wrapper 的，查 _sw_isr_table 呼叫帶參數的 ISR；向量直接指向 ISR 的，跳過查表。B8 的 IRQ 39、40 走前者，41、42 走後者。"],"predict":{"q":"CPU 收到第 n 號例外，怎麼知道要跳去哪裡？","a":"讀向量表的第 n 格，裡面就是處理函式的位址。"},"href":"01-two-tables.html","ready":true},{"n":2,"slug":"irq-connect","title":"把 IRQ_CONNECT 的參數留在 ELF 裡","goal":"讓編譯器在編譯時就記下「哪一號中斷、哪個 ISR、什麼參數」，不在執行期填表。","done":"IRQ_CONNECT 展開成 Z_ISR_DECLARE，在 .intList 放一筆 16 B 的 {irq, flags, func, param}；優先級和開關在執行期才寫進 NVIC；B8 的 zephyr_pre0.elf 的 .intList 有 8 B 表頭加 4 筆紀錄。","status":"written","minutes":13,"conclusions":["IRQ_CONNECT 展開後，Z_ISR_DECLARE 在編譯時留下紀錄、z_arm_irq_priority_set 在執行時設定 NVIC 優先級；開關中斷另由 irq_enable 負責。","Z_ISR_DECLARE 在 .intList section 放一個 static 的 struct _isr_list，存 {irq, flags, func, param}；isr4 那一筆是 {39, 0, 0x125, 0xca55e77e}。","linker 把表頭 .irq_info 和所有 .intList 紀錄收成一個 .intList section；B8 是 8 B 表頭 {43, 0} 加 4 筆紀錄，只存在 zephyr_pre0.elf。","IRQ_CONNECT 的優先級和 irq_enable 的開關都在執行時寫進 NVIC：IRQ 39 的優先級位元組從 0x20 變 0x40，ISER1 的第 7 位變 1。"],"predict":{"q":"\u003ccode>IRQ_CONNECT\u003c/code> 留下的登記紀錄，會跟著程式一起燒進晶片嗎？","a":"不會。它只存在第一次連結的 ELF，給建置腳本讀。最後的映像裡只有排好的表格。"},"href":"02-irq-connect.html","ready":true},{"n":3,"slug":"gen-isr-tables","title":"在 build 時把紀錄排成兩張表","goal":"把散在各 .o 的紀錄，排成以中斷號碼為索引的陣列，並放進最終的 ELF。","done":"第一次連結產生 zephyr_pre0.elf，表格先用預設值佔位；gen_isr_tables.py 讀它的 .intList，沒人登記的格子填預設值，產出 isr_tables.c；第二次連結時位址不變、.intList 被丟掉；B8 的 isr_tables.c 第 39–42 格與 GDB 讀值一致。","status":"written","minutes":12,"conclusions":["ISR 表格要等第一次連結知道位址後才產生；B8 先連結出 zephyr_pre0.elf，gen_isr_tables.py 讀它產生 isr_tables.c，再連結出 zephyr.elf。","arch/common/isr_tables.c 提供同樣大小的佔位表，只在第一次連結被用到；換成產生的表後，B8 兩張表和所有 ISR 的位址都沒有變。","parser 依 flags 把 direct 紀錄放進 vt[irq]、一般紀錄放進 swt[irq]，重複登記報錯；B8 得到 vt[41]、vt[42] 和 swt[39]、swt[40] 四格有內容。","gen_isr_tables.py 把向量表空格填 _isr_wrapper、software ISR 表空格填 {0, z_irq_spurious}，登記過的格子直接寫位址數字，輸出 isr_tables.c 給最後一次連結。"],"predict":{"q":"中斷表格要填 ISR 的位址，而位址要連結完才知道；表格本身又要參加連結。這個循環怎麼解開？","a":"連結兩次。第一次用大小相同的佔位表得到位址，產生真正的表格後再連結一次。"},"href":"03-gen-isr-tables.html","ready":true},{"n":4,"slug":"isr-wrapper","title":"中斷發生時找到 ISR 和它的參數","goal":"讓所有一般中斷共用一個入口，由它查表呼叫正確的 ISR，結束時決定要不要換執行緒。","done":"_isr_wrapper 讀 IPSR 減 16 得到中斷號碼，查 _sw_isr_table 呼叫 isr(arg)，最後跳到 z_arm_exc_exit 檢查要不要觸發 PendSV；GDB 在 B8 觸發第 39 號中斷時看到 IPSR=55、r0=0xca55e77e。","status":"written","minutes":10,"conclusions":["NVIC 的 pending 位元被設起後，CPU 存好 8 個暫存器、改用中斷堆疊，跳到第 55 格的 _isr_wrapper，此時 IPSR = 55。","_isr_wrapper 用一條 mrs 讀出 IPSR，減 16 得到 IRQ 號碼；B8 觸發 IRQ 39 時讀到 55，減 16 是 39。","_isr_wrapper 把 _sw_isr_table[39] 的 arg 放進 r0、isr 放進 r1 再 blx r1；isr4 收到的參數是 0xca55e77e。","z_arm_exc_exit 只在 ready_q.cache 和 current 不同時設 PendSV；IRQ 39 結束時兩者都是 ztest_thread，不設 PendSV，返回 test_irq 繼續。"],"predict":{"q":"進入中斷時，CPU 的 IPSR 讀到 55。這是第幾號外部中斷？提示：前 16 格留給系統例外。","a":"第 39 號，55 − 16 = 39。"},"href":"04-isr-wrapper.html","ready":true},{"n":5,"slug":"direct-isr","title":"跳過查表：direct ISR 與 ISR 的限制","goal":"知道 direct ISR 省掉了哪些步驟、要自己補哪些事，以及任何 ISR 都不能做的事。","done":"IRQ_DIRECT_CONNECT 讓向量表那一格直接指向 ISR，ISR_DIRECT_DECLARE 包上 header/footer，由回傳值決定要不要呼叫 z_arm_int_exit；k_is_in_isr 用 IPSR 是否為 0 判斷；ISR 裡不能等待；GDB 在第 42 號中斷看到 isr1 直接被呼叫，IPSR=58，堆疊上沒有 _isr_wrapper。","status":"written","minutes":12,"conclusions":["IRQ_DIRECT_CONNECT 在 .intList 留下 flags = 1、param = NULL 的紀錄；腳本據此把 isr1 的位址直接寫進向量表第 58 格。","ISR_DIRECT_DECLARE 用 interrupt 屬性讓 GCC 補上 SP 對齊，再把使用者的函式本體包在 header 和 footer 之間；CPU 直接跳進 isr1，IPSR = 58，呼叫堆疊上沒有 _isr_wrapper。","footer 只在 _body 回傳非 0 時呼叫 z_arm_int_exit；isr2 回傳 1，在 IPSR 57 時進入 z_arm_int_exit，但 cache = current，所以不設 PendSV。","arch_is_in_isr 用 IPSR 是否為 0 判斷是否在 ISR 裡；k_sem_take 只允許 ISR 用 K_NO_WAIT，z_pend_curr 在 ISR 裡直接 k_panic，resched 讓 ISR 裡不當場換人。在 isr2 裡 k_is_in_isr() 是 true，_current 仍是 ztest_thread。"],"predict":{"q":"在 ISR 裡可以呼叫 \u003ccode>k_sem_take(&amp;sem, K_FOREVER)\u003c/code> 嗎？","a":"不可以。等待需要把目前的執行緒換下，但 ISR 不是執行緒。ISR 只能用 \u003ccode>K_NO_WAIT\u003c/code>。"},"href":"05-direct-isr.html","ready":true},{"n":6,"slug":"k-work","title":"把做不完的事交給執行緒（大完結）","goal":"讓 ISR（或任何人）把一件工作排進佇列，由 workqueue 執行緒稍後執行。","done":"k_work_submit 把 work 接到 k_sys_work_q 的 pending 串列、設 QUEUED、喚醒等在 notifyq 上的 workqueue 執行緒；work_queue_main 取出 work、設 RUNNING、呼叫 handler；B9 的 sysworkq 優先級 -1，所以 thread_a 呼叫 k_work_submit 還沒返回，handler 就已經跑完。","status":"written","minutes":15,"conclusions":["K_WORK_DEFINE 產生一個 16 B 的 struct k_work，handler 欄位指向 demo_work_handler，其他欄位都是 0。","開機時 sys_work_q_init 建立優先級 -1 的 sysworkq；沒有工作時它在 work_queue_main 裡呼叫 z_sched_wait，睡在 notifyq 上。","submit_to_queue_locked 設 QUEUED、queue_submit_locked 把 demo_work 接到 pending 尾端並叫醒 sysworkq；這時 sysworkq 已在 ready queue，cache 指向它，但 CPU 還在 thread_a。","z_reschedule 讓優先級 -1 的 sysworkq 搶到 CPU；work_queue_main 取出 demo_work、設 RUNNING、清 QUEUED，在執行緒模式呼叫 demo_work_handler。","ISR 只做讀硬體和 k_work_submit；submit 不會等待，ISR 裡也不當場換人，而是由 z_arm_exc_exit 設 PendSV，返回後由工作執行緒呼叫 handler。"],"predict":{"q":"ISR 呼叫 \u003ccode>k_work_submit\u003c/code> 送出一件工作。工作會在這個呼叫返回之前執行嗎？","a":"不會。ISR 裡不會當場換人，要等中斷結束，才輪到工作執行緒執行。"},"href":"06-k-work.html","ready":true}],"variant":"Zephyr 4.5.99 (commit f6d6c71e94a) · B8 (qemu_cortex_m3 / tests/arch/common/gen_isr_table)：第 1–5 回 · B9 (qemu_cortex_m3 / samples/subsys/tracing/basic, TRACING=n)：第 6 回 · 第 6 回「從 ISR 送出」用 B10 (apps/lab)","generated":"2026-12-22 01:16"};
+const D = {"v":1,"kind":"index","nav":{"prev":{"title":"Ch5：確定性排程器","href":"../05-sched/index.html"},"next":{"title":"Ch7：核心同步與鎖機制","href":"../07-sync/index.html"},"viz":[{"title":"Ch6 k_work 入門：一件工作、一條清單、一個專門做事的執行緒","href":"../../codeviz/06-irq/intro.html"},{"title":"Ch6 k_work 總覽：送出一件工作，到 handler 被執行","href":"../../codeviz/06-irq/overview.html"}]},"lab":{"title":"在 ISR 裡把同一件工作送出兩次","html":"\u003cp>這個實驗改的是本教材的範例 app：\u003ca href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\">\u003ccode>apps/lab\u003c/code>\u003c/a>。先猜結果，再執行。QEMU 按 \u003ckbd>Ctrl\u003c/kbd>+\u003ckbd>A\u003c/kbd> 再按 \u003ckbd>X\u003c/kbd> 離開。\u003c/p>\u003cp>把 \u003ccode>lab_timer_isr\u003c/code> 裡送出工作的那一行換成：\u003c/p>\u003cpre>submit_ret = k_work_submit(&amp;lab_work);\nsubmit_ret = submit_ret * 10 + k_work_submit(&amp;lab_work);\u003c/pre>\u003cp>原本輸出 \u003ccode>ret=1\u003c/code>。現在十位數是第一次的回傳值，個位數是第二次的。會印出多少？\u003c/p>\u003cpre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\nwest build -d build-lab -t run\u003c/pre>","answer":"\u003cp>印出 \u003ccode>ret=10\u003c/code>：第一次回傳 1（已排入），第二次回傳 0（已經在排隊，不重複加入）。ISR 還沒結束，工作執行緒沒有機會把它取走。\u003c/p>"},"series":{"title":"Ch6：中斷處理與延遲執行","subtitle":"IRQ_CONNECT 寫下的 ISR，最後怎麼變成向量表裡的一格？ISR 做不完的事又交給誰？","count":6},"gist":"IRQ_CONNECT 只在 ELF 的 .intList 留下一筆紀錄，gen_isr_tables.py 在第二次連結前把它們排成向量表和 _sw_isr_table；中斷來時 _isr_wrapper 用 IPSR 查表呼叫 ISR，direct ISR 則跳過查表；ISR 不能等待，所以做不完的事用 k_work 交給 workqueue 執行緒。","intro":"\u003cp>本章不用前面幾章的 \u003ccode>B1\u003c/code>（hello_world）。\u003ccode>B1\u003c/code> 的 \u003ccode>_sw_isr_table\u003c/code> 43 格全是 \u003ccode>z_irq_spurious\u003c/code>，沒有任何驅動呼叫 \u003ccode>IRQ_CONNECT\u003c/code>；\u003ccode>k_work\u003c/code> 的程式碼也沒有被連結進去。所以本系列改用兩個 build，board 都是 \u003ccode>qemu_cortex_m3\u003c/code>：第 1–5 回用 \u003ccode>B8\u003c/code>（\u003ccode>tests/arch/common/gen_isr_table\u003c/code>），它在第 39、40 格各放一個 \u003ccode>IRQ_CONNECT\u003c/code> 的 ISR、第 41、42 格各放一個 direct ISR，並用軟體觸發中斷；第 6 回用 \u003ccode>B9\u003c/code>（\u003ccode>samples/subsys/tracing/basic\u003c/code>，關掉 tracing），thread_a 會送出一個 \u003ccode>k_work\u003c/code>。\u003c/p>","map":{"type":"flow","id":"map","nodes":[{"id":"vt","label":"兩張表","sub":"向量表 · _sw_isr_table","kind":"mem","col":0,"row":0,"ch":1},{"id":"conn","label":"IRQ_CONNECT","sub":".intList 紀錄","kind":"code","col":1,"row":0,"ch":2},{"id":"gen","label":"gen_isr_tables.py","sub":"第二次連結前產表","kind":"code","col":2,"row":0,"ch":3},{"id":"wrap","label":"_isr_wrapper","sub":"IPSR → 查表 → ISR(arg)","kind":"code","col":2,"row":1,"ch":4},{"id":"direct","label":"direct ISR","sub":"向量直達 · ISR 的限制","kind":"note","col":1,"row":1,"ch":5},{"id":"work","label":"k_work","sub":"交給 workqueue 執行緒","kind":"ok","col":0,"row":1,"ch":6}],"edges":[{"from":"vt","to":"conn","kind":"data"},{"from":"conn","to":"gen","kind":"data"},{"from":"gen","to":"wrap","kind":"data"},{"from":"wrap","to":"direct","kind":"call"},{"from":"direct","to":"work","kind":"call"}],"caption":"點任何一格可直接跳到該回；由左而右再折返讀完兩張表、編譯期紀錄、產表腳本、共用入口、direct ISR 與 k_work。"},"chapters":[{"n":1,"slug":"two-tables","title":"讓 CPU 知道中斷來了要跳去哪","goal":"知道 Cortex-M 怎麼用中斷號碼找到要執行的程式，以及 Zephyr 為什麼準備兩張表。","done":"向量表前 16 格是系統例外、後 43 格是外部中斷，硬體只認這張表；B8 第 0–40 格指向 _isr_wrapper、第 41、42 格直接指向 isr2、isr1；_sw_isr_table 每格是 8 B 的 {arg, isr}，第 39、40 格是 isr4、isr3 和它們的參數。","status":"written","minutes":12,"conclusions":["向量表第 n 格放例外 n 的處理函式位址；CPU 收到例外 n 時讀 VTOR + 4 × n，跳到那個位址。","_irq_vector_table 的 43 格由 linker 接在 16 格系統例外後面，從 0x40 開始；IRQ n 在第 16 + n 格。","_sw_isr_table 每格 8 B 的 {arg, isr}，以 IRQ 號碼為索引；B8 第 39、40 格是 isr4、isr3 和它們的參數，其他都是 z_irq_spurious。","外部中斷有兩條路：向量指向 _isr_wrapper 的，查 _sw_isr_table 呼叫帶參數的 ISR；向量直接指向 ISR 的，跳過查表。B8 的 IRQ 39、40 走前者，41、42 走後者。"],"predict":{"q":"CPU 收到第 n 號例外，怎麼知道要跳去哪裡？","a":"讀向量表的第 n 格，裡面就是處理函式的位址。"},"href":"01-two-tables.html","ready":true},{"n":2,"slug":"irq-connect","title":"把 IRQ_CONNECT 的參數留在 ELF 裡","goal":"讓編譯器在編譯時就記下「哪一號中斷、哪個 ISR、什麼參數」，不在執行期填表。","done":"IRQ_CONNECT 展開成 Z_ISR_DECLARE，在 .intList 放一筆 16 B 的 {irq, flags, func, param}；優先級和開關在執行期才寫進 NVIC；B8 的 zephyr_pre0.elf 的 .intList 有 8 B 表頭加 4 筆紀錄。","status":"written","minutes":13,"conclusions":["IRQ_CONNECT 展開後，Z_ISR_DECLARE 在編譯時留下紀錄、z_arm_irq_priority_set 在執行時設定 NVIC 優先級；開關中斷另由 irq_enable 負責。","Z_ISR_DECLARE 在 .intList section 放一個 static 的 struct _isr_list，存 {irq, flags, func, param}；isr4 那一筆是 {39, 0, 0x125, 0xca55e77e}。","linker 把表頭 .irq_info 和所有 .intList 紀錄收成一個 .intList section；B8 是 8 B 表頭 {43, 0} 加 4 筆紀錄，只存在 zephyr_pre0.elf。","IRQ_CONNECT 的優先級和 irq_enable 的開關都在執行時寫進 NVIC：IRQ 39 的優先級位元組從 0x20 變 0x40，ISER1 的第 7 位變 1。"],"predict":{"q":"\u003ccode>IRQ_CONNECT\u003c/code> 留下的登記紀錄，會跟著程式一起燒進晶片嗎？","a":"不會。它只存在第一次連結的 ELF，給建置腳本讀。最後的映像裡只有排好的表格。"},"href":"02-irq-connect.html","ready":true},{"n":3,"slug":"gen-isr-tables","title":"在 build 時把紀錄排成兩張表","goal":"把散在各 .o 的紀錄，排成以中斷號碼為索引的陣列，並放進最終的 ELF。","done":"第一次連結產生 zephyr_pre0.elf，表格先用預設值佔位；gen_isr_tables.py 讀它的 .intList，沒人登記的格子填預設值，產出 isr_tables.c；第二次連結時位址不變、.intList 被丟掉；B8 的 isr_tables.c 第 39–42 格與 GDB 讀值一致。","status":"written","minutes":12,"conclusions":["ISR 表格要等第一次連結知道位址後才產生；B8 先連結出 zephyr_pre0.elf，gen_isr_tables.py 讀它產生 isr_tables.c，再連結出 zephyr.elf。","arch/common/isr_tables.c 提供同樣大小的佔位表，只在第一次連結被用到；換成產生的表後，B8 兩張表和所有 ISR 的位址都沒有變。","parser 依 flags 把 direct 紀錄放進 vt[irq]、一般紀錄放進 swt[irq]，重複登記報錯；B8 得到 vt[41]、vt[42] 和 swt[39]、swt[40] 四格有內容。","gen_isr_tables.py 把向量表空格填 _isr_wrapper、software ISR 表空格填 {0, z_irq_spurious}，登記過的格子直接寫位址數字，輸出 isr_tables.c 給最後一次連結。"],"predict":{"q":"中斷表格要填 ISR 的位址，而位址要連結完才知道；表格本身又要參加連結。這個循環怎麼解開？","a":"連結兩次。第一次用大小相同的佔位表得到位址，產生真正的表格後再連結一次。"},"href":"03-gen-isr-tables.html","ready":true},{"n":4,"slug":"isr-wrapper","title":"中斷發生時找到 ISR 和它的參數","goal":"讓所有一般中斷共用一個入口，由它查表呼叫正確的 ISR，結束時決定要不要換執行緒。","done":"_isr_wrapper 讀 IPSR 減 16 得到中斷號碼，查 _sw_isr_table 呼叫 isr(arg)，最後跳到 z_arm_exc_exit 檢查要不要觸發 PendSV；GDB 在 B8 觸發第 39 號中斷時看到 IPSR=55、r0=0xca55e77e。","status":"written","minutes":10,"conclusions":["NVIC 的 pending 位元被設起後，CPU 存好 8 個暫存器、改用中斷堆疊，跳到第 55 格的 _isr_wrapper，此時 IPSR = 55。","_isr_wrapper 用一條 mrs 讀出 IPSR，減 16 得到 IRQ 號碼；B8 觸發 IRQ 39 時讀到 55，減 16 是 39。","_isr_wrapper 把 _sw_isr_table[39] 的 arg 放進 r0、isr 放進 r1 再 blx r1；isr4 收到的參數是 0xca55e77e。","z_arm_exc_exit 只在 ready_q.cache 和 current 不同時設 PendSV；IRQ 39 結束時兩者都是 ztest_thread，不設 PendSV，返回 test_irq 繼續。"],"predict":{"q":"進入中斷時，CPU 的 IPSR 讀到 55。這是第幾號外部中斷？提示：前 16 格留給系統例外。","a":"第 39 號，55 − 16 = 39。"},"href":"04-isr-wrapper.html","ready":true},{"n":5,"slug":"direct-isr","title":"跳過查表：direct ISR 與 ISR 的限制","goal":"知道 direct ISR 省掉了哪些步驟、要自己補哪些事，以及任何 ISR 都不能做的事。","done":"IRQ_DIRECT_CONNECT 讓向量表那一格直接指向 ISR，ISR_DIRECT_DECLARE 包上 header/footer，由回傳值決定要不要呼叫 z_arm_int_exit；k_is_in_isr 用 IPSR 是否為 0 判斷；ISR 裡不能等待；GDB 在第 42 號中斷看到 isr1 直接被呼叫，IPSR=58，堆疊上沒有 _isr_wrapper。","status":"written","minutes":12,"conclusions":["IRQ_DIRECT_CONNECT 在 .intList 留下 flags = 1、param = NULL 的紀錄；腳本據此把 isr1 的位址直接寫進向量表第 58 格。","ISR_DIRECT_DECLARE 用 interrupt 屬性讓 GCC 補上 SP 對齊，再把使用者的函式本體包在 header 和 footer 之間；CPU 直接跳進 isr1，IPSR = 58，呼叫堆疊上沒有 _isr_wrapper。","footer 只在 _body 回傳非 0 時呼叫 z_arm_int_exit；isr2 回傳 1，在 IPSR 57 時進入 z_arm_int_exit，但 cache = current，所以不設 PendSV。","arch_is_in_isr 用 IPSR 是否為 0 判斷是否在 ISR 裡；k_sem_take 只允許 ISR 用 K_NO_WAIT，z_pend_curr 在 ISR 裡直接 k_panic，resched 讓 ISR 裡不當場換人。在 isr2 裡 k_is_in_isr() 是 true，_current 仍是 ztest_thread。"],"predict":{"q":"在 ISR 裡可以呼叫 \u003ccode>k_sem_take(&amp;sem, K_FOREVER)\u003c/code> 嗎？","a":"不可以。等待需要把目前的執行緒換下，但 ISR 不是執行緒。ISR 只能用 \u003ccode>K_NO_WAIT\u003c/code>。"},"href":"05-direct-isr.html","ready":true},{"n":6,"slug":"k-work","title":"把做不完的事交給執行緒（大完結）","goal":"讓 ISR（或任何人）把一件工作排進佇列，由 workqueue 執行緒稍後執行。","done":"k_work_submit 把 work 接到 k_sys_work_q 的 pending 串列、設 QUEUED、喚醒等在 notifyq 上的 workqueue 執行緒；work_queue_main 取出 work、設 RUNNING、呼叫 handler；B9 的 sysworkq 優先級 -1，所以 thread_a 呼叫 k_work_submit 還沒返回，handler 就已經跑完。","status":"written","minutes":15,"conclusions":["K_WORK_DEFINE 產生一個 16 B 的 struct k_work，handler 欄位指向 demo_work_handler，其他欄位都是 0。","開機時 sys_work_q_init 建立優先級 -1 的 sysworkq；沒有工作時它在 work_queue_main 裡呼叫 z_sched_wait，睡在 notifyq 上。","submit_to_queue_locked 設 QUEUED、queue_submit_locked 把 demo_work 接到 pending 尾端並叫醒 sysworkq；這時 sysworkq 已在 ready queue，cache 指向它，但 CPU 還在 thread_a。","z_reschedule 讓優先級 -1 的 sysworkq 搶到 CPU；work_queue_main 取出 demo_work、設 RUNNING、清 QUEUED，在執行緒模式呼叫 demo_work_handler。","ISR 只做讀硬體和 k_work_submit；submit 不會等待，ISR 裡也不當場換人，而是由 z_arm_exc_exit 設 PendSV，返回後由工作執行緒呼叫 handler。"],"predict":{"q":"ISR 呼叫 \u003ccode>k_work_submit\u003c/code> 送出一件工作。工作會在這個呼叫返回之前執行嗎？","a":"不會。ISR 裡不會當場換人，要等中斷結束，才輪到工作執行緒執行。"},"href":"06-k-work.html","ready":true}],"variant":"Zephyr 4.5.99 (commit f6d6c71e94a) · B8 (qemu_cortex_m3 / tests/arch/common/gen_isr_table)：第 1–5 回 · B9 (qemu_cortex_m3 / samples/subsys/tracing/basic, TRACING=n)：第 6 回 · 第 6 回「從 ISR 送出」用 B10 (apps/lab)","generated":"2026-12-24 17:38"};
 /*__END__*/
 (function () {
 'use strict';
@@ -297,10 +302,10 @@ function drawMemory(f, host, stateName) {
   st.regions.forEach((r, i) => {
     const g = el('g', { 'data-ref': r.id }, svg);
     el('rect', { x: xs[i] + 1, y: y0, width: ws[i] - 2, height: barH, rx: 4, class: 'c-' + (r.cls || 'data').split(' ')[0], 'stroke-width': 1.4 }, g);
-    // shrink the font before truncating; a truncated label keeps its full text as a tooltip
+    // 13px when it fits; narrow boxes shrink before truncating, so no information is lost. Full text is in the tooltip.
     const room = ws[i] - 10, size = s => (tw(s, 13) <= room ? 13 : tw(s, 11.5) <= room ? 11.5 : 10.5);
     const fit = (s, z) => { let t = String(s); while (t.length > 1 && tw(t, z) > room) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
-    const zl = size(r.label), zs = r.sub ? Math.min(11, size(r.sub)) : 11;
+    const zl = size(r.label), zs = r.sub ? size(r.sub) : 13;
     svgText(g, xs[i] + ws[i] / 2, y0 + (r.sub ? barH / 2 - 10 : barH / 2), fit(r.label, zl), { bold: true, size: zl });
     if (r.sub) svgText(g, xs[i] + ws[i] / 2, y0 + barH / 2 + 11, fit(r.sub, zs), { size: zs, cls: 'm' });
     el('title', {}, g).textContent = r.label + (r.sub ? ' · ' + r.sub : '');
@@ -309,7 +314,7 @@ function drawMemory(f, host, stateName) {
     const g = el('g', { 'data-ref': s.id }, svg), dn = s.side === 'bottom';
     const by = dn ? y0 + barH + 8 : y0 - 8, tick = dn ? -5 : 5;
     el('path', { d: `M${s.x1},${by + tick} L${s.x1},${by} L${s.x2},${by} L${s.x2},${by + tick}`, style: 'fill:none;stroke:var(--mute);stroke-width:1.4' }, g);
-    svgText(g, (s.x1 + s.x2) / 2, by + (dn ? 13 : -13), s.label, { size: 12.5, cls: 'm' });
+    svgText(g, (s.x1 + s.x2) / 2, by + (dn ? 13 : -13), s.label, { size: 13, cls: 'm' });
   }
   for (const p of ptrs) {
     const g = el('g', { 'data-ref': p.id }, svg);
@@ -318,7 +323,7 @@ function drawMemory(f, host, stateName) {
     const sy = ly + (p.side === 'top' ? 10 : -10);
     el('path', { d: p.lx === p.x ? `M${p.x},${sy} L${p.x},${ey}` : `M${p.lx},${sy} L${p.lx},${(sy + ey) / 2} L${p.x},${(sy + ey) / 2} L${p.x},${ey}`, style: 'stroke:var(--ptr);stroke-width:1.5;fill:none', 'marker-end': `url(#${mid})` }, g);
     el('rect', { x: p.lx - p.w / 2, y: ly - 10, width: p.w, height: 20, rx: 10, style: 'fill:var(--panel);stroke:var(--ptr);stroke-width:1' }, g);
-    svgText(g, p.lx, ly + 1, p.label, { size: 12.5, cls: 'mono' });
+    svgText(g, p.lx, ly + 1, p.label, { size: 13, cls: 'mono' });
   }
   host.replaceChildren(svg);
   return st;
@@ -331,7 +336,7 @@ function drawFlow(f, host, ctx) {
   // a node is as wide as its label needs (up to its column span), centred in its cell
   const pos = {};
   for (const n of nodes) {
-    const cell = (n.span || 1) * colW, want = Math.max(nw, tw(n.label, 13.5) + 26, n.sub ? tw(n.sub, 11.5) + 20 : 0);
+    const cell = (n.span || 1) * colW, want = Math.max(nw, tw(n.label, 13.5) + 26, n.sub ? tw(n.sub, 13) + 20 : 0);
     const w = n.span > 1 ? cell - (colW - nw) : Math.min(cell - 10, want);
     pos[n.id] = { x: padX + n.col * colW + (cell - w) / 2, y: 12 + n.row * rowH, w, h: nh };
   }
@@ -362,9 +367,9 @@ function drawFlow(f, host, ctx) {
     el('path', { d, style: `fill:none;stroke:${COL[kind]};stroke-width:${kind === 'call' ? 1.5 : 2.2}`, 'stroke-dasharray': e.dashed || kind === 'back' ? '5 4' : null, 'marker-end': `url(#fa-${kind}-${mu})` }, g);
     if (e.label) {
       const lg = el('g', { 'data-ref': e.id || null }, labLayer);
-      const w = tw(e.label, 12) + 12;
+      const w = tw(e.label, 13) + 12;
       el('rect', { x: lx - w / 2, y: ly - 10, width: w, height: 20, rx: 4, style: 'fill:var(--panel);opacity:.92' }, lg);
-      svgText(lg, lx, ly + 1, e.label, { size: 12, cls: kind === 'call' ? 'm' : null }).setAttribute('style', kind === 'call' ? '' : `fill:${COL[kind]};font-weight:600`);
+      svgText(lg, lx, ly + 1, e.label, { size: 13, cls: kind === 'call' ? 'm' : null }).setAttribute('style', kind === 'call' ? '' : `fill:${COL[kind]};font-weight:600`);
     }
   }
   for (const n of nodes) {
@@ -373,10 +378,10 @@ function drawFlow(f, host, ctx) {
     if (href) g.addEventListener('click', () => { location.href = href; });
     const kind = n.kind || 'code';
     el('rect', { x: p.x, y: p.y, width: p.w, height: p.h, rx: kind === 'hook' ? 12 : kind === 'hw' ? 2 : 7, class: 'n-' + kind, 'stroke-width': kind === 'hook' ? 2.2 : 1.4 }, g);
-    if (kind === 'hook') { el('rect', { x: p.x + p.w - 44, y: p.y - 9, width: 40, height: 17, rx: 8, style: 'fill:var(--pool-ink)' }, g); svgText(g, p.x + p.w - 24, p.y, 'eBPF', { size: 10.5, bold: true }).setAttribute('style', 'fill:var(--panel)'); }
+    if (kind === 'hook') { el('rect', { x: p.x + p.w - 48, y: p.y - 9.5, width: 46, height: 19, rx: 9.5, style: 'fill:var(--pool-ink)' }, g); svgText(g, p.x + p.w - 25, p.y, 'eBPF', { size: 13, bold: true }).setAttribute('style', 'fill:var(--panel)'); }
     const fit = (s, size) => { let t = String(s); while (t.length > 1 && tw(t, size) > p.w - 12) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
     svgText(g, p.x + p.w / 2, p.y + (n.sub ? p.h / 2 - 9 : p.h / 2), fit(n.label, 13.5), { bold: true, size: 13.5, cls: /[_()]/.test(n.label) ? 'mono' : null });
-    if (n.sub) svgText(g, p.x + p.w / 2, p.y + p.h / 2 + 11, fit(n.sub, 11.5), { size: 11.5, cls: 'm' });
+    if (n.sub) svgText(g, p.x + p.w / 2, p.y + p.h / 2 + 11, fit(n.sub, 13), { size: 13, cls: 'm' });
     el('title', {}, g).textContent = n.label + (n.sub ? '\n' + n.sub : '');
   }
   host.replaceChildren(svg);
@@ -390,17 +395,17 @@ function drawQueue(f, host) {
   f.slots.forEach((s, i) => {
     const g = el('g', { 'data-ref': s.id }, svg);
     el('rect', { x: x0 + i * sw + 1, y: y0, width: sw - 2, height: sh, rx: 3, class: 'c-' + (s.cls || 'free'), 'stroke-width': 1.3 }, g);
-    svgText(g, x0 + i * sw + sw / 2, y0 + sh / 2, s.label, { size: 12.5, bold: !!s.cls && s.cls !== 'free' });
-    svgText(g, x0 + i * sw + sw / 2, y0 + sh + 11, String(s.idx ?? i), { size: 10.5, cls: 'm mono' });
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh / 2, s.label, { size: 13, bold: !!s.cls && s.cls !== 'free' });
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh + 11, String(s.idx ?? i), { size: 13, cls: 'm mono' });
   });
   if (f.ring) el('path', { d: `M${x0 + sw * n - sw / 2},${y0} C${x0 + sw * n},${y0 - 30} ${x0},${y0 - 30} ${x0 + sw / 2},${y0 - 2}`, style: 'fill:none;stroke:var(--e-back);stroke-dasharray:5 4;stroke-width:1.4', 'marker-end': `url(#${mid})` }, svg);
   const used = {};
   for (const p of f.ptrs || []) {
     const lv = used[p.at] = (used[p.at] || 0) + 1, x = x0 + p.at * sw + sw / 2, y = y0 + sh + 22 + (lv - 1) * 0;
-    const g = el('g', { 'data-ref': p.id }, svg), w = tw(p.label, 12) + 12, ox = (lv - 1) * (w / 2 + 4);
+    const g = el('g', { 'data-ref': p.id }, svg), w = tw(p.label, 13) + 12, ox = (lv - 1) * (w / 2 + 4);
     el('path', { d: `M${x + ox},${y + 6} L${x},${y0 + sh + 18}`, style: 'stroke:var(--ptr);stroke-width:1.4;fill:none', 'marker-end': `url(#${mid})` }, g);
     el('rect', { x: x + ox - w / 2, y: y + 6, width: w, height: 19, rx: 9, style: 'fill:var(--panel);stroke:var(--ptr)' }, g);
-    svgText(g, x + ox, y + 16, p.label, { size: 12, cls: 'mono' });
+    svgText(g, x + ox, y + 16, p.label, { size: 13, cls: 'mono' });
   }
   host.replaceChildren(svg);
 }
