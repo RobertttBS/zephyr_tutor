@@ -9,7 +9,7 @@ Zephyr RTOS 核心導讀教材，原始碼固定在 commit `f6d6c71e94a`。
 - **先懂執行（推薦初學者）**：Ch1 → Ch3 → Ch4 → Ch5 → Ch6 → Ch7 → Ch8 → Ch9 → Ch10 → Ch11 → Ch12 → Ch13 → Ch14 → Ch15，最後再讀 Ch2。Ch2 講 Kconfig 和 devicetree 怎麼產生設定，不影響理解執行緒與排程。
 - **照建置順序**：Ch1 → Ch2 → Ch3 → Ch4 → Ch5 → Ch6 → Ch7 → Ch8 → Ch9 → Ch10 → Ch11 → Ch12 → Ch13 → Ch14 → Ch15。適合已經在改板子設定的人。
 
-每一回開頭有一題「先猜一題」，每一章最後有一個「動手改」實驗。實驗用的程式在 [apps/lab](https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab)。
+每一回開頭有一題「先猜一題」，每一章最後有一個「動手改」實驗。實驗用的程式在 [apps/](https://github.com/RobertttBS/zephyr_tutor/tree/main/apps)：Ch1–Ch7 用 `apps/lab`，Ch8–Ch15 各章有自己的 app。
 
 | 章 | 連載（code-story） | 逐步圖解（code-walkthrough） |
 |---|---|---|
