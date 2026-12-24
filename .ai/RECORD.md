@@ -2,8 +2,8 @@
 
 ## Current state
 
-- 2026-12-25：Ch1–Ch15 都做完了。Ch8–Ch15 由一章一個 subagent 製作，各經一次 `SPEC.md` §6 審查，P1 全部修掉。`tools/build-all.sh` 回傳 0，`verify/run.sh` 61 組全部 ok（含 `ch14-run.sh`）。
-Status: 全部頁面做完，正在做最後的截圖走查，之後 push `main`
+- 2026-12-25：Ch1–Ch15 都做完了。Ch8–Ch15 由一章一個 subagent 製作，各經一次 `SPEC.md` §6 審查，P1 全部修掉。`tools/build-all.sh` 回傳 0，`verify/run.sh` 59 組全部 ok（含 `ch14-run.sh`）。Ch8–Ch15 每頁在 1100 與 500 寬看過截圖；圖解頁在最後一輪只看第 1、中、末步，淺色模式、收合區塊和互動沒有全部走過。
+Status: 全部頁面做完並走查過；2026-12-25 push 到 `main`
 Current blocking issue: 無
 蘇格拉底家教原型（`tutor/`，只有 Ch5 第 5 回）已在 2026-12-25 合併到 `main`（使用者決定未試用就公開），仍待試用。
 
