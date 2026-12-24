@@ -1,0 +1,7 @@
+ch8 sem: sizeof(k_sem)=16 sizeof(k_mutex)=20 count=0 limit=2
+ch8 sem after 3 gives: count=2 limit=2
+ch8 sem reset in: count=0 waiter is head=1 state=0x2
+ch8 mutex locked twice: owner is main=1 lock_count=2
+ch8 mutex before unlock1: count=2 waiter is head=1
+ch8 mutex before unlock2: owner is main=1 count=1
+ch8 mutex after unlock2: owner is waiter=1 count=1 head empty=1

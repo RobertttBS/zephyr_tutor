@@ -1,0 +1,3 @@
+ch8 cv broadcast in: mutex owner is main=1 head is mid=1 next is low=1
+ch8 event post1: events=0x0 mid wants=0x3 opt=0x0 low wants=0x3 opt=0x1
+ch8 event post2: events=0x1 low state=0x2 mid got=0x1

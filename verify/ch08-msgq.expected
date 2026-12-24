@@ -1,0 +1,15 @@
+ch8 msgq: sizeof=40 msg_size=4 max=3 buf=12
+ch8 ring start: R=0 W=0 used=0 slots=0,0,0
+ch8 ring put1: R=0 W=1 used=1 slots=11,0,0
+ch8 ring put2: R=0 W=2 used=2 slots=11,22,0
+ch8 ring put3: R=0 W=0 used=3 slots=11,22,33
+ch8 ring full: R=0 W=0 used=3 slots=11,22,33
+ch8 ring get1: R=1 W=0 used=2 slots=11,22,33
+ch8 ring wrap: R=1 W=1 used=3 slots=44,22,33
+ch8 sender blocks: used=3
+ch8 ring sender-waiting: R=1 W=1 used=3 slots=44,22,33
+ch8 head is sender=1
+ch8 ring after-refill: R=2 W=2 used=3 slots=44,55,33
+ch8 direct in: head is receiver=1 dest on its stack=1 used=0
+ch8 ring direct: R=2 W=2 used=0 slots=44,55,33
+ch8 direct out: receiver copy=0x66 state=0x80

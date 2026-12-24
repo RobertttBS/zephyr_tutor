@@ -1,0 +1,4 @@
+ch8 pi pend: low prio=4 orig=8 state=0x80 owner is low=1 high.pended_on is m=1 high state=0x80
+ch8 pi held: low holds m=1
+ch8 pi before unlock: low prio=4 orig=8 owner is low=1 head is high=1 mid state=0x80
+ch8 pi handoff: low prio=8 owner is high=1 lock_count=1 high state=0x80 held empty=1

@@ -1,0 +1,4 @@
+ch8 fifo 3 items: head is A=1 A.next is B=1 B.next is C=1 tail is C=1 sizeof(k_fifo)=16
+ch8 lifo 3 items: head is C=1 C.next is B=1
+ch8 handoff in: waiter is head=1
+ch8 handoff out: list head=0 swap_data is D=1

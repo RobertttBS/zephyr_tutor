@@ -1,0 +1,4 @@
+ch8 pipe: size=8
+ch8 pipe full: used=8 waiting=1 writer state=0x2
+ch8 pipe reader waits: used=0 waiting=1
+ch8 pipe after xyz: used=0 waiting=1 rbuf=xyz

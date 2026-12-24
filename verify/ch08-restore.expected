@@ -1,0 +1,5 @@
+ch8 two before a: prio=4 orig=8 held a,b=1,1 head a is high=1 head b is mid=1
+ch8 two before b: prio=6 held b only=1 owner a is high or free=1
+ch8 timeout pend: low prio=4 orig=8
+ch8 timeout woke: low prio=4 head is empty=1
+ch8 timeout returned: low prio=8

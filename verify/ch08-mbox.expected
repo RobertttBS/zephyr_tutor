@@ -1,0 +1,4 @@
+ch8 mbox: sizeof(k_mbox)=16 sizeof(k_mbox_msg)=28
+ch8 mbox matched: sender waits, receiver state=0x80 rx queue empty=1 tx queue empty=1 out=0
+ch8 mbox data_get: sender state=0x2 size=6 tx_data[0]=h
+ch8 mbox after copy: out=hello
