@@ -2,7 +2,7 @@
 
 ## Current state
 
-Status: Ch1–Ch7 已完成（code-story 40 回、7 個目錄頁、code-walkthrough 17 頁）。2026-12-22 的改版、Ch7 與 T1–T6 都 commit 在本機，沒有 push。
+Status: Ch1–Ch7 已完成（code-story 40 回、7 個目錄頁、code-walkthrough 17 頁）。2026-12-22 的改版、Ch7 與 T1–T6 已在 2026-12-24 push 到 `main`。
 Current milestone: Ch8（執行緒間通訊與資料傳遞），還沒開始
 Last meaningful update: 2026-12-22（T1–T6 完成；`tools/build-all.sh` 0 fail 0 warn，`verify/run.sh` 16 組全部 ok）
 Current blocking issue: 無
