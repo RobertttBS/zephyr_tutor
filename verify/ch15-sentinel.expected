@@ -1,0 +1,6 @@
+ch15 sentinel: start=0x20000a98 size=512 low word=0xf0f0f0f0
+ch15 sentinel: found in k_sleep=1 state=0x4
+ch15 sentinel: reason=2 current is greedy=1 low word=0xf0f0f0f0
+Breakpoint 4 at 0x0: k_sys_fatal_error_handler. (2 locations)
+ch15 sentinel: handler reason=2
+ch15 sentinel: after abort greedy state=0xc

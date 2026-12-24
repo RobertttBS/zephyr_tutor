@@ -1,0 +1,2 @@
+ch15 off: sizeof give=100
+ch15 off: in give, sem is dbg_sem=1

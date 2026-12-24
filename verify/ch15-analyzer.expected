@@ -1,0 +1,2 @@
+ch15 analyzer: worker size=512 unused=160 used=352
+ch15 analyzer: first used byte offset=160 value=0x18

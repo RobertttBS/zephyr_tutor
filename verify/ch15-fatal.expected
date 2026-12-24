@@ -1,0 +1,14 @@
+ch15 fault: ipsr=6 exc_return=0xfffffffd psp==r1:1 cfsr=0x2000000
+ch15 fault: stacked r0=0xcafe r1=0x0 pc is average=1
+ch15 fatal: reason=30 current is crasher=1 r0=0xcafe r1=0x0
+ch15 coredump: fault_sp-esf_frame=32 thread stack 0x200006c8+768
+ch15 dump: 0x20000068..0x20000138 (208 bytes)
+ch15 dump: 0x200006c8..0x200009c8 (768 bytes)
+ch15 dump: 0x20000138..0x20000208 (208 bytes)
+ch15 dump: 0x200009c8..0x20000bc8 (512 bytes)
+ch15 dump: 0x20000218..0x200002e8 (208 bytes)
+ch15 dump: 0x200013c8..0x200014c8 (256 bytes)
+ch15 dump: 0x200002e8..0x200003b8 (208 bytes)
+ch15 dump: 0x200014c8..0x200018c8 (1024 bytes)
+ch15 dump: 0x20000bc8..0x200013c8 (2048 bytes)
+ch15 halt: reason=30
