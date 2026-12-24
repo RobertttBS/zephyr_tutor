@@ -84,6 +84,10 @@ Current blocking issue: 無
   Scope: Ch12
   Evidence: 2026-12-25 `codestory/12-pm/measurements.md`。
 
+- Fact: Ch15 的製作已完成（code-story 6 回、CW 2 頁），待審查。重跑：`PORT=25500 verify/run.sh ch15-…`（5 支）。
+  Scope: Ch15
+  Evidence: 2026-12-25 `codestory/15-debug/measurements.md`。
+
 ## Architecture and decisions
 
 ### 2026-12-04: Source root 使用 `~/zephyrproject`
@@ -275,6 +279,9 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - TODO: `viewer.template.html` 在桌機寬度時，高亮程式行可能落在可視區外（推測 `showCode()` 在泳道畫好前就捲動，未驗證）。
   Priority: 2
   Next action: 第二批章節完成後修模板並重建全部。
+- TODO: Ch15 的 lab 省 96 byte 而不是 100 byte，原因未確認（看 `worker_entry` 反組譯的 `sub sp`）。coredump 輸出格式可再做 detail 頁（使用者要求時）。
+  Priority: 3
+  Next action: 使用者要求時再查。
 - TODO: `layout-check.js` 回報產生器模板的按鈕高度小於 32px。
   Priority: 3
   Next action: 8 章完成後改 `tools/` 的模板。

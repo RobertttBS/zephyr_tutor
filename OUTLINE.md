@@ -244,7 +244,7 @@
   - `zephyr/kernel/sched.c`
 - CW 候選：CPU1 喚醒一個 thread，送出 IPI，然後 CPU0 重新排程。
 
-### Ch15 核心追蹤與除錯基礎設施 — `B6`
+### Ch15 核心追蹤與除錯基礎設施 — `B6`（`apps/debug`）、`B18`
 - 問題：沒有開啟 tracing 時，tracing hook 為什麼完全不佔成本？
 - 內容：
   - `sys_port_trace_*` 巨集。
@@ -257,3 +257,5 @@
   - `zephyr/kernel/fatal.c`
   - `zephyr/subsys/debug/coredump/coredump_core.c`
   - `zephyr/arch/arm/core/cortex_m/coredump.c`
+- CW 候選：一個 thread 除以 0，走過 usage fault、`z_fatal_error`、coredump，最後停機。
+- ⚠ `CONFIG_TRACING` 關閉時，tracing 巨集展開成 `do {} while (false)`；stack sentinel 只在換執行緒和離開例外時檢查；ARM 專屬的原因代號會印成 `Unknown error`。

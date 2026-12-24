@@ -28,7 +28,7 @@
 | `B4` | `build-smp` | `qemu_cortex_a53/qemu_cortex_a53/smp` | `zephyr/samples/synchronization` | 無 | Ch14 | 未開始 |
 | `B5` | `build-pm` | `qemu_cortex_m3` | `zephyr/samples/subsys/pm/latency` | 無 | Ch12（改用 `B15`） | 未確認（沒有 overlay 時不進任何 power state） |
 | `B7` | `build-sync` | `qemu_cortex_m3` | `zephyr/samples/synchronization` | 無 | Ch1, Ch5 | 已驗證 |
-| `B6` | `build-debug` | `qemu_cortex_m3` | 未確認（候選：`zephyr/samples/subsys/tracing`） | coredump 和 thread analyzer 的設定 | Ch15 | 未確認 |
+| `B6` | `build-debug` | `qemu_cortex_m3` | 本 repo 的 `apps/debug` | 無 | Ch15 | 已驗證 |
 | `B8` | `build-isr` | `qemu_cortex_m3` | `zephyr/tests/arch/common/gen_isr_table` | `-DCONFIG_NULL_POINTER_EXCEPTION_DETECTION_NONE=y`（tests.yaml 的 arm_mainline） | Ch6 第 1–5 回 | 已驗證 |
 | `B9` | `build-work` | `qemu_cortex_m3` | `zephyr/samples/subsys/tracing/basic` | `-DCONFIG_TRACING=n -DCONFIG_SEMIHOST=n` | Ch6 第 6 回 | 已驗證 |
 | `B10` | `build-lab` | `qemu_cortex_m3` | 本 repo 的 `apps/lab` | 無 | Ch7；Ch5 第 2、6 回和 Ch6 第 6 回的部分小節；「動手改」（Ch8 起改用各章自己的 app）；Ch8、Ch11 改用 `B11`、`B12` | 已驗證 |
@@ -38,8 +38,11 @@
 | `B14` | `build-user-app` | `mps2/an385` | 本 repo 的 `apps/userspace` | 無 | Ch10 | 已驗證 |
 | `B15` | `build-pm-app` | `qemu_cortex_m3` | 本 repo 的 `apps/pm` | 無 | Ch12 | 已驗證 |
 | `B16` | `build-device-app` | `qemu_cortex_m3` | 本 repo 的 `apps/device` | 無 | Ch13 第 5 回和「動手改」 | 已驗證 |
+| `B18` | `build-debug-trace` | `qemu_cortex_m3` | 本 repo 的 `apps/debug` | `-DEXTRA_CONF_FILE=trace.conf` | Ch15 第 1、2 回 | 已驗證 |
 
 `ch11-tick` 另用對照組 `build-timeout-tick`：`apps/timeout` 加 `-DCONFIG_TICKLESS_KERNEL=n`。
+
+Ch15 第 3 回另用對照組 `build-debug-sentinel`：`apps/debug` 加 `-DEXTRA_CONF_FILE=sentinel.conf`。
 
 Build 指令範本（在 `~/zephyrproject` 執行）：
 
