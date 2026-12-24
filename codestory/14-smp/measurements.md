@@ -18,6 +18,11 @@ build：`B17`（`build-smp-app`，本 repo 的 `apps/smp`），對照 `B4`（`bu
 - CPU1 `CNTV_CTL_EL0=0x5`（啟用且已到期）、`CNTV_CVAL_EL0=0x5f5e10`；CPU0 `CNTV_CVAL_EL0=0x4c4b4001c9c38`。
 改成 `K_PRIO_COOP(2)` 後，同樣方式跑 240 次沒有再出現。
 
+## 審查（2026-12-25）：放鎖路徑不看持有者
+
+- `z_smp_release_global_lock` 只看換上來的執行緒。CPU0 的執行緒拿著 `irq_lock` 忙著執行時，CPU1 的執行緒呼叫 `k_thread_priority_set` 換人，`global_lock` 被清掉，第三個執行緒進了臨界區。`apps/smp/src/release.c`，序列埠 `global_release: other_got_lock_inside=1`。
+- 暫存 app（沒有進 repo）量到：持有者用 `k_msleep`、`k_sem_take`、`k_yield` 換人時，別的 CPU 都拿不到鎖；持有者睡覺時，同一 CPU 的另一條呼叫 `k_thread_priority_set` 換人後，別的 CPU 拿到鎖。
+
 ## 只依原始碼、沒有實測
 
 - `arch_spin_relax` 的 FPU flush、ticket spinlock、IPI_OPTIMIZE、IPI work queue、halt 遠端執行緒。

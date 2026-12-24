@@ -85,14 +85,12 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     note: '<code>&amp;</code> 是把暫存器裡同時存放的其他小欄位濾掉，只留位址。',
   })
   .fig({
-    type: 'flow', id: 'tp', nodes: [
-      { id: 't-c0', label: 'CPU0', sub: 'tpidrro_el0', kind: 'hw', col: 0, row: 0 },
-      { id: 't-c1', label: 'CPU1', sub: 'tpidrro_el0', kind: 'hw', col: 1, row: 0 },
-      { id: 't-0', label: 'cpus[0]', sub: '_kernel', kind: 'mem', col: 0, row: 1 },
-      { id: 't-1', label: 'cpus[1]', sub: '_kernel', kind: 'mem', col: 1, row: 1 },
+    type: 'table', id: 'tp', title: '兩顆 CPU 執行同一條 mrs 指令',
+    cols: ['執行的 CPU', 'tpidrro_el0 讀到的位址'],
+    rows: [
+      { id: 't-0', cells: ['CPU0', '<code>&amp;_kernel.cpus[0]</code>'] },
+      { id: 't-1', cells: ['CPU1', '<code>&amp;_kernel.cpus[1]</code>'] },
     ],
-    edges: [{ from: 't-c0', to: 't-0', kind: 'data' }, { from: 't-c1', to: 't-1', kind: 'data' }],
-    caption: '兩顆 CPU 執行同一條 mrs 指令，各自讀到自己那一格的位址。',
   })
   .aside('核心裡常寫的 <code>_current_cpu</code> 是 <code>arch_curr_cpu()</code> 加一個檢查：呼叫端必須處在「不會被搬到別的 CPU」的狀態（例如中斷關著）。否則剛讀到位址就被換到另一個 CPU，拿到的是別人的格子。', { kind: 'deep', title: '進階（可跳過）：_current_cpu 為什麼要求關中斷' })
   .conclude('每個 CPU 的 tpidrro_el0 指向自己的 _kernel.cpus[] 格子，arch_curr_cpu() 讀它就知道自己是誰。',

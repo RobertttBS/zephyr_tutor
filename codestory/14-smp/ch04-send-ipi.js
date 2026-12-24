@@ -76,9 +76,13 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     focus: { or: { has: 'atomic_or(&_kernel.pending_ipi, (atomic_val_t)ipi_mask);', refs: ['b-0', 'b-1'] } },
   })
   .fig({
-    type: 'queue', id: 'bits', slots: [
-      { id: 'b-1', label: 'bit 1 = CPU1：1', cls: 'hot' }, { id: 'b-0', label: 'bit 0 = CPU0：1', cls: 'hot' }],
-    caption: 'pending_ipi = 3。atomic_or 是「把這些位元設成 1」，而且不會和另一個 CPU 的改動互相蓋掉。',
+    type: 'table', id: 'bits', title: 'pending_ipi = 3 的兩個位元',
+    cols: ['位元', '代表', '值'],
+    rows: [
+      { id: 'b-1', cells: ['bit 1', 'CPU1', '1'], cls: 'hot' },
+      { id: 'b-0', cells: ['bit 0', 'CPU0', '1'], cls: 'hot' },
+    ],
+    caption: 'atomic_or 是「把這些位元設成 1」，而且不會和另一個 CPU 的改動互相蓋掉。',
   })
   .aside('開了 <code>CONFIG_IPI_OPTIMIZE</code> 時，<code>ipi_mask_create</code> 會看每個 CPU 正在跑誰，只挑真的需要換人的。這個 build 沒開，灰掉的部分不在機器碼裡。', { kind: 'deep', title: '進階（可跳過）：只敲需要的 CPU' })
   .conclude('叫醒只在 _kernel.pending_ipi 設位元；B17 上是 0 → 3，還沒有任何中斷發出去。',

@@ -158,6 +158,8 @@ K_THREAD_STACK_DEFINE(high_stack, STACK);
 K_THREAD_STACK_DEFINE(waker_stack, STACK);
 static struct k_thread low_thread, high_thread, waker_thread;
 
+void release_demo(void);	/* release.c */
+
 int main(void)
 {
 	/* 1 */
@@ -182,6 +184,8 @@ int main(void)
 	k_thread_join(&other_thread, K_FOREVER);
 	printk("global_sleep: other_got_lock=%d count_after_wake=%d\n",
 	       other_got_lock_during_sleep, sleeper_count_after_wake);
+
+	release_demo();
 
 	/* 3 */
 	k_thread_create(&high_thread, high_stack, STACK, high_entry,

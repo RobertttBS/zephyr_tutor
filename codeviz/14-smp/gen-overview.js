@@ -62,7 +62,7 @@ st('give.w', '<code>z_sched_wake</code> 拿排程器的鎖，把 <code>high</cod
   { lane: 0, short: '放回清單', simple: '把醒來的人排進兩顆處理器共用的隊伍。', active: ['w-sem', 'w-rq'], v: { 'sem.wq': '空', 'rq.head': 'high', 'thr.hst': '0x80 QUEUED' },
     drill: { page: H, short: '放回清單', label: '清單和位元圖逐步變化' } });
 st('ready.flag', '<code>ready_thread</code> 的最後一行：<code>flag_ipi</code> 把「要敲哪些 CPU」記進 <code>_kernel.pending_ipi</code>。B17 沒開 <code>IPI_OPTIMIZE</code>，所以兩個位元都設：3。',
-  { lane: 0, short: '記下', simple: '先在黑板上記下要敲誰，還沒真的敲。', active: ['w-ipi'], v: { 'kern.ipi': '3 (0b11)', s1: 'flag' },
+  { lane: 0, short: '記下', simple: '先在黑板上記下要敲誰，還沒真的敲。', active: ['w-ipi'], v: { 'kern.ipi': '3 (0b11)', s1: '記下要敲誰' },
     drill: { page: H, short: '記下位元', label: '位元圖怎麼算' } });
 T.phase('② CPU1 送出 IPI');
 st('sig.and', '<code>k_sem_give</code> 重新排程，<code>next_up</code> 挑到的仍是 <code>waker</code>，接著 <code>signal_pending_ipi</code> 取走別人的位元，留下自己的 2。',
@@ -80,7 +80,7 @@ st('ipi.ts', '<code>z_sched_ipi</code> 只做雜事（致命錯誤檢查、時�
 st('isr.get', '最外層中斷返回前，固定呼叫 <code>z_get_next_switch_handle</code>，問「要不要換人」。',
   { lane: 1, short: '返回前檢查', simple: '離開中斷之前，固定檢查一次該換誰。', focus: ['s0'], v: { isr: '返回前', s0: '挑人' } });
 st('next.pre', '<code>next_up</code>：清單最好的是 <code>high</code>，比 <code>low</code> 重要；<code>low</code> 可被搶占，所以換。',
-  { lane: 1, short: '挑人', simple: '比較兩個人誰重要，以及現在這位能不能被搶。', active: ['s0-rq'], v: { s0: 'high 勝', 'rq.head': '空' },
+  { lane: 1, short: '挑人', simple: '比較兩個人誰重要，以及現在這位能不能被搶。', focus: ['s0', 'rq.head'], v: { s0: 'high 勝' },
     drill: { page: H, short: '挑人', label: '挑人的判斷' } });
 st('handle.add', '<code>current</code> 改成 <code>high</code>，<code>low</code> 放回共用清單。接著清掉 CPU1 的位元，回敲 CPU1。',
   { lane: 1, short: '放回 low', simple: '新的人上場，原本那位回到隊伍裡。', active: ['s0-cur', 's0-rq'], v: { 'kern.cur0': 'high', 'rq.head': 'low', 'kern.ipi': '0', 'thr.lst': '0x80 QUEUED', 'thr.hst': '執行中', 'thr.sh': 'NULL', gic: 'SGI 0 → CPU1' },

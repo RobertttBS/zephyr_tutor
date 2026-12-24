@@ -19,7 +19,7 @@ module.exports = {
     { id: 'waker', kind: 'code', label: 'waker', parent: 'c1', at: [0, 0.2], span: [3, 1.6], value: true },
     { id: 's1', kind: 'code', label: '排程器', parent: 'c1', at: [0, 3], span: [3, 1.6], value: true },
 
-    { id: 'gic', kind: 'hw', label: 'GIC（中斷控制器）', at: [3.5, 9.8], span: [5, 1.4], value: true },
+    { id: 'gic', kind: 'hw', label: 'GIC（中斷控制器）', at: [3.5, 9.8], span: [8.5, 1.4], value: true },
   ],
   links: [
     { id: 'w-sem', from: 'waker', to: 'sem.wq', kind: 'mem-w', label: '取出 high' },
@@ -27,7 +27,7 @@ module.exports = {
     { id: 'w-ipi', from: 'waker', to: 'kern.ipi', kind: 'mem-w', label: '記下' },
     { id: 's1-ipi', from: 's1', to: 'kern.ipi', kind: 'mem-w', label: '取走' },
     { id: 's1-gic', from: 's1', to: 'gic', kind: 'signal', label: 'SGI 0' },
-    { id: 'gic-isr', from: 'gic', to: 'isr', kind: 'irq', label: '中斷' },
+    { id: 'gic-isr', from: 'gic', to: 'isr', kind: 'irq', label: 'SGI 0' },
     { id: 's0-rq', from: 's0', to: 'rq.head', kind: 'mem-w', label: '取走 / 放回' },
     { id: 's0-cur', from: 's0', to: 'kern.cur0', kind: 'mem-w', label: '改 current' },
     { id: 's0-ipi', from: 's0', to: 'kern.ipi', kind: 'mem-w', label: '取走' },

@@ -28,12 +28,12 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .p(`骨架和 <code>k_spin_lock</code> 一樣：${r('g-irq', '關自己的中斷')}，再用 CAS 搶記號。不同的是記號只有一個全域變數 ${r('g-gl', '<code>global_lock</code>')}。整個系統所有呼叫 <code>irq_lock()</code> 的地方都搶同一個，所以它叫<b>全域鎖</b>。`)
   .fig({
     type: 'flow', id: 'g', nodes: [
-      { id: 'g-fn', label: 'irq_lock()', sub: '所有呼叫端', kind: 'code', col: 1, row: 0 },
-      { id: 'g-irq', label: '關自己的中斷', kind: 'code', col: 1, row: 1 },
-      { id: 'g-gl', label: 'global_lock', sub: '全系統一個', kind: 'mem', col: 1, row: 2 },
-      { id: 'g-cnt', label: 'global_lock_count', sub: '每個執行緒一個', kind: 'mem', col: 2, row: 1 },
+      { id: 'g-fn', label: 'irq_lock()', sub: '所有呼叫端', kind: 'code', col: 0, row: 0 },
+      { id: 'g-irq', label: '關自己的中斷', kind: 'code', col: 0, row: 1 },
+      { id: 'g-cnt', label: 'global_lock_count', sub: '自己的層數是 0 才往下搶', kind: 'mem', col: 0, row: 2 },
+      { id: 'g-gl', label: 'global_lock', sub: '全系統一個', kind: 'mem', col: 0, row: 3 },
     ],
-    edges: [{ from: 'g-fn', to: 'g-irq', kind: 'call' }, { from: 'g-irq', to: 'g-gl', kind: 'data' }, { from: 'g-irq', to: 'g-cnt', kind: 'data' }],
+    edges: [{ from: 'g-fn', to: 'g-irq', kind: 'call' }, { from: 'g-irq', to: 'g-cnt', kind: 'data' }, { from: 'g-cnt', to: 'g-gl', kind: 'data' }],
   })
   .conclude('多核的 irq_lock 是「關自己的中斷 ＋ 搶全系統唯一的 global_lock」，兩個不相干的使用者也會互相等。',
     { proof: '<code>B17</code> 輸出 <code>irq_lock: count=200000</code>；反組譯 <code>add_worker</code> 的第三種鎖法是 <code>bl z_smp_global_lock</code>' })
@@ -96,8 +96,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     type: 'table', id: 'path', title: '兩條換人路徑',
     cols: ['入口與例子', '放 global_lock？'],
     rows: [
-      { id: 'w-spin', cells: ['<code>z_swap</code><br><code>k_msleep</code>、<code>k_sem_take</code>', '<b>不放</b>'], cls: 'hot' },
-      { id: 'w-irq', cells: ['<code>z_swap_irqlock</code><br><code>z_reschedule_irqlock</code>', '新執行緒沒拿才放'] },
+      { id: 'w-spin', cells: ['<code>z_swap</code><br><code>k_msleep</code>、<code>k_sem_take</code>、<code>k_yield</code>', '<b>不放</b>'], cls: 'hot' },
+      { id: 'w-irq', cells: ['<code>z_swap_irqlock</code><br><code>k_thread_priority_set</code>（第 4 節）', '新執行緒沒拿就清掉'] },
       { id: 'w-rel', cells: ['<code>z_smp_release_global_lock</code>', '只由第二條路呼叫'], cls: 'dim' },
     ],
   })
@@ -110,15 +110,51 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     file: APP, fn: 'static void other_entry(void *p1, void *p2, void *p3)',
     focus: { l: { has: 'unsigned int key = irq_lock();' } },
   })
-  .aside('這和「換人時會放開」的文件敘述不同。<code>irq.h</code> 對 <code>irq_lock</code> 的註解另外寫著「Holding the interrupt lock when a context switch occurs is illegal」。照註解寫程式就不會遇到：<b>拿著 <code>irq_lock</code> 時不要呼叫任何可能睡覺的函式</b>。',
+  .aside('這和「換人時會放開」的文件敘述不同。<code>irq.h</code> 對 <code>irq_lock</code> 的註解另外寫著「Holding the interrupt lock when a context switch occurs is illegal」。照註解寫程式就不會遇到這一節的情況：<b>拿著 <code>irq_lock</code> 時不要呼叫任何可能睡覺的函式</b>。第 4 節是另一種情況，持有者照規矩寫也擋不住。',
     { kind: 'warn', title: '文件和這個版本的原始碼不一致' })
-  .conclude('在這個版本，拿著 irq_lock 呼叫 k_msleep，global_lock 一直是 1，另一個 CPU 原地等到它解鎖。',
+  .conclude('在這個版本，拿著 irq_lock 呼叫 k_msleep，這次換人不放 global_lock；B17 的另一個 CPU 原地等到它解鎖。',
     { proof: 'GDB：換下 <code>sleeper</code> 時 <code>global_lock=1</code>；CPU1 再走 3000 條指令仍在 <code>z_smp_global_lock</code>。序列埠 <code>global_sleep: other_got_lock=0 count_after_wake=1</code>', cite: [IRQH, '"Holding the interrupt lock" when a context switch occurs is illegal.'] })
 
   // ── 4 ────────────────────────────────────────────────
+  .section('認清放鎖那條路清掉的是誰的鎖', {
+    goal: '知道 irq_lock 在多核時，可能在你還沒解鎖時就失效。',
+    problem: '上一節的 <code>z_smp_release_global_lock</code> 只看「換上來的執行緒」有沒有拿鎖。它沒有看「現在拿著鎖的是誰」。如果是<b>別人</b>在換人呢？' })
+  .p('核心裡會走到這條路的常見入口是 <code>k_thread_priority_set</code>（改優先級）。改完需要重新排程時，它呼叫 <code>z_reschedule_unlocked</code>：')
+  .code({
+    file: 'zephyr/kernel/include/ksched.h', fn: 'static inline void z_reschedule_unlocked(void)',
+    focus: { r: { has: 'z_reschedule_irqlock(arch_irq_lock());', refs: ['r-b'] } },
+    note: '它用的是 <code>arch_irq_lock</code>，只關自己的中斷，沒有去拿 <code>global_lock</code>。',
+  })
+  .p('拿著 <code>irq_lock</code> 的執行緒自己呼叫時，中斷本來就關著，不會換人，也就不會放鎖。',
+    { cite: ['zephyr/kernel/sched.c', 'return arch_irq_unlocked(key) && !arch_is_in_isr();'] })
+  .p('另一個執行緒呼叫就不一樣。只要它因此換人，而且換上來的執行緒沒拿全域鎖，<code>global_lock</code> 就被清成 0。原本的持有者可能正在臨界區裡執行，它不會收到任何通知，也不會重新搶鎖。',
+    { cite: [['zephyr/kernel/thread.c', 'z_reschedule_unlocked();'], [SMP, '(void)atomic_clear(&global_lock);', 90]] })
+  .p('<code>B17</code> 量一次。<code>holder</code> 在 CPU0 拿著 <code>irq_lock</code> 忙 50 ms。CPU1 的 <code>changer</code> 把自己的優先級降低，讓 CPU1 換成 <code>intruder</code>：')
+  .code({
+    file: 'apps/smp/src/release.c', fn: 'static void holder_entry(void *p1, void *p2, void *p3)',
+    focus: { l: { has: 'unsigned int key = irq_lock();' }, chk: { has: 'got_lock_inside = intruder_got_lock;' } },
+  })
+  .code({
+    file: 'apps/smp/src/release.c', fn: 'static void changer_entry(void *p1, void *p2, void *p3)',
+    focus: { s: { has: 'k_thread_priority_set(k_current_get(), 7);' } },
+  })
+  .fig({
+    type: 'table', id: 'rel', title: 'holder 還在臨界區時',
+    cols: ['步驟', 'CPU0', 'CPU1', 'global_lock'],
+    rows: [
+      { cells: ['1', '<code>holder</code> 上鎖', '<code>changer</code> 等待', '1'] },
+      { id: 'r-b', cells: ['2', '<code>holder</code> 還在忙', '<code>changer</code> 改優先級，換成 <code>intruder</code>', '<b>0</b>'], cls: 'bad' },
+      { cells: ['3', '<code>holder</code> 還在忙', '<code>intruder</code> 的 <code>irq_lock</code> 成功', '1，接著解鎖回 0'], cls: 'bad' },
+    ],
+    caption: '兩個執行緒同時在 irq_lock 的臨界區裡。',
+  })
+  .conclude('別的執行緒走放鎖那條路換人時，會清掉持有者的 global_lock；這個版本的 irq_lock 不能保證多核互斥。',
+    { proof: '<code>B17</code> 序列埠 <code>global_release: other_got_lock_inside=1</code>（<code>verify/ch14-app.expected</code>）' })
+
+  // ── 5 ────────────────────────────────────────────────
   .section('避開會讓整個系統停住的寫法', {
     goal: '知道拿著全域鎖睡覺最壞會怎樣，以及改用什麼。',
-    problem: '上一節只是「別的 CPU 多等一下」。但另一個 CPU 是關著中斷在等的，它連計時器中斷都收不到。如果叫醒 <code>sleeper</code> 需要的正好是那個中斷呢？' })
+    problem: '第 3 節只是「別的 CPU 多等一下」。但另一個 CPU 是關著中斷在等的，它連計時器中斷都收不到。如果叫醒 <code>sleeper</code> 需要的正好是那個中斷呢？' })
   .p('這真的會發生。把範例裡兩個執行緒改成一般的可搶占優先級 5（它們就會被<b>時間切片</b>：核心為正在跑的執行緒排一個 20 ms 的計時器），重複執行很多次，偶爾會整台停住。停住時用 GDB 看到：')
   .fig({
     type: 'table', id: 'hang', title: '卡住那一刻的狀態',
@@ -139,7 +175,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     rows: [
       { cells: ['很短、不睡覺的臨界區', '<code>k_spinlock</code>', '每份資料一把鎖，不相干的不互相等'], cls: 'ok' },
       { cells: ['臨界區裡要睡覺或很長', '<code>k_mutex</code>（Ch8）', '等的人去睡覺，不佔住 CPU'], cls: 'ok' },
-      { cells: ['舊程式相容', '<code>irq_lock</code>', '全系統一把鎖，不能跨換人'], cls: 'dim' },
+      { cells: ['舊程式相容', '<code>irq_lock</code>', '全系統一把鎖，不能跨換人；別人改優先級時可能被清掉（第 4 節）'], cls: 'dim' },
     ],
   })
   .conclude('拿著全域鎖睡覺不只讓別人多等，還可能讓叫醒它的中斷永遠進不來；新程式用 k_spinlock 或 k_mutex。',
@@ -148,6 +184,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .verify('<p>用 <code>B17</code> 對照本回的完成狀態（<code>verify/ch14-global.gdb64</code>）：</p>' +
     '<ol><li>睡覺前：<code>global_lock=1</code>、<code>sleeper</code> 的層數 1。</li>' +
     '<li>換下 <code>sleeper</code> 時：<code>global_lock=1</code>、狀態 <code>0x4</code>（SLEEPING）。</li>' +
-    '<li>CPU1 再走 3000 條指令：<code>global_lock=1</code>、<code>other_got_lock=0</code>、人在 <code>z_smp_global_lock</code>。</li></ol><p>重跑方法：<code>west build -b qemu_cortex_a53/qemu_cortex_a53/smp &lt;repo&gt;/apps/smp -d build-smp-app</code>（在 <code>~/zephyrproject</code>），再於 repo 根目錄執行 <code>verify/ch14-run.sh ch14-global</code>。</p>')
+    '<li>CPU1 再走 3000 條指令：<code>global_lock=1</code>、<code>other_got_lock=0</code>、人在 <code>z_smp_global_lock</code>。</li>' +
+    '<li>序列埠 <code>global_release: other_got_lock_inside=1</code>：別人改優先級換人，鎖被清掉（<code>verify/ch14-app.expected</code>）。</li></ol><p>重跑方法：<code>west build -b qemu_cortex_a53/qemu_cortex_a53/smp &lt;repo&gt;/apps/smp -d build-smp-app</code>（在 <code>~/zephyrproject</code>），再於 repo 根目錄執行 <code>verify/ch14-run.sh ch14-global ch14-app</code>。</p>')
   .next('鎖解決了「同時改資料」。還剩本章的主題：CPU1 上的執行緒叫醒了一個該在 CPU0 上跑的人。CPU0 正忙著跑別的，它怎麼知道？')
   .emit();
