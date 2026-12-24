@@ -1,0 +1,7 @@
+ch12 boot: usage=0 state=0 flags=0
+ch12 enable: usage=0 state=1 flags=0x20
+ch12 get#1: usage=1 state=0 sem=1
+ch12 get#2: usage=2 state=0
+ch12 put#1: usage=1 state=0
+ch12 put#2: usage=0 state=1
+ch12 put#3: usage=0 state=1

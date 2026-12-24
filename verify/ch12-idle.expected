@@ -1,0 +1,6 @@
+ch12 A: ticks=2 idle=2 basepri=0x20 cur_is_idle=1
+ch12 A: not suspended, arch_cpu_idle, _kernel.idle=2
+ch12 A: wake ISR enters _arch_isr_direct_pm, _kernel.idle=2 post_ops=0
+ch12 B: ticks=6
+ch12 forever: ticks=2147483647 (0x7fffffff)
+ch12 forever: sys_clock_idle_enter ticks=2147483645

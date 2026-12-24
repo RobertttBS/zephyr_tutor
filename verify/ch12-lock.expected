@@ -1,0 +1,4 @@
+ch12 before lock: lock_cnt=0,0,0 unlock_mask=0x7 latency_mask=0x7
+ch12 E locked: lock_cnt=0,0,1 unlock_mask=0x3 ticks=81 state=2
+ch12 F add: value_us=5000
+ch12 F limited: latency_mask=0x1 unlock_mask=0x7 max_latency_us=5000 state=1

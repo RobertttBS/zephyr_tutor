@@ -1,0 +1,9 @@
+ch12 states: min_us=30000,100000,500000 exit_us=0,10000,20000
+ch12 suspend ticks=2
+ch12   -> k_cpu_idle
+ch12 suspend ticks=6
+ch12   -> pm_state_set state=1
+ch12 suspend ticks=31
+ch12   -> pm_state_set state=2
+ch12 suspend ticks=81
+ch12   -> pm_state_set state=3

@@ -1,0 +1,34 @@
+/*
+ * 教材自製的電源狀態。名稱是 Zephyr 定義的，時間數字是為了實驗而選的，
+ * 不代表任何晶片。
+ */
+/ {
+	cpus {
+		power-states {
+			nap: nap {
+				compatible = "zephyr,power-state";
+				power-state-name = "runtime-idle";
+				min-residency-us = <30000>;
+				exit-latency-us = <0>;
+			};
+
+			doze: doze {
+				compatible = "zephyr,power-state";
+				power-state-name = "suspend-to-idle";
+				min-residency-us = <100000>;
+				exit-latency-us = <10000>;
+			};
+
+			deep: deep {
+				compatible = "zephyr,power-state";
+				power-state-name = "standby";
+				min-residency-us = <500000>;
+				exit-latency-us = <20000>;
+			};
+		};
+	};
+};
+
+&{/cpus/cpu@0} {
+	cpu-power-states = <&nap &doze &deep>;
+};

@@ -1,0 +1,9 @@
+# qemu_cortex_m3 的 SoC 沒有提供 PM hook，這裡由教材的 app 代替 SoC 宣告 HAS_PM。
+mainmenu "tutor pm"
+
+source "Kconfig.zephyr"
+
+config TUTOR_PM_HOOKS
+	bool "Tutor-provided PM hooks"
+	default y
+	select HAS_PM

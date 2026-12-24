@@ -1,0 +1,175 @@
+{
+  "title": "Ch12：電源管理",
+  "subtitle": "沒有執行緒要跑的時候，idle thread 怎麼決定要睡多深？",
+  "gist": "idle thread 先算出還能睡幾個 tick，再從 devicetree 列的電源狀態裡挑最深、又沒被禁止的一個；裝置的電源則另外用使用計數決定。",
+  "intro": "<p>這一章用本教材自製的範例 <code>B15</code>（<code>apps/pm</code>），跑在 <code>qemu_cortex_m3</code>。這個 QEMU 板子的 SoC 沒有提供電源管理需要的函式，所以範例自己提供了 <code>pm_state_set</code>、<code>pm_state_exit_post_ops</code>，還自己定義了 3 個電源狀態和 1 個假的感測器。<b>這些是教材自製的，不代表任何真實晶片</b>：三個狀態在 QEMU 上都只是執行一次 <code>WFI</code>，省了多少電、醒來要多久，這裡量不到。可以信的是核心怎麼做決定，那部分是 Zephyr 原本的程式。</p>",
+  "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B15 (qemu_cortex_m3 / apps/pm)",
+  "map": {
+    "type": "flow",
+    "id": "map",
+    "nodes": [
+      {
+        "id": "idle",
+        "label": "idle",
+        "sub": "還能睡幾個 tick",
+        "kind": "code",
+        "col": 0,
+        "row": 0,
+        "ch": 1
+      },
+      {
+        "id": "pick",
+        "label": "pm_policy_next_state",
+        "sub": "依時間挑狀態",
+        "kind": "code",
+        "col": 1,
+        "row": 0,
+        "ch": 2
+      },
+      {
+        "id": "lim",
+        "label": "lock / latency",
+        "sub": "排除不准用的",
+        "kind": "note",
+        "col": 2,
+        "row": 0,
+        "ch": 3
+      },
+      {
+        "id": "sleep",
+        "label": "pm_state_set",
+        "sub": "睡下去再醒來",
+        "kind": "hw",
+        "col": 2,
+        "row": 1,
+        "ch": 4
+      },
+      {
+        "id": "dev",
+        "label": "usage",
+        "sub": "裝置的使用計數",
+        "kind": "mem",
+        "col": 1,
+        "row": 1,
+        "ch": 5
+      },
+      {
+        "id": "async",
+        "label": "put_async",
+        "sub": "晚一點才暫停",
+        "kind": "ok",
+        "col": 0,
+        "row": 1,
+        "ch": 6
+      }
+    ],
+    "edges": [
+      {
+        "from": "idle",
+        "to": "pick",
+        "kind": "call"
+      },
+      {
+        "from": "pick",
+        "to": "lim",
+        "kind": "call"
+      },
+      {
+        "from": "lim",
+        "to": "sleep",
+        "kind": "call"
+      },
+      {
+        "from": "sleep",
+        "to": "dev",
+        "kind": "back",
+        "label": "另一套機制"
+      },
+      {
+        "from": "dev",
+        "to": "async",
+        "kind": "call"
+      }
+    ],
+    "caption": "上排和右下是整個系統的電源（System PM），下排左邊兩格是單一裝置的電源（Device Runtime PM）。點任何一格可以跳到該回。"
+  },
+  "chapters": [
+    {
+      "n": 1,
+      "slug": "idle-ticks",
+      "title": "沒事做的時候，先算能睡多久",
+      "goal": "知道 idle thread 睡覺之前算了什麼、問了誰。",
+      "done": "idle thread 關中斷後，算出距離下一個 timeout 還有幾個 tick，記在 _kernel.idle，交給 pm_system_suspend；它回傳 false 時，idle 照平常呼叫 k_cpu_idle。",
+      "predict": {
+        "q": "main 呼叫 k_msleep(10)，系統每 10 ms 一個 tick。idle 算出來的數字是 1 嗎？",
+        "a": "是 2。核心登記相對時間的 timeout 時多加 1 個 tick，保證至少睡滿要求的時間。"
+      },
+      "status": "planned"
+    },
+    {
+      "n": 2,
+      "slug": "pick-state",
+      "title": "挑最深、又來得及回來的狀態",
+      "goal": "知道同一份狀態清單怎麼依剩下的時間選出不同的狀態。",
+      "done": "devicetree 的 3 個狀態各有門檻（3、11、52 個 tick）；剩 2、6、31、81 個 tick 時，分別得到：不進任何狀態、runtime-idle、suspend-to-idle、standby。",
+      "predict": {
+        "q": "某個狀態要求至少停留 100 ms，醒來要 10 ms。剩下 105 ms 時，可以選它嗎？",
+        "a": "不可以。門檻是兩個時間相加，110 ms；剩 105 ms 不夠。"
+      },
+      "status": "planned"
+    },
+    {
+      "n": 3,
+      "slug": "constraints",
+      "title": "不准睡太深的兩種說法",
+      "goal": "知道驅動或應用程式怎麼把某些狀態排除。",
+      "done": "同樣剩 81 個 tick：沒有限制時選 standby；鎖住 standby 後選 suspend-to-idle；要求醒來延遲不超過 5000 微秒後選 runtime-idle。",
+      "predict": {
+        "q": "兩段程式都鎖了同一個狀態，其中一段解鎖了。這個狀態現在可以用嗎？",
+        "a": "不可以。鎖是計數器，兩次上鎖要兩次解鎖，歸零才可以用。"
+      },
+      "status": "planned"
+    },
+    {
+      "n": 4,
+      "slug": "sleep-wake",
+      "title": "睡下去，再照順序醒來",
+      "goal": "看懂從選好狀態到中斷服務程式執行之間的每一步。",
+      "done": "WFI 被 SysTick 叫醒時 ISR 還沒跑；PM 先做完收尾（post ops、通知、還原時鐘），idle 最後打開中斷，sys_clock_isr 才執行，這時電源狀態已經清掉。",
+      "predict": {
+        "q": "把 CPU 叫醒的計時器中斷，是在醒來的瞬間就執行，還是等收尾做完？",
+        "a": "等收尾做完。CPU 醒了，但中斷還被擋著；idle 打開中斷後 ISR 才執行。"
+      },
+      "status": "planned"
+    },
+    {
+      "n": 5,
+      "slug": "usage-count",
+      "title": "第一個人用才開，最後一個放手才關",
+      "goal": "看懂 device runtime PM 怎麼用一個計數決定裝置開或關。",
+      "done": "enable 之後感測器暫停、usage 是 0；第一次 get 恢復它（usage 1），第二次只加到 2；put 到 0 才暫停；多一次 put 回傳 -EALREADY。",
+      "predict": {
+        "q": "兩個使用者都 get 過同一個裝置，其中一個 put 了。裝置會暫停嗎？",
+        "a": "不會。usage 從 2 變 1，還有人在用。"
+      },
+      "status": "planned"
+    },
+    {
+      "n": 6,
+      "slug": "async",
+      "title": "晚一點再關，以及整章回顧（大完結）",
+      "goal": "知道 put_async 怎麼延後暫停，中途又要用時怎麼取消。",
+      "done": "put_async 讓裝置進入 suspending 並排一個 100 ms 後的工作；工作跑之前再 get，工作被取消、callback 沒有被呼叫；沒有人再 get，system workqueue 執行 callback，狀態變成 suspended。",
+      "predict": {
+        "q": "put_async 之後 100 ms 內又 get 一次。裝置會先暫停再恢復嗎？",
+        "a": "不會。核心取消還沒執行的工作，狀態直接改回 active，callback 一次都沒被呼叫。"
+      },
+      "status": "planned"
+    }
+  ],
+  "lab": {
+    "title": "把最深狀態的門檻提高",
+    "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/pm\"><code>apps/pm</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>原本 D 行是 <code>D sleep 800 ms -&gt; standby</code>。在 <code>app.overlay</code> 把 <code>deep</code> 的 <code>min-residency-us</code> 從 <code>500000</code> 改成 <code>900000</code>，A 到 F 哪幾行會變？</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/pm -d build-pm-app\nwest build -d build-pm-app -t run</pre>",
+    "answer": "<p>只有 D 變成 <code>D sleep 800 ms -&gt; suspend-to-idle</code>。門檻變成 920 ms（92 個 tick），大於剩下的 81 個。E 和 F 本來就因為限制而沒有用到 <code>deep</code>。</p>"
+  }
+}
