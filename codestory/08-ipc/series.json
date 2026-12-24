@@ -155,11 +155,18 @@
       "title": "semaphore 的名額記在哪裡",
       "goal": "看懂 k_sem 怎麼用一個計數和一條等待隊伍，做出「給名額、拿名額」。",
       "done": "沒有人等時，give 讓 count 加 1，最多加到 limit；take 有名額就扣 1，沒有名額才等；reset 把等待的人全部用 -EAGAIN 叫醒。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "K_SEM_DEFINE 把上限設成 2。在沒有人等的情況下連續 give 3 次，之後能成功 take 幾次？",
         "a": "2 次。第 3 次 give 時 count 已經等於上限，那一次直接丟掉，不會累積。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "一個 semaphore 就是一條等待隊伍加上 count 和 limit，共 16 B。",
+        "有人在等就把名額直接交給排頭；沒人等才讓 count 加 1，而且不超過 limit。",
+        "take 有名額就扣 1 回傳 0；沒有名額時，不願等回傳 -16，願意等就睡在 wait_q。",
+        "reset 把等待者逐一叫醒並給他們 -EAGAIN，最後把 count 設成 0。"
+      ]
     },
     {
       "n": 2,
@@ -167,11 +174,19 @@
       "title": "mutex 比 semaphore 多記一件事：主人",
       "goal": "知道 mutex 怎麼記住「現在是誰拿著」，以及同一人重複上鎖時怎麼辦。",
       "done": "owner 記主人，lock_count 記主人鎖了幾層；別人 unlock 回傳 -EPERM；最後一層解開時，直接把 mutex 交給排頭。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "執行緒 A 拿著 mutex，執行緒 B 呼叫 k_mutex_unlock。mutex 會被解開嗎？",
         "a": "不會。B 拿到錯誤碼 -EPERM（-1），mutex 仍然是 A 的。semaphore 沒有主人，所以沒有這種檢查。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "mutex 是 wait_q 加上 owner 和 lock_count，B11 上共 20 B。",
+        "主人重複上鎖只讓 lock_count 加 1；要解同樣多次才真的放開。",
+        "不是主人的 unlock 回傳 -EPERM，鎖維持原狀。",
+        "解開最後一層時，核心直接把排頭設成新主人再叫醒他，中間沒有無主的空檔。",
+        "保護一段程式用 mutex；通知事件或管理數量用 semaphore。"
+      ]
     },
     {
       "n": 3,
@@ -179,11 +194,17 @@
       "title": "讓拿著鎖的人暫時變重要",
       "goal": "看懂優先級反轉是什麼，以及 k_mutex_lock 怎麼把主人的優先級提高。",
       "done": "high 等 low 手上的 mutex 時，low 的優先級從 8 變成 4，中等的 mid 插不進來；換成 semaphore 時 low 維持 8，mid 先跑完。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "high 在等 low 放鎖，跟鎖完全無關的 mid 也想執行。mid 比 low 重要、比 high 不重要。用 semaphore 當鎖時，誰先完成？",
         "a": "mid 先完成。low 比 mid 不重要，拿不到 CPU，也就放不了鎖，high 只好跟著等。這叫優先級反轉。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "用 semaphore 當鎖時，跟鎖無關的 mid 能插在 low 前面，讓 high 一起被拖住。",
+        "等鎖前先記下 mutex_pended_on，再算出主人應該升到的優先級。",
+        "high 睡著之前把 low 從 8 提高到 4，並順著等待鏈一路往下做。"
+      ]
     },
     {
       "n": 4,
@@ -191,11 +212,18 @@
       "title": "放鎖之後，優先級退回多少",
       "goal": "知道解鎖和逾時時，核心怎麼重新計算主人的優先級。",
       "done": "low 拿兩把鎖：兩邊有人等時是 4，放掉 a 之後是 6，放掉 b 之後回到 8。high 等到逾時，low 也會從 4 退回 8。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "low（原本 8）拿著鎖 a 和 b。high（4）在等 a，mid（6）在等 b。low 放掉 a 之後，優先級是多少？",
         "a": "6。b 還有 mid 在等，所以只能退到 6，不能直接退回 8。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "每個執行緒記住原本的優先級，以及一串目前拿著的鎖。",
+        "解鎖時以原本的優先級為底，取剩下每把鎖排頭中最重要的值。",
+        "等待者逾時後，自己重新計算主人的優先級。",
+        "逾時的降級由等待者自己延後完成，而且只調整直接的主人。"
+      ]
     },
     {
       "n": 5,
@@ -203,11 +231,18 @@
       "title": "放開鎖去睡，醒來再拿回來",
       "goal": "看懂 k_condvar_wait 怎麼讓人「放開 mutex 睡覺」又不漏掉通知。",
       "done": "等待期間 mutex 沒有主人；broadcast 叫醒 2 個人；沒有人在等時的 signal 不會留下記錄，之後的 wait 逾時回傳 -EAGAIN，回來時 mutex 仍是自己的。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "先呼叫 k_condvar_signal（當時沒有人在等），之後另一段程式才 k_condvar_wait。這次 wait 會立刻回來嗎？",
         "a": "不會。condvar 沒有計數，沒有人在等時的 signal 直接消失。所以要搭配一個自己的旗標變數。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "等條件的寫法是：上鎖、while 檢查、wait、解鎖。",
+        "spinlock 蓋住「解 mutex」到「排進隊伍」，通知不會落在兩者之間。",
+        "signal 叫醒一個並回傳 0；broadcast 全部叫醒並回傳人數。",
+        "condvar 沒有記憶：沒人在等時的通知消失，wait 逾時後仍持有 mutex。"
+      ]
     },
     {
       "n": 6,
@@ -215,11 +250,18 @@
       "title": "一次等好幾件事",
       "goal": "看懂 k_event 怎麼用 32 個位元，讓每個等待者各自決定「任一個」或「全部」。",
       "done": "post 0x1 時只有等「任一個」的人醒來；再 post 0x2，等「全部」的人拿到 0x3；帶 reset=true 的 wait 會先清掉舊事件。",
-      "status": "planned",
+      "status": "written",
       "predict": {
         "q": "兩個執行緒都在等位元 0x3，一個要任一個，一個要全部。只 post 0x1，誰會醒？",
         "a": "只有要「任一個」的那個。要「全部」的人還缺 0x2，繼續睡。"
-      }
+      },
+      "minutes": 8,
+      "conclusions": [
+        "k_event 是一條等待隊伍加上一個記錄事件的 32 位元整數。",
+        "睡之前把想要的位元和條件種類寫在自己的 thread 上，讓發事件的人代為判斷。",
+        "post 走訪所有等待者，只叫醒條件成立的人，事件位元留著。",
+        "reset=true 是「先丟掉舊的，只等之後新的」。"
+      ]
     },
     {
       "n": 7,
