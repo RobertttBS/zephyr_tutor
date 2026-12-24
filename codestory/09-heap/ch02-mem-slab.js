@@ -68,18 +68,18 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     from: '*(char **) mem = slab->free_list;', to: 'slab->info.num_used--;',
     focus: {
       w: { has: '*(char **) mem = slab->free_list;' },
-      h: { has: 'slab->free_list = (char *) mem;', state: 'f:free4' },
+      h: { has: 'slab->free_list = (char *) mem;', state: 'f:還第4塊' },
     },
   })
   .p('兩個函式都沒有迴圈。不管池子有 4 塊還是 4000 塊，借一塊和還一塊都是同樣的幾個指令。')
   .fig({
     type: 'memory', id: 'f', title: 'lab_slab 的 128 B（偏移量從 buffer 起算）',
     states: [
-      st('boot', 'f', [0, 0, 0, 0], 0, '全部空著。串列：+0 → +32 → +64 → +96 → NULL。'),
-      st('full', 'f', [1, 1, 1, 1], null, '借了四次，free_list 是 NULL。第五次回傳 -12（-ENOMEM）。'),
-      st('free2', 'f', [1, 0, 1, 1], 1, '還第 2 塊。串列：+32 → NULL。'),
-      st('free4', 'f', [1, 0, 1, 0], 3, '再還第 4 塊，插在最前面。串列：+96 → +32 → NULL。'),
-      st('reuse', 'f', [1, 0, 1, 1], 1, '再借一次，拿到 +96，也就是最後還的那一塊。'),
+      st('開機', 'f', [0, 0, 0, 0], 0, '全部空著。串列：+0 → +32 → +64 → +96 → NULL。'),
+      st('借光', 'f', [1, 1, 1, 1], null, '借了四次，free_list 是 NULL。第五次回傳 -12（-ENOMEM）。'),
+      st('還第2塊', 'f', [1, 0, 1, 1], 1, '還第 2 塊。串列：+32 → NULL。'),
+      st('還第4塊', 'f', [1, 0, 1, 0], 3, '再還第 4 塊，插在最前面。串列：+96 → +32 → NULL。'),
+      st('再借一次', 'f', [1, 0, 1, 1], 1, '再借一次，拿到 +96，也就是最後還的那一塊。'),
     ],
     caption: '按按鈕依序看：範例的五個時刻。每一塊沒有額外的表頭，32 B 全部給使用者。',
   })

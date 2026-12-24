@@ -14,19 +14,19 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     file: F.app, fn: 'void lab_fragment(void)', from: 'sys_heap_init(', to: 'printk("fragment:',
     skip: [['lab_step(0);', 'lab_step(0);'], ['lab_step(1);', 'lab_step(1);'], ['lab_step(2);', 'lab_step(2);'], ['lab_step(3);', 'lab_step(3);'], ['lab_step(4);', 'lab_step(4);']],
     focus: {
-      i: { has: 'sys_heap_init(&lab_sys_heap, heap_mem, sizeof(heap_mem));', state: 'm:init' },
-      a: { has: 'pd = sys_heap_alloc(&lab_sys_heap, 40);', state: 'm:full' },
-      f: { has: 'sys_heap_free(&lab_sys_heap, pc);', state: 'm:holes' },
-      e: { has: 'pe = sys_heap_alloc(&lab_sys_heap, 60);', state: 'm:holes' },
+      i: { has: 'sys_heap_init(&lab_sys_heap, heap_mem, sizeof(heap_mem));', state: 'm:剛初始化' },
+      a: { has: 'pd = sys_heap_alloc(&lab_sys_heap, 40);', state: 'm:借了四塊' },
+      f: { has: 'sys_heap_free(&lab_sys_heap, pc);', state: 'm:還掉AC' },
+      e: { has: 'pe = sys_heap_alloc(&lab_sys_heap, 60);', state: 'm:還掉AC' },
     },
   })
   .p('<code>sys_heap_alloc</code> 回傳一個指標，指向借給你的那段位元組；借不到就回傳 <code>NULL</code>（值是 0）。<code>sys_heap_free</code> 只收這個指標，不必告訴它大小。')
   .fig({
     type: 'memory', id: 'm', title: 'heap_mem 的 256 B（單位：8 B；c 後面是起點編號）',
     states: [
-      g('s0', 'init', [H, ['big', 25, 0, '空']], '還沒借出任何東西。空的 25 單位中，使用者最多拿到 196 B。'),
-      g('s1', 'full', [H, ['a', 6, 1, 'A'], ['b', 6, 1, 'B'], ['c', 6, 1, 'C'], ['d', 6, 1, 'D'], ['t', 1, 0, '空']], '借出四塊。每塊佔 6 單位（48 B），其中 44 B 可以用。'),
-      g('s2', 'holes', [H, ['a', 6, 0, '空'], ['b', 6, 1, 'B'], ['c', 6, 0, '空'], ['d', 6, 1, 'D'], ['t', 1, 0, '空']], '還掉 A 和 C。空的有三段：44 B、44 B、4 B。'),
+      g('s0', '剛初始化', [H, ['big', 25, 0, '空']], '還沒借出任何東西。空的 25 單位中，使用者最多拿到 196 B。'),
+      g('s1', '借了四塊', [H, ['a', 6, 1, 'A'], ['b', 6, 1, 'B'], ['c', 6, 1, 'C'], ['d', 6, 1, 'D'], ['t', 1, 0, '空']], '借出四塊。每塊佔 6 單位（48 B），其中 44 B 可以用。'),
+      g('s2', '還掉AC', [H, ['a', 6, 0, '空'], ['b', 6, 1, 'B'], ['c', 6, 0, '空'], ['d', 6, 1, 'D'], ['t', 1, 0, '空']], '還掉 A 和 C。空的有三段：44 B、44 B、4 B。'),
     ],
     caption: '寬度是示意。最左邊 48 B 是 sys_heap 自己的管理資料，第 3 回打開它。',
   })

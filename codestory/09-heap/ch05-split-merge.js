@@ -17,7 +17,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     file: F.heapc, fn: 'void *sys_heap_alloc(struct sys_heap *heap, size_t bytes)', from: 'chunksz_t chunk_sz = bytes_to_chunksz(h, bytes, 0);', to: 'set_chunk_used(h, c, true);',
     focus: {
       sz: { has: 'chunksz_t chunk_sz = bytes_to_chunksz(h, bytes, 0);', refs: ['sp-a'] },
-      sp: { has: 'split_chunks(h, c, c + chunk_sz);', state: 'sp:after', refs: ['sp-a', 'sp-rest'] },
+      sp: { has: 'split_chunks(h, c, c + chunk_sz);', state: 'sp:切之後', refs: ['sp-a', 'sp-rest'] },
       add: { has: 'free_list_add(h, c + chunk_sz);', refs: ['sp-rest'] },
       used: { has: 'set_chunk_used(h, c, true);', refs: ['sp-a'] },
     },
@@ -36,8 +36,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .fig({
     type: 'memory', id: 'sp', title: '第一次借 40 B：chunk 6 切成兩段',
     states: [
-      g('sp', 'before', [H, ['a', 25, 0, '空']], 'alloc_chunk 剛把 chunk 6 從 bucket 4 拿下來。'),
-      g('sp', 'after', [H, ['a', 6, 1, 'A'], ['rest', 19, 0, '空']], 'chunk 6 剩 6 單位並標成使用中；chunk 12（19 單位）加回 bucket 4。'),
+      g('sp', '切之前', [H, ['a', 25, 0, '空']], 'alloc_chunk 剛把 chunk 6 從 bucket 4 拿下來。'),
+      g('sp', '切之後', [H, ['a', 6, 1, 'A'], ['rest', 19, 0, '空']], 'chunk 6 剩 6 單位並標成使用中；chunk 12（19 單位）加回 bucket 4。'),
     ],
     caption: '四次寫入：兩段各自的大小，以及兩段右邊鄰居記的 LEFT_SIZE。',
   })
@@ -52,11 +52,11 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     file: F.heapc, fn: 'static void free_chunk(struct z_heap *h, chunkid_t c)', title: 'free_chunk（節錄）', from: 'chunkid_t rc = right_chunk(h, c);',
     skip: [['} else if (SYS_HEAP_HARDENING_FULL) {', 'verify_chunk_canary(h, lc, chunk_mem(h, lc));'], ['if (SYS_HEAP_HARDENING_FULL) {', 'poison_chunk_canary(h, c);', 214]],
     focus: {
-      r: { has: 'if (!chunk_used(h, rc)) {', state: 'mg:right' },
+      r: { has: 'if (!chunk_used(h, rc)) {', state: 'mg:併右邊' },
       rm: { has: 'free_list_remove(h, rc);' },
-      l: { has: 'if (!chunk_used(h, lc)) {', state: 'mg:left' },
-      ml: { has: 'merge_chunks(h, lc, c);', state: 'mg:left' },
-      add: { has: 'free_list_add(h, c);', state: 'mg:left' },
+      l: { has: 'if (!chunk_used(h, lc)) {', state: 'mg:併左邊' },
+      ml: { has: 'merge_chunks(h, lc, c);', state: 'mg:併左邊' },
+      add: { has: 'free_list_add(h, c);', state: 'mg:併左邊' },
     },
     note: '<code>free_chunk_check</code> 和 <code>FULL</code> 等級的檢查在本章的設定下不起作用。',
   })
@@ -72,9 +72,9 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .fig({
     type: 'memory', id: 'mg', title: '歸還 B（chunk 12）',
     states: [
-      g('mg', 'start', [H, ['a', 6, 0, '空'], ['b', 6, 1, 'B'], ['c', 6, 0, '空'], ['d', 6, 1, 'D'], T], '歸還前。avail = 0x05。'),
-      g('mg', 'right', [H, ['a', 6, 0, '空'], ['b', 12, 0, 'B + C'], ['d', 6, 1, 'D'], T], '右邊的 C 是空的：併進來，chunk 12 變 12 單位。'),
-      g('mg', 'left', [H, ['a', 18, 0, 'A + B + C'], ['d', 6, 1, 'D'], T], '左邊的 A 是空的：整段併到 chunk 6，18 單位，掛到 bucket 4。avail = 0x11。'),
+      g('mg', '歸還前', [H, ['a', 6, 0, '空'], ['b', 6, 1, 'B'], ['c', 6, 0, '空'], ['d', 6, 1, 'D'], T], '歸還前。avail = 0x05。'),
+      g('mg', '併右邊', [H, ['a', 6, 0, '空'], ['b', 12, 0, 'B + C'], ['d', 6, 1, 'D'], T], '右邊的 C 是空的：併進來，chunk 12 變 12 單位。'),
+      g('mg', '併左邊', [H, ['a', 18, 0, 'A + B + C'], ['d', 6, 1, 'D'], T], '左邊的 A 是空的：整段併到 chunk 6，18 單位，掛到 bucket 4。avail = 0x11。'),
     ],
     caption: 'D 的 LEFT_SIZE 由 6 改成 18。兩次合併都只改表頭。',
     walk: WALK,
@@ -88,9 +88,9 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     problem: '表頭和使用者資料緊緊相鄰。程式多寫幾個位元組，就會蓋掉右邊 chunk 的表頭；同一塊還兩次，會讓它被掛進串列兩次。這些錯誤如果不當場抓到，之後會在完全無關的地方爆炸。' })
   .code({
     file: F.heapc, fn: 'void sys_heap_free(struct sys_heap *heap, void *mem)', title: 'sys_heap_free（節錄：BASIC 等級會執行的檢查）',
-    from: 'if (SYS_HEAP_HARDENING_BASIC && !chunk_used(h, c)) {', to: 'LOG_ERR("heap corruption (buffer overflow?) at %p", mem);',
+    from: 'if (SYS_HEAP_HARDENING_BASIC && !chunk_used(h, c)) {', to: 'k_panic();', toNear: 335,
     focus: { d: { has: 'if (SYS_HEAP_HARDENING_BASIC && !chunk_used(h, c)) {', refs: ['ck-d'] } },
-    skip: [['IF_ENABLED(CONFIG_SYS_HEAP_RELEASE_HOOK,', 'round-trip fails if either side was corrupted.']],
+    skip: [['IF_ENABLED(CONFIG_SYS_HEAP_RELEASE_HOOK,', '*/']],
   })
   .p('第二項檢查是 <code>left_chunk(h, right_chunk(h, c)) != c</code>：往右走一步、再往左走回來，應該回到自己。右邊那塊的 <code>LEFT_SIZE</code> 正好緊接在自己資料的後面，多寫就先蓋到它。', { cite: [F.heapc, 'left_chunk(h, right_chunk(h, c)) != c) {', 333] })
   .fig({

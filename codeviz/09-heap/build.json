@@ -1,0 +1,1 @@
+{ "generators": ["gen-split-merge.js", "gen-overview.js", "gen-intro.js"] }
