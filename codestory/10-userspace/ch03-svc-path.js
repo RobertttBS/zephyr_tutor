@@ -108,18 +108,20 @@ P.chapter({ series: SER, n: 3 })
   .fig({
     type: 'memory', id: 'st', title: 'PSP 換了地方（GDB，B14）',
     regions: [
-      { id: 's-ustk', label: 'alice_stack', sub: 'user 可寫', w: 5, cls: 'ok' },
+      { id: 's-ustk', label: 'alice_stack', sub: 'user 可寫', w: 4, cls: 'ok' },
+      { id: 's-frame', label: '硬體壓的 8 字', sub: '32 B', w: 3, cls: 'ok' },
       { id: 's-gap', label: '…', w: 1, cls: 'dim' },
       { id: 's-low', label: '特權堆疊', sub: '只有特權可寫', w: 4, cls: 'meta' },
-      { id: 's-new', label: '仿造的 8 字 + 2 字', sub: '40 B', w: 3, cls: 'hot' },
+      { id: 's-new', label: '仿造的 8 字', sub: '32 B', w: 3, cls: 'hot' },
+      { id: 's-two', label: '2 字', sub: '8 B', w: 2, cls: 'info' },
       { id: 's-top', label: '頂端', sub: '0x20003c00', w: 2, cls: 'dim' },
     ],
     ptrs: [
-      { id: 'a', label: '原 PSP 0x20002fa8', at: 's-ustk' },
+      { id: 'a', label: '原 PSP 0x20002fa8', at: 's-frame' },
       { id: 'b', label: 'priv_stack_start 0x20003800', at: 's-low' },
-      { id: 'c', label: '返回後 PSP 0x20003bf8', at: 's-new', side: 'bottom' },
+      { id: 'c', label: '返回後 PSP 0x20003bf8', at: 's-two', side: 'bottom' },
     ],
-    caption: '寬度不按比例。返回時硬體取走仿造的 32 B，PSP 停在最後 8 B 上。',
+    caption: '寬度不按比例。返回時硬體取走仿造的 32 B，PSP 停在最後 8 B（原本的 user 堆疊指標和返回位址）上。',
   })
   .conclude('核心在 alice 的特權堆疊上仿造返回資料，清掉 CONTROL bit 0；例外一結束，就在特權模式執行 z_arm_do_syscall。',
     { proof: 'GDB 停在 <code>z_arm_do_syscall</code>：<code>ipsr=0 control=0x2 psp=0x20003bf8 priv_start=0x20003800</code>（<code>verify/ch10-svc.gdb</code>）' })
