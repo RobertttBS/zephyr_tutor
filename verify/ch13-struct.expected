@@ -1,0 +1,13 @@
+ch13 sizeof: device=28 init_entry=8 state=2 config=8 data=4 api=20
+ch13 addr: dev0=0x2124 dev1=0x2108 dev2=0x20ec
+ch13 dev0: name=uart@4000c000 config=0x22c0 api=0x2298 state=0x2000003c data=0x20000024 init=0x1d9f flags=0
+ch13 dev1: config=0x22b8 api=0x2298 state=0x2000003a data=0x20000020
+ch13 cfg0: uart=0x4000c000 sys_clk_freq=12000000  data0: baud_rate=115200
+ch13 api: poll_in=0x1d7b poll_out=0x1d91 err_check=0x0 configure=0x0 config_get=0x0
+ch13 name: dev0=0x2791 dev1=0x2783 dev2=0x2775 len=14
+ch13 data0: ram=0x20000024 flash_image=115200
+ch13 entry0: at=0x20ac init_fn=0x0 dev=0x2124
+ch13 entry1: at=0x20b4 init_fn=0x0 dev=0x2108
+ch13 entry2: at=0x20bc init_fn=0x0 dev=0x20ec
+ch13 entry3: at=0x20c4 init_fn=0x901 dev=0x0
+ch13 entry4: at=0x20cc init_fn=0x931 dev=0x0

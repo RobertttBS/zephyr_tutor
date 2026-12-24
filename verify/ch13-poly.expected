@@ -1,0 +1,4 @@
+ch13 poly: con poll_out is stellaris=1 ram poll_out is ram=1
+ch13 poly: ram init_res=0 initialized=1 broken init_res=5 initialized=0
+ch13 poly: _uart_driver_api list=[0x23e8,0x2410) stellaris=0x23fc ram=0x23e8
+ch13 poly: devices=5

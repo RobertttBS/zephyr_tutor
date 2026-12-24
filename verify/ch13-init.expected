@@ -1,0 +1,8 @@
+ch13 boot: init_res=0 initialized=0 _char_out is weak=1
+ch13 step: driver init uart@4000c000 initialized(uart0)=0
+ch13 step: driver init uart@4000d000 initialized(uart0)=1
+ch13 step: driver init uart@4000e000 initialized(uart0)=1
+ch13 step: soc clock enable RCGC1 before=0x0
+ch13 step: soc clock enable RCGC1 after=0x7
+ch13 step: console init initialized(uart0)=1 initialized(uart2)=1 init_res=0
+ch13 main: _char_out is console_out=1

@@ -1,0 +1,6 @@
+ch13 console_out: c=0x48
+ch13 poll_out: r0=0x2124 r1=0x48 lr is console_out=1
+ch13 config: r0->config=0x22c0 uart=0x4000c000 FR=0x90
+ch13 ldr1: r3=0x22c0
+ch13 ldr2: r3=0x4000c000
+ch13 ldr3: r2=0x90 bit7=1

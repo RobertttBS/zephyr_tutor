@@ -1,0 +1,148 @@
+{
+  "title": "Ch13：統一裝置驅動模型",
+  "subtitle": "三個 UART 共用一份 driver 程式，程式怎麼知道現在服務的是哪一個？",
+  "gist": "每個硬體實例是一筆固定的 struct device：設定和函式表放 Flash，狀態和資料放 RAM；開機時照清單初始化，呼叫 API 時透過函式表跳到對應的 driver。",
+  "intro": "<p>這一章看 Zephyr 怎麼管理硬體。主角是 <code>qemu_cortex_m3</code> 上的 UART（序列埠，把字元一個一個送出去的硬體）。第 1–4 回用 <code>B1</code>（<code>hello_world</code>），第 5 回改用本教材的範例 <code>B16</code>（<code>apps/device</code>），自己寫一個假的 UART。</p>",
+  "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B1 (qemu_cortex_m3 / hello_world)；第 5 回 B16 (qemu_cortex_m3 / apps/device)",
+  "map": {
+    "type": "flow",
+    "id": "map",
+    "nodes": [
+      {
+        "id": "dev",
+        "label": "struct device",
+        "sub": "一個硬體一筆",
+        "kind": "mem",
+        "col": 0,
+        "row": 0,
+        "ch": 1
+      },
+      {
+        "id": "mac",
+        "label": "DEVICE_DT_DEFINE",
+        "sub": "編譯時產生",
+        "kind": "code",
+        "col": 1,
+        "row": 0,
+        "ch": 2
+      },
+      {
+        "id": "mem",
+        "label": "Flash / RAM",
+        "sub": "各放哪裡",
+        "kind": "mem",
+        "col": 2,
+        "row": 0,
+        "ch": 3
+      },
+      {
+        "id": "init",
+        "label": "開機初始化",
+        "sub": "照清單執行",
+        "kind": "code",
+        "col": 2,
+        "row": 1,
+        "ch": 4
+      },
+      {
+        "id": "api",
+        "label": "api 函式表",
+        "sub": "跳到 driver",
+        "kind": "ok",
+        "col": 1,
+        "row": 1,
+        "ch": 5
+      }
+    ],
+    "edges": [
+      {
+        "from": "dev",
+        "to": "mac",
+        "kind": "call"
+      },
+      {
+        "from": "mac",
+        "to": "mem",
+        "kind": "data"
+      },
+      {
+        "from": "mem",
+        "to": "init",
+        "kind": "call"
+      },
+      {
+        "from": "init",
+        "to": "api",
+        "kind": "call"
+      }
+    ],
+    "caption": "上排是編譯期決定的事，下排是執行期發生的事。點任何一格可以跳到該回。"
+  },
+  "chapters": [
+    {
+      "n": 1,
+      "slug": "struct-device",
+      "title": "一個硬體，一張固定的表",
+      "goal": "知道 driver 程式怎麼靠一個指標分辨自己在服務哪一個硬體。",
+      "done": "UART0 是一筆 28 B 的 struct device；它指向自己的 config（暫存器位址）、data（baud rate）、state 和三個 UART 共用的 api。driver 函式只收 dev 指標就能拿到全部。",
+      "status": "planned",
+      "predict": {
+        "q": "三個 UART 用同一份 driver 程式。poll_out 函式要怎麼知道該寫哪一個 UART 的暫存器？",
+        "a": "由呼叫者傳進一個指向 struct device 的指標。指標裡的 config 記著這一個 UART 的暫存器位址。"
+      }
+    },
+    {
+      "n": 2,
+      "slug": "define-macro",
+      "title": "一行巨集生出一組物件",
+      "goal": "看懂 DEVICE_DT_DEFINE 在編譯時幫你宣告了哪些變數。",
+      "done": "每個啟用的 UART 節點各展開一次，得到 state、struct device、開機清單項目各一個，加上 driver 自己宣告的 config 和 data；其他檔案用 DEVICE_DT_GET 在編譯時就拿到位址。",
+      "status": "planned",
+      "predict": {
+        "q": "console 要用 UART0。它是在開機時用名字字串去找，還是編譯時就知道位址？",
+        "a": "編譯時就知道。DEVICE_DT_GET 展開成某個變數的位址，由 linker 填好。"
+      }
+    },
+    {
+      "n": 3,
+      "slug": "flash-ram",
+      "title": "哪些放 Flash，哪些放 RAM",
+      "goal": "知道一個裝置的各部分存在哪裡，各花多少位元組。",
+      "done": "struct device、config、api、開機清單和名字在 Flash；data 和 state 在 RAM，開機時從 Flash 複製初值。每多一個 UART 多花 6 B 的 RAM 資料。",
+      "status": "planned",
+      "predict": {
+        "q": "struct device 裡有 name、config、api 等指標。整個結構放在 Flash 還是 RAM？",
+        "a": "Flash。這些指標開機後不會改變，所以宣告成 const；會變的東西用指標指到 RAM。"
+      }
+    },
+    {
+      "n": 4,
+      "slug": "boot-init",
+      "title": "開機時照清單初始化",
+      "goal": "看懂誰在什麼時候呼叫 driver 的初始化函式，結果記在哪裡。",
+      "done": "PRE_KERNEL_1 依序初始化三個 UART，state.initialized 由 0 變 1；console 在之後（優先級 60）把自己的輸出函式掛上去，main 開始時 printk 已經能用。",
+      "status": "planned",
+      "predict": {
+        "q": "console 要靠 UART 輸出。核心怎麼保證 UART 先初始化？",
+        "a": "靠開機清單的排序：同一階段裡，數字小的優先級先執行。UART 是 50，console 是 60。"
+      }
+    },
+    {
+      "n": 5,
+      "slug": "one-api",
+      "title": "同一個 API，走到不同的 driver（大完結）",
+      "goal": "看懂 uart_poll_out 怎麼在不認識 driver 的情況下呼叫到正確的函式。",
+      "done": "同一個 say() 函式，傳 UART0 走到 uart_stellaris_poll_out，傳自製的 ram_uart 走到 ram_uart_poll_out；初始化失敗的裝置 ready=0，但框架不會替你擋下呼叫。",
+      "status": "planned",
+      "predict": {
+        "q": "一個裝置初始化失敗。之後直接對它呼叫 uart_poll_out，核心會擋下來嗎？",
+        "a": "不會。uart_poll_out 只做查表和跳轉。要先自己用 device_is_ready 檢查。"
+      }
+    }
+  ],
+  "lab": {
+    "title": "讓壞掉的裝置初始化成功",
+    "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/device\"><code>apps/device</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>在 <code>src/main.c</code> 找到 <code>broken_uart_init</code>，把 <code>return -EIO;</code> 改成 <code>return 0;</code>。<code>ready:</code> 和 <code>broken:</code> 這幾行輸出會變成什麼？</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/device -d build-device-app\nwest build -d build-device-app -t run</pre>",
+    "answer": "<p>變成 <code>ready: con=1 ram=1 broken=1</code> 和 <code>broken: init_res=0 binding=1</code>。<code>broken: len=1</code> 不變：原本初始化失敗時，<code>uart_poll_out</code> 就已經照樣寫進去了。</p>"
+  }
+}
