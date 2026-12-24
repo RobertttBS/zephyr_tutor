@@ -91,7 +91,7 @@ function snap(hl = {}) {
       { id: 'bits', shape: 'array', label: 'pending_ipi', index: ['CPU1', 'CPU0'],
         cells: bin(k.ipi).map((b, i) => [String(b), (b ? 'need' : 'home') + ((hl.wb || []).includes(i) ? ' hw' : '')]) },
     ] },
-    vars: { ...loc },
+    vars: Object.keys(loc).length ? { ...loc } : { '（還沒有）': '—' },
   };
 }
 function st(anchor, text, o = {}) {

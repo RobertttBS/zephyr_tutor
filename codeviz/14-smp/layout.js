@@ -3,9 +3,9 @@ module.exports = {
   boxes: [
     { id: 'c0', kind: 'group', label: 'CPU0', at: [0, 0], span: [3, 9] },
     { id: 'low', kind: 'code', label: 'low', parent: 'c0', at: [0, 0.2], span: [3, 1.6], value: true },
-    { id: 'isr', kind: 'code', label: '中斷入口', parent: 'c0', at: [0, 2.6], span: [3, 1.6], value: true },
+    { id: 'isr', kind: 'code', label: '中斷入口', parent: 'c0', at: [0, 7.2], span: [3, 1.6], value: true },
     { id: 's0', kind: 'code', label: '排程器', parent: 'c0', at: [0, 5], span: [3, 1.6], value: true },
-    { id: 'high', kind: 'code', label: 'high', parent: 'c0', at: [0, 7.2], span: [3, 1.4], value: true },
+    { id: 'high', kind: 'code', label: 'high', parent: 'c0', at: [0, 2.6], span: [3, 1.4], value: true },
 
     { id: 'mem', kind: 'group', label: '共用記憶體', at: [4, 0], span: [4, 9] },
     { id: 'kern', kind: 'struct', label: '_kernel', parent: 'mem', at: [0, 0.1], span: [4, 2.6],
