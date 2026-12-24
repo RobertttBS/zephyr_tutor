@@ -133,5 +133,5 @@ project({ root: '/Users/robert/zephyrproject',
 - generator、`series.json` 和產生的 HTML 都要 commit。
 - repo 是公開的，push `main` 就會更新 GitHub Pages（`https://robertttbs.github.io/zephyr_tutor/`）。
 - push `main` 之前，必須先問使用者，因為它會直接更新公開網站。
-- 發現缺陷就直接修，不用先問（2026-12-25 使用者決定）。相關測試和 `check.js` 全部通過後，直接 commit 並 push `tutor` branch，最後只回報一次。不得 force push。
+- 發現缺陷就直接修，不用先問（2026-12-25 使用者決定）。相關測試和 `check.js` 全部通過後，開 `fix/<主題>` branch，commit 並 push 這個 branch，最後只回報一次。合併到 `main` 前先問使用者。不得 force push。
 - `tutor/notes/` 和 `tutor/.env` 不得進 git。

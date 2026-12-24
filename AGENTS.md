@@ -27,7 +27,7 @@
 - 新增或修改面板、選擇題、版型或互動之後，先照 `.claude/skills/pm-review/SKILL.md` 把關並修完，才能說完成或請使用者試用。
 
 ### 發現缺陷時
-- 直接修到好，不用先問，最後只回報一次。測試全過就 push `tutor` branch；push `main` 仍要先問（`SPEC.md` 的 git 規則）。
+- 直接修到好，不用先問，最後只回報一次。測試全過就開 `fix/<主題>` branch，commit 並 push；合併到 `main` 和 push `main` 仍要先問（`SPEC.md` 的 git 規則）。
 
 ### 使用者要求審查章節時
 - 載入 `.claude/skills/chapter-review/SKILL.md`，依 `SPEC.md` §6 的 5 個評估維度審查。

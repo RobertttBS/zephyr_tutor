@@ -228,6 +228,8 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
 ## Handoff summary
 
+- 2026-12-25：`tutor` branch 已刪除（內容都在 `main`）。修缺陷改開 `fix/<主題>` branch，合併到 `main` 前先問。下文提到 `tutor` branch 的舊決策只是紀錄。
+
 - 2026-12-25：新增教材內容審查技能 `.claude/skills/chapter-review/SKILL.md`（評分 1–5；通過＝沒有 P1 且 4 個維度都至少 4），`SPEC.md` §6 和 `AGENTS.md` 已指向它。尚未拿實際章節試評。
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
