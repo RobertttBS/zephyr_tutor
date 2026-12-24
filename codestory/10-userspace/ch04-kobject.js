@@ -99,8 +99,8 @@ P.chapter({ series: SER, n: 4 })
   })
   .p('<code>k_object_find</code> 在 B14 上就是這個查表函式的別名。<code>nm</code> 顯示兩者同一個位址 <code>0x000000c0</code>。',
      { cite: [F.HASH, '#ifndef CONFIG_DYNAMIC_OBJECTS'] })
+  .p('B14 只查這張表。執行期建立物件的設定另有一條串列查找，在 <code>userspace.c</code>。', { cite: [F.UC, 'SYS_DLIST_FOR_EACH_CONTAINER(&obj_list, node, dobj_list) {'] })
   .aside('用 <code>k_object_alloc</code> 在執行期建立的物件，建置時不可能知道位址。只有開了 <code>CONFIG_DYNAMIC_OBJECTS</code> 才支援：這時 <code>k_object_find</code> 先查上面的表，查不到再走訪一條串列（<code>dlist</code>）逐一比對。這一版原始碼沒有用紅黑樹。B14 沒有開這個選項。', { title: '進階（可跳過）：執行期建立的物件', kind: 'deep' })
-  .p('串列查找的程式在 <code>userspace.c</code>。', { cite: [F.UC, 'SYS_DLIST_FOR_EACH_CONTAINER(&obj_list, node, dobj_list) {'] })
   .conclude('k_object_find 在 B14 是 gperf 產生的完美雜湊：算一次格號、比一次位址。',
     { proof: 'GDB：查到的 <code>ko</code> 的 <code>name=0x20000938</code>、<code>flags=0x1 perms=0x0001</code>（<code>verify/ch10-svc.gdb</code>）' })
 
