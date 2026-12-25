@@ -6,7 +6,23 @@
 
 打開任何一回的頁面（例如 `codestory/05-sched/05-mq-best.html`）就可以作答，不需要金鑰。
 
-## 在自己的電腦上用語音家教
+## 用 Claude Code 或 Antigravity 語音上課（實驗版）
+
+不需要 API key。開語音的步驟見 [首頁 README](../README.md)。開好後說「開始學習」，或直接說「上第 5 章第 5 回」。
+家教照 `.claude/skills/tutor-voice/SKILL.md`，用 `node tutor/claude.js` 控制頁面的高亮和選擇題。檔名和網址裡的 `claude` 只是名稱，Antigravity 用的是同一套。
+
+- 作答可以點選，也可以用說的。頁面會顯示記錄到的答案，並標出接下來要講的地方。
+- 更新這個 repo 之後，要重新啟動 `node tutor/server.js`。
+- 說「跳到第 3 節」會留在同一堂課，前後幾節的作答存進同一份筆記。
+- 說「下課」，或按面板的「結束並存筆記」，就會存筆記到 `tutor/notes/`。這個模式沒有逐字稿。
+- 還沒下課就換到另一回時，會先把這一堂存成筆記，再開新的。
+- 上完一回，家教會告訴你下一回是什麼。
+- 想自己查有哪些回：`node tutor/claude.js list`，或 `list 5` 只看第 5 章。
+- 沒有下課就關掉本機服務，這堂課的紀錄會消失。
+
+## API key 版
+
+沒有 Claude Code 或 Antigravity 時才用這個版本。網頁會用你的 Gemini API key 自己連線。
 
 需要 Node 22 以上（`node -v` 可以查），不用安裝其他套件。
 
@@ -39,22 +55,6 @@
 下課時會存兩個檔案：筆記，和檔名結尾是「逐字稿」的對話全文。預設存在 `tutor/notes/`，只留在你的電腦，不進 git。要改位置就設定 `NOTES_DIR`；如果指到會自動備份到 git 的資料夾（例如 vault），逐字稿也會一起進去。
 
 免費層的對話內容，Google 可能拿去改進產品。不想這樣，就用付費層的金鑰。
-
-## 用 Claude 的聲音上課（實驗版）
-
-在 Claude Desktop 開一個 Claude Code session，選這個資料夾，按「Talk to Claude」，說「上第 5 章第 5 回」。
-只說「開始上課」時，Claude 會先問要上哪一回。
-Claude 照 `.claude/skills/tutor-voice/SKILL.md`，用 `node tutor/claude.js` 控制頁面的高亮和選擇題。
-不需要 Gemini 金鑰。
-
-- 作答可以點選，也可以用說的。頁面會顯示記錄到的答案，並標出接下來要講的地方。
-- 更新這個 repo 之後，要重新啟動 `node tutor/server.js`。
-- 說「跳到第 3 節」會留在同一堂課，前後幾節的作答存進同一份筆記。
-- 說「下課」，或按面板的「結束並存筆記」，就會存筆記到 `tutor/notes/`。這個模式沒有逐字稿。
-- 還沒下課就換到另一回時，會先把這一堂存成筆記，再開新的。
-- 上完一回，Claude 會告訴你下一回是什麼。
-- 想自己查有哪些回：`node tutor/claude.js list`，或 `list 5` 只看第 5 章。
-- 沒有下課就關掉本機服務，這堂課的紀錄會消失。
 
 ## 教材重建之後
 

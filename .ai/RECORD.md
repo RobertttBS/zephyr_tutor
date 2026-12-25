@@ -14,6 +14,7 @@ Current blocking issue: 無
 - 未驗證：真的語音通話換章。只有使用者能試。
 - 2026-12-26：`fix/voice-latency`（減少語音上課的停頓）和 `tutor-claude-voice`（repo 搬家紀錄）合併到 `main`，全部頁面已重建，163 項測試通過。
 - 2026-12-26：使用者決定不再保留閱讀用副本，`AGENTS.md`、`SPEC.md` 已移除它的路徑。閱讀和引用都用 `~/zephyrproject/zephyr`（實測在 `f6d6c71e94a`）。
+- 2026-12-26：「開始學習」改為直接互動（`fix/direct-voice-start`，未合併，真的語音通話未驗證）。
 
 ## Active goals
 
@@ -99,6 +100,18 @@ Current blocking issue: 無
   Evidence: 2026-12-25 `codestory/14-smp/measurements.md`。
 
 ## Architecture and decisions
+
+### 2026-12-26: 「開始學習」一律走直接互動，不走 API key 版
+
+Status: Accepted（使用者目標：Claude Code 和 Antigravity 說「開始學習」都直接互動）。在 `fix/direct-voice-start`，未合併
+Cause（Confirmed，依 Antigravity 2026-12-25 23:23 的對話紀錄）: Antigravity 啟動服務後打開首頁 `/`，首頁的連結全是 `?tutor`（API key 版）。直接互動版是 `start` 印出的 `?tutor=claude`。官方文件寫明 Antigravity 會自動讀 `AGENTS.md`；`.claude/skills` 不在它的 skill 路徑裡，`AGENTS.md` 當時也沒寫上課的入口。
+Decision:
+- `AGENTS.md` 加上「開始學習」的入口，指到 `tutor-voice` 的 `SKILL.md`，並禁止打開首頁。
+- 首頁和服務啟動訊息標明「API key 版」；直接互動版的面板標題改為「語音上課」，不再寫 Claude。
+- `README.md` 把直接互動排在前面，API key 版的步驟移到 `tutor/README.md`。
+- 網址參數 `tutor=claude` 和 `tutor/claude.js` 不改名。
+Verification: 163 項測試通過；headless Chrome 看過首頁（1440、500）和上課頁（1440，含出題）。
+Limit: 還沒在 Antigravity 和 Claude 的真實語音通話說過「開始學習」。只有使用者能試。
 
 ### 2026-12-26: 語音上課少跑工具：作答後自動標示、`ask --wait`
 
@@ -261,6 +274,10 @@ Known gap: 390 寬時面板會蓋住高亮的程式碼行。
 
 ## Open TODOs
 
+- TODO: 在 Antigravity 和 Claude 桌面版各開一個新對話，開語音說「開始學習」，確認先問要上哪一回，而且第一個打開的頁面標題是「語音上課」。
+  Priority: 1
+  Next action: 使用者試用；之後合併 `fix/direct-voice-start`。
+
 - DONE: 2026-12-25 `origin/fix/ch01-07-review` 的內容修正已移植到 `main`（未用 merge）。版型改動（`story.template.html`、`viewer.template.html`、`quiz.css`，含 1180 px 以下改單欄）沒有移植。部分移植項目沿用分支審查的依據，沒有另外對原始碼；未重跑 QEMU／GDB。branch 已依使用者指示從 GitHub 刪除（最後的 commit 是 `78a4a34`）。
 - DONE: 2026-12-25 雲端審查重查移植後的 `main`（`beb5615`）：舊的 16 條 P1 都已修好，重建 143 頁和手寫檔一致。剩下的 1 條 P1（Ch2 第 3 回：沒有 binding 的節點，漏了 `/cpus`、`/zephyr,user` 例外）在 `fix/dt-macro-binding-exception` 修正，使用者同意後已合併到 `main`。
 - DONE: 2026-12-25 同一次審查剩下的 10 條 P2 已在 `fix/review-p2` 修正，使用者同意後已合併到 `main`。新增 `verify/ch04-regs`、`verify/ch14-selfprio`。未確認：Ch8 第 3 回原本 160 ms 的成因（雲端重跑多為 130～140 ms，見 `08-ipc/measurements.md`）。雲端無法重建 `10-userspace/04-kobject`，還要在使用者的機器跑一次 `tools/build-all.sh` 和 `verify/run.sh`。
@@ -343,11 +360,12 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
 ## Handoff summary
 
+- 2026-12-26：`fix/direct-voice-start` 讓「開始學習」在 Claude Code 和 Antigravity 都走直接互動，等使用者試用後合併。
 - 2026-12-25：工作位置改為 `~/orca/projects/zephyr_tutor`。build 目錄仍在 `~/zephyrproject`。下次跑 `verify/run.sh` 時，若位址和 `measurements.md` 不同，先確認是否因路徑改變。
 - 2026-12-25：15 章全部完成。修缺陷開 `fix/<主題>` branch，合併到 `main` 前先問（本次 Ch8–Ch15 製作期間使用者授權直接 push `main`）。下文提到 `tutor` branch 的舊決策只是紀錄。
 - Ch8 起各章有自己的 app（`apps/<名稱>`），build ID 見 `SPEC.md` §2。A53 的量測用 `verify/ch14-run.sh`。
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 重啟服務，在 `main` 上 1 節語音課，量作答到開口的秒數；接著查語音端提早講出答案的問題（Ch1 第 1 回第 1 節確認題），看 `tutor-voice` 能不能防止。
+Current priority: 先試「開始學習」（Open TODOs 第一項）；再重啟服務，上 1 節語音課，量作答到開口的秒數；接著查語音端提早講出答案的問題（Ch1 第 1 回第 1 節確認題），看 `tutor-voice` 能不能防止。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；圖解產生器讀原始碼的預設編碼是 `utf8`；`.config` 沒列出的 `CONFIG_*` 一律視為沒定義，會反灰，不能當 focus。

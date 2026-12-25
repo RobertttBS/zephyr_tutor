@@ -12,6 +12,12 @@
 - 開始工作前：讀 `.ai/RECORD.md` 的 `Current state` 和 `Handoff summary`。
 - 結束一個回合前：更新 `.ai/RECORD.md` 的 `Current state`、`Open TODOs`、`Handoff summary`，以及這次新增的決策。
 
+### 使用者說「開始學習」「開始上課」或「上第 N 章第 M 回」時
+適用於 Claude Code 和 Antigravity，打字或語音都一樣。
+1. 先讀 `.claude/skills/tutor-voice/SKILL.md`，照它上課。由你直接和使用者對話，不需要 API key。
+2. 用 `node tutor/claude.js start <章>-<回>` 開課，只打開它印出的網址（結尾是 `?tutor=claude`）。
+3. 不要打開首頁 `http://localhost:4173/`，也不要打開結尾只有 `?tutor` 的網址。那是 API key 版，使用者明確要求時才用。
+
 ### 使用者說「開始製作」或「繼續」時
 1. 讀 `.ai/RECORD.md` 的 `Handoff summary` 和 `Open TODOs`，找出優先順序最高的待辦。
 2. 該待辦屬於 code-story 時：用 Skill 工具載入 `code-story`，依照 `SPEC.md` §3–§4 和 `OUTLINE.md` 的對應章節執行。屬於 code-walkthrough 時：載入 `code-walkthrough`。製作時必須考量 `SPEC.md` §4 的新手可讀性與圖文精確性，但每次製作不需要跑 §6 的章節審查評分。

@@ -92,7 +92,7 @@ function createServer(cfg) {
     for (const l of lessons) groups.set(l.ch, [...(groups.get(l.ch) || []), l]);
     const html = [...groups.values()].map(g => `<h2>${esc(g[0].chapter)}</h2><ul>${g.map(l => `<li><a href="/${esc(l.page)}?tutor">${l.ch}-${l.no}　${esc(l.title)}</a></li>`).join('')}</ul>`).join('');
     res.writeHead(200, { 'content-type': MIME['.html'] });
-    res.end(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zephyr 家教</title><style>:root{color-scheme:light dark}body{font:18px/1.6 system-ui;max-width:640px;margin:32px auto;padding:0 16px}h2{font-size:18px;margin:28px 0 4px}ul{list-style:none;margin:0;padding:0}a{display:block;min-height:40px;padding:8px 0;box-sizing:border-box;overflow-wrap:anywhere}</style><body><h1>Zephyr 家教</h1><p>選一回開始：</p>${html}</body></html>`);
+    res.end(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zephyr 家教</title><style>:root{color-scheme:light dark}body{font:18px/1.6 system-ui;max-width:640px;margin:32px auto;padding:0 16px}h2{font-size:18px;margin:28px 0 4px}ul{list-style:none;margin:0;padding:0}a{display:block;min-height:40px;padding:8px 0;box-sizing:border-box;overflow-wrap:anywhere}</style><body><h1>Zephyr 家教</h1><p>用 Claude Code 或 Antigravity 上課時，不用在這裡選。直接對它說「開始學習」，它會打開正確的頁面。</p><p>下面的連結是 API key 版，要先設定自己的 Gemini API key：</p>${html}</body></html>`);
   }
 
   async function readJson(req) {
@@ -362,8 +362,10 @@ async function main(args) {
     process.exit(1);
   });
   server.listen(cfg.port, '127.0.0.1', () => {
-    console.log(`家教已啟動：http://localhost:${cfg.port}/`);
-    console.log(cfg.mock ? '示範模式：假的模型，沒有聲音，不會連到 Google。' : cfg.key ? `模型 ${cfg.model}，已讀到金鑰。` : '還沒有金鑰：選擇題可以用，語音家教不行。請填 tutor/.env。');
+    console.log(`本機服務已啟動（連接埠 ${cfg.port}）。`);
+    if (!cfg.mock) console.log('Claude Code、Antigravity 上課：不需要 API key。執行 node tutor/claude.js start <章>-<回>，只打開它印出的網址。');
+    console.log(`${cfg.mock ? '示範' : 'API key 版'}：http://localhost:${cfg.port}/`);
+    console.log(cfg.mock ? '示範模式：假的模型，沒有聲音，不會連到 Google。' : cfg.key ? `API key 版的模型：${cfg.model}，已讀到金鑰。` : 'API key 版還沒有金鑰。要用這一版才需要填 tutor/.env。');
     console.log(`筆記會存在 ${cfg.notesDir}`);
   });
 }
