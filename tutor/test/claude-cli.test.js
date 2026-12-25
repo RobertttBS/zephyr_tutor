@@ -65,10 +65,10 @@ async function rig(t) {
   return { port, base, notesDir, api };
 }
 
-test('舊版服務（status 沒有 remote>=2）會顯示升級訊息並 exit 1', async t => {
+test('舊版服務（status 沒有 remote>=3）會顯示升級訊息並 exit 1', async t => {
   const old = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ tutor: true, hasKey: false, model: 'm', mock: false }));
+    res.end(JSON.stringify({ tutor: true, hasKey: false, model: 'm', mock: false, remote: 2 }));
   });
   await new Promise(r => old.listen(0, '127.0.0.1', r));
   t.after(() => { old.closeAllConnections(); old.close(); });
@@ -92,7 +92,7 @@ test('claude.js 全流程：start/接續/--new、wait 等點選、goto 取消 wa
   assert.match(badFlag.stderr, /未知旗標/);
 
   // 1. start 開課並自動標示
-  const s1 = await runCli(r.port, ['start']);
+  const s1 = await runCli(r.port, ['start', '5-5']);
   assert.equal(s1.code, 0, s1.stderr);
   assert.match(s1.stdout, /課堂 ID：([0-9a-f-]+)/);
   const id1 = s1.stdout.match(/課堂 ID：([0-9a-f-]+)/)[1];
@@ -198,7 +198,7 @@ test('claude.js 全流程：start/接續/--new、wait 等點選、goto 取消 wa
   assert.match(note1, /重點一/);
 
   // 8. start --new 開新課堂 ID（舊課堂已有紀錄會先存筆記）
-  const s2 = await runCli(r.port, ['start', '2', '--new']);
+  const s2 = await runCli(r.port, ['start', '5-5', '2', '--new']);
   assert.equal(s2.code, 0, s2.stderr);
   const id2 = s2.stdout.match(/課堂 ID：([0-9a-f-]+)/)[1];
   assert.notEqual(id2, id1);

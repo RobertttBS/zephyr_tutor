@@ -1,7 +1,33 @@
 {
   "page": "codestory/05-sched/05-mq-best.html",
   "title": "用兩條指令找出最重要的那一格",
-  "vocab": ["Zephyr", "bitmask", "ready queue", "next_up", "rbit", "clz", "ctz", "Cortex-M3", "cached_queue_index", "z_priq_mq_best", "idle", "main", "thread_a", "thread_b", "CONTAINER_OF", "MULTIQ", "SMP", "NULL", "格號", "串列頭", "佇列", "執行緒", "優先級", "位元", "快取"],
+  "vocab": [
+    "Zephyr",
+    "bitmask",
+    "ready queue",
+    "next_up",
+    "rbit",
+    "clz",
+    "ctz",
+    "Cortex-M3",
+    "cached_queue_index",
+    "z_priq_mq_best",
+    "idle",
+    "main",
+    "thread_a",
+    "thread_b",
+    "CONTAINER_OF",
+    "MULTIQ",
+    "SMP",
+    "NULL",
+    "格號",
+    "串列頭",
+    "佇列",
+    "執行緒",
+    "優先級",
+    "位元",
+    "快取"
+  ],
   "sections": [
     {
       "n": 1,
@@ -10,39 +36,98 @@
         "id": "s1-probe",
         "q": "ready queue 的 bitmask 裡，第 16 位和第 23 位都是 1，表示這兩格都有人。你覺得核心該先選哪一格？",
         "options": [
-          { "text": "第 23 格，數字大的比較重要", "level": "misconception", "reply": "很多系統確實是數字越大越重要。往下讀時留意一件事：Zephyr 的格號和重要程度是同方向，還是反方向？" },
-          { "text": "第 16 格，格號小的比較重要", "level": "solid", "reply": "方向對了。接下來的問題是：怎麼從 32 個位元裡把這個 16 找出來？" },
-          { "text": "還不能決定，要比誰先加入", "level": "partial", "reply": "加入的先後只在同一格裡才有用。這裡有兩格，要先比另一件事，往下讀就會看到。" },
-          { "text": "不確定", "level": "unsure", "reply": "沒關係。先記住一個畫面：32 個格子排成一排，有人的格子標 1。這一節要找的是其中一個 1。" }
+          {
+            "text": "第 23 格，數字大的比較重要",
+            "level": "misconception",
+            "reply": "很多系統確實是數字越大越重要。往下讀時留意一件事：Zephyr 的格號和重要程度是同方向，還是反方向？"
+          },
+          {
+            "text": "第 16 格，格號小的比較重要",
+            "level": "solid",
+            "reply": "方向對了。接下來的問題是：怎麼從 32 個位元裡把這個 16 找出來？"
+          },
+          {
+            "text": "還不能決定，要比誰先加入",
+            "level": "partial",
+            "reply": "加入的先後只在同一格裡才有用。這裡有兩格，要先比另一件事，往下讀就會看到。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "沒關係。先記住一個畫面：32 個格子排成一排，有人的格子標 1。這一節要找的是其中一個 1。"
+          }
         ],
-        "evidence": ["格號越小越重要"]
+        "evidence": [
+          "格號越小越重要"
+        ]
       },
       "confirm": [
         {
           "id": "s1-c1",
           "q": "假設 bitmask 是 `0x900000`，也就是第 20 位和第 23 位是 1。`z_priq_mq_best_queue_index` 會回傳多少？",
           "options": [
-            { "text": "23", "misconception": "以為要找最高位的 1", "why": "23 是最高位的 1。格號越小越重要，所以要找的是最低位的 1。" },
-            { "text": "2", "misconception": "把 ctz 當成計算 1 的個數", "why": "2 是 bitmask 裡 1 的個數。ctz 數的是最低位往上有幾個 0。" },
-            { "text": "20", "correct": true, "why": "最低的 1 在第 20 位，它後面有 20 個 0，所以 ctz 是 20，剛好就是格號。" },
-            { "text": "8", "misconception": "從最高位那一頭開始數 0", "why": "8 是最高位的 1 前面有幾個 0。ctz 要從最低位那一頭數。" }
+            {
+              "text": "23",
+              "misconception": "以為要找最高位的 1",
+              "why": "23 是最高位的 1。格號越小越重要，所以要找的是最低位的 1。"
+            },
+            {
+              "text": "2",
+              "misconception": "把 ctz 當成計算 1 的個數",
+              "why": "2 是 bitmask 裡 1 的個數。ctz 數的是最低位往上有幾個 0。"
+            },
+            {
+              "text": "20",
+              "correct": true,
+              "why": "最低的 1 在第 20 位，它後面有 20 個 0，所以 ctz 是 20，剛好就是格號。"
+            },
+            {
+              "text": "8",
+              "misconception": "從最高位那一頭開始數 0",
+              "why": "8 是最高位的 1 前面有幾個 0。ctz 要從最低位那一頭數。"
+            }
           ],
-          "evidence": ["最低位的 1 在第 k 位，ctz 就是 k，剛好就是格號", "return i * NBITS + TRAILING_ZEROS(pq->bitmask[i]);"]
+          "evidence": [
+            "最低位的 1 在第 k 位，ctz 就是 k，剛好就是格號",
+            "return i * NBITS + TRAILING_ZEROS(pq->bitmask[i]);"
+          ]
         },
         {
           "id": "s1-c2",
           "q": "第 23 格一直有人。現在又有一個執行緒放進第 18 格，其他格都是空的。`z_priq_mq_best_queue_index` 會回傳多少？",
           "options": [
-            { "text": "18", "correct": true, "why": "現在第 18 位和第 23 位是 1，最低的 1 在第 18 位，所以回傳 18。" },
-            { "text": "23", "misconception": "以為先放進來的格子優先", "why": "這個函式只看 bitmask，bitmask 沒有記錄先後。格號小的第 18 格比較重要。" },
-            { "text": "41", "misconception": "以為要把所有格號合起來算", "why": "41 是 18 加 23。函式只回傳一個格號，就是最低的 1 所在的位元。" },
-            { "text": "31", "misconception": "把「全空」的回傳值用在有人的時候", "why": "31 是 bitmask 全部是 0 時才回傳的值。現在有兩個位元是 1。" }
+            {
+              "text": "18",
+              "correct": true,
+              "why": "現在第 18 位和第 23 位是 1，最低的 1 在第 18 位，所以回傳 18。"
+            },
+            {
+              "text": "23",
+              "misconception": "以為先放進來的格子優先",
+              "why": "這個函式只看 bitmask，bitmask 沒有記錄先後。格號小的第 18 格比較重要。"
+            },
+            {
+              "text": "41",
+              "misconception": "以為要把所有格號合起來算",
+              "why": "41 是 18 加 23。函式只回傳一個格號，就是最低的 1 所在的位元。"
+            },
+            {
+              "text": "31",
+              "misconception": "把「全空」的回傳值用在有人的時候",
+              "why": "31 是 bitmask 全部是 0 時才回傳的值。現在有兩個位元是 1。"
+            }
           ],
-          "evidence": ["回傳有人的格子裡格號最小（最重要）的那一格", "全部都是 0 時回傳 31"]
+          "evidence": [
+            "回傳有人的格子裡格號最小（最重要）的那一格",
+            "全部都是 0 時回傳 31"
+          ]
         }
       ],
       "reteach": "把 bitmask 想成一排信箱，最右邊是第 0 號，往左號碼越來越大。有人的信箱插一面旗，號碼越小越優先。你從最右邊往左走，碰到第一面旗就停。走過幾個沒插旗的信箱，那面旗的號碼就是幾。ctz 數的就是那幾個沒插旗的信箱。比喻到這裡為止：真正的 CPU 不是一格一格走，下一節會看到它怎麼一次算完。",
-      "deeper": { "q": "如果 bitmask 不只一個字，迴圈怎麼保證先找到最重要的格子？", "a": "迴圈從 `i = 0` 開始，第 0 個字裝的是格號最小的 32 格。碰到第一個不是 0 的字就回傳，結果是 `i * NBITS` 加上那個字的 ctz。B7 只有一個字，所以迴圈只跑一次。" }
+      "deeper": {
+        "q": "如果 bitmask 不只一個字，迴圈怎麼保證先找到最重要的格子？",
+        "a": "迴圈從 `i = 0` 開始，第 0 個字裝的是格號最小的 32 格。碰到第一個不是 0 的字就回傳，結果是 `i * NBITS` 加上那個字的 ctz。B7 只有一個字，所以迴圈只跑一次。"
+      }
     },
     {
       "n": 2,
@@ -51,39 +136,97 @@
         "id": "s2-probe",
         "q": "Cortex-M3 沒有「數後面有幾個 0」的指令，但有一條 `clz` 可以數「前面有幾個 0」。你會怎麼用它算出 ctz？",
         "options": [
-          { "text": "先把 32 個位元前後顛倒，再用 clz", "level": "solid", "reply": "就是這個方法。往下看編譯器用哪一條指令做「顛倒」，再用真實數字驗算一次。" },
-          { "text": "用 32 減掉 clz 的結果", "level": "misconception", "reply": "只有一個 1 時看起來很接近。試試 bitmask 裡有兩個 1 的情況：clz 停在哪一個 1？那是你要的那一個嗎？" },
-          { "text": "沒辦法，只能一位一位數", "level": "partial", "reply": "一位一位數可以得到正確答案，但最壞要數 32 次。這一節要找固定步數的做法。" },
-          { "text": "不確定", "level": "unsure", "reply": "先想一個問題：如果你只會從左邊數，要怎麼知道右邊有幾個 0？" }
+          {
+            "text": "先把 32 個位元前後顛倒，再用 clz",
+            "level": "solid",
+            "reply": "就是這個方法。往下看編譯器用哪一條指令做「顛倒」，再用真實數字驗算一次。"
+          },
+          {
+            "text": "用 32 減掉 clz 的結果",
+            "level": "misconception",
+            "reply": "只有一個 1 時看起來很接近。試試 bitmask 裡有兩個 1 的情況：clz 停在哪一個 1？那是你要的那一個嗎？"
+          },
+          {
+            "text": "沒辦法，只能一位一位數",
+            "level": "partial",
+            "reply": "一位一位數可以得到正確答案，但最壞要數 32 次。這一節要找固定步數的做法。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個問題：如果你只會從左邊數，要怎麼知道右邊有幾個 0？"
+          }
         ],
-        "evidence": ["Cortex-M3 沒有 ctz 指令，但有兩條可以組出來"]
+        "evidence": [
+          "Cortex-M3 沒有 ctz 指令，但有兩條可以組出來"
+        ]
       },
       "confirm": [
         {
           "id": "s2-c1",
-          "q": "bitmask 是 `0x810000`，第 16 位和第 23 位是 1。先做 `rbit`，再做 `clz`，結果是多少？",
+          "q": "bitmask 是 `0x820000`，第 17 位和第 23 位是 1。先做 `rbit`，再做 `clz`，結果是多少？",
           "options": [
-            { "text": "8", "misconception": "漏掉 rbit，直接對原值做 clz", "why": "8 是原本的 `0x810000` 前面有幾個 0。先顛倒之後，數到的才是原本後面的 0。" },
-            { "text": "15", "misconception": "把 1 搬到的位置當成答案", "why": "原本第 16 位的 1，rbit 之後在第 15 位。但答案是它前面有幾個 0，不是它的位置。" },
-            { "text": "23", "misconception": "追蹤到另一個 1", "why": "第 23 位的 1，rbit 之後在第 8 位。clz 會先碰到位置更高的第 15 位，那是原本第 16 位的 1。" },
-            { "text": "16", "correct": true, "why": "rbit 之後是 `0x8100`，最高的 1 在第 15 位，前面有 16 個 0。這就是原本第 16 格的格號。" }
+            {
+              "text": "8",
+              "misconception": "漏掉 rbit，直接對原值做 clz",
+              "why": "8 是原本的 `0x820000` 前面有幾個 0。先顛倒之後，數到的才是原本後面的 0。"
+            },
+            {
+              "text": "14",
+              "misconception": "把 1 搬到的位置當成答案",
+              "why": "原本第 17 位的 1，rbit 之後在第 14 位。但答案是它前面有幾個 0，不是它的位置。"
+            },
+            {
+              "text": "23",
+              "misconception": "追蹤到另一個 1",
+              "why": "第 23 位的 1，rbit 之後在第 8 位。clz 會先碰到位置更高的第 14 位，那是原本第 17 位的 1。"
+            },
+            {
+              "text": "17",
+              "correct": true,
+              "why": "rbit 之後是 `0x4100`，最高的 1 在第 14 位，前面有 17 個 0。這就是原本第 17 格的格號。"
+            }
           ],
-          "evidence": ["先顛倒、再數前面的 0，就等於數原本後面的 0", "0x8100，clz = 16"]
+          "evidence": [
+            "先顛倒、再數前面的 0，就等於數原本後面的 0",
+            "rbit 把第 k 位搬到第 31−k 位"
+          ]
         },
         {
           "id": "s2-c2",
           "q": "只有第 20 位是 1。做完 `rbit`，那個 1 會在第幾位？再做 `clz` 會得到多少？",
           "options": [
-            { "text": "第 20 位，clz 得到 11", "misconception": "以為 rbit 不會搬動這個 1", "why": "11 是沒有顛倒時的 clz。rbit 會把第 k 位搬到第 31−k 位。" },
-            { "text": "第 11 位，clz 得到 20", "correct": true, "why": "第 20 位搬到第 31−20 = 11 位。它前面從第 31 位到第 12 位剛好 20 個 0。" },
-            { "text": "第 12 位，clz 得到 20", "misconception": "用 32−k 算顛倒後的位置", "why": "位元從第 0 位編到第 31 位，所以要用 31−k，不是 32−k。1 在第 12 位時，前面只有 19 個 0。" },
-            { "text": "第 11 位，clz 得到 11", "misconception": "把 1 的位置當成 clz 的結果", "why": "位置算對了。但 clz 數的是 1 前面有幾個 0，也就是第 31 位到第 12 位，不是 1 的位置。" }
+            {
+              "text": "第 20 位，clz 得到 11",
+              "misconception": "以為 rbit 不會搬動這個 1",
+              "why": "11 是沒有顛倒時的 clz。rbit 會把第 k 位搬到第 31−k 位。"
+            },
+            {
+              "text": "第 11 位，clz 得到 20",
+              "correct": true,
+              "why": "第 20 位搬到第 31−20 = 11 位。它前面從第 31 位到第 12 位剛好 20 個 0。"
+            },
+            {
+              "text": "第 12 位，clz 得到 20",
+              "misconception": "用 32−k 算顛倒後的位置",
+              "why": "位元從第 0 位編到第 31 位，所以要用 31−k，不是 32−k。1 在第 12 位時，前面只有 19 個 0。"
+            },
+            {
+              "text": "第 11 位，clz 得到 11",
+              "misconception": "把 1 的位置當成 clz 的結果",
+              "why": "位置算對了。但 clz 數的是 1 前面有幾個 0，也就是第 31 位到第 12 位，不是 1 的位置。"
+            }
           ],
-          "evidence": ["rbit 把第 k 位搬到第 31−k 位"]
+          "evidence": [
+            "rbit 把第 k 位搬到第 31−k 位"
+          ]
         }
       ],
       "reteach": "想像一列 32 節的火車，你只會從車頭數，卻想知道車尾有幾節空車廂。把整列車調頭，車尾就變成車頭，這時再從車頭數空車廂就好。rbit 是調頭，clz 是從車頭數。用數字走一次：`0x800000` 的 1 在第 23 位，調頭後在第 8 位，前面第 31 位到第 9 位剛好是 23 個 0。",
-      "deeper": { "q": "`u32_count_trailing_zeros` 為什麼要先擋掉 `x == 0`？編譯之後，這個檢查變成什麼？", "a": "因為 `__builtin_ctz(0)` 的結果沒有定義。在 B7 的機器碼裡，它和迴圈的檢查是同一件事，編譯器只留下一條 `cbz`：bitmask 是 0 就跳去放 31。" }
+      "deeper": {
+        "q": "`u32_count_trailing_zeros` 為什麼要先擋掉 `x == 0`？編譯之後，這個檢查變成什麼？",
+        "a": "因為 `__builtin_ctz(0)` 的結果沒有定義。在 B7 的機器碼裡，它和迴圈的檢查是同一件事，編譯器只留下一條 `cbz`：bitmask 是 0 就跳去放 31。"
+      }
     },
     {
       "n": 3,
@@ -92,39 +235,100 @@
         "id": "s3-probe",
         "q": "`next_up` 很常被呼叫。在單核的 B7 上，你覺得它每次選人都會執行 `rbit` 和 `clz` 嗎？",
         "options": [
-          { "text": "會，反正只有兩條指令", "level": "misconception", "reply": "兩條指令確實不多。但想一下：最好的格號多久才會變一次？沒變的時候，還需要重算嗎？" },
-          { "text": "會，因為 bitmask 隨時可能改變", "level": "partial", "reply": "bitmask 會變，但只在放進或拿掉執行緒時變。往下讀時想一下：那個時候由誰更新格號最方便？" },
-          { "text": "不會，格號已經先算好存起來", "level": "solid", "reply": "對。接著看它存在哪裡、誰負責更新，以及選人時還剩哪幾步。" },
-          { "text": "不確定", "level": "unsure", "reply": "先想一個問題：如果答案很少改變，你會每次重算，還是記下來？" }
+          {
+            "text": "會，反正只有兩條指令",
+            "level": "misconception",
+            "reply": "兩條指令確實不多。但想一下：最好的格號多久才會變一次？沒變的時候，還需要重算嗎？"
+          },
+          {
+            "text": "會，因為 bitmask 隨時可能改變",
+            "level": "partial",
+            "reply": "bitmask 會變，但只在放進或拿掉執行緒時變。往下讀時想一下：那個時候由誰更新格號最方便？"
+          },
+          {
+            "text": "不會，格號已經先算好存起來",
+            "level": "solid",
+            "reply": "先帶著這個想法往下讀，確認三件事：格號存在哪裡、什麼時候更新、選人時還剩哪幾步。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個問題：如果答案很少改變，你會每次重算，還是記下來？"
+          }
         ],
-        "evidence": ["next_up 很常被呼叫", "連 rbit 和 clz 都不跑"]
+        "evidence": [
+          "next_up 很常被呼叫",
+          "連 rbit 和 clz 都不跑"
+        ]
       },
       "confirm": [
         {
           "id": "s3-c1",
-          "q": "main 結束，第 16 格變空，最好的格號變成 23。下一次 `z_priq_mq_best` 選人時，這個 23 是從哪裡來的？",
+          "q": "單核的 B7 上，main 結束，第 16 格變空，最好的格號從 16 變成 23。這個 23 是在什麼時候算出來的？",
           "options": [
-            { "text": "`z_priq_mq_best` 當場用 rbit 和 clz 算出來", "misconception": "把 SMP 的分支當成 B7 的行為", "why": "每次重算是 `CONFIG_SMP` 的那個分支。B7 是單核，編進去的是直接讀 `cached_queue_index`。" },
-            { "text": "從 `cached_queue_index` 讀出來，拿掉 main 時就算好了", "correct": true, "why": "第 16 格變空時，remove 已經把 23 寫進 `cached_queue_index`。選人時只要讀出來。" },
-            { "text": "從第 16 格往後逐格檢查，走到第 23 格", "misconception": "以為選人要掃描串列", "why": "選人時不看其他格子。格號已經存好，只會碰第 23 格這一條串列。" },
-            { "text": "從 thread_b 的優先級換算出來", "misconception": "以為要先知道選誰，才知道格號", "why": "順序相反。先有格號 23，才去那一格取出排在最前面的執行緒。" }
+            {
+              "text": "下一次 `z_priq_mq_best` 選人的時候",
+              "misconception": "把多核（SMP）的做法當成 B7 的行為",
+              "why": "每次選人都重算，是 `CONFIG_SMP` 的那個分支。B7 是單核，選人時只讀存好的 `cached_queue_index`。"
+            },
+            {
+              "text": "拿掉 main、第 16 格清空的時候",
+              "correct": true,
+              "why": "最好的那一格被拿空，答案就變了。所以 remove 在這時重算，把 23 寫進 `cached_queue_index`。"
+            },
+            {
+              "text": "當初把 thread_b 放進第 23 格的時候",
+              "misconception": "以為每次放進執行緒都會改掉存好的格號",
+              "why": "那時第 16 格還有 main，比第 23 格重要，所以存的仍然是 16。"
+            },
+            {
+              "text": "開機把 32 條串列準備好的時候",
+              "misconception": "以為最好的格號在開機時就固定了",
+              "why": "哪幾格有人會一直變，開機時還不知道 main 什麼時候結束。"
+            }
           ],
-          "evidence": ["unsigned int index = pq->cached_queue_index;", "這兩個時候都已經更新了 cached_queue_index"]
+          "evidence": [
+            "最好的那一格被拿空",
+            "這兩個時候都已經更新了 cached_queue_index"
+          ]
         },
         {
           "id": "s3-c2",
-          "q": "在單核的 B7 上，`z_priq_mq_best` 選一次人，實際做哪幾步？",
+          "q": "單核的 B7 上，第 23 格依序放進 thread_b、thread_a，其他格都是空的。現在拿掉 thread_b。下一次 `z_priq_mq_best` 選人時會怎樣？",
           "options": [
-            { "text": "讀 bitmask、算 ctz、取那一格的串列頭", "misconception": "以為選人時才算格號", "why": "算 ctz 是更新格號時做的事。選人時讀的是已經存好的 `cached_queue_index`。" },
-            { "text": "看過 32 條串列，取第一條不是空的", "misconception": "以為選人要掃描串列", "why": "這樣步數會隨空格的數量增加。B7 只看一格，步數固定。" },
-            { "text": "找到那一格，再比較裡面每個人的優先級", "misconception": "以為同一格裡還要比優先級", "why": "同一格裡的人優先級都相同，直接取第一個。先放進來的先跑。" },
-            { "text": "讀存好的格號、取串列頭、換回執行緒", "correct": true, "why": "固定三步：讀 `cached_queue_index`、取串列頭、用 `CONTAINER_OF` 換回執行緒。" }
+            {
+              "text": "重算一次格號，再取出 thread_a",
+              "misconception": "以為選人時才算格號",
+              "why": "選到的人對，但步驟不對。單核選人時只讀存好的格號，不會重算。"
+            },
+            {
+              "text": "存的格號變成 31，選不到任何人",
+              "misconception": "以為拿掉一個人，那一格就空了",
+              "why": "第 23 格還有 thread_a，沒有被拿空，所以存的格號不會改成 31。"
+            },
+            {
+              "text": "格號沒有變，所以還是取出 thread_b",
+              "misconception": "以為存起來的是執行緒，不是格號",
+              "why": "`cached_queue_index` 存的是格號 23，不是執行緒。thread_b 已經離開那條串列，串列頭換成別人了。"
+            },
+            {
+              "text": "讀到的格號還是 23，取出 thread_a",
+              "correct": true,
+              "why": "第 23 格沒有被拿空，最好的格號不變。讀出 23，再取那一格的串列頭，現在是 thread_a。"
+            }
           ],
-          "evidence": ["單核選人固定三步：讀快取格號 → 看該格串列頭 → 換回 k_thread 位址"]
+          "evidence": [
+            "最好的那一格被拿空",
+            "同一格有兩個人時取第一個",
+            "單核選人固定三步：讀快取格號 → 看該格串列頭 → 換回 k_thread 位址"
+          ]
         }
       ],
       "reteach": "想像銀行大廳有一塊牌子，寫著現在最優先的窗口號碼。有人排進更優先的窗口，或最優先的窗口清空時，經手的人順手改牌子。叫號的人只看牌子，再叫那個窗口排第一的人，不用每次巡一遍 32 個窗口。比喻到這裡為止：改牌子的是放進和拿掉執行緒的程式，看牌子的是 `z_priq_mq_best`，牌子就是 `cached_queue_index`。",
-      "deeper": { "q": "`CONTAINER_OF` 把串列節點換回執行緒，為什麼位址沒有變，都是 `0x20000060`？", "a": "因為 `qnode_dlist` 就在 `struct k_thread` 的開頭。`CONTAINER_OF` 要減掉的位移是 0，所以兩個位址相同。" }
+      "deeper": {
+        "q": "`CONTAINER_OF` 把串列節點換回執行緒，為什麼位址沒有變，都是 `0x20000060`？",
+        "a": "因為 `qnode_dlist` 就在 `struct k_thread` 的開頭。`CONTAINER_OF` 要減掉的位移是 0，所以兩個位址相同。"
+      }
     },
     {
       "n": 4,
@@ -133,39 +337,98 @@
         "id": "s4-probe",
         "q": "thread_a 在睡，thread_b 在等信號量，ready queue 裡一個人都沒有。你覺得 `next_up` 怎麼找到 idle？",
         "options": [
-          { "text": "idle 排在優先級最低的那一格，自然輪到它", "level": "misconception", "reply": "這是很合理的猜測。先記著它，往下讀時找一個答案：idle 有沒有進過 ready queue？" },
-          { "text": "佇列回答「沒有人」，再由別人補上 idle", "level": "solid", "reply": "方向對了。往下確認兩件事：「沒有人」是怎麼表示的？補上 idle 的是哪一行？" },
-          { "text": "不選人，等到有人能跑為止", "level": "partial", "reply": "看起來像在等，但核心還是要交出一個執行緒。留意 `next_up` 最後一行回傳什麼。" },
-          { "text": "不確定", "level": "unsure", "reply": "先想一個問題：如果去問一條空的串列「誰排第一」，它該怎麼回答？" }
+          {
+            "text": "idle 排在優先級最低的那一格，自然輪到它",
+            "level": "misconception",
+            "reply": "這是很合理的猜測。先記著它，往下讀時找一個答案：idle 有沒有進過 ready queue？"
+          },
+          {
+            "text": "佇列回答「沒有人」，再由別人補上 idle",
+            "level": "solid",
+            "reply": "方向對了。往下確認兩件事：「沒有人」是怎麼表示的？補上 idle 的是哪一行？"
+          },
+          {
+            "text": "不選人，等到有人能跑為止",
+            "level": "partial",
+            "reply": "看起來像在等，但核心還是要交出一個執行緒。留意 `next_up` 最後一行回傳什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個問題：如果去問一條空的串列「誰排第一」，它該怎麼回答？"
+          }
         ],
-        "evidence": ["idle 不進 ready queue（第 4 回）"]
+        "evidence": [
+          "idle 不進 ready queue（第 4 回）"
+        ]
       },
       "confirm": [
         {
           "id": "s4-c1",
           "q": "停在 idle 時，bitmask 是 0，`cached_queue_index` 是 31。這時 `z_priq_mq_best` 回傳什麼？",
           "options": [
-            { "text": "NULL", "correct": true, "why": "第 31 格永遠是空的。空串列的串列頭是 NULL，所以 `z_priq_mq_best` 也回傳 NULL。" },
-            { "text": "idle 執行緒", "misconception": "以為 idle 排在第 31 格", "why": "第 31 格對應 idle 的優先級，但 idle 從來不進佇列，所以那一格是空的。" },
-            { "text": "31", "misconception": "把格號和執行緒混在一起", "why": "31 是格號，存在 `cached_queue_index`。`z_priq_mq_best` 回傳的是執行緒的指標。" },
-            { "text": "thread_a，因為它最後一個跑", "misconception": "以為佇列會記得上一個跑的人", "why": "thread_a 在睡，已經不在 ready queue。`z_priq_mq_best` 只看佇列裡現在有誰。" }
+            {
+              "text": "NULL",
+              "correct": true,
+              "why": "第 31 格永遠是空的。空串列的串列頭是 NULL，所以 `z_priq_mq_best` 也回傳 NULL。"
+            },
+            {
+              "text": "idle 執行緒",
+              "misconception": "以為 idle 排在第 31 格",
+              "why": "第 31 格對應 idle 的優先級，但 idle 從來不進佇列，所以那一格是空的。"
+            },
+            {
+              "text": "31",
+              "misconception": "把格號和執行緒混在一起",
+              "why": "31 是格號，存在 `cached_queue_index`。`z_priq_mq_best` 回傳的是執行緒的指標。"
+            },
+            {
+              "text": "thread_a，因為它最後一個跑",
+              "misconception": "以為佇列會記得上一個跑的人",
+              "why": "thread_a 在睡，已經不在 ready queue。`z_priq_mq_best` 只看佇列裡現在有誰。"
+            }
           ],
-          "evidence": ["z_priq_mq_best 也就回傳 NULL", "第 31 格永遠是空的"]
+          "evidence": [
+            "z_priq_mq_best 也就回傳 NULL",
+            "第 31 格永遠是空的"
+          ]
         },
         {
           "id": "s4-c2",
-          "q": "`next_up` 最後一行是 `return (thread != NULL) ? thread : _current_cpu->idle_thread;`。在 B7 上，什麼時候會回傳 `idle_thread`？",
+          "q": "單核的 B7 停在 idle。thread_a 睡醒，被放進第 23 格，thread_b 還在等信號量。這時 `next_up` 會回傳誰？",
           "options": [
-            { "text": "輪到第 31 格的 idle 時", "misconception": "以為 idle 排在第 31 格", "why": "idle 從來不進佇列，所以沒有「輪到」這件事。" },
-            { "text": "bitmask 的第 31 位是 1 時", "misconception": "以為 idle 會點亮第 31 位", "why": "只有 idle 用第 31 格的優先級，而 idle 不進佇列，所以第 31 位不會因為 idle 變成 1。" },
-            { "text": "佇列裡沒有人，前面拿到 NULL 時", "correct": true, "why": "佇列只回答「沒有人」，也就是 NULL。補上 idle 的是 `next_up` 這一行。" },
-            { "text": "只剩一個執行緒能跑時", "misconception": "以為人少就會換成 idle", "why": "只要佇列裡還有一個人，拿到的就不是 NULL，`next_up` 會回傳那個人。" }
+            {
+              "text": "idle，它還在跑，要等它先讓出",
+              "misconception": "以為正在跑的執行緒會一直被選中",
+              "why": "`next_up` 先問佇列。佇列裡有人，就不會用到 idle。"
+            },
+            {
+              "text": "idle，因為存好的格號還是 31",
+              "misconception": "以為存好的格號要等下次清空才更新",
+              "why": "放進更重要的人時，格號就會更新。thread_a 進了第 23 格，存的格號已經是 23。"
+            },
+            {
+              "text": "thread_a，因為佇列裡已經有人",
+              "correct": true,
+              "why": "從第 23 格拿到 thread_a，不是 NULL，所以 `next_up` 直接回傳它。只有拿到 NULL 時才補上 idle。"
+            },
+            {
+              "text": "thread_b，它本來就排在 thread_a 前面",
+              "misconception": "以為在等信號量的執行緒也排在佇列裡",
+              "why": "thread_b 在等信號量，不在 ready queue。第 23 格現在只有 thread_a。"
+            }
           ],
-          "evidence": ["return (thread != NULL) ? thread : _current_cpu->idle_thread;", "idle 從來不進佇列"]
+          "evidence": [
+            "return (thread != NULL) ? thread : _current_cpu->idle_thread;",
+            "thread_b 在等信號量"
+          ]
         }
       ],
       "reteach": "把 ready queue 想成一張排班表，idle 是從來不登記的代班人。排班表空白時，表格只會說「今天沒有人」，是看表的人決定請代班人來。所以要分清楚兩件事：`z_priq_mq_best` 說「沒有人」，`next_up` 補上 idle。",
-      "deeper": { "q": "全空時格號是 31，不是另外定義的錯誤碼。為什麼這樣就不需要特別判斷？", "a": "第 31 格是優先級 15，只有 idle 用這個優先級，而 idle 不進佇列，所以那一格永遠是空的。取它的串列頭就會得到 NULL，和其他空格走同一條路。" }
+      "deeper": {
+        "q": "全空時格號是 31，不是另外定義的錯誤碼。為什麼這樣就不需要特別判斷？",
+        "a": "第 31 格是優先級 15，只有 idle 用這個優先級，而 idle 不進佇列，所以那一格永遠是空的。取它的串列頭就會得到 NULL，和其他空格走同一條路。"
+      }
     }
   ]
 }

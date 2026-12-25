@@ -2,13 +2,13 @@
 // 給外部代理（例如 Claude Code 語音對話）操作本機家教頁面的 CLI。
 'use strict';
 const { loadConfig } = require('./lib/config');
-const { listBanks, loadBank } = require('./lib/bank');
+const { loadBank, lessonNo, listLessons, resolveLesson, nextLesson, lessonCode, lessonName } = require('./lib/bank');
 const { loadPage, sectionText, pointTarget } = require('./lib/page');
 
 const { port } = loadConfig();
 const BASE = `http://127.0.0.1:${port}`;
-const OLD_SERVER_MSG = '目前的本機服務是舊版（不支援新版遠端上課，需要 remote >= 2）。請重新啟動 node tutor/server.js';
-const USAGE = '用法：node tutor/claude.js <start [節] [--new] | point <區塊>[:起始行[-結束行]]… | ask probe|confirm [--skip-probe] | wait | answer <A-D> <選項內容片段> | answer unsure | next [--skip] | goto <節> | end [--summary 文字] [--takeaway 文字]… | defer <話題> <理由> [--user] | status>';
+const OLD_SERVER_MSG = '目前的本機服務是舊版（不支援新版遠端上課，需要 remote >= 3）。請重新啟動 node tutor/server.js';
+const USAGE = '用法：node tutor/claude.js <list [章] | start [<章>-<回> [節]] [--new] | point <區塊>[:起始行[-結束行]]… | ask probe|confirm [--skip-probe] | wait | answer <A-D> <選項內容片段> | answer unsure | next [--skip] | goto <節> | end [--summary 文字] [--takeaway 文字]… | defer <話題> <理由> [--user] | status>';
 const POINT_USAGE = '用法：node tutor/claude.js point <區塊>[:起始行[-結束行]] …（1 到 3 處，例如：point 3:65-70 5）';
 const STATUS_LABEL = { open: '未完成', passed: '通過', review: '待複習', skipped: '跳過' };
 const CIRCLED = ['①', '②', '③'];
@@ -17,7 +17,7 @@ const WAIT_LIMIT_MS = 15 * 60 * 1000;
 // 代理記得的 skill 可能是舊版，所以關鍵步驟由指令當場提醒
 const ASK_NEXT = '（給 Claude，不要唸）下一步：在背景執行 node tutor/claude.js wait（run_in_background），然後立刻結束這一輪，把題目唸給使用者。在前景等會讓使用者聽不到任何話。';
 const ANSWER_NEXT = '使用者正在等你開口。最多先跑一次 point，就直接回話。';
-const KNOWN_CMDS = new Set(['start', 'point', 'ask', 'wait', 'answer', 'next', 'goto', 'end', 'defer', 'status']);
+const KNOWN_CMDS = new Set(['list', 'start', 'point', 'ask', 'wait', 'answer', 'next', 'goto', 'end', 'defer', 'status']);
 
 function die(msg) {
   console.error(msg);
@@ -34,7 +34,7 @@ async function checkServer() {
     die('本機服務沒有在跑。請先執行 node tutor/server.js');
   }
   const j = await res.json().catch(() => ({}));
-  if (!res.ok || !(j.remote >= 2)) die(OLD_SERVER_MSG);
+  if (!res.ok || !(j.remote >= 3)) die(OLD_SERVER_MSG);
 }
 
 async function post(name, body) {
@@ -76,11 +76,12 @@ async function readReplay() {
       const { value, done } = await reader.read();
       if (done) break;
       buf += dec.decode(value, { stream: true });
-      const m = buf.match(/^data: (.*)$/m);
-      if (m) return JSON.parse(m[1]).lesson;
+      const m = buf.match(/^data: (.*)\n/m); // 等整行到齊，內容可能分段送達
+      if (m) { const ev = JSON.parse(m[1]); return { ...ev.lesson, bank: ev.bank }; }
       if (buf.includes('\n\n') && !buf.includes('data:')) return null;
     }
-    return null;
+    // 不能當成沒有課堂，否則 start 會把進行中的課重開
+    die('讀不到目前的課堂狀態。請再執行一次；還是不行就重新啟動 node tutor/server.js');
   } finally {
     clearTimeout(timer);
     await reader.cancel().catch(() => {});
@@ -89,15 +90,26 @@ async function readReplay() {
 
 async function requireLesson() {
   const lesson = await readReplay();
-  if (!lesson || lesson.ended) die('目前沒有進行中的課堂。請先執行 node tutor/claude.js start');
+  if (!lesson || lesson.ended) die('目前沒有進行中的課堂。請先執行 node tutor/claude.js start <章>-<回>（用 list 查有哪些回）');
   return lesson;
 }
 
-function onlyBank() {
-  const banks = listBanks();
-  if (banks.includes('05-sched/05-mq-best')) return '05-sched/05-mq-best';
-  if (banks.length === 1) return banks[0];
-  die('找不到預設題庫 05-sched/05-mq-best');
+const nameOf = id => { const l = listLessons().find(x => x.id === id); return l ? lessonName(l) : id; };
+
+function printLessons(chapter, write = console.log) {
+  const lessons = listLessons().filter(l => chapter == null || l.ch === chapter);
+  if (!lessons.length) write(chapter == null ? '還沒有任何題庫' : `第 ${chapter} 章還沒有題庫`);
+  let ch = null;
+  for (const l of lessons) {
+    if (l.ch !== ch) write(l.chapter);
+    ch = l.ch;
+    write(`  ${lessonCode(l)}  ${l.title}`);
+  }
+}
+
+function printNext(bankId) {
+  const next = nextLesson(bankId);
+  console.log(next ? `下一回：${lessonName(next)}。要接著上就執行 node tutor/claude.js start ${lessonCode(next)}` : '這是最後一回。');
 }
 
 function printSection(bankId, n) {
@@ -155,23 +167,49 @@ function linesLabel(t) {
 
 async function main([cmd, ...args]) {
   if (!KNOWN_CMDS.has(cmd)) die(USAGE);
+  if (cmd === 'list') {
+    for (const a of args) if (isFlag(a)) die(`未知旗標：${a}`);
+    if (args.length > 1) die('用法：node tutor/claude.js list [章]');
+    if (!args.length) return printLessons();
+    const { chapter, error } = resolveLesson(args[0]);
+    if (chapter == null) die(error || '用法：node tutor/claude.js list [章]，例如 list 5');
+    return printLessons(chapter);
+  }
   await checkServer();
 
   switch (cmd) {
     case 'start': {
       let isNew = false;
+      let target = null;
       let section = null;
       for (const a of args) {
         if (a === '--new') isNew = true;
         else if (isFlag(a)) die(`未知旗標：${a}`);
+        else if (target == null) target = a;
         else if (section == null) section = parseIntArg(a, 'section');
         else die(`多餘的參數：${a}`);
       }
-      const bankId = onlyBank();
+      const want = target == null ? {} : resolveLesson(target);
+      if (want.error) die(`${want.error}。查有哪些回：node tutor/claude.js list`);
+      if (want.chapter != null) {
+        // 可能是章也可能是節，不猜
+        const first = listLessons().find(l => l.ch === want.chapter);
+        console.error(`請寫成 章-回，例如 start ${first ? lessonCode(first) : `${want.chapter}-1`}`);
+        printLessons(want.chapter, console.error);
+        process.exit(1);
+      }
+      const replay = await readReplay();
+      const existing = replay && !replay.ended ? replay : null;
+      const bankId = want.id || existing?.bank;
+      if (!bankId) {
+        console.log('還沒有開課：請指定要上哪一回，例如 start 5-5');
+        printLessons();
+        break;
+      }
       const bank = loadBank(bankId);
-      const existing = await readReplay();
-      if (!isNew && existing && !existing.ended) {
+      if (!isNew && existing?.bank === bankId) {
         console.log(`接續 ${fmtTime(existing.started_at)} 開始的課堂（ID：${existing.id}）`);
+        console.log(`這堂課：${nameOf(bankId)}`);
         console.log(`頁面：http://localhost:${port}/${bank.page}?tutor=claude`);
         console.log(`各節狀態：${fmtRecords(existing.records)}`);
         if (section != null) {
@@ -196,7 +234,10 @@ async function main([cmd, ...args]) {
         break;
       }
       const snap = await post('start', { bank: bankId, section: section == null ? 1 : section, remote: true });
+      // 舊筆記的檔名最重要，先印，後面出錯也看得到
+      if (snap.previous) console.log(`上一堂課（${nameOf(snap.previous.bank)}）還沒下課，已先存成筆記：${snap.previous.file}`);
       await autoPoint(snap.id, bankId, snap.section.n);
+      console.log(`開始：${nameOf(bankId)}`);
       console.log(`頁面：http://localhost:${port}/${bank.page}?tutor=claude`);
       console.log(`課堂 ID：${snap.id}`);
       console.log('---');
@@ -316,10 +357,9 @@ async function main([cmd, ...args]) {
       const lesson = await requireLesson();
       const { result } = await post('tool', { id: lesson.id, name: 'next_section', args: skip ? { skip: true } : {} });
       if (result?.error) die(result.error);
-      if (result.finished) { console.log('這是最後一節。'); break; }
-      const bankId = onlyBank();
-      await autoPoint(lesson.id, bankId, result.section.n);
-      printSection(bankId, result.section.n);
+      if (result.finished) { console.log('這是最後一節。'); printNext(lesson.bank); break; }
+      await autoPoint(lesson.id, lesson.bank, result.section.n);
+      printSection(lesson.bank, result.section.n);
       break;
     }
     case 'goto': {
@@ -329,9 +369,8 @@ async function main([cmd, ...args]) {
       const lesson = await requireLesson();
       const { result } = await post('tool', { id: lesson.id, name: 'goto_section', args: { section } });
       if (result?.error) die(result.error);
-      const bankId = onlyBank();
-      if (result.moved) await autoPoint(lesson.id, bankId, result.section.n);
-      printSection(bankId, result.section.n);
+      if (result.moved) await autoPoint(lesson.id, lesson.bank, result.section.n);
+      printSection(lesson.bank, result.section.n);
       break;
     }
     case 'end': {
@@ -358,6 +397,8 @@ async function main([cmd, ...args]) {
       const { result } = await post('tool', { id: lesson.id, name: 'end_session', args: toolArgs });
       if (result?.error) die(result.error);
       console.log(`筆記已存：${result.file}${result.wip ? '（還沒走完，標成 wip）' : ''}`);
+      if (result.wip) console.log(`這一回還沒走完，要接著上就執行 node tutor/claude.js start ${lessonCode(lessonNo(lesson.bank))} ${result.resume}`);
+      printNext(lesson.bank);
       break;
     }
     case 'defer': {
@@ -382,6 +423,7 @@ async function main([cmd, ...args]) {
       if (args.length > 0) die('用法：node tutor/claude.js status');
       const lesson = await requireLesson();
       console.log(`課堂 ID：${lesson.id}`);
+      console.log(`這堂課：${nameOf(lesson.bank)}`);
       console.log(`目前：第 ${lesson.section.n} 節「${lesson.section.title}」`);
       console.log(`各節狀態：${fmtRecords(lesson.records)}`);
       if (lesson.pending) {

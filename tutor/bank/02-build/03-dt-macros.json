@@ -1,0 +1,212 @@
+{
+  "page": "codestory/02-build/03-dt-macros.html",
+  "title": "把樹上的每個值變成 C 巨集",
+  "vocab": ["Zephyr","devicetree","gen_defines.py","devicetree_generated.h","UART0","compatible","instance","overlay","okay","disabled","DT_INST_REG_ADDR","DT_NODELABEL","DT_ALIAS","DT_CAT4","FOREACH","rodata","flash","reg","巨集","節點","識別字","前處理器","別名","驅動","鮑率"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "替每個節點取一個 C 認得的名字",
+      "probe": {
+        "id": "s1-probe",
+        "q": "C 語言的名字只能用字母、數字和底線。節點路徑 `/soc/uart@4000c000` 裡有斜線和 @。要替這個節點取一個能用的名字，你會怎麼做？",
+        "options": [
+          {"text":"只留 uart 這個字，其他都去掉","level":"partial","reply":"這樣 C 看得懂。但想一下：同一塊板子上如果有三個 UART，這個名字還夠用嗎？"},
+          {"text":"照原樣使用路徑，加上引號就可以","level":"misconception","reply":"加上引號會變成一段字串。想一下：字串可以拿來當巨集的名字嗎？"},
+          {"text":"保留整條路徑，把特殊符號換成底線","level":"solid","reply":"方向對了。往下看路徑的每一層是怎麼接起來的，也留意每一層前面多了什麼。"},
+          {"text":"不確定","level":"unsure","reply":"先想一個問題：怎樣的名字，C 能接受，又不會和別的節點撞名？"}
+        ],
+        "evidence": ["不能放進 C 的識別字；而且名字必須唯一","把路徑裡的符號換成底線，當成名字"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "照這一節的規則，節點路徑 `/soc/i2c@40020000` 會得到哪一個節點識別字？",
+          "options": [
+            {"text":"`DT_N_soc_i2c_40020000`","misconception":"以為只要把斜線和 @ 換成底線就好","why":"路徑每多一層，要接的是 `S_` 加上那一層的名字。這個答案少了兩個 `S_`。"},
+            {"text":"`DT_N_S_i2c_40020000`","misconception":"以為只用最後一層的名字","why":"路徑有兩層，`soc` 也要接上去。每一層都留著，名字才會和路徑一樣完整。"},
+            {"text":"`DT_N_S_soc_S_i2c_40020000`","correct":true,"why":"根節點是 `N`，接著 `S_soc`，再接 `S_i2c_40020000`，最前面補上 `DT_`。"},
+            {"text":"`DT_N_S_soc_S_i2c_S_40020000`","misconception":"把 @ 當成路徑分層的符號","why":"路徑只用斜線分層。@ 和後面的位址屬於同一層的名字，@ 只換成一個底線。"}
+          ],
+          "evidence": ["路徑每多一層，就接一段 S_ 加上那一層的名字","uart@4000c000 變成 S_uart_4000c000"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "假設同一層裡有兩個節點，名字都經過這一節的 `str2ident` 轉換。下面哪一組會得到同一個名字？",
+          "options": [
+            {"text":"`led-1` 和 `led_1`","correct":true,"why":"減號會換成底線，所以 `led-1` 變成 `led_1`。另一個本來就是 `led_1`，兩個撞名了。"},
+            {"text":"`led-1` 和 `led1`","misconception":"以為特殊符號會被刪掉","why":"特殊符號是換成底線，不是刪掉。結果是 `led_1` 和 `led1`，還是不同。"},
+            {"text":"`led@1` 和 `led@2`","misconception":"以為 @ 後面的位址不會放進名字","why":"@ 換成底線，後面的數字會留下來。結果是 `led_1` 和 `led_2`。"},
+            {"text":"`led` 和 `led@0`","misconception":"以為位址是 0 就會省略","why":"轉換只看字元，不管位址是多少。結果是 `led` 和 `led_0`。"}
+          ],
+          "evidence": ["這個轉換不是一對一的：foo-bar 和 foo_bar 會得到同一個名字","都換成底線"]
+        }
+      ],
+      "reteach": "想像寄信時把地址寫成一行：先寫城市，再寫街道，再寫門牌。每往下一層，就先寫一個記號 `S_`，再寫那一層的名字。整條地址都寫出來，才知道是哪一戶。比喻到這裡為止：真正的轉換是逐字處理的，`str2ident` 會把字母轉成小寫，也會換掉 C 不接受的符號。",
+      "deeper": {"q":"`main()` 為什麼要先算好所有節點的名字，才開始寫巨集？","a":"因為寫某個節點的巨集時，可能要引用它的子節點的名字。如果那個名字還沒算好，就寫不出來。"}
+    },
+    {
+      "n": 2,
+      "title": "把每個值寫成一行定義",
+      "probe": {
+        "id": "s2-probe",
+        "q": "UART0 有位址、大小、中斷號和鮑率。程式要自動替每個值取一個巨集名稱。你覺得怎麼取，C 程式才找得到？",
+        "options": [
+          {"text":"用固定規則拼：節點名字加上它是哪個值","level":"solid","reply":"對。往下看這個規則怎麼寫。先想一下：如果同一種值有好幾個，名字要怎麼分？"},
+          {"text":"每個值由人取一個好記的短名字","level":"partial","reply":"只有一個節點時做得到。但想一下：這裡有很多節點，名字又是程式產生的，誰來想？"},
+          {"text":"全部的值放進同一個巨集，用時再拆","level":"misconception","reply":"一個巨集展開後是一段文字。如果只想要鮑率，要怎麼從那一段裡挑出來？"},
+          {"text":"不確定","level":"unsure","reply":"先回想上一節：每個節點已經有自己的名字。那節點裡的每個值，還缺什麼資訊才能分辨？"}
+        ],
+        "evidence": ["名字 = 節點識別字 + 這個值在節點裡的位置"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "某節點有兩段 `reg`。第一段位址 `0x1000`、大小 `0x10`；第二段位址 `0x2000`、大小 `0x80`。巨集 `_REG_IDX_1_VAL_SIZE` 的值是多少？",
+          "options": [
+            {"text":"16","misconception":"以為編號從 1 開始","why":"16 是第一段的大小。程式用 `enumerate` 編號，第一段是 0。"},
+            {"text":"128","correct":true,"why":"編號 1 是第二段，`SIZE` 是大小。`0x80` 寫成十進位是 128。"},
+            {"text":"8192","misconception":"把位址和大小弄混","why":"8192 是 `0x2000`，也就是第二段的位址。這個巨集的結尾是 `SIZE`，不是 `ADDRESS`。"},
+            {"text":"80","misconception":"把十六進位的數字直接當成十進位","why":"段落找對了。但 `0x80` 是十六進位，換成十進位是 8 乘 16。"}
+          ],
+          "evidence": ["第 i 段 reg 的位址叫 …_REG_IDX_<i>_VAL_ADDRESS","for i, reg in enumerate(node.regs):","大小叫 …_REG_IDX_<i>_VAL_SIZE"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "某節點接在 B1 這種 NVIC 上，有兩個中斷。第一個中斷號 5、優先級 3；第二個中斷號 6、優先級 2。哪一個巨集的值是 6？",
+          "options": [
+            {"text":"`_IRQ_IDX_2_VAL_irq`","misconception":"以為第二個的編號就是 2","why":"編號是位置，第一個是 0。這個節點只有兩個中斷，沒有編號 2。"},
+            {"text":"`_IRQ_IDX_1_VAL_priority`","misconception":"把中斷號和優先級弄混","why":"編號對了，但 `priority` 是優先級，值是 2。題目要的是中斷號。"},
+            {"text":"`_IRQ_IDX_6_VAL_irq`","misconception":"把值當成名字裡的編號","why":"名字裡放的是位置，不是值。6 是要查的結果，應該寫在巨集的右邊。"},
+            {"text":"`_IRQ_IDX_1_VAL_irq`","correct":true,"why":"第二個中斷的位置是 1，要的欄位是中斷號 `irq`，所以值是 6。"}
+          ],
+          "evidence": ["_IRQ_IDX_0_VAL_irq","_IRQ_IDX_0_VAL_priority","名字可以從「節點 + 位置」推出來"]
+        }
+      ],
+      "reteach": "想像一棟置物櫃大樓。櫃子上的標籤都照同一個格式：哪一棟、哪一種櫃子、第幾個、哪一層。你知道格式，就能自己寫出標籤，不必先看過櫃子。標籤說的是「放在哪裡」，不是「裡面裝什麼」。比喻到這裡為止：真正的標籤是巨集名稱，前處理器看到它，就直接換成裡面的值。",
+      "deeper": {"q":"節點的 status 是 okay 時，會多寫一個 `_STATUS_okay` 巨集，值是 1。這對 C 前處理器有什麼好處？","a":"前處理器的 `#if` 不能比較字串，但能判斷巨集是否存在、值是不是 1。所以有了 `_STATUS_okay`，就能在編譯前判斷這個節點是不是 okay。"}
+    },
+    {
+      "n": 3,
+      "title": "讓驅動不必寫死路徑也找得到節點",
+      "probe": {
+        "id": "s3-probe",
+        "q": "同一份 UART 驅動要給很多塊板子用。驅動的程式碼要怎麼指出它要的節點？",
+        "options": [
+          {"text":"寫死一條路徑，反正同型號的位址都相同","level":"misconception","reply":"同型號的 UART，放在不同板子上時，位址由誰決定？換一塊板子，這條路徑還在嗎？"},
+          {"text":"用型號加上編號，例如這個型號的第 0 個","level":"solid","reply":"方向對了。接著想：編號是誰排的？如果有一個節點被關掉，編號會怎麼樣？"},
+          {"text":"每塊板子各改一份驅動，寫自己的路徑","level":"partial","reply":"這樣能動。但想一下：驅動要修一個錯誤時，有十塊板子就要改幾份？"},
+          {"text":"不確定","level":"unsure","reply":"先想一個問題：驅動不知道自己在哪塊板子上。它對自己的裝置，還知道些什麼？"}
+        ],
+        "evidence": ["驅動只知道自己是 ti,stellaris-uart 的驅動","所以需要一個別名"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "甲、乙、丙是三個同型號的節點，全部 okay 時編號依序是 0、1、2。現在 overlay 只把乙設成 disabled，再重新設定。三個節點的 instance 編號是什麼？",
+          "options": [
+            {"text":"甲 0、乙 1、丙 2","misconception":"以為編號會跟著節點走，不會改變","why":"會跟著節點走的是標籤和 alias。instance 編號會依 okay 或 disabled 重新排。"},
+            {"text":"甲 0、丙 1、乙 2","correct":true,"why":"甲和丙是 okay，先排進清單。乙是 disabled，接在後面，所以拿到 2。"},
+            {"text":"甲 0、丙 1，乙沒有編號","misconception":"以為 disabled 的節點不會有編號","why":"disabled 的節點也在 `compat2nodes` 清單裡，只是接在後面。"},
+            {"text":"甲 0、丙 2，編號 1 空著","misconception":"以為關掉一個節點會留下空號","why":"編號是節點在清單裡的位置。清單裡沒有空位，所以編號是連續的。"}
+          ],
+          "evidence": ["okay 的節點先排，不是 okay 的接在後面","disabled 的節點也有 instance 編號，只是排在最後"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "甲、乙、丙、丁四個同型號節點，全部 okay 時編號依序是 0 到 3。現在甲和丙是 disabled。`DT_INST_FOREACH_STATUS_OKAY` 會列出哪些編號，各是誰？",
+          "options": [
+            {"text":"0 和 1，是甲和乙","misconception":"以為編號照原本的順序，只取前面兩個","why":"編號 0 和 1 對了，但甲是 disabled，會被排到後面，不會拿到 0。"},
+            {"text":"1 和 3，是乙和丁","misconception":"以為跳過關掉的節點，編號不變","why":"找對了節點，但編號會重排。乙和丁是 okay，會拿到最小的兩個編號。"},
+            {"text":"0 到 3，四個節點都有","misconception":"以為只要有編號就會被列出","why":"四個節點都有編號，但這個巨集只列 okay 的節點，甲和丙不在裡面。"},
+            {"text":"0 和 1，是乙和丁","correct":true,"why":"okay 的節點先排，所以乙是 0、丁是 1。甲和丙排在後面，不會被列出。"}
+          ],
+          "evidence": ["所以 okay 的節點永遠拿到最小的編號","只列 okay 的編號"]
+        }
+      ],
+      "reteach": "想像餐廳的候位名單。店員先寫下今天有來的客人，再把沒來的客人補在最下面，最後從上往下編號。隔天來的人不同，名單就要重寫，同一個人的號碼也可能不同。但每個人的姓名不變。比喻到這裡為止：號碼就是 instance 編號，姓名就像標籤和 alias，而名單是在設定階段寫好的，執行時不會再改。",
+      "deeper": {"q":"應用程式想固定使用某一個 UART，為什麼不該寫 `DT_INST(0, …)` 這種編號？","a":"overlay 開關同型號的節點時，編號會位移，第 0 個可能變成另一個 UART。應該用 `DT_NODELABEL`、`DT_ALIAS` 或 `DT_CHOSEN`。"}
+    },
+    {
+      "n": 4,
+      "title": "把巨集一層一層拼回數字",
+      "probe": {
+        "id": "s4-probe",
+        "q": "你有兩段文字 `uart` 和 `_irq`，想在編譯之前黏成一個新的識別字 `uart_irq`。你會用 C 語言的哪個工具？",
+        "options": [
+          {"text":"字串函式，例如 `strcat`","level":"misconception","reply":"`strcat` 要等到程式執行時才會動作。想一下：執行時還能產生新的識別字嗎？"},
+          {"text":"先把每一種組合都手寫出來，再挑一個","level":"partial","reply":"組合很少時可以。如果節點、編號和欄位都會變，要先寫好幾種？"},
+          {"text":"前處理器，用巨集把文字拼起來","level":"solid","reply":"對。往下看它用哪個運算子黏文字。留意一件事：參數如果本身也是巨集，會發生什麼事？"},
+          {"text":"不確定","level":"unsure","reply":"先回想：`#define` 是在哪個階段被處理的？那個階段處理的是文字，還是變數？"}
+        ],
+        "evidence": ["可以把兩段文字黏成一個新的識別字"]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "`#define IDX 2`、`#define reg_2 300`、`#define reg_IDX 900`。`CAT(a, b)` 的定義是 `a ## b`。`CAT(reg_, IDX)` 最後展開成什麼？",
+          "options": [
+            {"text":"`900`","correct":true,"why":"`IDX` 緊貼 `##`，以原文黏成 `reg_IDX`。它剛好也是巨集，所以再換成 900。"},
+            {"text":"`300`","misconception":"以為參數會先展開，再黏起來","why":"這要 `IDX` 先變成 2 才會發生。但緊貼 `##` 的參數不會先展開。"},
+            {"text":"`reg_IDX`","misconception":"以為黏好之後就停下來","why":"黏的結果對了。但新的識別字如果也是巨集，就會繼續展開。"},
+            {"text":"`reg_2`","misconception":"以為參數先展開，而且黏好就停下來","why":"有兩個地方不對：緊貼 `##` 的 `IDX` 不會先變成 2，黏好的名字也會繼續展開。"}
+          ],
+          "evidence": ["緊貼 ## 的參數不會先展開，直接以原文黏起來","新識別字如果剛好是另一個巨集，就會被繼續展開"]
+        },
+        {
+          "id": "s4-c2",
+          "q": "`CAT(a, b)` 是 `a ## b`，`XCAT(a, b)` 是 `CAT(a, b)`。又有 `#define NODE uart0`、`#define uart0_irq 5`。`XCAT(NODE, _irq)` 最後展開成什麼？",
+          "options": [
+            {"text":"`NODE_irq`","misconception":"以為多包一層沒有差別","why":"直接呼叫 `CAT` 才會得到這個。`XCAT` 的參數沒有貼著 `##`，`NODE` 會先展開。"},
+            {"text":"`uart0_irq`","misconception":"以為黏好之後就停下來","why":"名字拼對了。但 `uart0_irq` 也是巨集，前處理器會再把它換成數字。"},
+            {"text":"`5`","correct":true,"why":"`XCAT` 讓 `NODE` 先變成 `uart0`，`CAT` 再黏成 `uart0_irq`，最後換成 5。"},
+            {"text":"`uart0`","misconception":"以為展開參數之後就不再黏接","why":"`NODE` 會先變成 `uart0`，但 `XCAT` 還會呼叫 `CAT`，把 `_irq` 接上去。"}
+          ],
+          "evidence": ["要讓參數先展開，就要多包一層巨集","XCAT 的參數沒貼 ##，先展開成 foo；CAT 黏成 foo_bar，再展開成 42"]
+        }
+      ],
+      "reteach": "把 `##` 想成一台膠帶機。它不看紙條寫了什麼意思，拿到什麼字就黏什麼字。所以要先問：紙條送進膠帶機之前，有沒有人把代號換成真正的名字？黏好以後，前處理器還會再查一次：這個新名字是不是也有定義？比喻到這裡為止：這些都是前處理器在編譯前做的文字代換，執行時不會發生。",
+      "deeper": {"q":"`DT_CAT4` 黏出來的名字，為什麼剛好就是 `.h` 檔裡有定義的巨集？","a":"因為兩邊用同一套命名規則。`gen_defines.py` 用「節點識別字 + 位置」取名，`DT_CAT4` 也照這個順序黏：節點識別字、`_REG_IDX_`、0、`_VAL_ADDRESS`。"}
+    },
+    {
+      "n": 5,
+      "title": "讓這些值在執行期不花任何成本",
+      "probe": {
+        "id": "s5-probe",
+        "q": "每個 UART 的位址在編譯時就知道，執行時也不會改。B1 的 RAM 只有 64 KB。你會把這些位址放在哪裡？",
+        "options": [
+          {"text":"不用放，CPU 本來就知道週邊在哪裡","level":"misconception","reply":"CPU 只會去存取程式給的位址。那麼，程式是從哪裡知道這個數字的？"},
+          {"text":"放在 RAM，開機時再填進去","level":"partial","reply":"這樣做得到，但要花 RAM，也要花開機時間。想一下：不會改的值，有必要放在 RAM 嗎？"},
+          {"text":"放在 flash，和程式碼一樣唯讀","level":"solid","reply":"先記著這個想法。往下看建置完的檔案裡有什麼，也看驅動執行時怎麼拿到位址。"},
+          {"text":"不確定","level":"unsure","reply":"先想一下 flash 和 RAM 的差別：哪一個適合放不會改的資料？"}
+        ],
+        "evidence": ["B1 的 RAM 只有 64 KB"]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "B1 的韌體已經燒進板子。你只修改電腦上 DTS 檔裡 UART0 的位址，沒有重新建置，也沒有重新燒錄。板子重開機後會怎樣？",
+          "options": [
+            {"text":"開機時解析 DTS，改用新的位址","misconception":"以為開機時會解析 devicetree","why":"那是 Linux 的做法，而且 Linux 也要拿到新的檔案。B1 的 `zephyr.elf` 裡沒有 devicetree 解析器。"},
+            {"text":"第一次用 UART 時，才查到新的位址","misconception":"以為驅動執行時會去查 devicetree","why":"驅動用的是建置時就寫好的常數。它不會去查 DTS，也不知道 DTS 改過。"},
+            {"text":"發現位址和 DTS 不同，停止開機","misconception":"以為板子會拿 DTS 來比對","why":"板子上沒有 DTS 檔，也沒有程式會做這個比對。"},
+            {"text":"照常使用舊的位址，和修改前相同","correct":true,"why":"位址在建置時就變成常數，跟著韌體一起燒進板子。沒有重新建置和燒錄，它就不會變。"}
+          ],
+          "evidence": ["執行期沒有任何程式去查 devicetree","UART0 的位址和時脈頻率已經是 flash 裡的常數"]
+        },
+        {
+          "id": "s5-c2",
+          "q": "假設 B1 多了第 4 個同型號、狀態 okay 的 UART，重新建置並燒錄。只看它的位址和時脈頻率這兩個值，它們會怎麼存放？",
+          "options": [
+            {"text":"放進 flash 的 DTS 檔，開機時再解析","misconception":"以為 DTS 檔會放進韌體","why":"DTS 在建置時就處理完了，`zephyr.elf` 裡沒有解析器。留下來的只有常數和裝置名稱這些結果。"},
+            {"text":"flash 裡多一份 8 位元組的 config","correct":true,"why":"每個 okay 的 UART 各產生一份 `static const` 的 config，裡面是位址和時脈，各 4 位元組。"},
+            {"text":"開機時在 RAM 建立 8 位元組的 config","misconception":"以為 config 是執行時才建立的","why":"大小對了，但它是 `static const`，建置時內容就決定了，連結器把它放在 flash。"},
+            {"text":"和前 3 個 UART 共用同一份 config","misconception":"以為同型號的裝置共用一份設定","why":"每個 UART 的位址都不同，所以各有一份。前 3 個 UART 也是各自一份。"}
+          ],
+          "evidence": ["為 3 個 okay 的 UART 各產生一份 uart_stellaris_dev_cfg_<n>，它們是 static const","三份 config 各 8 B"]
+        }
+      ],
+      "reteach": "想像出門前先查好電話，把號碼印在卡片上。到了外面，看卡片就能打電話，不必帶整本電話簿，也不必帶會查電話簿的人。如果家裡的電話簿後來改了，卡片上的字不會跟著改。比喻到這裡為止：卡片是韌體裡已經寫好的常數，電話簿是 DTS，印卡片的是建置流程。",
+      "deeper": {"q":"鮑率 115200 也來自 devicetree，為什麼它放在 RAM，不和位址一起放在唯讀的 config？","a":"因為執行期可以改鮑率，所以 `uart_stellaris_dev_data_0` 不是 `const`。它在 RAM 裡，初值存在 flash，開機時複製過去。"}
+    }
+  ]
+}

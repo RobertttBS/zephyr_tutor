@@ -1,0 +1,171 @@
+{
+  "page": "codestory/12-pm/04-sleep-wake.html",
+  "title": "睡下去，再照順序醒來",
+  "vocab": ["Zephyr", "idle", "WFI", "ISR", "SysTick", "BASEPRI", "PRIMASK", "SoC", "LPM companion", "tick", "timeout", "pm_state_set", "pm_system_suspend", "pm_system_resume", "sys_clock_idle_enter", "sys_clock_idle_exit", "k_sched_lock", "arch_irq_unlock", "z_cpus_pm_state", "z_post_ops_required", "計時器", "中斷", "排程器", "醒來延遲", "旗標"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "睡前告訴計時器，並鎖住排程器",
+      "probe": {
+        "id": "s1-probe",
+        "q": "系統在某個時刻有事要做，而 CPU 從深睡醒來要花一點時間。如果你能決定叫醒 CPU 的時刻，你會怎麼選？",
+        "options": [
+          { "text": "提早一點，剛好留出醒來要花的時間", "level": "solid", "reply": "想法對了。往下看這段時間在哪一步扣掉，再看計時器驅動收到數字之後做了什麼。" },
+          { "text": "就在那個時刻叫，醒來是一瞬間的事", "level": "misconception", "reply": "淺的狀態很接近這樣。但深的狀態醒來要花時間，這時會晚多少？往下看程式碼拿哪個數字來處理。" },
+          { "text": "提早很多，這樣才確定來得及", "level": "partial", "reply": "來得及，但少睡的時間就省不到電。想一下：提早多少才剛好？這個數字可以從哪裡查到？" },
+          { "text": "不確定", "level": "unsure", "reply": "先想像你九點要到公司，路上要花一小時。你會把起床的時間往哪個方向調？" }
+        ],
+        "evidence": ["深的狀態需要時間才能醒來，最好提早叫醒"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "1 個 tick 是 10 ms。idle 算出還剩 81 個 tick，沒有登記其他事件。policy 選了醒來延遲 20000 µs 的狀態。PM 交給計時器驅動的數字是多少？",
+          "options": [
+            { "text": "81", "misconception": "以為 PM 把 idle 給的數字原封不動交出去", "why": "PM 會先扣掉醒來延遲，再交給計時器驅動。延遲是 0 的狀態才會剛好不變。" },
+            { "text": "83", "misconception": "把醒來延遲往後加，而不是往前扣", "why": "加上去等於晚 2 個 tick 才叫醒。要留時間給醒來的過程，數字應該變小。" },
+            { "text": "61", "misconception": "把 20000 µs 當成 20 個 tick", "why": "20000 µs 是 20 ms。1 個 tick 是 10 ms，所以是 2 個 tick，不是 20 個。" },
+            { "text": "79", "correct": true, "why": "20000 µs 是 20 ms，等於 2 個 tick。81 減 2 是 79。" }
+          ],
+          "evidence": ["先把醒來延遲從 tick 數扣掉，再交給計時器驅動", "31 → 30（延遲 1 tick）"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "用這一節的 build：計時器是 SysTick，沒有 LPM companion。還剩 40 個 tick，選到的狀態醒來延遲是 1 個 tick。中間沒有別的中斷，SysTick 會在第幾個 tick 叫醒 CPU？",
+          "options": [
+            { "text": "第 40 個，原本的到期時間沒有改", "correct": true, "why": "PM 交出 39，但這個驅動看到不是「永遠不用醒」就直接返回，沒有重設計時器。所以照原本的時間到期。" },
+            { "text": "第 39 個，驅動照收到的數字重設", "misconception": "以為驅動收到數字就會重設計時器", "why": "PM 交出的確實是 39。但這個 SysTick 驅動收到之後直接返回，沒有動 LOAD 暫存器。" },
+            { "text": "第 41 個，要多等 1 個 tick 醒來", "misconception": "把醒來延遲加在到期時間後面", "why": "沒有任何一步把延遲加到計時器上。PM 做的是減法，而且驅動也沒有採用那個數字。" },
+            { "text": "不會叫醒，睡眠前它已經被停掉", "misconception": "以為 PM 每次睡眠都會關掉 SysTick", "why": "關掉 SysTick 的程式碼，只有收到「永遠不用醒」時才會走到。這裡收到的是 39。" }
+          ],
+          "evidence": ["只要傳進來的不是「永遠不用醒」，驅動什麼都不改：原本排好的到期時間照舊", "扣掉的醒來延遲沒有讓鬧鐘提早響"]
+        }
+      ],
+      "reteach": "想像你住飯店，隔天九點要開會，準備要花一小時。你先自己算好九點減一小時，再把「八點」告訴櫃檯。減法是你做的，鬧鐘是櫃檯在管，櫃檯收到之後怎麼做由櫃檯決定。你還在門上掛了牌子：我準備好之前，先別讓別人用這個房間。比喻到這裡為止：你是 PM，櫃檯是計時器驅動，準備時間是醒來延遲，門上的牌子是 `k_sched_lock`。",
+      "deeper": { "q": "`idle_ticks` 的算式為什麼要用 `MAX(0, …)` 包起來？", "a": "結果是 `uint32_t`，不能表示負數。如果扣掉醒來延遲後小於 0，直接轉型會變成很大的數字，看起來像還能睡很久。用 `MAX` 擋在 0，意思就是「沒有時間可以睡了」。" }
+    },
+    {
+      "n": 2,
+      "title": "睡下去，但不讓中斷服務程式先跑",
+      "probe": {
+        "id": "s2-probe",
+        "q": "CPU 要靠中斷叫醒。但 idle 在睡之前，已經先把中斷擋住了。你覺得被擋住的中斷，還叫得醒 CPU 嗎？",
+        "options": [
+          { "text": "叫得醒，擋住只是讓 ISR 晚點執行", "level": "misconception", "reply": "有的擋法確實是這樣。往下讀時留意：idle 用的是哪一種擋法？它也是這樣嗎？" },
+          { "text": "叫不醒，所以睡前要把中斷全部打開", "level": "partial", "reply": "你看到問題了。但中斷全部打開之後，醒來時誰會先執行？那時系統準備好了嗎？" },
+          { "text": "不一定，要看是用哪一種方式擋的", "level": "solid", "reply": "這是關鍵。Cortex-M3 有兩個開關可以擋中斷。往下比較它們對 WFI 的影響有什麼不同。" },
+          { "text": "不確定", "level": "unsure", "reply": "先把一個中斷拆成兩件事：把 CPU 叫醒，還有執行 ISR。這兩件事一定要一起擋住嗎？" }
+        ],
+        "evidence": ["WFI 需要中斷能叫醒它", "Cortex-M3 有兩個擋中斷的開關"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "看這一節的第三段程式碼。在真實的 Cortex-M3 上拿掉 `__set_BASEPRI(0)`，`BASEPRI` 留在 0x20，其他不變。WFI 之後只有 SysTick 會到期，它睡眠中照常計時。會發生什麼事？",
+          "options": [
+            { "text": "CPU 醒來，SysTick 的 ISR 立刻執行", "misconception": "以為中斷一到期，ISR 就會執行", "why": "兩個開關這時都擋著 SysTick，ISR 不可能執行。而且 `BASEPRI` 擋住的中斷也叫不醒 CPU。" },
+            { "text": "CPU 醒來，SysTick 的 ISR 還在等", "misconception": "以為有 PRIMASK 就叫得醒，忽略了 BASEPRI", "why": "這是原本程式碼的結果。`BASEPRI` 沒有放到 0，它擋住的 SysTick 就叫不醒 CPU。" },
+            { "text": "CPU 繼續停著，SysTick 叫不醒它", "correct": true, "why": "SysTick 被 `BASEPRI` 擋住，而 `BASEPRI` 擋住的中斷叫不醒 WFI。所以睡前要把它放到 0。QEMU 沒有模擬這一點，在 QEMU 上照做，CPU 還是會醒。" },
+            { "text": "CPU 不會停下來，WFI 沒有作用", "misconception": "以為擋住中斷時，WFI 會被略過", "why": "擋住中斷不會取消 WFI。CPU 還是停下來等，問題是 SysTick 叫不醒它。" }
+          ],
+          "evidence": ["PRIMASK 擋住 ISR 執行，但不妨礙 WFI 被叫醒；BASEPRI 擋住的中斷則叫不醒"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "這次換成拿掉 `__disable_irq()`，`PRIMASK` 是 0，而 `__set_BASEPRI(0)` 還在。CPU 執行 WFI 之後，SysTick 到期，會發生什麼事？",
+          "options": [
+            { "text": "CPU 醒來，ISR 在 PM 收尾之前就執行", "correct": true, "why": "兩個開關都沒有擋，SysTick 叫醒 CPU 之後 ISR 就直接執行。這時 PM 還沒收尾，正是要避免的情況。" },
+            { "text": "CPU 醒來，ISR 等 PM 收尾之後才執行", "misconception": "以為 ISR 本來就會等收尾，不需要有人擋", "why": "讓 ISR 等待的是 `PRIMASK`。它現在是 0，`BASEPRI` 也是 0，沒有東西擋住 ISR。" },
+            { "text": "CPU 繼續停著，因為 SysTick 被擋住了", "misconception": "以為 idle 先前擋中斷的效果還在，忘了 `BASEPRI` 已經放到 0", "why": "兩個開關都是 0，SysTick 沒有被擋住，所以叫得醒 CPU。" },
+            { "text": "CPU 醒來，但 SysTick 的 ISR 不會執行", "misconception": "以為叫醒 CPU 之後，這次中斷就用掉了", "why": "叫醒 CPU 不會消耗這次中斷。SysTick 仍然在掛號，沒有人擋，ISR 就會執行。" }
+          ],
+          "evidence": ["直接打開又會讓 ISR 在系統還沒醒完時執行", "PRIMASK 擋住 ISR 執行，但不妨礙 WFI 被叫醒"]
+        }
+      ],
+      "reteach": "想像你在家睡覺，等一位訪客。`BASEPRI` 像社區門口的警衛：訪客到不了你家，按不到門鈴，你不會醒。`PRIMASK` 像你家的大門鎖：訪客按得到門鈴，你會醒來，但他還進不了門。睡前先鎖家門，再請警衛放行，就能醒來又不讓人先闖進來。比喻到這裡為止：訪客是中斷，進門是執行 ISR。`BASEPRI` 影響的，只有被它擋住的那些中斷。",
+      "deeper": { "q": "`arch_pm_state_set_prepare` 先執行 `__disable_irq()`，再把 `BASEPRI` 放到 0。順序反過來會有什麼問題？", "a": "反過來的話，中間會有一小段時間兩個開關都沒有擋。如果這時剛好有中斷在等，它的 ISR 就會在 CPU 睡下去之前執行。先開 `PRIMASK`，就不會有這個空檔。" }
+    },
+    {
+      "n": 3,
+      "title": "照固定順序收尾",
+      "probe": {
+        "id": "s3-probe",
+        "q": "CPU 剛醒來，還有幾件還原工作沒做完。如果這時有一個 ISR 插進來執行，你覺得可能有什麼問題？",
+        "options": [
+          { "text": "沒有問題，CPU 醒了就能正常工作", "level": "misconception", "reply": "CPU 能執行指令了。但硬體和核心的紀錄也都還原了嗎？往下看醒來之後還有哪些事要做。" },
+          { "text": "它可能看到還沒還原好的系統", "level": "solid", "reply": "對，這就是要避免的事。往下看收尾有哪幾步，並留意每一步的先後。" },
+          { "text": "只會讓收尾變慢，不影響結果", "level": "partial", "reply": "變慢是真的。再想一步：這個 ISR 自己也會用到硬體和核心的資料，那時它會讀到什麼？" },
+          { "text": "不確定", "level": "unsure", "reply": "先想像店員還在開燈、擺桌子，客人就走進來了。客人會看到什麼樣子的店？" }
+        ],
+        "evidence": ["ISR 如果夾在中間，可能看到「系統還在睡」"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "看這一節的程式碼，沿用這個 build 的設定。你訂閱了電源狀態的通知，系統醒來時，你的函式被 `pm_state_notify(false)` 呼叫。這一刻，SoC 還原硬體和時鐘收尾各做到哪裡？",
+          "options": [
+            { "text": "兩件都做完了", "misconception": "以為通知是收尾的最後一步", "why": "硬體的部分對了。但 `sys_clock_idle_exit` 排在通知後面，這一刻還沒執行。" },
+            { "text": "硬體做完了，時鐘還沒", "correct": true, "why": "`pm_state_exit_post_ops` 排在通知前面，`sys_clock_idle_exit` 排在通知後面。" },
+            { "text": "時鐘做完了，硬體還沒", "misconception": "把兩件事的先後記反了", "why": "順序相反。SoC 的還原在通知前面，時鐘的收尾在通知後面。" },
+            { "text": "兩件都還沒做", "misconception": "以為醒來後第一件事就是通知", "why": "時鐘的部分對了。但通知之前，已經先呼叫 `pm_state_exit_post_ops` 還原硬體。" }
+          ],
+          "evidence": ["pm_system_resume 依序做 post ops、通知、時鐘、清狀態"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "看這一節的程式碼，沿用同一個 build。用 GDB 停在 `sys_clock_idle_exit` 的入口。這時收尾旗標 `z_post_ops_required` 和 `z_cpus_pm_state` 各是什麼樣子？",
+          "options": [
+            { "text": "旗標還立著，狀態已經是 NULL", "misconception": "以為先清狀態，全部做完才放下旗標", "why": "兩個都反了。旗標在開頭的 if 就清掉了，清狀態的那一行則在時鐘收尾後面。" },
+            { "text": "旗標還立著，狀態還指向睡眠狀態", "misconception": "以為收尾全部做完，才會放下旗標", "why": "狀態的部分對了。但旗標是用「測試並清除」取出的，進入 if 的那一刻就清掉了。" },
+            { "text": "旗標已清掉，狀態已經是 NULL", "misconception": "以為醒來時就先把狀態清掉", "why": "旗標的部分對了。但 `z_cpus_pm_state[id] = NULL` 在時鐘收尾後面，這時還沒執行。" },
+            { "text": "旗標已清掉，狀態還指向睡眠狀態", "correct": true, "why": "旗標在開頭的 if 就清掉了。清狀態那一行排在時鐘收尾後面，所以狀態還沒變。" }
+          ],
+          "evidence": ["旗標用「測試並清除」取出", "pm_system_resume 依序做 post ops、通知、時鐘、清狀態"]
+        }
+      ],
+      "reteach": "想像店員照著一張清單做開店準備，客人先在門外等。清單的順序是固定的。想知道某一刻店裡是什麼樣子，就看店員做到哪一項：上面的都做完了，下面的都還沒動。讀 `pm_system_resume` 也用這個方法，在程式停住的那一行畫一條線，再分別看線的上面和下面。比喻到這裡為止：客人是 ISR，讓客人等在門外的是還被擋著的中斷。",
+      "deeper": { "q": "如果 `pm_system_resume` 做完之後，又被呼叫了一次，會重做一遍收尾嗎？", "a": "不會。`atomic_test_and_clear_bit` 第一次看到旗標是 1，順手把它清成 0。第二次看到的是 0，就不會進入 if，裡面的收尾都不會執行。" }
+    },
+    {
+      "n": 4,
+      "title": "最後才讓中斷進來",
+      "probe": {
+        "id": "s4-probe",
+        "q": "回想第 1 回：idle 一開始就關中斷，並把原本的狀態存在 key。現在 PM 收尾完了，你覺得由誰打開中斷最合理？",
+        "options": [
+          { "text": "當初關中斷的 idle", "level": "solid", "reply": "想法對了。往下看打開的時間點，並想一想：在那之前，掛號中的中斷做了什麼、沒做什麼？" },
+          { "text": "收尾函式做完後順手打開", "level": "partial", "reply": "時間點很接近。但要還原成原本的狀態，需要那個 key。想一下它存在誰手上？" },
+          { "text": "掛號中的中斷會自己打開", "level": "misconception", "reply": "中斷還被擋著，它的程式還不能執行。還不能執行的程式，有辦法幫自己打開嗎？" },
+          { "text": "不確定", "level": "unsure", "reply": "先想一個問題：鎖門的人手上有鑰匙。別人進去做完事之後，找誰開門最自然？" }
+        ],
+        "evidence": ["idle 用第 1 回存下的 key 打開中斷"]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "main 在 `k_msleep` 中，系統進了 runtime-idle，到期時 SysTick 叫醒 CPU。PM 已經收尾完，idle 正要執行 `arch_irq_unlock(key)`，但還沒執行。這一刻是什麼情況？",
+          "options": [
+            { "text": "SysTick 的 ISR 執行過了，main 已經被喚醒", "misconception": "以為 CPU 醒來時，ISR 就跟著執行了", "why": "CPU 醒來和 ISR 執行是兩件事。中斷這時還被擋著，ISR 沒有機會執行。" },
+            { "text": "SysTick 還在掛號，main 還在等", "correct": true, "why": "中斷還被擋著，SysTick 的 ISR 還沒執行。到期的 timeout 沒有人處理，main 就還在等。" },
+            { "text": "SysTick 還在掛號，main 已經被喚醒", "misconception": "把 CPU 醒來當成 main 醒來", "why": "SysTick 的部分對了。但 main 要等 ISR 處理到期的 timeout 才會被喚醒，現在醒著的是 idle。" },
+            { "text": "SysTick 的 ISR 執行過了，main 還在等", "misconception": "以為 ISR 在收尾時已經執行，只差切換到 main", "why": "main 的部分對了。但原因是 ISR 還沒執行，因為中斷從睡前到現在都還沒打開。" }
+          ],
+          "evidence": ["掛號中的 SysTick 立刻執行，處理到期的 timeout，喚醒 main", "idle 打開中斷後 sys_clock_isr 才執行"]
+        },
+        {
+          "id": "s4-c2",
+          "q": "用這一節的 build。`pm_system_resume` 正在通知訂閱者時，另一個同樣被擋住的周邊中斷來了。它的 ISR 什麼時候執行？那時 `z_cpus_pm_state` 是什麼？",
+          "options": [
+            { "text": "馬上執行，狀態還指向睡眠狀態", "misconception": "以為 CPU 醒著時，新的中斷會馬上執行", "why": "CPU 醒著，但中斷還被擋著。這個中斷只能先掛號，等到中斷打開。" },
+            { "text": "收尾函式一返回就執行，狀態是 NULL", "misconception": "以為收尾函式返回時，中斷就打開了", "why": "狀態的部分對了。但收尾做完時中斷仍然被擋著，要回到 idle 才會打開。" },
+            { "text": "idle 打開中斷後執行，狀態是 NULL", "correct": true, "why": "收尾期間中斷都被擋著，它只能掛號。等 idle 打開中斷時，收尾早已把狀態清成 NULL。" },
+            { "text": "idle 打開中斷後執行，狀態還指向睡眠狀態", "misconception": "以為要等 ISR 執行過，狀態才會清掉", "why": "時間點對了。但清狀態是收尾的一步，在 idle 打開中斷之前就做完了。" }
+          ],
+          "evidence": ["idle 打開中斷後 sys_clock_isr 才執行，這時電源狀態已經清成 NULL"]
+        }
+      ],
+      "reteach": "想像訪客按了門鈴，把你叫醒。你沒有馬上開門，而是先穿衣服、收拾客廳。這段時間訪客一直站在門外，他帶來的包裹也還沒送到家人手上。門打開之後，訪客才進來，家人才拿得到包裹。比喻到這裡為止：訪客是 SysTick 的 ISR，包裹是「時間到了」這件事，等包裹的家人是 main。真正的程式裡，還要想一想開門的鑰匙在誰手上。",
+      "deeper": { "q": "SysTick 早就叫醒了 CPU。從那一刻到 main 能再執行，中間要經過哪幾步？", "a": "先是 `pm_system_resume` 收尾，接著 `pm_system_suspend` 解開排程器鎖並回傳 true。idle 用 key 打開中斷，SysTick 的 ISR 才執行，處理到期的 timeout 並喚醒 main。這時排程器才選得到 main。" }
+    }
+  ]
+}

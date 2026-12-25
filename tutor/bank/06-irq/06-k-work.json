@@ -1,0 +1,212 @@
+{
+  "page": "codestory/06-irq/06-k-work.html",
+  "title": "把做不完的事交給執行緒（大完結）",
+  "vocab": ["Zephyr", "k_work", "k_work_submit", "K_WORK_DEFINE", "handler", "sysworkq", "k_sys_work_q", "工作佇列", "pending", "notifyq", "QUEUED", "RUNNING", "flags", "work_queue_main", "z_sched_wait", "z_reschedule", "z_arm_exc_exit", "PendSV", "ISR", "thread_a", "執行緒", "優先級", "串列", "中斷", "信號量"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "把「之後要做的事」包成一個物件",
+      "probe": {
+        "id": "s1-probe",
+        "q": "你想請另一個執行緒晚一點替你做一件事。用 C 語言寫的話，你覺得「要做的事」可以用什麼交給它？",
+        "options": [
+          { "text": "先呼叫函式，再把結果交給它", "level": "misconception", "reply": "這樣事情在你這邊就做完了，沒有交出去。想一下：怎樣能交出「做法」，但現在先不做？" },
+          { "text": "一個函式指標，讓它之後呼叫", "level": "solid", "reply": "對。再想一步：如果有很多件事要排隊，只有函式指標夠嗎？往下看物件裡還放了什麼。" },
+          { "text": "一個編號，由它自己查該做什麼", "level": "partial", "reply": "這也行得通，只是要先約好每個編號的意思。C 語言有更直接的東西可以交，往下看。" },
+          { "text": "不確定", "level": "unsure", "reply": "先回想第 3 回的表格：每一格要記住「中斷來了要呼叫誰」，它存的是什麼？" }
+        ],
+        "evidence": ["C 語言裡「做什麼」就是一個函式指標"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "你停下程式，看到某個 `struct k_work` 的 `flags` 是 4。照這一節介紹的兩個位元，這件工作現在是什麼狀態？",
+          "options": [
+            { "text": "handler 正在執行，沒有在排隊", "misconception": "把 QUEUED 和 RUNNING 兩個位元記反了", "why": "RUNNING 是 bit 0。4 的二進位是 100，bit 0 是 0，所以 handler 沒有在執行。" },
+            { "text": "在佇列裡排隊，handler 沒有在執行", "correct": true, "why": "4 的二進位是 100，只有 bit 2 是 1。bit 2 是 QUEUED，表示在佇列裡排隊。" },
+            { "text": "佇列裡一共有 4 件工作在排隊", "misconception": "把 `flags` 當成計數", "why": "`flags` 是狀態位元，每個位元各有意思，不是數量。它只描述這一件工作。" },
+            { "text": "沒有在排隊，handler 也沒有在執行", "misconception": "以為只看最低的那個位元就夠了", "why": "兩件事都沒有發生時，`flags` 是 0。現在 bit 2 是 1，表示有一件事正在發生。" }
+          ],
+          "evidence": ["bit 2 QUEUED（在佇列裡排隊）和 bit 0 RUNNING（handler 正在執行）"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "另一次停下來，同一件工作的 `flags` 是 5。照這一節介紹的兩個位元，它現在是什麼狀態？",
+          "options": [
+            { "text": "在佇列裡排隊，handler 也正在執行", "correct": true, "why": "5 的二進位是 101，bit 2 和 bit 0 都是 1，所以 QUEUED 和 RUNNING 同時成立。" },
+            { "text": "在佇列裡排隊，handler 沒有在執行", "misconception": "只看 bit 2，漏掉 bit 0", "why": "5 的二進位是 101。bit 2 是 1 沒錯，但 bit 0 也是 1，表示 handler 正在執行。" },
+            { "text": "handler 正在執行，沒有在排隊", "misconception": "只看 bit 0，漏掉 bit 2", "why": "5 的二進位是 101。bit 0 是 1 沒錯，但 bit 2 也是 1，表示它還在佇列裡。" },
+            { "text": "在第 5 種狀態，和排隊、執行都無關", "misconception": "把 `flags` 當成狀態的編號", "why": "`flags` 不是編號，要拆成位元來看。5 的二進位是 101，每個 1 各代表一件事。" }
+          ],
+          "evidence": ["flags 是狀態位元", "bit 2 QUEUED（在佇列裡排隊）和 bit 0 RUNNING（handler 正在執行）"]
+        }
+      ],
+      "reteach": "把 `struct k_work` 想成一張工作單。單子上寫著該找誰做，這是 `handler`；有一個迴紋針，用來和下一張單子夾在一起，這是 `node`；還寫著送去哪個部門，這是 `queue`。角落有幾個小燈，這是 `flags`。看燈的方法是把數字寫成二進位，再找每個燈對應的位元。比喻到這裡為止：工作單只是記憶體裡的一個物件，定義好的時候還沒有任何人去做它。",
+      "deeper": { "q": "兩件不同的工作，可以填同一個 handler 嗎？", "a": "可以。`handler` 只是一個函式指標，兩個物件可以指向同一個函式。每件工作有自己的 `node` 和 `flags`，所以排隊和狀態是分開記的。handler 的參數是 `struct k_work` 的指標，可以用來分辨是哪一件。" }
+    },
+    {
+      "n": 2,
+      "title": "準備一個專門等工作的執行緒",
+      "probe": {
+        "id": "s2-probe",
+        "q": "有一個執行緒專門替大家做工作。現在一件工作也沒有，你覺得它該怎麼等？",
+        "options": [
+          { "text": "用迴圈一直檢查有沒有工作", "level": "misconception", "reply": "這樣能很快發現工作，但檢查的時候一直占著 CPU。如果它又比別人重要，別人會怎樣？" },
+          { "text": "每隔一段時間醒來看一次", "level": "partial", "reply": "這樣省下不少 CPU。但工作剛好在它睡著後送到呢？往下看有沒有更準時的辦法。" },
+          { "text": "先睡著，有工作時由別人叫醒", "level": "solid", "reply": "方向對了。往下看它睡在哪裡，也留意它醒來之後，第一件事做什麼。" },
+          { "text": "不確定", "level": "unsure", "reply": "先想像一位沒有客人的店員。他站在門口一直張望，和坐著等門鈴響，哪一種比較省力？" }
+        ],
+        "evidence": ["沒有工作時，這個執行緒不能空轉浪費 CPU，要睡著；有工作時，要有人把它叫醒"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "單核的 B9 開機後，還沒有人送出工作。sysworkq 的優先級是 -1，thread_a 是 7，而且 thread_a 隨時能跑。假設沒有別的執行緒要跑，CPU 會給誰？",
+          "options": [
+            { "text": "sysworkq，因為 -1 比 7 重要", "misconception": "以為優先級高的執行緒會一直占用 CPU", "why": "優先級只用來比較能跑的執行緒。sysworkq 正在等工作，狀態是 PENDING，不參加比較。" },
+            { "text": "sysworkq，因為它要不斷檢查 `pending`", "misconception": "以為等工作就是一直檢查", "why": "它現在睡著，不會執行任何檢查。有工作時，會由別人來叫醒它。" },
+            { "text": "兩個輪流，因為兩個都建立好了", "misconception": "以為建立好的執行緒都會分到 CPU", "why": "建立好不等於能跑。sysworkq 正在等工作，沒有東西要做，不會來分 CPU。" },
+            { "text": "thread_a，因為 sysworkq 睡在 `notifyq`", "correct": true, "why": "sysworkq 比較重要，但它正睡著，不能被選中。能跑的只有 thread_a。" }
+          ],
+          "evidence": ["空閒的工作執行緒就睡在這裡", "沒有工作時它在 work_queue_main 裡呼叫 z_sched_wait，睡在 notifyq 上"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "看這一節 `work_queue_main` 的程式碼。假設 sysworkq 被叫醒了，但 `pending` 裡沒有工作，佇列也沒有要停止。接下來會怎樣？",
+          "options": [
+            { "text": "再呼叫一次上一件工作的 handler", "misconception": "以為被叫醒就表示有工作可做", "why": "叫醒只讓它繼續跑。要做哪件工作，得從 `pending` 取出來才知道，取不到就沒有 handler 可呼叫。" },
+            { "text": "一直重看 `pending`，直到有工作", "misconception": "以為醒來之後就改成不停檢查", "why": "`continue` 之後只會再看一次 `pending`。拿不到工作，`work` 是 NULL，就會走進 `z_sched_wait`。" },
+            { "text": "看一次 `pending`，再睡回 `notifyq`", "correct": true, "why": "醒來後 `continue` 回到迴圈開頭，再看一次 `pending`。拿不到工作，就再呼叫 `z_sched_wait`。" },
+            { "text": "離開主迴圈，sysworkq 就此結束", "misconception": "以為沒有工作時執行緒會結束", "why": "程式碼用的是 `continue`，不是離開迴圈。這個執行緒會留著等下一件工作。" }
+          ],
+          "evidence": ["就 continue 回到迴圈開頭，再看一次 pending", "執行緒的主迴圈每一圈先看 pending，拿不到工作時這樣睡"]
+        }
+      ],
+      "reteach": "想像廚房有一位主廚，他要用爐子時，學徒都得讓開。可是現在沒有點單，他坐在椅子上休息，爐子空著，學徒就可以用。地位再高，坐著休息的人也不會來搶爐子。椅子就是 `notifyq`，爐子就是 CPU，主廚就是 sysworkq，學徒就是 thread_a。比喻到這裡為止：真正的「坐下」是 `z_sched_wait` 把執行緒設成 PENDING，排程器就不會選它。",
+      "deeper": { "q": "`k_work_q` 裡有 `pending` 和 `notifyq` 兩個東西。它們各放什麼，為什麼不能合成一個？", "a": "`pending` 放的是等著被做的工作，`notifyq` 放的是等著有事做的執行緒。兩邊等的東西相反：工作在等執行緒，執行緒在等工作。放的東西也不同，一個是 `k_work`，一個是執行緒，所以分開放。" }
+    },
+    {
+      "n": 3,
+      "title": "把工作排進佇列，叫醒工作執行緒",
+      "probe": {
+        "id": "s3-probe",
+        "q": "sysworkq 正睡在 `notifyq` 上。如果送出工作時，只把工作接到 `pending` 串列，其他什麼都不做，你覺得這件工作會被執行嗎？",
+        "options": [
+          { "text": "會，sysworkq 會自己發現有工作", "level": "misconception", "reply": "睡著的執行緒不會執行任何程式碼。那它要靠什麼才能去看 `pending`？往下找答案。" },
+          { "text": "不會，還要有人叫醒 sysworkq", "level": "solid", "reply": "對。往下看是哪個函式負責叫醒，也留意送出之前，會先檢查工作的什麼狀態。" },
+          { "text": "會，但要等它睡夠了時間", "level": "partial", "reply": "如果睡覺有設時限，這就說得通。回頭看上一節的 `z_sched_wait`，它傳入的等待時間是多少？" },
+          { "text": "不確定", "level": "unsure", "reply": "先回想上一節：sysworkq 睡著以後，有沒有哪一行程式碼還在替它檢查 `pending`？" }
+        ],
+        "evidence": ["把睡在 notifyq 上的執行緒叫醒"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "`demo_work` 已經在 `pending` 串列上，sysworkq 還沒把它取走。這時又對它呼叫一次 `k_work_submit`。串列上會有幾個 `demo_work`，這次回傳多少？",
+          "options": [
+            { "text": "2 個，回傳 1", "misconception": "以為送幾次就會排幾次", "why": "送出前會先看 QUEUED。它已經設起來了，就不會再接一次。" },
+            { "text": "1 個，回傳 1", "misconception": "以為只要呼叫就算送出成功", "why": "數量對了。但這次沒有真的送出，1 是接上串列時才有的回傳值。" },
+            { "text": "1 個，回傳 0", "correct": true, "why": "QUEUED 已經設起來，`submit_to_queue_locked` 什麼都不做，直接回傳 0。串列上還是原來那一個。" },
+            { "text": "0 個，回傳 0", "misconception": "以為再送一次會取消前一次", "why": "回傳值對了。但什麼都不做的意思是保留現狀，原來那一個還在串列上。" }
+          ],
+          "evidence": ["只有 QUEUED 還沒設才真的送出；已經在排隊就什麼都不做，回傳 0"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "`pending` 是空的。有人依序送出工作甲、乙、甲、丙、乙，共五次。這段期間 sysworkq 沒有取走任何工作。最後 `pending` 從頭到尾是什麼順序？",
+          "options": [
+            { "text": "甲、乙、丙", "correct": true, "why": "甲、乙、丙第一次送出時各接到尾端。後來的甲和乙已經是 QUEUED，什麼都不做，位置也不變。" },
+            { "text": "甲、乙、甲、丙、乙", "misconception": "以為每次送出都會多排一筆", "why": "第三次的甲和第五次的乙，送出時都已經在排隊了。同一件工作不會在串列上出現兩次。" },
+            { "text": "甲、丙、乙", "misconception": "以為重送會把工作移到尾端", "why": "重送已經在排隊的工作時什麼都不做，不會搬動它。乙仍然排在丙前面。" },
+            { "text": "丙、乙、甲", "misconception": "以為新的工作會接在串列開頭", "why": "`sys_slist_append` 是接到尾端，所以先送出的甲排在最前面。" }
+          ],
+          "evidence": ["sys_slist_append 把 demo_work.node 接到 pending 尾端", "已經在排隊就什麼都不做"]
+        }
+      ],
+      "reteach": "想像影印店的收件櫃台。你遞出一份稿子，店員先看上面有沒有「已收件」的貼紙。沒有貼紙，他才收下稿子、貼上貼紙，再按鈴叫醒打瞌睡的影印師傅。貼紙就是 QUEUED，影印師傅就是 sysworkq，按鈴就是 `z_sched_wake`。比喻到這裡為止：真正的程式碼先接上串列、叫醒執行緒，再設 QUEUED，順序和故事裡不同。",
+      "deeper": { "q": "看這一節的 GDB 表格：`ready_q.cache` 已經是 sysworkq，`current` 卻還是 thread_a。為什麼會這樣？", "a": "叫醒只是讓 sysworkq 變成可以執行，放進 ready queue，並把「下一個該跑的人」記成它。CPU 還沒有切換。這張表是在呼叫 `z_reschedule` 前一刻停下來看的，所以手上有 CPU 的仍是 thread_a。" }
+    },
+    {
+      "n": 4,
+      "title": "換工作執行緒上場，呼叫 handler",
+      "probe": {
+        "id": "s4-probe",
+        "q": "thread_a 送出了 `demo_work`。等到 `demo_work_handler` 真的執行時，你覺得它是在哪個執行緒裡跑的？",
+        "options": [
+          { "text": "sysworkq，它專門負責做工作", "level": "solid", "reply": "對。接下來要弄清楚的是時間：CPU 還在 thread_a 手上，什麼時候會輪到 sysworkq？" },
+          { "text": "thread_a，工作是它送出的", "level": "misconception", "reply": "如果是這樣，直接呼叫函式就好，不用排隊。回想第 2 節準備了誰來做這些工作。" },
+          { "text": "一個為這件工作新建的執行緒", "level": "partial", "reply": "你想到它不在 thread_a 裡跑，這很重要。再回想第 2 節：開機時已經準備好了什麼？" },
+          { "text": "不確定", "level": "unsure", "reply": "先回想第 2 節的主迴圈：誰一直在看 `pending` 裡有沒有工作？" }
+        ],
+        "evidence": ["handler(work) 是在 sysworkq 這個執行緒裡執行的"]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "單核的 B9，sysworkq（優先級 -1）正在等工作。thread_a（優先級 7）沒有關中斷，依序印出「前」、送出工作、印出「後」。handler 會印出「做」。輸出順序是什麼？",
+          "options": [
+            { "text": "前、後、做", "misconception": "以為要等送出的人做完，才會輪到 handler", "why": "sysworkq 比較重要，不用等 thread_a 做完。`k_work_submit` 裡的 `z_reschedule` 就會換人。" },
+            { "text": "前、做、後", "correct": true, "why": "`k_work_submit` 還沒返回，`z_reschedule` 就換成 sysworkq 去跑 handler。之後 thread_a 才繼續印「後」。" },
+            { "text": "做、前、後", "misconception": "以為優先級高的工作會搶在送出之前執行", "why": "印「前」的時候工作還沒送出，sysworkq 還在睡，沒有東西可以執行。" },
+            { "text": "前、後，看不到「做」", "misconception": "以為 `k_work_submit` 只登記，還要另外啟動", "why": "送出時就會叫醒 sysworkq。它醒來後會從 `pending` 取出工作，呼叫 handler。" }
+          ],
+          "evidence": ["thread_a 還在 k_work_submit 裡，sysworkq 就搶到 CPU", "z_reschedule 讓優先級 -1 的 sysworkq 搶到 CPU"]
+        },
+        {
+          "id": "s4-c2",
+          "q": "單核，假設 sysworkq 的優先級改成 10，正在等工作。thread_a（優先級 7）印「前」、送出工作、印「後」，然後去睡。handler 印「做」。沒有別的執行緒要跑，輸出順序是什麼？",
+          "options": [
+            { "text": "前、做、後", "misconception": "以為只要送出工作，就會馬上換成 sysworkq", "why": "`z_reschedule` 會比誰更重要。7 比 10 重要，下一個該跑的還是 thread_a，所以不換人。" },
+            { "text": "做、前、後", "misconception": "以為優先級數字大的比較重要", "why": "在 Zephyr 裡數字小的比較重要。而且印「前」的時候，工作還沒有送出。" },
+            { "text": "前、後，看不到「做」", "misconception": "以為優先級低的執行緒輪不到執行", "why": "thread_a 去睡之後，CPU 就空出來了。sysworkq 還在 ready queue 裡，會被選中。" },
+            { "text": "前、後、做", "correct": true, "why": "thread_a 比 sysworkq 重要，`z_reschedule` 不換人，先印「後」。它去睡了，sysworkq 才上場。" }
+          ],
+          "evidence": ["而且 cache ≠ current，所以呼叫 z_swap"]
+        }
+      ],
+      "reteach": "想像辦公室只有一台電腦，你正在用，主管坐在旁邊打瞌睡。你把一件工作放進他的待辦盒，再搖醒他。主管比你重要，醒來就請你先讓開，自己坐下來處理。這時你連「交件」這個動作都還沒收尾，要等他忙完、把電腦還你，才能接著做。電腦就是 CPU，你是 thread_a，主管是 sysworkq。比喻到這裡為止：真正讓出位置的不是人情，是 `z_reschedule` 比較之後呼叫了 `z_swap`。",
+      "deeper": { "q": "handler 裡可以呼叫會等待的函式嗎？如果它等很久，排在後面的工作會怎樣？", "a": "可以。handler 在 sysworkq 這個執行緒裡跑，IPSR 是 0，不是在 ISR 裡。但 sysworkq 是一件一件做的，handler 還沒返回，它就不會回去看 `pending`。所以排在後面的工作也要跟著等。" }
+    },
+    {
+      "n": 5,
+      "title": "從中斷到 handler：把整章接起來",
+      "probe": {
+        "id": "s5-probe",
+        "q": "硬體送來中斷。ISR 要先讀出資料，後面還有一段處理，中間必須等一個信號量。你會怎麼安排後面那一段？",
+        "options": [
+          { "text": "留在 ISR 裡，等到信號量再做", "level": "misconception", "reply": "回想第 5 回第 4 節：ISR 裡呼叫會等待的函式，核心會怎麼反應？" },
+          { "text": "在 ISR 裡用 `K_NO_WAIT` 反覆試", "level": "partial", "reply": "`K_NO_WAIT` 在 ISR 裡合法。但反覆試的時候，被打斷的執行緒能繼續做事嗎？往下看另一種安排。" },
+          { "text": "交給一個執行緒，在中斷之後做", "level": "solid", "reply": "這就是整章的結論。往下看時留意一件事：在 ISR 裡送出工作，和在執行緒裡送出，哪裡不一樣？" },
+          { "text": "不確定", "level": "unsure", "reply": "先把事情分成兩半：哪些非得馬上做，哪些晚一點做也可以？再想晚一點的那半由誰做。" }
+        ],
+        "evidence": ["ISR 讀完硬體、清掉中斷，把後續交給 k_work"]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "在 B10，sysworkq 正在等工作，計時器 ISR 打斷了 idle，並呼叫 `k_work_submit`。這個呼叫剛返回、ISR 還沒結束的時候，`lab_work` 處在什麼情況？",
+          "options": [
+            { "text": "handler 已經跑完了", "misconception": "把執行緒送出時的行為套到 ISR 上", "why": "執行緒送出時才會當場換人。在 ISR 裡 `resched` 回傳 false，`z_reschedule` 不換人就返回。" },
+            { "text": "還沒進 `pending`，要等 ISR 結束才排", "misconception": "以為在 ISR 裡送出，連排隊也會延後", "why": "排隊在 `k_work_submit` 裡就做完了，ISR 可以做這件事。延後的只有換人。" },
+            { "text": "在 `pending` 裡排隊，handler 還沒跑", "correct": true, "why": "接上串列和叫醒 sysworkq 都做完了。但 `resched` 在 ISR 裡回傳 false，CPU 還在 ISR 手上。" },
+            { "text": "handler 跑到一半，被 ISR 打斷了", "misconception": "以為 sysworkq 會和 ISR 同時執行", "why": "B10 是單核，ISR 還在跑，sysworkq 沒有機會開始。被這次中斷打斷的是 idle。" }
+          ],
+          "evidence": ["resched 在 ISR 裡回傳 false，z_reschedule 不當場換人", "lab_work.flags=0x4（QUEUED）、cache 已是 sysworkq、current 仍是 idle"]
+        },
+        {
+          "id": "s5-c2",
+          "q": "單核。idle 在跑時，按鍵 ISR 打斷它。按鍵 ISR 做到一半，又被計時器 ISR 打斷。計時器 ISR 呼叫 `k_work_submit` 後返回。handler 什麼時候開始執行？",
+          "options": [
+            { "text": "計時器 ISR 返回後，按鍵 ISR 做完之前", "misconception": "以為送出工作的 ISR 一結束就會換人", "why": "PendSV 的優先級最低。按鍵 ISR 還沒做完，PendSV 不會執行，也就不會換成 sysworkq。" },
+            { "text": "按鍵 ISR 也返回後，由 sysworkq 執行", "correct": true, "why": "換人靠 PendSV，它要等所有 ISR 都返回才執行。所以按鍵 ISR 先做完，才輪到 sysworkq。" },
+            { "text": "按鍵 ISR 返回前，由按鍵 ISR 順便執行", "misconception": "以為 handler 會在某個 ISR 裡執行", "why": "handler 是由 sysworkq 這個執行緒呼叫的，不會在 ISR 裡跑。按鍵 ISR 也不會去看 `pending`。" },
+            { "text": "按鍵 ISR 和 idle 都做完後，由 sysworkq 執行", "misconception": "以為要等被打斷的執行緒也做完", "why": "idle 沒有工作時才跑，而 sysworkq 比它重要。ISR 都返回後就換成 sysworkq，不用等 idle。" }
+          ],
+          "evidence": ["設 PendSV，等所有 ISR 返回後才換成 sysworkq 呼叫 handler(work)", "所有 ISR 都返回之後"]
+        }
+      ],
+      "reteach": "想像辦公室只有一張桌子。急電打來，接線生先坐下來接聽，把重點寫成一張便條，放進待辦盒，再把專員叫醒。專員已經醒了，但桌子還有人在用，他只能先站著等。便條就是 `lab_work`，待辦盒就是 `pending`，接線生就是 ISR，專員就是 sysworkq，桌子就是 CPU。比喻到這裡為止：真正安排換人的是 `z_arm_exc_exit`，它發現 `cache` 和 `current` 不同，就設 PendSV。",
+      "deeper": { "q": "`queue_submit_locked` 判斷 `chained` 時，為什麼除了比 `_current`，還要加上 `!k_is_in_isr()`？", "a": "`chained` 是要問「是不是工作執行緒自己送的」。在 ISR 裡，`_current` 還是被打斷的執行緒，可能剛好就是工作執行緒。只比 `_current` 的話，ISR 送出的工作會被誤認成工作執行緒自己送的，所以要先排除 ISR。" }
+    }
+  ]
+}

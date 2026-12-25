@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { REPO, loadPage, pointTarget } = require('./lib/page');
-const { listBanks, loadBank, checkBank } = require('./lib/bank');
+const { listBanks, loadBank, checkBank, listLessons } = require('./lib/bank');
 const { Lesson, ToolError } = require('./lib/engine');
 const { buildSetup } = require('./lib/prompt');
 const { mintToken, liveUrl } = require('./lib/gemini');
@@ -16,6 +16,7 @@ const { saveNote, saveTranscript } = require('./lib/note');
 const { loadConfig } = require('./lib/config');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.md': 'text/markdown; charset=utf-8' };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const PUBLIC = ['codestory', 'codeviz', 'tutor/web'];
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -31,14 +32,15 @@ function createServer(cfg) {
     if (res.writableEnded || res.destroyed) { subscribers.delete(res); return; }
     res.write(`data: ${JSON.stringify(data)}\n\n`);
   };
+  const about = ({ bank }) => ({ bank: bank.id, page: bank.page, title: bank.title });
   const broadcast = (x, type, name, result, snap) => {
     if (!x.remote) return;
-    const msg = { type, name, result, bank: x.lesson.bank.id, page: x.lesson.bank.page, lesson: snap };
+    const msg = { type, name, result, ...about(x.lesson), lesson: snap };
     for (const res of [...subscribers]) sendSse(res, msg);
   };
   const ALREADY_DELIVERED_DIRECTIVE = '這個結果剛才已經拿到了，不要再回應一次。';
   const CANCELLED_DIRECTIVE = '這一題已經收掉，不用回應。';
-  const hasActivity = x => x.lesson.lastQuestion != null || x.lesson.records.some(r => r.probe || r.confirm.length > 0);
+  const hasActivity = x => x.lesson.lastQuestion != null || x.lesson.deferred.length > 0 || x.lesson.records.some(r => r.probe || r.confirm.length > 0);
   const formatWaitResult = (x, question_id, base) => {
     if (base.cancelled) return { ...base };
     const at = x.answeredAt.get(question_id);
@@ -82,12 +84,14 @@ function createServer(cfg) {
   }
 
   function home(res) {
-    const banks = listBanks().map(id => loadBank(id));
+    const lessons = listLessons();
     // 只有一回時不用選，直接打開那一回和家教面板
-    if (banks.length === 1) { res.writeHead(302, { location: `/${banks[0].page}?tutor` }); return res.end(); }
-    const li = banks.map(b => `<li><a href="/${b.page}?tutor">${b.title}</a></li>`).join('');
+    if (lessons.length === 1) { res.writeHead(302, { location: `/${lessons[0].page}?tutor` }); return res.end(); }
+    const groups = new Map();
+    for (const l of lessons) groups.set(l.ch, [...(groups.get(l.ch) || []), l]);
+    const html = [...groups.values()].map(g => `<h2>${esc(g[0].chapter)}</h2><ul>${g.map(l => `<li><a href="/${esc(l.page)}?tutor">${l.ch}-${l.no}　${esc(l.title)}</a></li>`).join('')}</ul>`).join('');
     res.writeHead(200, { 'content-type': MIME['.html'] });
-    res.end(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zephyr 家教</title><body style="font:18px/1.8 system-ui;max-width:640px;margin:40px auto;padding:0 16px"><h1>Zephyr 家教</h1><p>選一回開始：</p><ul>${li}</ul></body></html>`);
+    res.end(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zephyr 家教</title><style>:root{color-scheme:light dark}body{font:18px/1.6 system-ui;max-width:640px;margin:32px auto;padding:0 16px}h2{font-size:18px;margin:28px 0 4px}ul{list-style:none;margin:0;padding:0}a{display:block;min-height:40px;padding:8px 0;box-sizing:border-box;overflow-wrap:anywhere}</style><body><h1>Zephyr 家教</h1><p>選一回開始：</p>${html}</body></html>`);
   }
 
   async function readJson(req) {
@@ -105,15 +109,17 @@ function createServer(cfg) {
   function endLesson(x, args = {}) {
     if (!x.lesson.ended) {
       const prevPending = x.lesson.pending?.q.id || null;
+      // 先存再清狀態：存檔失敗時，這堂課要能照常繼續
+      const file = saveNote({ dir: cfg.notesDir, lesson: x.lesson, page: x.page, summary: args.summary, takeaways: Array.isArray(args.takeaways) ? args.takeaways : [] });
       x.lesson.pending = null;
       if (x.remote) x.lastPoint = null;
-      const file = saveNote({ dir: cfg.notesDir, lesson: x.lesson, page: x.page, summary: args.summary, takeaways: Array.isArray(args.takeaways) ? args.takeaways : [] });
-      x.lesson.ended = { file: path.basename(file), wip: !x.lesson.complete };
+      const open = x.lesson.scope.find(r => r.status !== 'passed');
+      x.lesson.ended = { file: path.basename(file), wip: !!open, ...(open && { resume: open.n }) }; // resume：下次從哪一節接著上
       console.log(`筆記已存：${file}`);
       if (prevPending) cancelWaiters(x.lesson.id, prevPending);
     }
     // 道別在存筆記之後才說，所以每次都用最新的內容重寫這堂課自己的逐字稿
-    if (x.transcript.length) x.lesson.ended.transcript = saveTranscript({ dir: cfg.notesDir, note: x.lesson.ended.file, page: x.page, lines: x.transcript });
+    if (x.transcript.length) x.lesson.ended.transcript = saveTranscript({ dir: cfg.notesDir, note: x.lesson.ended.file, lesson: x.lesson, page: x.page, lines: x.transcript });
     return { saved: true, ...x.lesson.ended };
   }
 
@@ -154,17 +160,20 @@ function createServer(cfg) {
       const bank = loadBank(id), page = loadPage(bank.page);
       const err = checkBank(bank, page);
       if (err.length) throw new HttpError(409, `題庫和頁面對不上，請先執行 node tutor/check.js：${err[0]}`);
-      if (remote === true && activeRemote && !activeRemote.lesson.ended && hasActivity(activeRemote)) {
-        const prev = activeRemote;
+      const lesson = new Lesson({ id: crypto.randomUUID(), bank, start: Number(section) });
+      // 新課堂確定開得成，才結束舊的。換到另一回時一律存筆記
+      const prev = activeRemote;
+      let previous;
+      if (remote === true && prev && !prev.lesson.ended && (prev.lesson.bank.id !== id || hasActivity(prev))) {
         const endRes = endLesson(prev);
         broadcast(prev, 'tool', 'end_session', endRes, prev.lesson.snapshot());
+        previous = { bank: prev.lesson.bank.id, file: endRes.file };
       }
-      const lesson = new Lesson({ id: crypto.randomUUID(), bank, start: Number(section) });
       const x = { lesson, page, transcript: [], remote: remote === true, lastPoint: null, results: new Map(), answeredAt: new Map(), delivered: new Set() };
       lessons.set(lesson.id, x);
       const snap = lesson.snapshot();
       if (x.remote) { activeRemote = x; broadcast(x, 'start', 'start', snap, snap); }
-      return snap;
+      return previous ? { ...snap, previous } : snap;
     },
     // 每次連線都換一個新的短期 token；指令和教材鎖在 token 裡，不經過瀏覽器
     async connect({ id, plain = false }) {
@@ -245,7 +254,7 @@ function createServer(cfg) {
       const { pathname } = new URL(req.url, 'http://localhost');
       if (pathname.startsWith('/api/tutor/')) {
         const name = pathname.slice('/api/tutor/'.length);
-        if (name === 'status' && req.method === 'GET') return json(200, { tutor: true, hasKey: !!cfg.key, model: cfg.model, mock: !!cfg.mock, remote: 2 });
+        if (name === 'status' && req.method === 'GET') return json(200, { tutor: true, hasKey: !!cfg.key, model: cfg.model, mock: !!cfg.mock, remote: 3 });
         if (name === 'events' && req.method === 'GET') {
           res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
           res.flushHeaders?.();
@@ -254,7 +263,7 @@ function createServer(cfg) {
           if (activeRemote) {
             const { lesson, lastPoint } = activeRemote;
             const snap = lesson.snapshot();
-            const base = { bank: lesson.bank.id, page: lesson.bank.page, lesson: snap, replay: true };
+            const base = { ...about(lesson), lesson: snap, replay: true };
             sendSse(res, { ...base, type: 'start', name: 'start', result: snap });
             if (lastPoint) sendSse(res, { ...base, type: 'tool', name: 'point_at', result: lastPoint });
             if (snap.pending) sendSse(res, { ...base, type: 'tool', name: 'show_question', result: snap.pending });

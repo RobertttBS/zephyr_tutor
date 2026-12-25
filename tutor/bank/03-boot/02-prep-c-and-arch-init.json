@@ -1,0 +1,253 @@
+{
+  "page": "codestory/03-boot/02-prep-c-and-arch-init.html",
+  "title": "把裸機變成能跑 C 和接中斷的環境",
+  "vocab": ["Zephyr", "z_prep_c", "z_cstart", "arch_kernel_init", "VTOR", "BASEPRI", "NVIC", "MSP", "PSP", "PendSV", "SVCall", "SysTick", "UsageFault", "bss", "data", "Flash", "QEMU", "XIP", "z_main_stack", "z_interrupt_stacks", "向量表", "全域變數", "優先級", "堆疊", "例外"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "列出 C 環境還缺的東西",
+      "probe": {
+        "id": "s1-probe",
+        "q": "上一回結束時，CPU 已經有堆疊可用，剛進入第一個 C 函式。你覺得一般 C 程式需要的東西都齊了嗎？",
+        "options": [
+          { "text": "齊了，C 程式只要有堆疊就能跑", "level": "misconception", "reply": "區域變數確實放在堆疊上。那寫在函式外面的變數呢？它們的值這時準備好了嗎？" },
+          { "text": "還沒，例如全域變數還沒準備好", "level": "solid", "reply": "你抓到其中一樣了。往下看總共缺哪幾樣，並留意補上它們的順序。" },
+          { "text": "還沒，要先有排程器和執行緒才行", "level": "partial", "reply": "確實還沒齊。不過一般的 C 程式沒有執行緒也能跑。往下看更基本的缺什麼。" },
+          { "text": "不確定", "level": "unsure", "reply": "先想一個最小的 C 程式：它除了區域變數，還可能用到哪些變數？" }
+        ],
+        "evidence": ["C 語言需要的其他前提（向量表、全域變數、中斷優先級）都還沒有"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "看這一節的 `z_prep_c` 程式碼。另一個 build 和 B1 只差在它有開 `CONFIG_CPU_HAS_FPU`。`z_arm_floating_point_init` 會在什麼時候執行？",
+          "options": [
+            { "text": "清零 .bss 之後、複製 .data 之前", "misconception": "以為要先清好變數，才能設定硬體", "why": "照程式碼的順序，它寫在 `arch_bss_zero` 前面，所以清零之前就跑了。" },
+            { "text": "設定 VTOR 之後、清零 .bss 之前", "correct": true, "why": "設定打開後，這段就會編譯進去。它寫在 `relocate_vector_table` 和 `arch_bss_zero` 之間。" },
+            { "text": "進入 `z_cstart` 並且返回之後", "misconception": "以為 `z_cstart` 做完會回到 `z_prep_c`", "why": "`z_cstart` 標了 FUNC_NORETURN，進去就不再回來。這個呼叫也寫在它的前面。" },
+            { "text": "不會執行，`#if` 裡的都會被略過", "misconception": "把「B1 沒編譯」當成「所有 build 都不編譯」", "why": "`#if` 要看設定。B1 沒有開，所以略過；這個 build 有開，就會編譯進去。" }
+          ],
+          "evidence": ["relocate_vector_table();", "#if defined(CONFIG_CPU_HAS_FPU)", "arch_bss_zero();"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "看這一節的 `z_prep_c` 程式碼。另一個 build 和 B1 只差在它有開 `CONFIG_ARCH_CACHE`。開始執行 `arch_cache_init` 時，B1 原本的四件事做完了幾件？",
+          "options": [
+            { "text": "一件都還沒做，它最先執行", "misconception": "以為多開的設定會排到最前面先跑", "why": "多開設定只是讓那一行編譯進去，位置不會變。它前面還有好幾個呼叫。" },
+            { "text": "做完兩件，剩 .data 和 NVIC", "misconception": "以為 cache 要在複製 .data 之前設定", "why": "照程式碼的順序，`arch_data_copy` 和 `z_arm_interrupt_init` 都寫在它前面。" },
+            { "text": "做完三件，只剩 NVIC 優先級", "misconception": "以為中斷的設定放在最後一步", "why": "`z_arm_interrupt_init` 寫在 `arch_cache_init` 前面，所以優先級也設好了。" },
+            { "text": "四件都做完，接著進入核心", "correct": true, "why": "VTOR、.bss、.data 和 NVIC 優先級都排在它前面。它後面才呼叫 `z_cstart`。" }
+          ],
+          "evidence": ["#if CONFIG_ARCH_CACHE", "設 VTOR、清零 .bss、複製 .data、降 NVIC 優先級，最後單向進入 z_cstart()"]
+        }
+      ],
+      "reteach": "把 `z_prep_c` 想成一張開店前的檢查表，由上往下做。有些項目旁邊註明「有這項設備才做」，沒有的店就直接跳過，其他項目的順序不變。最後一項是「開門營業」，做了就不會回來看這張表。比喻到這裡為止：跳過的項目是在編譯時就拿掉的，不是開機時才判斷。",
+      "deeper": { "q": "如果有人在 `z_cstart();` 後面多寫一行函式呼叫，它會執行嗎？", "a": "不會。`z_cstart` 標了 FUNC_NORETURN，進去之後就一路往下走，不會回到 `z_prep_c`。後面的 `CODE_UNREACHABLE` 也是在說明這裡走不到。" }
+    },
+    {
+      "n": 2,
+      "title": "讓例外能找到向量表",
+      "probe": {
+        "id": "s2-probe",
+        "q": "上一回說，復位時硬體固定從位址 0 讀向量表。那系統跑起來之後發生例外，你覺得 CPU 會去哪裡找處理函式？",
+        "options": [
+          { "text": "由 C 程式用 if 判斷要呼叫哪個函式", "level": "misconception", "reply": "例外發生時，C 程式可能正在做別的事，來不及判斷。往下看硬體自己怎麼找。" },
+          { "text": "還是固定去位址 0 的那張表", "level": "partial", "reply": "有時候剛好是這樣。但如果你的程式不是放在位址 0，這張表會在哪裡？" },
+          { "text": "去一個暫存器所指的那張表", "level": "solid", "reply": "方向對了。往下看是哪一個暫存器，還有誰負責把正確的值寫進去。" },
+          { "text": "不確定", "level": "unsure", "reply": "先想一想：如果向量表可以放在別的位址，硬體需要有什麼東西，才知道它在哪裡？" }
+        ],
+        "evidence": ["之後的例外是讀 VTOR 指向的位置"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "bootloader 放在位址 0，它把主程式載入到 `0x10000`，主程式的向量表也在那裡。如果 VTOR 一直是 0，主程式執行時發生例外，CPU 會去哪裡找入口？",
+          "options": [
+            { "text": "位址 0，bootloader 的那張表", "correct": true, "why": "CPU 只看 VTOR 指到哪裡。VTOR 是 0，就會去位址 0，找到的不是主程式的入口。" },
+            { "text": "`0x10000`，主程式和它的表都放在那裡", "misconception": "以為 CPU 會跟著正在執行的程式換表", "why": "CPU 不會看程式放在哪裡。要用主程式的表，軟體得把它的位址寫進 VTOR。" },
+            { "text": "`0x10000`，因為那張表比較晚載入", "misconception": "以為後載入的向量表會自動取代舊的", "why": "載入只是把資料放進記憶體，不會改 VTOR。CPU 還是照 VTOR 去找。" },
+            { "text": "MSP 所指的位址，因為表接在堆疊後", "misconception": "把堆疊指標當成向量表的位置", "why": "MSP 指的是堆疊。向量表的位置記在另一個暫存器 VTOR 裡。" }
+          ],
+          "evidence": ["之後的例外是讀 VTOR 指向的位置", "如果映像檔被 bootloader 載入在別的位址", "向量表就不在位址 0，VTOR 一定要改"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "另一塊 Cortex-M3 板子，軟體把 VTOR 設成 `0x8000`。先發生一次例外，之後又按下復位鍵。這兩次，硬體分別從哪裡讀向量表？",
+          "options": [
+            { "text": "例外從 `0x8000`，復位也從 `0x8000`", "misconception": "以為 VTOR 設過之後，復位也會照著用", "why": "例外的部分對了。但復位時硬體固定讀位址 0，VTOR 也會回到復位值。" },
+            { "text": "例外從位址 0，復位從 `0x8000`", "misconception": "把復位和例外的規則記反了", "why": "剛好相反。讀 VTOR 所指位置的是例外；復位時硬體固定讀位址 0。" },
+            { "text": "例外從 `0x8000`，復位從位址 0", "correct": true, "why": "例外要看 VTOR，所以去 `0x8000`。復位時硬體固定讀位址 0，不看軟體之前設的值。" },
+            { "text": "例外從位址 0，復位也從位址 0", "misconception": "以為硬體找向量表的位置不能改", "why": "復位的部分對了。但例外會去 VTOR 所指的位置，而軟體已經把它改成 `0x8000`。" }
+          ],
+          "evidence": ["復位時硬體固定讀位址 0，但之後的例外是讀 VTOR 指向的位置"]
+        }
+      ],
+      "reteach": "把 VTOR 想成牆上的一張告示，寫著「緊急聯絡簿放在哪裡」。發生例外時，CPU 照告示上的地點去拿聯絡簿，不會管你又印了幾本，也不會自己去找最新的。你搬了聯絡簿，就要記得改告示。比喻到這裡為止：聯絡簿是向量表，告示上寫的是一個位址，由 `relocate_vector_table` 寫入。",
+      "deeper": { "q": "在 B1 刪掉寫 VTOR 的那一行，為什麼測試時看不出問題？這行為什麼還是要留著？", "a": "B1 的向量表本來就在位址 0，和 VTOR 的復位值相同，所以寫不寫都一樣。但映像檔如果放在別的位址，向量表就不在 0。少了這一行，例外就會找錯表。" }
+    },
+    {
+      "n": 3,
+      "title": "讓全域變數有正確的初始值",
+      "probe": {
+        "id": "s3-probe",
+        "q": "你在函式外面寫了 `int limit = 10;`，程式執行時可以改它。電源關掉再打開，它又是 10。你覺得這個 10 平常存在哪裡？",
+        "options": [
+          { "text": "存在 Flash，開機時再放進 RAM", "level": "solid", "reply": "想法對了。往下看是誰負責搬，也想一下：沒有寫初始值的變數，也要這樣搬嗎？" },
+          { "text": "一直存在 RAM，關機也不會消失", "level": "misconception", "reply": "RAM 斷電之後，內容就沒了。那要放在哪一種記憶體，關機後還留得住？" },
+          { "text": "存在 Flash，每次都直接讀寫那裡", "level": "partial", "reply": "放在 Flash 才留得住，這點對了。但程式執行時還要改這個變數，它該在哪裡？" },
+          { "text": "不確定", "level": "unsure", "reply": "先想兩種記憶體：一種斷電就忘記，一種斷電還記得。這個 10 要靠哪一種留下來？" }
+        ],
+        "evidence": ["所以初始值只能先存在 Flash，開機時再搬到 RAM"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "實體晶片的 RAM 上電後是不固定的內容。全域變數有 `int count;` 和 `int limit = 10;`。如果有清零 .bss，但漏掉複製 .data，兩個變數一開始會是什麼？",
+          "options": [
+            { "text": "`count` 是 0，`limit` 是 10", "misconception": "以為初始值寫在程式裡，RAM 就會自動有它", "why": "`count` 對了。但 10 只存在 Flash，沒有人把它搬到 RAM，`limit` 就讀不到它。" },
+            { "text": "`count` 是 0，`limit` 也是 0", "misconception": "以為清零 .bss 會清到所有全域變數", "why": "清零只處理 .bss 這一段。`limit` 有初始值，放在 .data，不會被清到。" },
+            { "text": "`count` 不固定，`limit` 是 10", "misconception": "把 .bss 和 .data 的工作記反了", "why": "沒有初始值的 `count` 靠清零，這步有做。有初始值的 `limit` 靠複製，這步漏掉了。" },
+            { "text": "`count` 是 0，`limit` 不固定", "correct": true, "why": "`count` 在 .bss，已經清成 0。`limit` 在 .data，沒有複製，所以還是 RAM 上電時的內容。" }
+          ],
+          "evidence": ["沒有初始值的全域變數一開始是 0，有初始值的全域變數一開始就是那個值", "第一個函式把 __bss_start 到 __bss_end 整段填 0", "RAM 上電後是垃圾，沒有人會自動清零或填初始值"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "換到這一節量測用的 QEMU。全域變數一樣是 `int count;` 和 `int limit = 10;`。這次清零 .bss 和複製 .data 都漏掉。兩個變數一開始會是什麼？",
+          "options": [
+            { "text": "`count` 是 0，`limit` 也是 0", "correct": true, "why": "QEMU 的 RAM 開機時本來就是 0。所以 `count` 剛好正確，`limit` 沒人複製，讀到的也是 0。" },
+            { "text": "`count` 是 0，`limit` 是 10", "misconception": "以為 QEMU 會幫忙準備好初始值", "why": "QEMU 只是把 RAM 都設成 0。實測中 .data 在複製之前讀到的是 0，不是初始值。" },
+            { "text": "`count` 不固定，`limit` 是 10", "misconception": "以為只有沒寫初始值的變數會受影響", "why": "`limit` 的 10 在 Flash，沒有複製就不會到 RAM。而 QEMU 的 RAM 開機時是 0，不是不固定。" },
+            { "text": "`count` 不固定，`limit` 也不固定", "misconception": "把實體晶片的 RAM 狀況套用到 QEMU", "why": "實體晶片的上電內容才沒有保證。這一節的實測顯示，QEMU 的 RAM 開機時是 0。" }
+          ],
+          "evidence": ["在 QEMU 上，RAM 開機時本來就是 0", ".data 就不同了，複製前是 0，複製後才是正確的初始值"]
+        }
+      ],
+      "reteach": "想像老師上課前整理兩種白板。一種規定要空白，老師直接擦乾淨。另一種規定要有題目，老師拿出講義，照著抄上去。擦白板是清零 .bss，抄題目是複製 .data，講義就是 Flash。兩件事各管各的白板，少做一件，另一件不會幫忙補。比喻到這裡為止：真正的 .bss 和 .data 是 RAM 裡相鄰的兩段位址，各自一次整段處理。",
+      "deeper": { "q": ".data 在 Flash 裡要存一份初始值。.bss 有 788 B，為什麼不用也存一份？", "a": "因為 .bss 的初始值全部是 0，不需要記下每個變數的值。`arch_bss_zero` 只要知道 `__bss_start` 和 `__bss_end`，把中間整段填 0 就好，所以不用占 Flash 存 788 B 的 0。" }
+    },
+    {
+      "n": 4,
+      "title": "讓 BASEPRI 真的鎖得住中斷",
+      "probe": {
+        "id": "s4-probe",
+        "q": "上一回用 BASEPRI 設了一道門檻。你覺得某個中斷會不會被擋住，除了門檻的值，還要看什麼？",
+        "options": [
+          { "text": "它的處理函式寫得長不長", "level": "misconception", "reply": "處理函式還沒開始跑，硬體就要決定放不放行。回想一下：門檻是拿來和什麼比的？" },
+          { "text": "它自己的優先級是多少", "level": "solid", "reply": "對，門檻要和它比。那剛復位時，這個值是多少？往下看有沒有人先設定過。" },
+          { "text": "它的 IRQ 編號是第幾號", "level": "partial", "reply": "每個中斷都有自己的編號，但門檻比的不是編號。每個 IRQ 還有另一個可以設定的值，是什麼？" },
+          { "text": "不確定", "level": "unsure", "reply": "先回想上一回的 BASEPRI：它說「數值大於或等於這個值」時會擋住，那是誰的數值？" }
+        ],
+        "evidence": ["BASEPRI 只擋「優先級數值 ≥ 它」的中斷"]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "有人把 B1 的迴圈改成只跑到 IRQ 39，但晶片有 IRQ 0 到 42。CPU 在跑一般程式，BASEPRI 是 `0x20`。這時 IRQ 41 已經打開，而且發生了。結果會怎樣？",
+          "options": [
+            { "text": "被擋住，BASEPRI 對每個 IRQ 都有效", "misconception": "以為設了 BASEPRI 就會擋住全部中斷", "why": "BASEPRI 會拿每個 IRQ 的優先級來比。IRQ 41 沒被設定過，還是復位時的 0，擋不到。" },
+            { "text": "被擋住，編號越後面的中斷越不優先", "misconception": "把 IRQ 編號當成優先級", "why": "門檻比的是優先級數值，不是編號。迴圈沒有設到 IRQ 41，它的優先級還是 0。" },
+            { "text": "馬上進來，它的優先級還是復位值", "correct": true, "why": "迴圈漏掉了它，所以優先級還是 0。0 比 `0x20` 優先，會直接穿過門檻。" },
+            { "text": "不會進來，沒設優先級的中斷不能用", "misconception": "以為要先設定優先級，中斷才會動作", "why": "沒有設定時，優先級就是復位值 0。0 也是有效的優先級，而且比 `0x20` 優先。" }
+          ],
+          "evidence": ["NVIC 復位後，每個 IRQ 的優先級都是 0，比 0x20 還高，會直接穿過門檻", "迴圈從 0 跑到 CONFIG_NUM_IRQS，B1 是 43 個"]
+        },
+        {
+          "id": "s4-c2",
+          "q": "有人把 B1 迴圈裡傳給 `NVIC_SetPriority` 的值從 1 改成 2，BASEPRI 還是 `0x20`。CPU 在跑一般程式，這時一個已經打開的 IRQ 發生了，擋得住嗎？",
+          "options": [
+            { "text": "擋得住，BASEPRI 不看優先級", "misconception": "把 BASEPRI 當成不分優先級的總開關", "why": "會擋住沒錯，但理由不對。BASEPRI 會拿每個 IRQ 的優先級和門檻比，數值比門檻小的就擋不住。" },
+            { "text": "擋得住，`0x40` 比門檻的數值大", "correct": true, "why": "2 左移到高位，暫存器裡是 `0x40`。它大於門檻 `0x20`，所以會被擋。" },
+            { "text": "擋不住，`0x40` 比門檻更優先", "misconception": "以為優先級數值越大越優先", "why": "暫存器的值算對了，但方向反了。數值越小越優先，`0x40` 沒有比 `0x20` 優先。" },
+            { "text": "擋不住，2 比 `0x20` 的數值小", "misconception": "忘了寫進暫存器前會先左移", "why": "不能直接拿 2 來比。`NVIC_SetPriority` 會先把它左移到高位，暫存器裡是 `0x40`。" }
+          ],
+          "evidence": ["Cortex-M 的規則是數字越小越優先，BASEPRI 只擋「優先級數值 ≥ 它」的中斷", "NVIC_SetPriority 會把 1 左移到高位，在只有 3 個優先級位元的 lm3s6965 上，暫存器裡就是 0x20"]
+        }
+      ],
+      "reteach": "把 BASEPRI 想成門口的警衛，他會拿每個人的號碼牌和規定比一比，再決定放不放行。問題是剛復位時，每個人手上都拿著 0 號牌，警衛誰也攔不到。所以要先幫每個 IRQ 換一張牌，警衛的規定才有作用。鎖中斷要兩邊配合：警衛的規定，和每個人手上的牌。比喻到這裡為止：號碼牌是 NVIC 裡的優先級，由迴圈一個一個寫入。",
+      "deeper": { "q": "程式碼把每個 IRQ 設成 1，GDB 讀到的卻是 `0x20`。為什麼不一樣？", "a": "lm3s6965 只有 3 個優先級位元，放在位元組的高位。`NVIC_SetPriority` 會把 1 往左移 8 − 3 = 5 位，結果就是 `0x20`。這和 BASEPRI 裡的值用同一種格式，所以可以直接比。" }
+    },
+    {
+      "n": 5,
+      "title": "把 MSP 交給中斷堆疊",
+      "probe": {
+        "id": "s5-probe",
+        "q": "上一回之後，開機的 C 程式改用 PSP。現在要把 MSP 改指到另一塊堆疊，你覺得正在跑的 C 程式會受影響嗎？",
+        "options": [
+          { "text": "會，它的區域變數會跟著搬過去", "level": "misconception", "reply": "改指標只是換一個位址，不會搬動資料。先想一下：C 程式現在是靠哪個指標找區域變數？" },
+          { "text": "不會，因為這時中斷已經擋住了", "level": "partial", "reply": "結論對了，但中斷不是主要原因。想一下：C 程式現在用的是哪一個堆疊指標？" },
+          { "text": "不會，因為它現在用的不是 MSP", "level": "solid", "reply": "對，這就是上一回先切換的用意。往下看 MSP 會改到哪裡，以及誰會用到它。" },
+          { "text": "不確定", "level": "unsure", "reply": "先回想上一回最後一節：切換之後，C 程式用哪個指標？哪個指標空了出來？" }
+        ],
+        "evidence": ["上一回把 C 程式搬到 PSP，就是為了空出 MSP"]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "在 B1，CPU 停在 `z_cstart` 的第一行，還沒執行 `arch_kernel_init`。假設這時發生一個擋不住的例外，它的處理函式會用哪一塊堆疊？",
+          "options": [
+            { "text": "`z_main_stack`，MSP 這時還指著它", "correct": true, "why": "處理例外時，硬體用 MSP。這時 MSP 還沒改，仍指著 `z_main_stack` 頂端。" },
+            { "text": "`z_interrupt_stacks`，它是中斷專用的", "misconception": "以為硬體認得哪一塊是中斷堆疊", "why": "硬體不認得名稱，也不管用途，只看 MSP 當時的值。這時 MSP 還沒有被改寫。" },
+            { "text": "`z_interrupt_stacks`，跟著 PSP 使用", "misconception": "以為處理函式會沿用 C 程式的堆疊指標", "why": "C 程式這時確實用 PSP。但進入例外後，硬體會切去用 MSP，不會沿用 PSP。" },
+            { "text": "`z_idle_stacks`，這時只有它是空的", "misconception": "以為硬體會挑一塊沒人用的堆疊", "why": "硬體不會挑選堆疊。它直接使用 MSP 所指的位置，這時不是 `z_idle_stacks`。" }
+          ],
+          "evidence": ["PSP 在中斷堆疊裡，MSP 還在 z_main_stack 頂端", "例外發生時硬體自動切過去"]
+        },
+        {
+          "id": "s5-c2",
+          "q": "在 B1，開機已經完成。main 執行緒正在跑，PSP 指在 `z_main_stack` 裡。`arch_kernel_init` 之後沒有人改過 MSP。這時一個中斷進來，它的處理函式會用哪一塊堆疊？",
+          "options": [
+            { "text": "`z_main_stack`，main 正在用這一塊", "misconception": "以為中斷會借用當時那個執行緒的堆疊", "why": "main 用的是 PSP。處理中斷時硬體改用 MSP，它指的是另一塊堆疊。" },
+            { "text": "`z_main_stack`，因為 MSP 復位時指著它", "misconception": "以為 MSP 一直停在復位時的位置", "why": "復位時是這樣沒錯。但 `arch_kernel_init` 已經把 MSP 改到別的地方了。" },
+            { "text": "`z_interrupt_stacks`，MSP 指著它", "correct": true, "why": "`arch_kernel_init` 把 MSP 設成這塊堆疊的頂端。之後處理中斷都用 MSP，不管 PSP 指哪裡。" },
+            { "text": "`z_idle_stacks`，另外兩塊都有人用", "misconception": "以為中斷會避開使用中的堆疊", "why": "硬體不會檢查哪塊有人用，只看 MSP。`z_idle_stacks` 沒有登記在 MSP 裡。" }
+          ],
+          "evidence": ["從這一刻起，任何例外進來都會用 z_interrupt_stacks", "中斷堆疊就是登記在 MSP 裡，例外發生時硬體自動切過去"]
+        }
+      ],
+      "reteach": "把 MSP 想成急救單上登記的集合地點。出事的時候，救護人員只看單子上當時寫的地點，不管地點叫什麼名字，也不會自己挑。改單子的那一刻，沒有人真的過去，只是先登記好。所以要知道他們去哪裡，就先問：現在單子上寫的是哪裡？比喻到這裡為止：單子是 MSP 暫存器，去查它的是硬體，不是人。",
+      "deeper": { "q": "`arch_kernel_init` 之後，MSP 和 PSP 都在 `z_interrupt_stacks` 裡。如果這時真的有中斷進來，會有什麼危險？", "a": "處理函式會從 MSP 所指的頂端往下寫。開機的 C 程式也從同一個頂端往下放過資料，所以那些資料可能被蓋掉。這時 BASEPRI 擋著中斷，MSP 只是先登記，才不會出事。" }
+    },
+    {
+      "n": 6,
+      "title": "設好例外的優先級與開關",
+      "probe": {
+        "id": "s6-probe",
+        "q": "程式裡不小心寫了除以零。你覺得 Cortex-M3 要怎樣才會把它當成錯誤報出來？",
+        "options": [
+          { "text": "不用做什麼，C 語言規定會報錯", "level": "misconception", "reply": "C 語言沒有規定除以零一定要報錯。往下看這件事和哪一個暫存器有關。" },
+          { "text": "靠編譯器在每個除法前加檢查", "level": "partial", "reply": "軟體檢查也是一種辦法，但每次除法都要多花時間。往下看硬體能不能代勞。" },
+          { "text": "要先打開硬體的偵測功能", "level": "solid", "reply": "方向對了。往下看要打開哪些開關，也留意每種例外各自拿到什麼優先級。" },
+          { "text": "不確定", "level": "unsure", "reply": "先想像家裡的煙霧警報器：裝好了，但沒有打開電源。失火時它會響嗎？" }
+        ],
+        "evidence": ["設定 SCB->CCR（組態與控制暫存器）的 DIV_0_TRP，讓除以零觸發 UsageFault"]
+      },
+      "confirm": [
+        {
+          "id": "s6-c1",
+          "q": "在 B1，main 執行緒正在跑，BASEPRI 是 0。SysTick 的優先級是 `0x20`，PendSV 是 `0xe0`。兩個例外同時在等 CPU 處理，CPU 會先處理哪一個？",
+          "options": [
+            { "text": "PendSV，`0xe0` 的數值比較大", "misconception": "以為優先級數值越大越優先", "why": "方向反了。數值越小越優先，`0xe0` 是這兩個裡比較不優先的。" },
+            { "text": "PendSV，切換執行緒要先做完", "misconception": "以為切換執行緒的例外最優先", "why": "CPU 不看例外的用途，只比優先級數值。PendSV 還刻意設成最低優先級。" },
+            { "text": "不一定，系統例外之間不分先後", "misconception": "以為優先級只用在外部中斷之間", "why": "系統例外也有優先級，存在 SCB 的 SHPR 暫存器裡。兩個都在等時，CPU 就比這個數值。" },
+            { "text": "SysTick，`0x20` 的數值比較小", "correct": true, "why": "數值越小越優先。BASEPRI 是 0，沒有擋任何人，所以直接比 `0x20` 和 `0xe0`。" }
+          ],
+          "evidence": ["PendSV 位元組 = 0xe0", "SysTick = 0x20", "也就是最低優先級"]
+        },
+        {
+          "id": "s6-c2",
+          "q": "在 B1，`arch_kernel_init` 已經跑完，C 程式還在開機，BASEPRI 是 `0x20`。如果這時 PendSV 在等處理，程式又除以零觸發了 UsageFault，哪個能馬上進來？",
+          "options": [
+            { "text": "兩個都可以，它們都是系統例外", "misconception": "以為 BASEPRI 只擋外部中斷", "why": "BASEPRI 看的是優先級數值，不分系統例外或外部中斷。PendSV 是 `0xe0`，會被擋住。" },
+            { "text": "只有 UsageFault，它的優先級是 0", "correct": true, "why": "BASEPRI 擋住 `0x20` 以上的例外。UsageFault 是 0，進得來；PendSV 是 `0xe0`，要繼續等。" },
+            { "text": "只有 PendSV，它的優先級是 `0xe0`", "misconception": "以為數值大的例外能越過門檻", "why": "`0xe0` 大於門檻 `0x20`，正好會被擋住。能通過的是數值比門檻小的例外。" },
+            { "text": "兩個都不行，開機時例外都擋住", "misconception": "以為鎖中斷會把 fault 也一起擋掉", "why": "BASEPRI 只擋 `0x20` 以上的例外。fault 的優先級是 0，所以不受影響。" }
+          ],
+          "evidence": ["三種 fault 都設成 _EXC_FAULT_PRIO，也是 0", "PendSV 位元組 = 0xe0"]
+        }
+      ],
+      "reteach": "這一步像醫院開張前做兩件事。第一，幫每種狀況貼上分級號碼，號碼越小越先處理，不看它是哪一科。第二，打開「除以零」這個警報器的電源；沒打開，遇到除以零就不會響。號碼就是優先級，這個電源就是 `DIV_0_TRP`。比喻到這裡為止：真正比號碼的是硬體，而且比之前還要看 BASEPRI 的門檻。",
+      "deeper": { "q": "程式把 PendSV 的優先級設成 `0xff`，為什麼 GDB 讀到的是 `0xe0`？", "a": "和第 4 節一樣，`NVIC_SetPriority` 會先把值左移 5 位，再留下最低的 8 位元。`0xff` 這樣算完是 `0xe0`，也就是 3 個優先級位元都是 1。這是它能存的最大數值，所以是最低優先級。" }
+    }
+  ]
+}

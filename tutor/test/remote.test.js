@@ -203,10 +203,10 @@ test('比 wait 早點選，wait 仍拿得到含 directive 的完整結果', asyn
   assert.ok(got.reply);
 });
 
-test('status 回傳 remote: 2；goto_section 會換節並清掉 lastPoint', async t => {
+test('status 回傳 remote: 3；goto_section 會換節並清掉 lastPoint', async t => {
   const r = await rig(t);
   const st = await (await fetch(`${r.base}/api/tutor/status`)).json();
-  assert.equal(st.remote, 2);
+  assert.equal(st.remote, 3);
 
   const snap = await r.api('start', { bank: BANK, section: 1, remote: true });
   await r.api('tool', { id: snap.id, name: 'point_at', args: { block: 1 } });

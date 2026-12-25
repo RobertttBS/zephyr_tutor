@@ -31,13 +31,13 @@ Zephyr RTOS 核心導讀教材，原始碼固定在 commit `f6d6c71e94a`。
 
 ## 用 Claude 語音上課（實驗版）
 
-Claude 會用說的講解，同時在頁面標出正在講的地方，並出選擇題。目前只有 Ch5 第 5 回。
+Claude 會用說的講解，同時在頁面標出正在講的地方，並出選擇題。Ch1–Ch15 的 88 回都可以上。每一頁的選擇題也可以直接在線上作答，不需要 Claude。
 
 需要 Claude 桌面版（有「Talk to Claude」語音功能）和 Node 22 以上，不需要其他金鑰。
 
 1. 把這個 repo clone 到自己的電腦。
 2. 在 Claude 桌面版開一個 Claude Code session，選這個資料夾。
-3. 按「Talk to Claude」，說「開始上課」。
+3. 按「Talk to Claude」，說「上第 5 章第 5 回」。只說「開始上課」時，Claude 會先問你要上哪一回。
 
 作答、跳節和筆記的說明見 [tutor/README.md](https://github.com/RobertttBS/zephyr_tutor/blob/main/tutor/README.md)。
 

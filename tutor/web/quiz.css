@@ -36,6 +36,7 @@ nav.toc a .tq-mark.ok{color:var(--good-ink)} nav.toc a .tq-mark.re{color:var(--n
 .tv-body p{margin:6px 0;overflow-wrap:anywhere}
 .tv-body p.me{color:var(--accent)} .tv-body p.sys{color:var(--mute);font-size:13px}
 .tv-body p.err{color:var(--bad-ink)}
+.tv-body .tv-else{margin:14px 0} .tv-body .tv-else a{padding:10px 0;color:var(--accent);font-weight:600}
 .tv-body .tq{margin:10px 0}
 .tv-ft{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
 .tv-ft select{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-size:14px;padding:4px 8px}

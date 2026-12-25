@@ -305,9 +305,9 @@ if (isClaude) {
   Object.values(btn).forEach(b => { b.hidden = true; });
   ft.hidden = true;
   st.textContent = '等待連線';
-  let lastSection = null, claudeEnded = false;
+  let lastSection = null, claudeEnded = false, movedText = '';
   const syncClaudeControls = () => {
-    const active = !!claudeLessonId && !claudeEnded;
+    const active = !!claudeLessonId && !claudeEnded && !movedText;
     ft.hidden = !active;
     btn.stop.hidden = !active;
     btn.stop.disabled = false;
@@ -329,9 +329,26 @@ if (isClaude) {
     note(`第 ${sec.n} 節：${sec.title}`);
     document.getElementById('s' + sec.n)?.scrollIntoView({ behavior: instant || reduced() ? 'instant' : 'smooth' });
   };
+  // 課堂在另一回：給連結，不自動跳頁。只留最新的一行
+  const showElsewhere = ev => {
+    const live = claudeLessonId && !claudeEnded;
+    if (ev.lesson?.ended && !live) return; // 那一回也下課了，不用過去
+    if (!claudeEnded) {
+      movedText = live ? '課堂已移到另一回' : '課堂在另一回';
+      st.textContent = movedText;
+      clearPoint(); dismissCard(); syncClaudeControls();
+    }
+    const href = `/${ev.page}?tutor=claude`, old = body.querySelector('.tv-else');
+    if (old?.querySelector('a').getAttribute('href') === href) return;
+    old?.remove();
+    const p = line('tv-else', '課堂在另一回：<a></a>'), a = p.querySelector('a');
+    a.href = href; a.textContent = ev.title || ev.page;
+    body.scrollTop = body.scrollHeight;
+  };
   const es = new EventSource('/api/tutor/events');
   es.addEventListener('open', () => {
     if (claudeEnded) st.textContent = '已結束';
+    else if (movedText) st.textContent = movedText;
     else if (card) st.textContent = '等你作答';
     else if (!claudeLessonId) st.textContent = '等待上課';
     else if (!st.textContent || st.textContent.startsWith('連線中斷') || st.textContent.startsWith('等待')) st.textContent = '上課中';
@@ -340,9 +357,10 @@ if (isClaude) {
   es.addEventListener('message', e => {
     let ev;
     try { ev = JSON.parse(e.data); } catch { return; }
-    if (ev.bank && ev.bank !== bank) return;
+    if (ev.bank && ev.bank !== bank) { if (ev.type === 'start') showElsewhere(ev); return; }
     if (ev.page && !location.pathname.endsWith('/' + ev.page)) return;
     const l = ev.lesson;
+    if (movedText) { movedText = ''; body.querySelector('.tv-else')?.remove(); syncClaudeControls(); }
     if (l?.id && l.id !== claudeLessonId) {
       body.replaceChildren(); clearPoint(); card = null; talk = null; lastSection = null; where = null;
       claudeLessonId = l.id; claudeEnded = false;

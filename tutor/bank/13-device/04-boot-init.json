@@ -1,0 +1,171 @@
+{
+  "page": "codestory/13-device/04-boot-init.html",
+  "title": "開機時照清單初始化",
+  "vocab": ["Zephyr", "z_sys_init_run_level", "do_device_init", "init_entry", "init_fn", "SYS_INIT", "PRE_KERNEL_1", "POST_KERNEL", "device_is_ready", "initialized", "init_res", "ENODEV", "printk", "printf", "console_out", "hook", "UART", "console", "linker", "開機清單", "優先級", "子順序", "函式指標", "時脈", "裝置"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "照清單一筆一筆叫",
+      "probe": {
+        "id": "s1-probe",
+        "q": "開機清單裡混著兩種項目：一種是裝置，一種是普通的初始化函式。核心只用一個迴圈走過去，你覺得它怎麼分辨手上這一筆是哪一種？",
+        "options": [
+          { "text": "看這一筆的裝置指標有沒有填", "level": "solid", "reply": "對，上一回看過每一筆有兩個指標。往下看迴圈先檢查哪一個，以及它走到哪裡才停。" },
+          { "text": "看函式的名稱是不是裝置的名稱", "level": "misconception", "reply": "程式執行時，手上只有位址，看不到函式的名稱。回想上一回的 `init_entry`，每一筆記了什麼？" },
+          { "text": "先走完所有裝置，再走普通函式", "level": "partial", "reply": "這要先把兩種分開放。但清單是照開機順序排的，兩種會混在一起。那只看一筆，能分得出來嗎？" },
+          { "text": "不確定", "level": "unsure", "reply": "先回想上一回：開機清單的每一筆是兩個指標。裝置的項目用了哪一個，另一個填什麼？" }
+        ],
+        "evidence": ["每一筆可能是一般函式（init_fn），也可能是一個裝置（dev）", "核心要分辨這兩種"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "看這一節的程式碼。某個階段的清單有三筆：普通函式甲、裝置乙，以及帶有 `DEVICE_FLAG_INIT_DEFERRED` 的裝置丙。這個階段走完，兩種呼叫各發生幾次？",
+          "options": [
+            { "text": "`do_device_init` 2 次，`init_fn` 1 次", "misconception": "忘了延後的裝置會先跳過", "why": "丙帶著延後的旗標，迴圈看到就跳過，沒有呼叫 `do_device_init`。只有乙會。" },
+            { "text": "`do_device_init` 3 次，`init_fn` 0 次", "misconception": "以為清單上的每一筆都是裝置", "why": "甲的 `dev` 是 NULL，迴圈會直接呼叫它的 `init_fn`。丙則因為旗標而跳過。" },
+            { "text": "`do_device_init` 1 次，`init_fn` 1 次", "correct": true, "why": "甲的 `dev` 是 NULL，走 `init_fn`。乙走 `do_device_init`。丙有延後的旗標，這次先跳過。" },
+            { "text": "`do_device_init` 1 次，`init_fn` 2 次", "misconception": "以為延後的裝置會改走 init_fn", "why": "丙的 `dev` 不是 NULL，不會走到 `else` 那一邊。旗標只讓它這次什麼都不做。" }
+          ],
+          "evidence": ["裝置項目交給 do_device_init，一般項目直接呼叫 init_fn", "DEVICE_FLAG_INIT_DEFERRED 的裝置先跳過"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "`PRE_KERNEL_1` 有 2 個裝置和 3 個普通函式，`POST_KERNEL` 有 1 個裝置，都沒有延後的旗標。只呼叫一次 `z_sys_init_run_level(PRE_KERNEL_1)`，會發生什麼？",
+          "options": [
+            { "text": "`do_device_init` 3 次，`init_fn` 3 次", "misconception": "以為一次呼叫會走完整張清單", "why": "迴圈走到下一階段的開頭就停。`POST_KERNEL` 的那個裝置，要等另一次呼叫才輪到。" },
+            { "text": "`do_device_init` 2 次，`init_fn` 3 次", "correct": true, "why": "這次只走 `PRE_KERNEL_1` 的 5 筆：2 個裝置交給 `do_device_init`，3 個普通函式直接呼叫。" },
+            { "text": "`do_device_init` 5 次，`init_fn` 0 次", "misconception": "以為普通函式也交給 do_device_init", "why": "筆數對了，但普通函式沒有裝置，`dev` 是 NULL。這種項目是直接呼叫 `init_fn`。" },
+            { "text": "`do_device_init` 2 次，`init_fn` 0 次", "misconception": "以為這個迴圈只處理裝置", "why": "裝置的次數對了。但 `dev` 是 NULL 的項目沒有被略過，迴圈會呼叫它的 `init_fn`。" }
+          ],
+          "evidence": ["迴圈的起點是這一階段的開頭符號，終點是下一階段的開頭", "其他項目直接呼叫函式"]
+        }
+      ],
+      "reteach": "想像一位值班人員照著交辦單做事。每一筆有兩欄：「負責的機器」和「直接要做的事」。他先看機器那一欄。有填機器，就交給專門處理機器的同事；沒有填，就照另一欄自己動手。機器上如果貼著「稍後再處理」，他就先看下一筆。比喻到這裡為止：真正的兩欄是 `dev` 和 `init_fn` 兩個指標，沒有填就是 NULL，同事就是 `do_device_init`。",
+      "deeper": { "q": "如果某個階段的清單一筆都沒有，這個迴圈會怎樣？", "a": "迴圈一次都不會跑。這一階段的開頭和下一階段的開頭是同一個位址，所以 `entry < levels[level+1]` 一開始就不成立。" }
+    },
+    {
+      "n": 2,
+      "title": "把成功或失敗記下來",
+      "probe": {
+        "id": "s2-probe",
+        "q": "某個感測器沒接好，開機時初始化失敗。過了很久，另一段程式想用它。你覺得那段程式要怎麼知道它不能用？",
+        "options": [
+          { "text": "直接讀寫它，硬體會回報錯誤", "level": "misconception", "reply": "很多硬體不會主動告訴你出錯了。想一下：是誰最早知道初始化失敗？它可以做什麼？" },
+          { "text": "再初始化一次，看這次的結果", "level": "partial", "reply": "這樣問得到答案，但每個想用的人都要重做一次。第一次的結果能不能留給大家看？" },
+          { "text": "查看開機時留下來的紀錄", "level": "solid", "reply": "方向對了。往下看紀錄有哪兩個欄位，以及它們各在什麼情況下才會改變。" },
+          { "text": "不確定", "level": "unsure", "reply": "先想一個問題：初始化函式結束時會回傳一個數字。如果沒有人把它記下來，之後還查得到嗎？" }
+        ],
+        "evidence": ["初始化可能失敗，例如硬體沒接好。呼叫者之後需要知道能不能用"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "某個裝置的 `init_res` 原本是 0，`initialized` 是 false。它的初始化函式回傳 -5。`do_device_init` 做完後，這兩個欄位是什麼？",
+          "options": [
+            { "text": "`init_res` 是 -5，`initialized` 是 false", "misconception": "以為回傳值會原封不動存進去", "why": "`initialized` 對了。但存進去之前會先變號，`init_res` 存的是正的錯誤碼。" },
+            { "text": "`init_res` 是 5，`initialized` 是 true", "misconception": "以為跑過初始化就算完成", "why": "錯誤碼對了。但 `initialized` 表示的是成功，不是「跑過了」。回傳值不是 0 就不會設。" },
+            { "text": "`init_res` 是 0，`initialized` 是 false", "misconception": "以為失敗時什麼都不記", "why": "失敗的原因也會留下來。程式把錯誤碼存進 `init_res`，讓後來的人查得到。" },
+            { "text": "`init_res` 是 5，`initialized` 是 false", "correct": true, "why": "負的錯誤碼先變成正的 5，再存進 `init_res`。因為不是 0，設定 `initialized` 的那一行沒有執行。" }
+          ],
+          "evidence": ["init_res 存正的錯誤碼，只有成功時 initialized 才設成 true"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "開機時，裝置甲的初始化函式回傳 0，裝置乙回傳 -19，裝置丙帶著延後的旗標，還沒初始化過。現在對三個裝置各呼叫 `device_is_ready`，結果是什麼？",
+          "options": [
+            { "text": "只有甲是 true", "correct": true, "why": "只有甲成功過，`initialized` 才設成 true。乙失敗了。丙還沒跑過，仍是開機時的初值 false。" },
+            { "text": "甲和丙是 true", "misconception": "以為沒有錯誤碼就算準備好了", "why": "丙的 `init_res` 是 0，看起來沒有錯。但 `device_is_ready` 不看它，看的是 `initialized`。" },
+            { "text": "甲和乙是 true", "misconception": "以為初始化函式跑過就算準備好了", "why": "乙跑過了，但回傳負的錯誤碼，表示失敗。這時 `initialized` 不會設成 true。" },
+            { "text": "只有乙是 true", "misconception": "把回傳非 0 當成成功", "why": "很多 C 函式用非 0 表示「是」。但初始化函式回傳 0 才是成功，負數是錯誤碼。" }
+          ],
+          "evidence": ["回傳 0 表示成功，負數是錯誤碼", "return dev->state->initialized;", "只有成功時 initialized 才設成 true"]
+        }
+      ],
+      "reteach": "想像一張設備檢查表，上面有兩格。一格寫「問題編號」，給想知道原因的人看。另一格是「合格章」，檢查通過時才會蓋。後來要用設備的人只看合格章，不去研究編號。編號就是 `init_res`，合格章就是 `initialized`，看章的動作就是 `device_is_ready`。比喻到這裡為止：真正的編號有固定寫法，核心會先去掉負號再存進去。",
+      "deeper": { "q": "`device_is_ready` 為什麼要先檢查 `dev` 是不是 NULL？", "a": "因為接下來要讀 `dev->state->initialized`。`dev` 是 NULL 時沒有裝置可以查，不能照這條路讀下去，所以直接回傳 false，當成還沒準備好。" }
+    },
+    {
+      "n": 3,
+      "title": "看清楚實際跑出來的順序",
+      "probe": {
+        "id": "s3-probe",
+        "q": "有兩個檔名，一個叫 `9`，一個叫 `10`。電腦把它們當成字串，由小到大排序。你覺得哪一個會排在前面？",
+        "options": [
+          { "text": "`9`，因為 9 比 10 小", "level": "misconception", "reply": "當成數字是這樣。但當成字串時，電腦是一個字元一個字元比。第一個字元各是什麼？" },
+          { "text": "`10`，因為先比第一個字元", "level": "solid", "reply": "對，這兩個檔名是這樣排。往下看優先級相同的項目，linker 會拿哪一段字串來比。" },
+          { "text": "`9`，因為它的字數比較少", "level": "partial", "reply": "字數有時會有影響，但那是前面的字元都相同的時候。這裡第一個字元就不同了，該怎麼比？" },
+          { "text": "不確定", "level": "unsure", "reply": "想想查字典的方法：你會先看整個字有多長，還是先看第一個字母？" }
+        ],
+        "evidence": ["排序依據的是字串，不是人想的意義"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "看這一節的清單圖。現在多一個裝置，也在 `PRE_KERNEL_1`，優先級是 50，子順序是 `00030`。它會排在哪裡？",
+          "options": [
+            { "text": "UART0 的前面", "misconception": "以為新加入的項目會排到最前面", "why": "優先級都是 50，接著比子順序。`00030` 和 `00018` 比到第四個字元，3 比 1 大，所以在 UART0 後面。" },
+            { "text": "打開時脈和 console 之間", "misconception": "把子順序當成數字，以為 0 比 30 小", "why": "這裡比的是字串。`00030` 的第二個字元是 0，打開時脈的 `0_` 是底線。0 的字碼比較小，所以新裝置在前。" },
+            { "text": "UART2 和打開時脈之間", "correct": true, "why": "`00030` 比 `00022` 大，所以在 UART2 後面。它的第二個字元 0 又比底線小，所以在打開時脈前面。" },
+            { "text": "console 的後面", "misconception": "以為後來加入的項目會排在最後", "why": "清單不看加入的先後。名稱裡寫著優先級，console 是 60，新裝置是 50，所以新裝置在前。" }
+          ],
+          "evidence": ["字串比較逐字進行", "0 的字碼比底線小，所以 00018 排在 0 前面"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "回到圖上原本的 5 筆。假設只把打開 UART 時脈那一筆的優先級從 50 改成 40，子順序和其他項目都不變。它會變成第幾個執行？",
+          "options": [
+            { "text": "第 1 個，在 UART0 前面", "correct": true, "why": "名稱裡優先級排在子順序前面。40 和 50 的第一個字元就分出先後，不會再比到子順序。" },
+            { "text": "第 2 個，在 UART0 後面", "misconception": "以為 UART0 的子順序最小，所以排第一", "why": "UART0 的優先級是 50。先比到優先級，40 就已經在前面，子順序沒有機會影響結果。" },
+            { "text": "第 4 個，在 UART2 後面", "misconception": "以為先後只由子順序決定", "why": "原本排第 4，是因為優先級同樣是 50，才輪到子順序決定。現在優先級已經不同了。" },
+            { "text": "第 5 個，在 console 後面", "misconception": "以為優先級的數字越小越晚執行", "why": "方向反了。UART 是 50、console 是 60，先執行的是數字小的 UART。" }
+          ],
+          "evidence": ["順序由分區名稱的字串決定", "實際順序是三個 UART 先初始化，SoC 的時脈開啟排第 4，console 第 5"]
+        }
+      ],
+      "reteach": "想像你在排一疊字典裡的單字。你從第一個字母開始比，一樣才看下一個，一分出先後就停。你不會管單字有多長，也不會管它的意思。優先級相同的項目，比到子順序時也是這樣排，數字只當成一個一個字元看。比喻到這裡為止：字典比的是字母，這裡比的是字元的字碼，連底線也有自己的字碼。",
+      "deeper": { "q": "如果 `SYS_INIT` 的子順序改寫成五位數的 `00000`，優先級還是 50，打開時脈會排在哪裡？", "a": "會排在三個 UART 前面。`00000` 和 `00018` 的前三個字元相同，第四個字元是 0 對 1，0 比較小。五位數對五位數時，字串的順序就和數字的順序一樣。" }
+    },
+    {
+      "n": 4,
+      "title": "讓 printf 有地方送字",
+      "probe": {
+        "id": "s4-probe",
+        "q": "`printk` 把文字組好之後，要一個字元一個字元送出去。同一份 `printk` 要能用在不同的板子上。你覺得它怎麼知道該送到哪裡？",
+        "options": [
+          { "text": "程式裡直接寫好 UART0 的位址", "level": "misconception", "reply": "這樣換一塊板子就要改 `printk`。有沒有辦法讓 `printk` 不用知道自己接的是誰？" },
+          { "text": "每送一個字元，就找一次可用的裝置", "level": "partial", "reply": "這樣可以換裝置，但每個字元都要找一次。如果找到之後能記下來，要記成什麼形式？" },
+          { "text": "交給一個可以事先換掉的函式指標", "level": "solid", "reply": "就是這個做法。往下讀時留意：這個指標一開始指向誰？誰在什麼時候換掉它？" },
+          { "text": "不確定", "level": "unsure", "reply": "先回想 C 的函式指標：呼叫的人只知道要呼叫它，那實際執行哪個函式，由誰決定？" }
+        ],
+        "evidence": ["一個字元一個字元交給一個「函式指標」"]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "在 B1，UART0 已經初始化好，但還沒輪到 `uart_console_init`。這時有一個初始化函式呼叫了 `printk`。印出的文字會怎樣？",
+          "options": [
+            { "text": "先存起來，等 console 掛上再補印", "misconception": "以為 printk 會替還沒送出的字留底", "why": "這一節的流程裡沒有存字的步驟。字元交給目前的函式指標，那個函式沒做事，字就沒了。" },
+            { "text": "交給不做事的函式，不會顯示出來", "correct": true, "why": "這時指標還指向 `arch_printk_char_out`，它什麼都不做。UART0 準備好了也沒用，還沒有人把兩邊接起來。" },
+            { "text": "從 UART0 送出，因為它已經準備好", "misconception": "以為 UART 就緒後 printk 就會自動接上", "why": "UART0 能用，不代表 `printk` 會用它。中間還差一步：把函式指標換成 `console_out`。" },
+            { "text": "`printk` 停在原地，等 console 掛上", "misconception": "以為沒有地方送字時 printk 會等待", "why": "指標不是空的，它指向一個不做事的函式。`printk` 照常呼叫、照常返回，不會停下來等。" }
+          ],
+          "evidence": ["開機時它指向一個什麼都不做的函式，要有人換掉", "arch_printk_char_out（什麼都不做）"]
+        },
+        {
+          "id": "s4-c2",
+          "q": "看這一節的第一段程式碼。假設在 B1，UART0 初始化失敗，但開機仍然走到 `main`，之後也沒有人再處理 console。`main` 裡呼叫 `printk` 會怎樣？",
+          "options": [
+            { "text": "由 `console_out` 收下，但 UART0 送不出去", "misconception": "以為不管 UART 好不好都會掛上 console", "why": "檢查沒過時，函式先回傳了，走不到安裝 hook 的那一行。指標沒有換成 `console_out`。" },
+            { "text": "改由 UART1 送出，因為它有初始化", "misconception": "以為 console 會自動換一個能用的 UART", "why": "程式只檢查 `uart_console_dev` 這一個裝置。它沒準備好就回傳錯誤，沒有去試別的 UART。" },
+            { "text": "先顯示 `-ENODEV`，再顯示要印的文字", "misconception": "以為回傳錯誤碼就會自動顯示出來", "why": "`-ENODEV` 只是函式的回傳值，不會自己變成文字。而且這時輸出的路還沒有接上。" },
+            { "text": "由 `arch_printk_char_out` 收下，沒有輸出", "correct": true, "why": "`device_is_ready` 是 false，函式在安裝 hook 之前就回傳了。指標還是開機時的那一個，它什麼都不做。" }
+          ],
+          "evidence": ["先檢查 UART 是否就緒，不就緒就回傳 -ENODEV，否則安裝 hook", "開機時它指向一個什麼都不做的函式，要有人換掉"]
+        }
+      ],
+      "reteach": "想像一支對講機，喊話的人只管按下按鈕說話。線的另一頭接著誰，由裝線的人決定。剛出廠時，另一頭接到一間沒有人的房間。要有人把線改接到播報室，聲音才傳得出去。喊話的人是 `printk`，線是函式指標，播報室是 `console_out`，裝線的人是 `uart_console_init`。比喻到這裡為止：程式裡沒有真的線，改接就是把指標裡的位址換成另一個函式。",
+      "deeper": { "q": "如果 `uart_console_hook_install` 只替 `printk` 安裝 `console_out`，`printf` 的輸出會跟著送到 console 嗎？", "a": "不會。`printk` 和 `printf` 各有自己的函式指標。只換掉 `printk` 的那一個，`printf` 的指標就沒有指向 `console_out`，所以兩個都要裝。" }
+    }
+  ]
+}

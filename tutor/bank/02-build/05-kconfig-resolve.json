@@ -1,0 +1,171 @@
+{
+  "page": "codestory/02-build/05-kconfig-resolve.html",
+  "title": "決定每一個 Kconfig 符號的值",
+  "vocab": ["Zephyr","Kconfig","kconfiglib","devicetree","source","rsource","osource","select","imply","depends on","default","rev_dep","UART_STELLARIS","SERIAL_HAS_DRIVER","UART_CONSOLE","DT_HAS","edt.pickle","compat2okay","dt_compat_enabled","compatible","okay","符號","依賴","預設值","可見度"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "把散在各目錄的定義接成一棵樹",
+      "probe": {
+        "id": "s1-probe",
+        "q": "序列埠驅動的設定定義寫在 `drivers/serial/`，核心的寫在 `kernel/`，散在很多目錄。你覺得 kconfiglib 怎麼看到所有的定義？",
+        "options": [
+          {"text":"每個目錄各自算出結果，最後再合併","level":"misconception","reply":"想一下：序列埠的某個設定，如果要看另一個目錄的設定才能決定，各自算會卡在哪裡？"},
+          {"text":"在硬碟上搜尋所有檔名是 Kconfig 的檔","level":"partial","reply":"這樣確實找得到很多檔案。往下看時留意：Zephyr 靠搜尋，還是靠檔案裡寫的指令？"},
+          {"text":"從一個起點檔出發，一層一層接進來","level":"solid","reply":"方向對了。往下看起點是哪個檔，以及「接進來」用的是哪幾種指令。"},
+          {"text":"不確定","level":"unsure","reply":"先回想 C 語言：一個 .c 檔想用別的檔案裡的宣告，會寫哪一行？"}
+        ],
+        "evidence": ["kconfiglib 需要看到所有符號，才能算出彼此依賴的值","用類似 #include 的指令一層一層把其他檔案接進來"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "你在 `drivers/serial/` 新增一個檔 `Kconfig.foo`，裡面定義了 `UART_FOO`。你沒有改其他檔案，也沒有任何檔案提到它。kconfiglib 會怎麼看待 `UART_FOO`？",
+          "options": [
+            {"text":"認得它，因為檔案放在對的目錄","misconception":"以為放在對的目錄裡就會被讀到","why":"目錄只是存放的地方。kconfiglib 是沿著檔案裡的 `source` 這類指令走，不是掃描目錄。"},
+            {"text":"認得它，但值先當成 n","misconception":"把「沒讀到定義」當成「值是 n」","why":"值是 n 的前提，是 kconfiglib 已經讀到這個符號的定義。這裡連定義都沒有讀到。"},
+            {"text":"不認得它，因為沒有讀到這個檔","correct":true,"why":"kconfiglib 從 `zephyr/Kconfig` 出發，沿著 `source`、`rsource`、`osource` 走。沒有任何指令指到 `Kconfig.foo`，所以不會讀它。"},
+            {"text":"不認得它，要先在 prj.conf 指派","misconception":"以為寫進 prj.conf 就等於定義了符號","why":"prj.conf 只能替已經定義的符號指派值。要讓定義被讀到，得有一個 Kconfig 檔把它接進來。"}
+          ],
+          "evidence": ["kconfiglib 從 zephyr/Kconfig 出發，沿著 source、rsource、osource 讀進整棵樹","把另一個 Kconfig 檔的內容接在這裡"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "假設有人刪掉 `drivers/Kconfig` 裡接進 `drivers/serial/Kconfig` 的那一行。檔案都還在，別處也沒有接它們。哪些檔案不會被讀到？",
+          "options": [
+            {"text":"只有 `drivers/serial/Kconfig` 這一個檔","misconception":"以為只有被刪的那一行直接提到的檔受影響","why":"`Kconfig.stellaris` 是由 `drivers/serial/Kconfig` 接進來的。後者沒被讀到，它裡面的 `rsource` 也就不會執行。"},
+            {"text":"`drivers/serial/Kconfig`，和由它接進來的檔","correct":true,"why":"那一行是走到序列埠這一支的入口。入口沒了，`drivers/serial/Kconfig` 和後面的 `Kconfig.stellaris` 都走不到。"},
+            {"text":"`drivers/Kconfig`，和由它接進來的檔","misconception":"以為少了一行，整個檔案就不會被讀","why":"`drivers/Kconfig` 是由 `Kconfig.zephyr` 接進來的，那一行還在。它只是少接了序列埠這一支。"},
+            {"text":"都會讀到，因為檔案還在原本的目錄","misconception":"以為 kconfiglib 會掃描目錄","why":"kconfiglib 只沿著接檔的指令走。檔案在硬碟上，但沒有指令指到它，就不會被讀。"}
+          ],
+          "evidence": ["drivers/Kconfig 接進 drivers/serial/Kconfig，後者在 if SERIAL 區塊裡用 rsource \"Kconfig.stellaris\" 接進我們的主角"]
+        }
+      ],
+      "reteach": "想像你第一天到公司，要做一份通訊錄。你手上只有總經理的名片，名片背面寫著該找哪幾個人，那些人的名片背面又寫著下一批人。你照著名片去找，不會自己在大樓裡一間一間敲門。總經理的名片就是 `zephyr/Kconfig`，背面的指示就是 `source` 這類指令。比喻到這裡為止：接檔時，內容是照指令的位置接進來的，前後順序也有意義。",
+      "deeper": {"q":"`drivers/serial/Kconfig` 接檔時只寫 `rsource \"Kconfig.stellaris\"`，沒有寫目錄。為什麼找得到？","a":"`rsource` 的路徑相對於目前這個檔案，所以會在 `drivers/serial/` 裡找。如果改用 `source`，路徑是相對於 Zephyr 根目錄，就要寫成 `drivers/serial/Kconfig.stellaris`。"}
+    },
+    {
+      "n": 2,
+      "title": "讓沒人指派的符號自己算出值",
+      "probe": {
+        "id": "s2-probe",
+        "q": "Stellaris 的 UART 驅動，希望沒人寫設定也會自動開，但不適合的板子不能開。你覺得它的定義裡至少要寫什麼？",
+        "options": [
+          {"text":"一個預設值，加上它成立的條件","level":"solid","reply":"對，兩樣都需要。往下看 kconfiglib 怎麼把這兩樣合在一起算。"},
+          {"text":"只要寫預設值是開就好","level":"partial","reply":"這樣確實不用人寫就會開。但換到一塊沒有這種 UART 的板子上，會發生什麼事？"},
+          {"text":"什麼都不用寫，由使用者決定","level":"misconception","reply":"使用者只會寫想改的那幾個符號。其餘幾千個沒人寫的，值要從哪裡來？"},
+          {"text":"不確定","level":"unsure","reply":"先想像一盞自動燈：沒人按開關也會亮，但白天不該亮。你要告訴它哪兩件事？"}
+        ],
+        "evidence": ["所以一個符號的定義要包含兩樣東西：預設值，以及依賴條件"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "看這一節的第一段程式碼。假設 `DT_HAS_TI_STELLARIS_UART_ENABLED` 是 n，而且沒有人指派、也沒有人 select `UART_STELLARIS`。它的值是什麼？",
+          "options": [
+            {"text":"y，因為定義裡寫了 `default y`","misconception":"以為 `default y` 不受條件限制","why":"依賴會併進預設值的條件。條件是 n，這個預設值就不會被採用。"},
+            {"text":"n，因為沒人指派的符號都是 n","misconception":"以為沒有指派就等於關閉","why":"沒人指派時會去看預設值。B1 上也沒有人指派它，它卻算出 y。這裡是 n，另有原因。"},
+            {"text":"沒有值，因為預設值不能用","misconception":"以為預設值不能用，符號就沒有值","why":"程式碼裡 `val` 從 0 開始，0 就是 n。沒有可用的預設值時，它就停在 n。"},
+            {"text":"n，因為預設值的條件不成立","correct":true,"why":"`depends on` 已經併進 `default y` 的條件。條件不成立，迴圈跳過這個預設值，`val` 維持 0，也就是 n。"}
+          ],
+          "evidence": ["依賴不滿足時，不管預設值是什麼都必須是 n","AND 進它的每一個 default 條件"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "這次 DTS 裡有能用的 Stellaris UART，但 `SERIAL` 是 n。使用者在 prj.conf 寫了 `CONFIG_UART_STELLARIS=y`，也沒人 select 它。算出來是什麼值？",
+          "options": [
+            {"text":"n，因為外層的 `if SERIAL` 也算依賴","correct":true,"why":"`Kconfig.stellaris` 接在 `if SERIAL` 裡面，所以 `SERIAL` 也是依賴。它是 n，可見度就是 n，使用者寫的 y 會被壓成 n。"},
+            {"text":"n，因為它沒有提示文字，不能指派","misconception":"把 `UART_STELLARIS` 當成沒有提示文字的符號","why":"`bool` 後面那段 \"Stellaris serial driver\" 就是提示文字，所以平常可以指派。這次是別的條件擋住了。"},
+            {"text":"y，因為使用者的指派優先於預設值","misconception":"以為使用者寫的值不受依賴限制","why":"指派確實優先於預設值，但不能超過可見度。程式碼取的是 `min(self.user_value, vis)`。"},
+            {"text":"y，因為 `depends on` 沒有列出 `SERIAL`","misconception":"以為依賴只看 `depends on` 那一行","why":"依賴不只那一行。這個檔案被接進來的位置，也會替它加上條件。"}
+          ],
+          "evidence": ["依賴不成立時可見度是 n，這時就算使用者寫了 =y 也會被 min(user_value, vis) 壓成 n","把每個符號的依賴（含外層 if 的條件）AND 進它的每一個 default 條件"]
+        }
+      ],
+      "reteach": "想像一家餐廳規定「客人沒特別說，就附一碗湯」，後面加註「廚房今天有煮湯才算」。客人沒開口時，店員先看廚房。有煮，就照規定附湯。沒煮，這條規定就不算數。「附湯」是 `default y`，「廚房有煮」是依賴條件。比喻到這裡為止：店員是當場才看廚房，kconfiglib 則是先把依賴併進每個預設值的條件，再開始算值。",
+      "deeper": {"q":"假設一個符號有兩個 `default`，兩個的條件都成立，而且沒有人指派它。會用哪一個？","a":"用排在前面的那一個。迴圈依序看每個 `default`，碰到第一個條件成立的就算出值，然後 `break`，不再看後面的。所以板子和 SoC 的 `Kconfig.defconfig` 要先接進來，它們的預設值才會先被採用。"}
+    },
+    {
+      "n": 3,
+      "title": "讓一個驅動把它提供的能力標示出來",
+      "probe": {
+        "id": "s3-probe",
+        "q": "console 需要「至少有一個序列埠驅動」才能用。驅動有很多種，以後還會增加。你覺得 console 怎麼知道有沒有驅動可用？",
+        "options": [
+          {"text":"在 console 的定義裡列出每個驅動","level":"partial","reply":"現在的驅動都列得出來。但下個月有人新增一種驅動時，誰要記得回來改 console？"},
+          {"text":"由開啟的驅動自己表明「有驅動了」","level":"solid","reply":"方向對了。往下看驅動用哪個關鍵字表明，以及這件事怎麼影響另一個符號的值。"},
+          {"text":"由使用者在 prj.conf 寫明有驅動","level":"misconception","reply":"使用者寫了「有」，但驅動其實沒開，會怎樣？想一想誰最清楚驅動有沒有開。"},
+          {"text":"不確定","level":"unsure","reply":"先想像一間店要知道今天有沒有廚師上班。去問老闆、問客人，還是讓廚師自己打卡？"}
+        ],
+        "evidence": ["由驅動宣告「我提供了序列埠驅動」，console 只依賴這個宣告"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "某板子的 `UART_STELLARIS` 是 n。另一個驅動 `UART_FOO` 是 y，它也 select `SERIAL_HAS_DRIVER`。這個宣告的值是什麼？console 的定義要改嗎？",
+          "options": [
+            {"text":"n，console 要改成依賴 `UART_FOO`","misconception":"以為 `SERIAL_HAS_DRIVER` 只跟著 `UART_STELLARIS` 走","why":"`rev_dep` 收集所有 select 它的符號，不是只收 `UART_STELLARIS` 一個。"},
+            {"text":"y，console 的定義不用改","correct":true,"why":"`rev_dep` 把所有 select 它的條件 OR 起來，`UART_FOO` 這一項成立就夠了。console 只看這個宣告，不必知道是哪個驅動。"},
+            {"text":"y，console 要多加一行 `UART_FOO`","misconception":"以為 console 必須認得每個驅動的名字","why":"前半對了。但 console 依賴的是 `SERIAL_HAS_DRIVER`，這個設計就是為了不用列出驅動名字。"},
+            {"text":"n，使用者要在 prj.conf 指派它","misconception":"以為這個宣告要由使用者來寫","why":"它沒有提示文字，使用者不能直接指派。它的值由 select 它的驅動決定。"}
+          ],
+          "evidence": ["rev_dep 是所有「誰 select 了我、在什麼條件下」的 OR","新增一個驅動就得改一次 console"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "某板子開了 `SERIAL`，defconfig 指派 `UART_CONSOLE` 為 y，但序列埠驅動全是 n，也沒有別的 select。`SERIAL_HAS_DRIVER` 和 `UART_CONSOLE` 依序是什麼？",
+          "options": [
+            {"text":"兩個都是 y","misconception":"以為 `SERIAL` 開著，就等於有驅動","why":"`SERIAL` 只是打開序列埠這個子系統。`SERIAL_HAS_DRIVER` 要靠真的有開的驅動來 select。"},
+            {"text":"前者 n，後者 y","misconception":"以為 defconfig 寫了 y 就會是 y","why":"前半對了。但 `UART_CONSOLE` 依賴 `SERIAL_HAS_DRIVER`，依賴是 n，寫了 y 也會被壓成 n。"},
+            {"text":"前者 y，後者 n","misconception":"以為定義裡寫了 select，不管驅動有沒有開都有效","why":"select 的條件包含驅動自己的值。驅動是 n，這一項就不成立，拉不動 `SERIAL_HAS_DRIVER`。"},
+            {"text":"兩個都是 n","correct":true,"why":"沒有任何一項 select 成立，它也沒有 `default`，所以是 n。`UART_CONSOLE` 的依賴因此不成立，defconfig 寫的 y 不會被採用。"}
+          ],
+          "evidence": ["SERIAL_HAS_DRIVER 只寫了 bool，沒有提示文字，也沒有 default","depends on SERIAL && SERIAL_HAS_DRIVER","只有 vis > 0 才採用：min(user_value, vis)"]
+        }
+      ],
+      "reteach": "想像公車上的下車鈴。任何一位乘客按鈴，司機面前的燈就會亮。司機只看那盞燈，不必認識是哪位乘客按的。乘客是各個驅動，按鈴是 `select`，燈是 `SERIAL_HAS_DRIVER`，司機是 console。比喻到這裡為止：公車的燈按了會亮到停車，Kconfig 的值則是依照當下的條件算出來的。",
+      "deeper": {"q":"某個符號自己的 `depends on` 不成立，但有另一個值是 y 的符號 select 它，select 的條件也成立。它會是什麼值？","a":"會是 y。`select` 在最後一步才套用，取 `max(rev_dep, val)`，不看這個符號自己的 `depends on`。kconfiglib 只會發一個警告，不會把值改回 n。`imply` 就不一樣，它要 `depends on` 成立才有效。"}
+    },
+    {
+      "n": 4,
+      "title": "讓 Kconfig 讀得到 devicetree",
+      "probe": {
+        "id": "s4-probe",
+        "q": "Kconfig 檔是固定的文字。但 `DT_HAS_TI_STELLARIS_UART_ENABLED` 要反映這塊板子有沒有可用的 Stellaris UART。你覺得答案從哪裡來？",
+        "options": [
+          {"text":"開機之後，實際去偵測板子上的硬體","level":"misconception","reply":"想一下時間順序：這個值會影響哪些程式要編進去。那時候板子開機了嗎？"},
+          {"text":"由開發者替每一塊板子手動填好","level":"partial","reply":"填得出來，但同一件事 DTS 已經寫過一次。兩邊寫得不一樣時，要相信誰？"},
+          {"text":"從已經解析好的硬體描述資料裡查","level":"solid","reply":"對。往下看固定的文字要怎麼「查」資料，這需要兩樣東西配合。"},
+          {"text":"不確定","level":"unsure","reply":"先回想第 2 回：板子上有哪些硬體，寫在哪裡？解析之後存成了哪個檔案？"}
+        ],
+        "evidence": ["它描述的是「這塊板子的 DTS 裡有沒有 okay 的 ti,stellaris-uart 節點」","這個答案在 edt.pickle 裡"]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "B1 有 3 個 Stellaris UART 節點。用 overlay 把 3 個都改成 disabled，再從頭跑一次設定。`Kconfig.dts` 裡對應的 `DT_HAS_*` 符號，定義和值會怎樣？",
+          "options": [
+            {"text":"定義還在，值變成 n","correct":true,"why":"定義是替 `dts/bindings` 裡的每種 compatible 產生的，和板子無關。3 個節點都不是 okay，`compat2okay` 裡查不到它，所以值是 n。"},
+            {"text":"定義還在，值仍然是 y","misconception":"以為節點只要寫在 DTS 裡就算數","why":"`dt_compat_enabled` 查的是 `compat2okay`，只算狀態是 okay 的節點。disabled 的節點不算。"},
+            {"text":"定義消失，這個符號不存在了","misconception":"以為 `Kconfig.dts` 只列出這塊板子能用的硬體","why":"`Kconfig.dts` 替每一種 compatible 都寫了定義，B1 有 4160 個，其中只有 11 個是 y。"},
+            {"text":"定義消失，但值保留上次的 y","misconception":"以為值會從上一次建置留下來","why":"定義不會消失。值也不是留下來的，而是解析 Kconfig 檔時呼叫函式，去查這次的 `edt.pickle`。"}
+          ],
+          "evidence": ["替 dts/bindings 裡的每一個 compatible 套這個樣板","return \"y\" if compat in edt.compat2okay else \"n\""]
+        },
+        {
+          "id": "s4-c2",
+          "q": "某塊板子用了兩種 compatible。甲種有 5 個節點，3 個 okay、2 個 disabled。乙種有 2 個節點，都是 disabled。這兩種對應的 `DT_HAS_*_ENABLED` 符號，有幾個是 y？",
+          "options": [
+            {"text":"3 個，每個 okay 的節點各算一個","misconception":"以為每個節點各有一個符號","why":"符號是替每種 compatible 產生的，不是替每個節點。甲種不管有幾個節點，都只有一個符號。"},
+            {"text":"2 個，兩種都有節點寫在 DTS 裡","misconception":"以為有節點就算有，不看狀態","why":"查的是 `compat2okay`，要有 okay 的節點才算。乙種的節點都是 disabled，查不到。"},
+            {"text":"1 個，只有甲種找得到能用的節點","correct":true,"why":"每種 compatible 一個符號。甲種有 okay 的節點，所以是 y。乙種沒有 okay 的節點，所以是 n。"},
+            {"text":"0 個，兩種都有被關掉的節點","misconception":"以為同一種的節點要全部 okay 才算","why":"函式只問有沒有 okay 的節點，不要求每個都是。甲種有 3 個 okay，已經符合。"}
+          ],
+          "evidence": ["有 okay 的節點就回傳 \"y\"","替每種 compatible 產生的 Kconfig 檔"]
+        }
+      ],
+      "reteach": "想像一份印好的檢查表，上面的題目對每塊板子都一樣。題目旁邊沒有印答案，只印著「去翻硬體清冊」。填表的人翻開這塊板子的清冊，才填上 y 或 n。檢查表是 `Kconfig.dts`，清冊是 `edt.pickle`，填表的人是 `dt_compat_enabled`。比喻到這裡為止：填表的動作發生在解析 Kconfig 檔的時候，不是等板子開機才做。",
+      "deeper": {"q":"如果執行 kconfig.py 時還沒有 `edt.pickle`，`DT_HAS_TI_STELLARIS_UART_ENABLED` 會是什麼值？`UART_STELLARIS` 會受影響嗎？","a":"找不到檔案時 `edt` 是 `None`，`dt_compat_enabled` 直接回傳 n。`UART_STELLARIS` 依賴這個符號，所以也會變成 n。這就是 dts 模組要排在 kconfig 前面的原因。"}
+    }
+  ]
+}

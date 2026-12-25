@@ -1,0 +1,532 @@
+{
+  "page": "codestory/04-thread/02-thread-state.html",
+  "title": "用一個位元組說出執行緒能不能跑",
+  "vocab": [
+    "Zephyr",
+    "thread_state",
+    "PENDING",
+    "SLEEPING",
+    "DEAD",
+    "SUSPENDED",
+    "ABORTING",
+    "SUSPENDING",
+    "QUEUED",
+    "DUMMY",
+    "READY",
+    "ready_thread",
+    "queue_thread",
+    "dequeue_thread",
+    "halt_thread",
+    "next_up",
+    "idle",
+    "main",
+    "ready queue",
+    "bitmask",
+    "遮罩",
+    "位元",
+    "位元組",
+    "執行緒",
+    "排程器"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓一個執行緒能同時處在好幾種狀態",
+      "probe": {
+        "id": "s1-probe",
+        "q": "一個執行緒正在睡 100 ms，睡到一半又被別人暫停。100 ms 到了，但還沒有人解除暫停。你覺得它可以跑嗎？",
+        "options": [
+          {
+            "text": "可以，時間到了就該醒來",
+            "level": "misconception",
+            "reply": "時間到了，睡覺這件事確實結束了。那「被暫停」這件事也跟著結束了嗎？"
+          },
+          {
+            "text": "還不行，暫停還沒有解除",
+            "level": "solid",
+            "reply": "對，這是兩件獨立的事。往下看 Zephyr 怎麼把兩件事都記在一個位元組裡。"
+          },
+          {
+            "text": "看哪件事先發生，先發生的算數",
+            "level": "partial",
+            "reply": "你注意到有兩件事了。再想一步：後發生的那一件，會因為比較晚就不算數嗎？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想像一扇門上有兩道鎖。打開其中一道，門就能推開嗎？"
+          }
+        ],
+        "evidence": [
+          "睡覺時間到了，它還是被暫停"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "`thread_state` 是 `0x14`，表示 SLEEPING（bit 2）和 SUSPENDED（bit 4）都設著。現在只清掉 SLEEPING，值會變成多少？",
+          "options": [
+            {
+              "text": "`0x00`",
+              "misconception": "以為清掉一個狀態會把整個位元組歸零",
+              "why": "清掉時只動 bit 2。bit 4 沒有人碰，還是 1。"
+            },
+            {
+              "text": "`0x04`",
+              "misconception": "把要清掉的位元和留下的位元弄反了",
+              "why": "`0x04` 是 bit 2，也就是 SLEEPING。它才是要清掉的那一個。"
+            },
+            {
+              "text": "`0x10`",
+              "correct": true,
+              "why": "bit 2 的值是 `0x04`，bit 4 的值是 `0x10`。從 `0x14` 清掉 bit 2，就剩 `0x10`。"
+            },
+            {
+              "text": "`0x12`",
+              "misconception": "把 bit 2 的值當成 2",
+              "why": "bit 2 的值是 1 左移 2 位，也就是 4，不是 2。所以不能用 `0x14` 減 2。"
+            }
+          ],
+          "evidence": [
+            "設定一個狀態用 |=，清掉用 &= ~，互不干擾",
+            "bit 2 是 SLEEPING、bit 4 是 SUSPENDED"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "執行緒丙正在睡覺，只有 SLEEPING 設著。有人要標記暫停，卻把 `|=` 誤寫成 `=`，變成 `thread_state = _THREAD_SUSPENDED`。結果會怎樣？",
+          "options": [
+            {
+              "text": "只剩 SUSPENDED，睡覺的紀錄不見了",
+              "correct": true,
+              "why": "`=` 會換掉整個位元組，原本的 SLEEPING 就被蓋掉了。用 `|=` 才會只加上一個位元。"
+            },
+            {
+              "text": "兩個都設著，和用 `|=` 的結果相同",
+              "misconception": "以為指定一個位元的值，只會改到那個位元",
+              "why": "`_THREAD_SUSPENDED` 是一個完整的數，其他位元都是 0。直接寫進去，其他位元也變成 0。"
+            },
+            {
+              "text": "只剩 SLEEPING，暫停沒有記錄到",
+              "misconception": "以為先設定的狀態會擋住後來的寫入",
+              "why": "寫入不會被原本的值擋住。後寫的值會留下來。"
+            },
+            {
+              "text": "兩個都清掉，`thread_state` 變成 0",
+              "misconception": "把寫入新值當成清除",
+              "why": "寫進去的值是 `0x10`，不是 0，所以 SUSPENDED 有記錄到。"
+            }
+          ],
+          "evidence": [
+            "就只能記一個，另一個會被蓋掉",
+            "設定一個狀態用 |="
+          ]
+        }
+      ],
+      "reteach": "想像牆上有一排 8 個電燈開關，每個開關管一盞燈。你走過去按其中一個，只有那盞燈會變，旁邊的燈維持原樣。`thread_state` 就是這排開關，`|=` 是打開一個，`&= ~` 是關掉一個。比喻到這裡為止：真正的 CPU 是把整個位元組讀出來，改一個位元，再整個寫回去。",
+      "deeper": {
+        "q": "`thread_state` 是 `0x12`，這個執行緒現在處在哪些狀態？",
+        "a": "`0x12` 是 `0x10` 加 `0x02`，也就是 bit 4 和 bit 1。它正在等一個物件（PENDING），同時又被暫停（SUSPENDED）。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "用一次判斷回答能不能跑",
+      "probe": {
+        "id": "s2-probe",
+        "q": "上一節看到 `thread_state` 有 8 個獨立的位元。你覺得每個位元被設起來，都表示這個執行緒不能跑嗎？",
+        "options": [
+          {
+            "text": "不是，有些位元只是記錄別的事",
+            "level": "solid",
+            "reply": "方向對了。往下看原始碼挑出哪幾個位元，用來判斷能不能跑。"
+          },
+          {
+            "text": "是，只要不是 0 就表示被擋住",
+            "level": "misconception",
+            "reply": "這個規則很簡單。回頭看一下上一節的清單：「在 ready queue 上」這個位元，聽起來像是被擋住嗎？"
+          },
+          {
+            "text": "不一定，還要看它的優先級高不高",
+            "level": "partial",
+            "reply": "優先級決定誰先跑。這裡先問更前面的一題：它現在有沒有資格被選？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先看上一節的 8 個名稱，把聽起來像「被擋住」的挑出來，再看看剩下哪些。"
+          }
+        ],
+        "evidence": [
+          "有些只是記錄（在不在佇列上）"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "一個執行緒的 `thread_state` 是 `0x00`。照這一節的判斷方法，它能不能跑？",
+          "options": [
+            {
+              "text": "不能，READY 位元沒有設起來",
+              "misconception": "以為有一個 READY 位元表示能跑",
+              "why": "8 個位元裡沒有 READY。能不能跑，要反過來看有沒有東西擋住它。"
+            },
+            {
+              "text": "不能，QUEUED 位元沒有設起來",
+              "misconception": "把「在佇列上」當成「能跑」的條件",
+              "why": "QUEUED 只記錄它在不在 ready queue 上。這個判斷沒有用到 QUEUED。"
+            },
+            {
+              "text": "看不出來，還要看優先級",
+              "misconception": "把「能不能跑」和「誰先跑」當成同一題",
+              "why": "優先級用來決定先後。能不能跑，只要看 `thread_state` 就能回答。"
+            },
+            {
+              "text": "能，沒有任何位元擋住它",
+              "correct": true,
+              "why": "和 5 個阻擋位元的遮罩做 AND，結果是 0，表示沒有被擋住，所以能跑。"
+            }
+          ],
+          "evidence": [
+            "能跑就是 5 個阻擋位元一個都沒設",
+            "沒有 READY 位元，也沒有 RUNNING 位元"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "看這一節的第一段程式碼，只用這個函式來判斷。下面四個 `thread_state`，哪一個會被當成「能跑」？",
+          "options": [
+            {
+              "text": "`0x84`，設了 QUEUED 和 SLEEPING",
+              "misconception": "以為 QUEUED 可以抵銷阻擋位元",
+              "why": "SLEEPING 在遮罩裡，AND 的結果不是 0。只要有一個阻擋位元，就算被擋住。"
+            },
+            {
+              "text": "`0x40`，只設了 SUSPENDING",
+              "correct": true,
+              "why": "遮罩裡沒有 SUSPENDING，AND 的結果是 0。它只記錄「正在暫停」，還不算擋住。"
+            },
+            {
+              "text": "`0x10`，只設了 SUSPENDED",
+              "misconception": "把「已經暫停」和「正在暫停」看成同一個位元",
+              "why": "SUSPENDED 表示已經暫停，在遮罩裡。AND 的結果是 `0x10`，不是 0。"
+            },
+            {
+              "text": "`0x02`，只設了 PENDING",
+              "misconception": "以為 PENDING 是排隊等著上 CPU",
+              "why": "PENDING 表示在等一個物件，還沒等到就不能跑。它在遮罩裡。"
+            }
+          ],
+          "evidence": [
+            "5 個位元被 OR 成一個遮罩：PENDING、SLEEPING、DEAD、DUMMY、SUSPENDED",
+            "剩下的 QUEUED、SUSPENDING、ABORTING 不會讓執行緒「不能跑」"
+          ]
+        }
+      ],
+      "reteach": "想像出門前的檢查：身體不舒服、下大雨、沒帶鑰匙，只要中了一項就不能出門。都沒中，就可以走，不需要另外一張「可以出門」的許可證。至於你有沒有寫日記，和能不能出門無關。遮罩就是那張檢查清單，只列出會擋住的項目。比喻到這裡為止：核心不是逐項問，而是用一次 AND 同時檢查。",
+      "deeper": {
+        "q": "`thread_state` 沒有 RUNNING 位元，那核心怎麼知道哪個執行緒正在跑？",
+        "a": "看 `_kernel.cpus[0].current` 指向誰。「正在跑」記在 CPU 這一邊，不記在執行緒的 `thread_state` 裡。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "記住執行緒在不在 ready queue 上",
+      "probe": {
+        "id": "s3-probe",
+        "q": "核心要把一個執行緒放進 ready queue，但它可能已經在裡面了。你覺得核心怎麼知道最快？",
+        "options": [
+          {
+            "text": "不用知道，多放一次也沒關係",
+            "level": "misconception",
+            "reply": "先想想串列的樣子：每個執行緒身上只有一個節點。同一個節點接兩次，前後指標會變成怎樣？"
+          },
+          {
+            "text": "從頭到尾找一遍，看看有沒有它",
+            "level": "partial",
+            "reply": "這樣可以得到正確答案。但佇列越長，找得越久。有沒有不用找的方法？"
+          },
+          {
+            "text": "在執行緒身上留記號，看記號就好",
+            "level": "solid",
+            "reply": "對。往下看這個記號是哪一個位元，也看看放進去之前還要檢查什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想像演唱會入場。工作人員怎麼知道你已經驗過票，而不用翻名冊？"
+          }
+        ],
+        "evidence": [
+          "所以需要一個位元，記住「我已經在佇列上了」"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "看這一節的第一段程式碼。執行緒甲的 `thread_state` 是 `0x80`，已經在 ready queue 上。這時又有人對甲呼叫 `ready_thread`，會怎樣？",
+          "options": [
+            {
+              "text": "佇列上出現兩個甲，甲會多跑一輪",
+              "misconception": "以為每次呼叫都會放進佇列",
+              "why": "程式先檢查 QUEUED。甲的 QUEUED 已經設著，`if` 不成立，就不會再放一次。"
+            },
+            {
+              "text": "甲先被拿出來，再重新放進佇列",
+              "misconception": "以為重複呼叫會讓它重新排隊",
+              "why": "`if` 不成立時，裡面的程式都不執行。這個函式沒有拿出來的動作。"
+            },
+            {
+              "text": "佇列不變，甲還是只排在上面一次",
+              "correct": true,
+              "why": "甲的 QUEUED 已經設著，條件的前半不成立，所以不會呼叫 `queue_thread`。"
+            },
+            {
+              "text": "甲的 QUEUED 被清掉，離開了佇列",
+              "misconception": "以為再呼叫一次會切換成相反的狀態",
+              "why": "清掉 QUEUED 的是 `dequeue_thread`。`ready_thread` 裡沒有呼叫它。"
+            }
+          ],
+          "evidence": [
+            "條件有兩半：還沒在佇列上，而且能跑",
+            "ready_thread 靠它避免重複加入"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "看這一節的第一段程式碼。執行緒乙不在 ready queue 上，`thread_state` 是 `0x10`（SUSPENDED）。有人對乙呼叫 `ready_thread`。之後乙的值是多少？",
+          "options": [
+            {
+              "text": "`0x10`，乙沒有進佇列",
+              "correct": true,
+              "why": "乙確實不在佇列上，但 SUSPENDED 擋住它，不算能跑。條件的後半不成立，所以什麼都沒改。"
+            },
+            {
+              "text": "`0x90`，乙帶著暫停進了佇列",
+              "misconception": "以為只要不在佇列上，就會被放進去",
+              "why": "條件有兩半，用 `&&` 連起來。乙不算能跑，所以不會設 QUEUED。"
+            },
+            {
+              "text": "`0x80`，乙解除暫停並進了佇列",
+              "misconception": "以為 `ready_thread` 會順便清掉阻擋位元",
+              "why": "這個函式只檢查能不能跑，不會幫忙清掉 SUSPENDED。清掉要由別的程式先做。"
+            },
+            {
+              "text": "`0x00`，乙解除暫停但沒進佇列",
+              "misconception": "把檢查狀態當成清除狀態",
+              "why": "`if` 只讀取 `thread_state`，沒有改它。SUSPENDED 還在。"
+            }
+          ],
+          "evidence": [
+            "條件有兩半：還沒在佇列上，而且能跑",
+            "兩者都成立，才呼叫 queue_thread"
+          ]
+        }
+      ],
+      "reteach": "想像演唱會門口。驗過票的人手上會蓋一個章，工作人員看手背就知道，不用翻名冊。有章表示已經登記過，不必再登記一次。沒有章的人，工作人員還會看另一個條件。QUEUED 就是這個章。想一想 `if` 裡的另一半在檢查什麼。比喻到這裡為止：執行緒離開佇列時，這個章會被清掉，下次可以再蓋。",
+      "deeper": {
+        "q": "main 正在 CPU 上跑，為什麼 QUEUED 還設著？",
+        "a": "單核時，正在跑的執行緒要留在 ready queue 裡。sched.c 的註解說明，不這樣做的話，每個架構的換人組語都得負責把它放回去。所以 QUEUED 表示「在佇列上」，不表示「還沒輪到」。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "跟著 main 走完它的一生",
+      "probe": {
+        "id": "s4-probe",
+        "q": "核心剛用 `z_setup_new_thread` 填好一個新執行緒的結構。你覺得它馬上就可以被排程器選上嗎？",
+        "options": [
+          {
+            "text": "可以，建立好就等於開始跑",
+            "level": "misconception",
+            "reply": "「資料填好」和「可以開始」是兩件事。往下看它的第一個狀態是什麼，那個狀態算不算能跑？"
+          },
+          {
+            "text": "可以，但要排在其他執行緒後面",
+            "level": "partial",
+            "reply": "你想到要排隊了。不過排隊之前，還要先過「能不能跑」那一關。留意它剛建立時的值。"
+          },
+          {
+            "text": "還不行，要等核心明確讓它開始",
+            "level": "solid",
+            "reply": "對。往下看核心用哪一個位元先擋住它，後來又分哪幾步放行。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想像新同事報到，座位和電腦都準備好了。這時他就開始接案子了嗎，還是要等主管通知？"
+          }
+        ],
+        "evidence": [
+          "讓它在被明確叫醒前不會被選上"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "main 在 ready queue 上，值是 `0x80`。假設 `halt_thread` 用 DEAD 結束它時，漏掉了 `dequeue_thread` 那一行。做完後 main 會是什麼樣子？",
+          "options": [
+            {
+              "text": "`0x08`，已經離開 ready queue",
+              "misconception": "以為設定 DEAD 會順便清掉 QUEUED",
+              "why": "設定 DEAD 用的是 `|=`，只會多一個位元。清掉 QUEUED 是 `dequeue_thread` 做的事。"
+            },
+            {
+              "text": "`0x80`，還留在 ready queue 上",
+              "misconception": "以為漏掉一行，DEAD 也不會設",
+              "why": "設定 DEAD 的那一行在前面，已經執行了。漏掉的只有移出佇列那一步。"
+            },
+            {
+              "text": "`0x00`，已經離開 ready queue",
+              "misconception": "以為結束執行緒會把狀態歸零",
+              "why": "`halt_thread` 沒有把狀態歸零。它把 DEAD 加上去，讓這個執行緒之後不算能跑。"
+            },
+            {
+              "text": "`0x88`，還留在 ready queue 上",
+              "correct": true,
+              "why": "DEAD（`0x08`）加上去了，QUEUED（`0x80`）沒有清掉，所以是 `0x88`。它死了卻還排在隊伍裡，這就是那一行不能少的原因。"
+            }
+          ],
+          "evidence": [
+            "dequeue_thread 把它移出佇列，同時清掉 QUEUED",
+            "第一行把 DEAD 設起來"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "執行緒乙在 ready queue 上，值是 `0x80`。這次呼叫原本的 `halt_thread`，但 `new_state` 傳 `_THREAD_SUSPENDED`（bit 4）。做完後乙會是什麼樣子？",
+          "options": [
+            {
+              "text": "`0x90`，還留在 ready queue 上",
+              "misconception": "以為只有結束執行緒時才會移出佇列",
+              "why": "看程式碼的順序：檢查 QUEUED 和移出佇列，都在判斷 `new_state` 是不是 DEAD 之前。"
+            },
+            {
+              "text": "`0x10`，已經離開 ready queue",
+              "correct": true,
+              "why": "先加上 SUSPENDED，變成 `0x90`。乙在佇列上，所以再移出並清掉 QUEUED，剩下 `0x10`。"
+            },
+            {
+              "text": "`0x08`，已經離開 ready queue",
+              "misconception": "以為 `halt_thread` 一律把執行緒設成 DEAD",
+              "why": "設哪一個位元，由傳進來的 `new_state` 決定。這次傳的是 SUSPENDED。"
+            },
+            {
+              "text": "`0x00`，已經離開 ready queue",
+              "misconception": "以為移出佇列會清掉所有位元",
+              "why": "移出佇列時只清掉 QUEUED。剛加上的 SUSPENDED 還在。"
+            }
+          ],
+          "evidence": [
+            "thread->base.thread_state |= new_state;",
+            "dequeue_thread 把它移出佇列，同時清掉 QUEUED"
+          ]
+        }
+      ],
+      "reteach": "想像員工的識別證上有幾個勾選欄，辦公室牆上另有一張班表。報到時勾「還沒開始」。通知上工時擦掉這個勾，排進班表時再勾「在班表上」。離職時勾「已離職」，把名字從班表拿掉，並擦掉「在班表上」。識別證和班表要一起改，少改一邊，紀錄就和實際不符。比喻到這裡為止：勾選欄是 `thread_state` 的位元，班表是 ready queue，改的人是核心，不是執行緒自己。",
+      "deeper": {
+        "q": "新執行緒的初始狀態如果是 `0x00`，不是 `0x04`，照第 2 節的判斷會有什麼不同？",
+        "a": "`0x00` 沒有任何阻擋位元，所以會被當成能跑。Zephyr 先設 SLEEPING（`0x04`），讓它在被明確叫醒之前不算能跑，也就不會被選上。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓 idle 不排隊也一定有得跑",
+      "probe": {
+        "id": "s5-probe",
+        "q": "main 結束了，也沒有其他執行緒能跑。你覺得這時 CPU 會怎麼辦？",
+        "options": [
+          {
+            "text": "停在這裡，整個系統就結束了",
+            "level": "misconception",
+            "reply": "一般電腦上的程式結束後，還有作業系統接手。這裡的核心也還在，往下看它準備了誰。"
+          },
+          {
+            "text": "換上一個專門墊檔的執行緒",
+            "level": "solid",
+            "reply": "對。往下看它怎麼建立，也留意它和 main 的狀態差在哪一個位元。"
+          },
+          {
+            "text": "留在 main 裡空轉，等別人醒來",
+            "level": "partial",
+            "reply": "「等別人醒來」是對的。不過 main 已經結束了，那麼要由誰來等？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想像店裡沒有客人的時候。店還開著，總要有人留在店裡。"
+          }
+        ],
+        "evidence": [
+          "沒有任何執行緒能跑時，CPU 還是有一個執行緒可以交出去"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "在 B1，程式停在 main 裡時，GDB 看到 idle 的 `thread_state` 是 `0x00`。這代表什麼？",
+          "options": [
+            {
+              "text": "idle 能跑，但不在 ready queue 上",
+              "correct": true,
+              "why": "阻擋位元都是 0，所以能跑。QUEUED 也是 0，所以不在佇列上。"
+            },
+            {
+              "text": "idle 不能跑，要等 main 結束才解除",
+              "misconception": "把「還沒輪到」當成「不能跑」",
+              "why": "`0x00` 沒有任何阻擋位元，所以 idle 現在就算能跑，只是沒有被選上。"
+            },
+            {
+              "text": "idle 能跑，排在 ready queue 最後面",
+              "misconception": "以為 idle 靠最低的優先級排在隊伍最後",
+              "why": "在佇列上的執行緒，QUEUED 會是 1。idle 的值是 `0x00`，表示它不在隊伍裡。"
+            },
+            {
+              "text": "idle 還沒建立好，狀態還沒填入",
+              "misconception": "把 0 當成還沒初始化",
+              "why": "idle 剛建立時是 `0x04`。變成 `0x00`，是因為 `init_idle_thread` 已經清掉 SLEEPING。"
+            }
+          ],
+          "evidence": [
+            "idle 能跑但永遠不進 ready queue",
+            "兩者都「能跑」（阻擋位元都是 0），差別只在 QUEUED"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "在 B1，main 已經結束，執行緒甲正在睡，沒有別人。`next_up` 選一次人。後來甲醒來並進了 ready queue，`next_up` 再選一次。兩次各選到誰？",
+          "options": [
+            {
+              "text": "兩次都是甲，因為甲的優先級比較高",
+              "misconception": "以為睡著的執行緒也會被選上",
+              "why": "第一次選人時，甲在睡，不在 ready queue 上。這時還輪不到比優先級。"
+            },
+            {
+              "text": "兩次都是 idle，因為 idle 正在跑",
+              "misconception": "以為已經在跑的執行緒會被優先留下",
+              "why": "第二次選人時，佇列裡有甲。佇列有人，`next_up` 就不會走到 `idle_thread` 那一邊。"
+            },
+            {
+              "text": "先是 idle，等甲進了佇列就換成甲",
+              "correct": true,
+              "why": "第一次佇列是空的，所以回傳 `idle_thread`。第二次佇列裡有甲，就選甲。"
+            },
+            {
+              "text": "第一次選不到人，第二次才選到甲",
+              "misconception": "以為佇列空的時候就沒有執行緒可以選",
+              "why": "佇列空時，`next_up` 會回傳 `idle_thread`，所以第一次也有得選。"
+            }
+          ],
+          "evidence": [
+            "佇列裡有就用佇列的，沒有就回傳 idle_thread"
+          ]
+        }
+      ],
+      "reteach": "想像一間小診所，病人照號碼牌看診。診間還有一位留守人員，他隨時可以坐鎮，卻從來不抽號碼牌。所以要分清楚兩件事：有沒有空，和有沒有抽號碼牌。idle 就是留守人員，號碼牌就是 QUEUED。比喻到這裡為止：idle 也是一個執行緒，它也有自己的 `struct k_thread` 和優先級。",
+      "deeper": {
+        "q": "在 B1，假設有人在 `init_idle_thread` 最後多呼叫一次 `z_ready_thread`，idle 的 `thread_state` 會變成什麼？",
+        "a": "會變成 `0x80`。它原本是 `0x00`，沒被擋住，也不在佇列上，所以會設上 QUEUED 並進入 ready queue。這樣 idle 就會跟一般執行緒一起排隊、一起比優先級，正是這一節想避免的事。"
+      }
+    }
+  ]
+}

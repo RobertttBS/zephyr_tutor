@@ -4,17 +4,20 @@
 const fs = require('fs');
 const path = require('path');
 const { conclusion } = require('./page');
+const { lessonNo, lessonCode } = require('./bank');
 
 const pad = n => String(n).padStart(2, '0');
 const day = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const time = d => `${pad(d.getHours())}${pad(d.getMinutes())}`;
 const one = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+/** 標題前面加章回（Ch5-5），很多回的筆記才分得開 */
+const titled = (lesson, page) => { const n = lessonNo(lesson.bank.id); return `${n ? `Ch${lessonCode(n)} ` : ''}${page.title}`; };
 const LABEL = { passed: '通過', review: '待複習', skipped: '跳過', open: '未完成' };
 
 function renderNote({ lesson, page, summary, takeaways = [], now = new Date() }) {
   const scope = lesson.scope, open = scope.filter(r => r.status !== 'passed'), wip = open.length > 0;
   const L = [];
-  L.push('---', `title: ${JSON.stringify(`${page.title}（蘇格拉底對話）`)}`, `date: ${day(now)}`, 'tags:', '  - zephyr', '  - socratic');
+  L.push('---', `title: ${JSON.stringify(`${titled(lesson, page)}（蘇格拉底對話）`)}`, `date: ${day(now)}`, 'tags:', '  - zephyr', '  - socratic');
   if (wip) L.push('  - wip');
   L.push(`source: ${JSON.stringify(lesson.bank.page)}`, '---', '');
 
@@ -49,7 +52,7 @@ function renderNote({ lesson, page, summary, takeaways = [], now = new Date() })
 
 function saveNote({ dir, lesson, page, summary, takeaways, now = new Date() }) {
   fs.mkdirSync(dir, { recursive: true });
-  const base = `${day(now)} ${time(now)} ${page.title}`.replace(/[\\/:*?"<>|#^[\]]/g, '-');
+  const base = `${day(now)} ${time(now)} ${titled(lesson, page)}`.replace(/[\\/:*?"<>|#^[\]]/g, '-');
   const text = renderNote({ lesson, page, summary, takeaways, now });
   for (let i = 1; ; i++) {
     const file = path.join(dir, `${base}${i > 1 ? ` (${i})` : ''}.md`);
@@ -59,8 +62,8 @@ function saveNote({ dir, lesson, page, summary, takeaways, now = new Date() }) {
 
 const WHO = { me: '我', tutor: '家教', question: '題目', graded: '作答' };
 /** 對話全文，和筆記放在一起。語音轉文字可能聽錯，所以不當成筆記內容 */
-function saveTranscript({ dir, note, page, lines }) {
-  const L = ['---', `title: ${JSON.stringify(`${page.title}（逐字稿）`)}`, 'tags:', '  - zephyr', '  - transcript', '---', '', `筆記：[[${note.replace(/\.md$/, '')}]]。語音自動轉成文字，可能有錯字。`, ''];
+function saveTranscript({ dir, note, lesson, page, lines }) {
+  const L = ['---', `title: ${JSON.stringify(`${titled(lesson, page)}（逐字稿）`)}`, 'tags:', '  - zephyr', '  - transcript', '---', '', `筆記：[[${note.replace(/\.md$/, '')}]]。語音自動轉成文字，可能有錯字。`, ''];
   for (const l of lines) {
     const text = one(l?.text).replace(/</g, '\\<'), d = new Date(l?.t);
     if (!text) continue;

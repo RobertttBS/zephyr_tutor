@@ -1,0 +1,130 @@
+{
+  "page": "codestory/12-pm/02-pick-state.html",
+  "title": "挑最深、又來得及回來的狀態",
+  "vocab": ["Zephyr", "devicetree", "overlay", "min-residency-us", "exit-latency-us", "nap", "doze", "deep", "runtime-idle", "suspend-to-idle", "standby", "policy", "pm_policy_next_state", "pm_system_suspend", "pm_state_force", "k_cpu_idle", "tick", "NULL", "電源狀態", "最短停留", "醒來延遲", "門檻", "微秒", "節點", "陣列"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "列出這顆晶片能睡的幾種深度",
+      "probe": {
+        "id": "s1-probe",
+        "q": "每顆晶片能睡的深度都不一樣，同一份 Zephyr 核心卻要支援很多種晶片。你覺得核心怎麼知道手上這顆能怎麼睡？",
+        "options": [
+          { "text": "由硬體描述檔用固定格式列出來", "level": "solid", "reply": "方向對了。往下看每一種深度要寫哪些資料，並分清楚兩個時間數字各代表什麼。" },
+          { "text": "核心開機時每種都試睡一次來測量", "level": "partial", "reply": "你想到深度和時間要有人提供。但能不能在開機之前就準備好？往下看資料寫在哪裡。" },
+          { "text": "核心程式裡寫死了每顆晶片的資料", "level": "misconception", "reply": "這樣每出一顆新晶片，都要改核心的程式。Ch2 有一種檔案專門描述硬體，還記得嗎？" },
+          { "text": "不確定", "level": "unsure", "reply": "先回想 Ch2：板子上有哪些硬體，是寫在哪一種檔案裡告訴核心的？" }
+        ],
+        "evidence": ["每顆晶片能睡的方式不一樣，核心不可能寫死", "Zephyr 用 devicetree（Ch2 的硬體描述檔）來寫"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "某個狀態寫著 `min-residency-us` 是 200000，`exit-latency-us` 是 5000。1000 微秒是 1 ms。哪一句說對了這個狀態？",
+          "options": [
+            { "text": "最多只能待 200 ms，醒來要花 5 ms", "misconception": "把最短停留當成停留上限", "why": "min 是最少的意思。它說的是至少要待多久才划算，沒有限制最多待多久。" },
+            { "text": "進去要花 200 ms，醒來要花 5 ms", "misconception": "把最短停留當成進入狀態花的時間", "why": "`min-residency-us` 說的是要在裡面待多久才划算，不是走進去要多久。" },
+            { "text": "至少待 200 ms 才划算，醒來要花 5 ms", "correct": true, "why": "`min-residency-us` 是待多久才划算，`exit-latency-us` 是醒來要花多久。" },
+            { "text": "至少待 5 ms 才划算，醒來要花 200 ms", "misconception": "把兩個屬性的意思對調了", "why": "residency 是停留，exit 是離開。200 ms 說的是停留，5 ms 說的是離開時醒來的時間。" }
+          ],
+          "evidence": ["min-residency-us 是「進去之後至少要待多久才划算」，exit-latency-us 是「醒來要花多久」"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "你要在 overlay 加一個狀態：醒來要花 3 ms，至少待 80 ms 才划算。`min-residency-us` 和 `exit-latency-us` 依序該填多少？",
+          "options": [
+            { "text": "3000 和 80000", "misconception": "以為照題目說的先後順序填就對了", "why": "這樣變成待 3 ms 就划算，醒來卻要 80 ms，意思相反了。" },
+            { "text": "80000 和 3000", "correct": true, "why": "停留 80 ms 是 80000 微秒，醒來 3 ms 是 3000 微秒，各填進對應的屬性。" },
+            { "text": "80 和 3", "misconception": "以為屬性的單位是毫秒", "why": "屬性名稱結尾的 us 是微秒。填 80 只代表 80 微秒，差了 1000 倍。" },
+            { "text": "83000 和 3000", "misconception": "以為最短停留要先把醒來的時間加進去", "why": "兩個屬性各寫各的時間。先加進去，80 ms 就會被寫成 83 ms。" }
+          ],
+          "evidence": ["min-residency-us 是「進去之後至少要待多久才划算」，exit-latency-us 是「醒來要花多久」", "min-residency-us = <30000>;", "nap | runtime-idle | 30000 µs | 0 µs | 3 tick"]
+        }
+      ],
+      "reteach": "想像你在考慮午休要不要回家睡。第一個問題是：在家要躺多久，這趟才值得？第二個問題是：鬧鐘響了之後，要多久才能清醒？這是兩件不同的事，要分開回答。前一個像 `min-residency-us`，後一個像 `exit-latency-us`。比喻到這裡為止：devicetree 寫的是固定的數字，填的時候要看屬性名稱結尾的單位。",
+      "deeper": { "q": "核心執行的時候，需要讀 overlay 這個文字檔嗎？", "a": "不需要。編譯時，巨集就把每個節點變成 `struct pm_state_info` 的初始值，排成一個陣列。執行時直接讀陣列，順序和 `cpu-power-states` 寫的一樣。" }
+    },
+    {
+      "n": 2,
+      "title": "由淺到深挑出最深的那一個",
+      "probe": {
+        "id": "s2-probe",
+        "q": "晶片有淺、中、深三種睡法，越深越省電，但也需要越長的時間。這次的空檔只夠用淺和中兩種。你會選哪一種？",
+        "options": [
+          { "text": "選深的，省電效果最好", "level": "misconception", "reply": "省電效果要睡得夠久才拿得到。往下讀時想一下：時間不夠還硬睡，工作到了會怎樣？" },
+          { "text": "選淺的，最不容易來不及", "level": "partial", "reply": "你有考慮到來得及醒來，這很重要。再想一步：既然中的也來得及，選淺的少了什麼？" },
+          { "text": "選中的，夠用的裡面它最省電", "level": "solid", "reply": "想法對了。往下看程式怎麼判斷「夠用」：它拿剩下的時間和什麼數字比？" },
+          { "text": "不確定", "level": "unsure", "reply": "先列出兩個條件：要省電，也要來得及醒來。哪些選擇兩個條件都符合？" }
+        ],
+        "evidence": ["從清單裡選出「時間夠用」的最深狀態"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "用這一節表格裡的 nap、doze、deep，三個都可以用。每個 tick 是 10 ms。剩下 51 個 tick 時，policy 會選哪一個？",
+          "options": [
+            { "text": "deep，因為 510 ms 超過它的最短停留", "misconception": "以為只要比最短停留的時間", "why": "deep 的最短停留是 500 ms，還要加上醒來的 20 ms。門檻是 52 個 tick，51 不夠。" },
+            { "text": "nap，因為它是第一個通過的狀態", "misconception": "以為找到第一個通過的狀態就停", "why": "nap 通過後只是先記下來。迴圈會繼續看更深的狀態，通過了就蓋掉它。" },
+            { "text": "沒有狀態，因為有一個沒通過", "misconception": "以為其中一個沒通過，整次就放棄", "why": "碰到沒通過的只會停止往下看。前面已經記下的狀態還在，會照樣回傳。" },
+            { "text": "doze，因為它是最後一個通過的狀態", "correct": true, "why": "51 不小於 3，也不小於 11，但小於 deep 的門檻 52。最後記下來的是 doze。" }
+          ],
+          "evidence": ["deep | standby | 500000 µs | 20000 µs | 52 tick", "policy 由淺到深走訪，回傳最後一個通過的狀態"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "把 deep 的醒來延遲從 20000 微秒改成 0，其他數字和表格相同，三個狀態都可以用。每個 tick 是 10 ms。剩下 50 個 tick 時，會選哪一個？",
+          "options": [
+            { "text": "deep，剩下的時間剛好等於新的門檻", "correct": true, "why": "新的門檻是 500 ms 加 0，也就是 50 個 tick。程式在剩下的比門檻少時才跳出，50 不小於 50，所以通過。" },
+            { "text": "doze，剩下的時間要超過門檻才算通過", "misconception": "以為剛好等於門檻不算通過", "why": "看程式碼的比較：`ticks < min_residency_ticks` 才會跳出。相等時不會跳出。" },
+            { "text": "doze，deep 的門檻還是原本的 52", "misconception": "以為改醒來延遲不會影響門檻", "why": "門檻是最短停留加上醒來延遲。醒來延遲變了，門檻也要重算。" },
+            { "text": "nap，醒來延遲是 0 的狀態會先被選走", "misconception": "以為醒來延遲是 0 的狀態優先", "why": "延遲是 0 只會讓門檻低一點。選哪一個，還是看最後一個通過的狀態。" }
+          ],
+          "evidence": ["if (ticks < min_residency_ticks) {", "每個狀態把停留時間加醒來延遲，換成 tick（無條件進位），這就是門檻"]
+        }
+      ],
+      "reteach": "想像你有一段空檔，想出門逛逛，店家由近到遠排好。每家店都要算兩段時間：逛多久才值得，加上趕回來要多久。你從最近的店開始算，時間夠就先記下這家，再看下一家。算到時間不夠的那家，就停下來，去最後記下的那家。比喻到這裡為止：核心只比 tick 數，時間剛好夠時算不算通過，要看程式碼裡的比較符號。",
+      "deeper": { "q": "如果清單寫反，變成 deep、doze、nap，剩下 31 個 tick 時會怎樣？", "a": "第一圈就拿 deep 的門檻 52 來比，31 不夠，迴圈馬上跳出。這時還沒有記下任何狀態，所以回傳 NULL。其實 doze 和 nap 都夠用，只是沒有機會看到。" }
+    },
+    {
+      "n": 3,
+      "title": "沒有一個划算時放棄",
+      "probe": {
+        "id": "s3-probe",
+        "q": "剩下的時間很短，連最淺的狀態都不划算。你覺得負責挑狀態的函式該怎麼回答？",
+        "options": [
+          { "text": "還是給最淺的狀態，它最接近", "level": "misconception", "reply": "最接近，但還是不划算。往下看程式有沒有留一個不必硬選的答案。" },
+          { "text": "回答「這次沒有合適的」", "level": "solid", "reply": "對。往下看這個回答用什麼值表示，它又會怎麼一路傳回給 idle。" },
+          { "text": "回報錯誤，讓系統停下來處理", "level": "misconception", "reply": "你想到要讓呼叫的人知道結果。但時間短是很常見的事，它算是出錯了嗎？" },
+          { "text": "不確定", "level": "unsure", "reply": "先想像你請朋友從三件外套裡挑一件合身的，結果都不合身。他該怎麼回答你？" }
+        ],
+        "evidence": ["PM 不能硬選一個，要有辦法說「這次不做」"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "用範例的三個狀態，三個都可以用，也沒有人指定狀態。上一次閒置剩的時間太短，policy 回傳 NULL。這一次剩 81 個 tick，會怎樣？",
+          "options": [
+            { "text": "重新挑一次，這次選到 deep", "correct": true, "why": "NULL 只說明上一次不值得。這次拿新的 81 去問，超過 deep 的門檻 52，所以選到 deep。" },
+            { "text": "沿用上次的 NULL，不再問 policy", "misconception": "把 NULL 當成 PM 從此關閉", "why": "NULL 不是錯誤，也不會關掉 PM。每次閒置都會用新的 tick 數重新問。" },
+            { "text": "先從 nap 開始，之後才逐次加深", "misconception": "以為每次閒置只能加深一級", "why": "由淺到深是同一次挑選裡的迴圈順序。一次就會走完，不會分成好幾次閒置。" },
+            { "text": "回報錯誤，因為上次沒有挑到", "misconception": "把 NULL 當成需要處理的錯誤", "why": "沒挑到是正常結果，不會留下錯誤紀錄，也不影響這一次。" }
+          ],
+          "evidence": ["它只代表「這次不值得」，下一次 idle 迴圈會拿新的 tick 數重新問一次"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "用範例的三個狀態，三個都可以用，也沒有人指定狀態。上一次閒置選到 deep。這一次只剩 2 個 tick，會怎樣？",
+          "options": [
+            { "text": "沿用 deep，因為上次已經選好了", "misconception": "以為選過的狀態會留到下一次", "why": "上次選 deep，是因為上次時間夠。這次只剩 2 個 tick，要用新的數字重新比。" },
+            { "text": "退一級改用 doze，再看時間夠不夠", "misconception": "以為每次閒置是在上次的狀態附近調整", "why": "挑選每次都從最淺的 nap 開始比，不會從上次的狀態往回退。" },
+            { "text": "不進任何狀態，由 idle 做普通待命", "correct": true, "why": "2 比最淺的門檻 3 還小，policy 回傳 NULL，`pm_system_suspend` 回傳 false，idle 改走 `k_cpu_idle`。" },
+            { "text": "改用最淺的 nap，因為總要選一個", "misconception": "以為每次閒置都得選出一個狀態", "why": "nap 的門檻是 3 個 tick，2 不夠。PM 可以回答這次不做，不必硬選。" }
+          ],
+          "evidence": ["剩 2 個 tick 時，連最淺的狀態門檻（3）都不到", "沒有挑到就是 NULL，回傳 false，idle 走 k_cpu_idle"]
+        }
+      ],
+      "reteach": "想像你每次出門前都問管家：「今天穿哪件外套？」他看當天的氣溫回答。他說「今天沒有適合的」，不是外套壞了，也不是以後都不用問他。明天你還是照樣問，他照樣看明天的氣溫。管家就是 policy，氣溫就是剩下的 tick。比喻到這裡為止：管家憑感覺挑，policy 是拿 tick 和每個狀態的門檻比。",
+      "deeper": { "q": "如果應用程式先用 `pm_state_force` 指定了 deep，而這次只剩 2 個 tick，這段程式會選什麼？", "a": "會選 deep。有指定狀態時，程式直接採用，不會去問 policy，所以也不會比門檻。採用之後指定會被清成 NULL，再下一次就回到由 policy 挑選。" }
+    }
+  ]
+}
