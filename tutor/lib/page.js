@@ -30,12 +30,15 @@ function figText(f) {
     for (const st of f.states || [f]) {
       if (st.name) out.push(`狀態：${strip(st.name)}`);
       out.push(st.regions.map(r => strip(r.label) + (r.sub ? `（${strip(r.sub)}）` : '')).join('、'));
-      for (const p of [...(st.ptrs || []), ...(st.spans || [])]) out.push(strip(p.label));
+      const at = id => { const [rid, end] = String(id ?? '').split(':'); const r = st.regions.find(x => x.id === rid); return r ? strip(r.label) + (end ? ' 的結尾' : '') : ''; };
+      for (const p of st.ptrs || []) out.push(strip(p.label) + (at(p.at) ? `（指向 ${at(p.at)}）` : ''));
+      for (const p of st.spans || []) out.push(strip(p.label) + (at(p.from) ? `（範圍 ${at(p.from)}${p.to !== p.from && at(p.to) ? ` 到 ${at(p.to)}` : ''}）` : ''));
       if (st.note) out.push(strip(st.note));
     }
   } else if (f.type === 'struct') {
-    for (const s of f.structs || [f]) for (const x of s.fields) {
-      if (x.gap == null) out.push([x.name, x.type, x.val, x.note].filter(v => v != null).map(strip).join(' '));
+    for (const s of f.structs || [f]) {
+      if (s !== f && s.name) out.push(`〈${strip(s.name)}〉`);
+      for (const x of s.fields) out.push(x.gap != null ? `… ${x.gap === true ? '' : strip(x.gap)}`.trim() : [x.name, x.type, x.val, x.note].filter(v => v != null).map(strip).join(' '));
     }
   } else if (f.type === 'chain') {
     for (const it of f.items) out.push([it.fn, it.file, it.note].filter(Boolean).map(strip).join(' '));
@@ -45,6 +48,7 @@ function figText(f) {
     for (const e of f.edges || []) out.push(`${name[e.from]} → ${name[e.to]}${e.label ? `：${strip(e.label)}` : ''}`);
   } else if (f.type === 'queue') {
     out.push(f.slots.map((s, i) => `[${s.idx ?? i}] ${strip(s.label)}`).join('、'));
+    for (const p of f.ptrs || []) { const s = f.slots[p.at] || f.slots.find(x => x.id === p.at); out.push(strip(p.label) + (s ? `（指向 ${strip(s.label)}）` : '')); }
   }
   if (f.caption) out.push(strip(f.caption));
   return out.join('\n');
@@ -54,7 +58,7 @@ function blockText(b) {
   if (b.type === 'p') return strip(b.html);
   if (b.type === 'code') {
     const lines = b.lines.map(l => (l.gap ? `… 略過 ${l.gap} 行` : `${l.n}: ${l.t}${l.off ? '   // 這個組態不會編進去' : ''}`));
-    return `【程式碼】${b.file}\n${lines.join('\n')}${b.note ? `\n${strip(b.note)}` : ''}`;
+    return `【程式碼】${b.file}${b.title && b.title !== b.file ? `（${strip(b.title)}）` : ''}\n${lines.join('\n')}${b.note ? `\n${strip(b.note)}` : ''}`;
   }
   if (b.type === 'fig') return figText(b.fig);
   if (b.type === 'aside') return `【${b.title || '補充'}】${strip(b.html)}${b.limit ? `\n${strip(b.limit)}` : ''}`;
