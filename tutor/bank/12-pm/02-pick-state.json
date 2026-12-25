@@ -23,11 +23,11 @@
           "q": "某個狀態寫著 `min-residency-us` 是 200000，`exit-latency-us` 是 5000。1000 微秒是 1 ms。哪一句說對了這個狀態？",
           "options": [
             { "text": "最多只能待 200 ms，醒來要花 5 ms", "misconception": "把最短停留當成停留上限", "why": "min 是最少的意思。它說的是至少要待多久才划算，沒有限制最多待多久。" },
-            { "text": "進去要花 200 ms，醒來要花 5 ms", "misconception": "把最短停留當成進入狀態花的時間", "why": "`min-residency-us` 說的是要在裡面待多久才划算，不是走進去要多久。" },
+            { "text": "進去要花 200 ms，醒來要花 5 ms", "misconception": "把最短停留當成進入狀態花的時間", "why": "`min-residency-us` 說的是至少要待多久才划算。進去花的時間只是其中一部分。" },
             { "text": "至少待 200 ms 才划算，醒來要花 5 ms", "correct": true, "why": "`min-residency-us` 是待多久才划算，`exit-latency-us` 是醒來要花多久。" },
             { "text": "至少待 5 ms 才划算，醒來要花 200 ms", "misconception": "把兩個屬性的意思對調了", "why": "residency 是停留，exit 是離開。200 ms 說的是停留，5 ms 說的是離開時醒來的時間。" }
           ],
-          "evidence": ["min-residency-us 是「進去之後至少要待多久才划算」，exit-latency-us 是「醒來要花多久」"]
+          "evidence": ["min-residency-us 是「至少要待多久才划算」，進入狀態花的時間也算在內。exit-latency-us 是「醒來要花多久」"]
         },
         {
           "id": "s1-c2",
@@ -38,7 +38,7 @@
             { "text": "80 和 3", "misconception": "以為屬性的單位是毫秒", "why": "屬性名稱結尾的 us 是微秒。填 80 只代表 80 微秒，差了 1000 倍。" },
             { "text": "83000 和 3000", "misconception": "以為最短停留要先把醒來的時間加進去", "why": "兩個屬性各寫各的時間。先加進去，80 ms 就會被寫成 83 ms。" }
           ],
-          "evidence": ["min-residency-us 是「進去之後至少要待多久才划算」，exit-latency-us 是「醒來要花多久」", "min-residency-us = <30000>;", "nap | runtime-idle | 30000 µs | 0 µs | 3 tick"]
+          "evidence": ["min-residency-us 是「至少要待多久才划算」，進入狀態花的時間也算在內。exit-latency-us 是「醒來要花多久」", "min-residency-us = <30000>;", "nap | runtime-idle | 30000 µs | 0 µs | 3 tick"]
         }
       ],
       "reteach": "想像你在考慮午休要不要回家睡。第一個問題是：在家要躺多久，這趟才值得？第二個問題是：鬧鐘響了之後，要多久才能清醒？這是兩件不同的事，要分開回答。前一個像 `min-residency-us`，後一個像 `exit-latency-us`。比喻到這裡為止：devicetree 寫的是固定的數字，填的時候要看屬性名稱結尾的單位。",

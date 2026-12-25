@@ -175,7 +175,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'w-kt', label: 'z_main_thread', from: 'w-state', to: 'w-arch', side: 'bottom' },
       { id: 'w-ms', label: 'z_main_stack', from: 'w-frame', to: 'w-stk', side: 'bottom' },
     ],
-    caption: '左半是 z_main_thread（.bss），右半是 z_main_stack（noinit）。硬體 frame 裡依序是 r0–r3、r12、lr、pc、xPSR。callee_saved.psp 這一格是兩邊之間唯一的連結。',
+    caption: '左半是 z_main_thread（.bss），右半是 z_main_stack（noinit）。硬體 frame 裡依序是 r0–r3、r12、lr、pc、xPSR。要從左半找到這塊 frame，靠的就是 callee_saved.psp 這一格。',
   })
   .p('換句話說，<b>一個被換下的執行緒，在 CPU 上沒有留下任何東西</b>。要讓它回來，只需要 <code>struct k_thread</code> 的位址。下一回 PendSV 對 idle 做的，就是反過來的動作。')
   .aside('main 這次是 abort，存下的狀態不會再被用到。換成一般情況，例如執行緒呼叫 <code>k_sleep</code> 被換下，這張圖完全一樣：PendSV 不知道、也不在乎它為什麼被換下。', { kind: 'note' })

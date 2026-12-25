@@ -46,7 +46,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .p(`順序是固定的：${r('m-def', '板子的 defconfig')} 最前，接著板子的版本和擴充、${r('m-prj', '應用程式的 <code>CONF_FILE</code>')}（預設是 <code>prj.conf</code>）、shield（插在板子上的擴充板）的、${r('m-ext', '<code>EXTRA_CONF_FILE</code>')}，` +
-     `接著是${r('m-cli', '命令列上的 <code>-DCONFIG_XXX=…</code>')}（CMake 先把它們寫成一個暫存片段），${r('m-bin', '最後是 build 目錄裡的 <code>*.conf</code>')}。<code>B1</code> 只有前兩項有東西。`,
+     `接著是${r('m-cli', '命令列上的 <code>-DCONFIG_XXX=…</code>')}（CMake 先把它們寫成一個暫存片段），${r('m-bin', '最後是 build 目錄裡的 <code>*.conf</code>')}。<code>B1</code> 只有板子的 defconfig 和 <code>prj.conf</code> 這兩項。`,
      { cite: [CF, 'zephyr_file(CONF_FILES ${APPLICATION_CONFIG_DIR} KCONF CONF_FILE NAMES "prj.conf" SUFFIX ${FILE_SUFFIX} REQUIRED)'] })
   .fig({
     type: 'queue', id: 'frags',
@@ -98,7 +98,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     ],
     caption: '<code>B1</code> 本身的 prj.conf 是空的，所以這裡用實驗多加一個只有 <code>CONFIG_MAIN_STACK_SIZE=2048</code> 的 a.conf，看後面的片段怎麼蓋過預設值。',
   })
-  .aside('第二次設定（build 目錄已有 <code>.config</code>）通常不會重新合併：<code>kconfig.cmake</code> 把所有片段和所有 Kconfig 檔的 <b>MD5</b>（檔案內容的雜湊指紋，改一個字指紋就會變）串起來存在 <code>.cmake.dotconfig.checksum</code>，沒變就把 <code>input_configs</code> 換成 <code>.config</code> 自己。第 1 回重跑 <code>--cmake-only</code> 時 log 印的是 <code>Loaded configuration \'…/build/zephyr/.config\'</code> 和 <code>No change to configuration</code>，就是這條路。這也代表：你用 <b>menuconfig</b>（在終端機裡用互動選單勾選 Kconfig 設定的工具）改過的 <code>.config</code>，只要片段沒變，就不會被片段蓋掉。',
+  .aside('第二次設定（build 目錄已有 <code>.config</code>）通常不會重新合併：<code>kconfig.cmake</code> 把所有片段、合併後的 <code>zephyr.dts</code> 和所有 Kconfig 檔的 <b>MD5</b>（檔案內容的雜湊指紋，改一個字指紋就會變）串起來存在 <code>.cmake.dotconfig.checksum</code>。全部沒變，就把 <code>input_configs</code> 換成 <code>.config</code> 自己。第 1 回重跑 <code>--cmake-only</code> 時 log 印的是 <code>Loaded configuration \'…/build/zephyr/.config\'</code> 和 <code>No change to configuration</code>，就是這條路。這也代表：你用 <b>menuconfig</b>（在終端機裡用互動選單勾選 Kconfig 設定的工具）改過的 <code>.config</code>，只要這些檔案都沒變，就不會被片段蓋掉。',
      { kind: 'deep' })
   .conclude('kconfig.py 先用 replace=True 載入第一份片段，其餘用 replace=False 疊加，同一個符號後設的值生效；多加 a.conf 後 MAIN_STACK_SIZE 從 1024 變成 2048。',
     { proof: 'scratchpad 實驗 <code>west build … --cmake-only -- -DEXTRA_CONF_FILE=a.conf</code>：log 依序 <code>Loaded configuration \'…/qemu_cortex_m3_defconfig\'</code>、<code>Merged configuration \'…/prj.conf\'</code>、<code>Merged configuration \'…/a.conf\'</code>；<code>.config</code> 得到 <code>CONFIG_MAIN_STACK_SIZE=2048</code>，<code>.config-trace.json</code> 記錄來源 <code>[\'assign\', [\'…/a.conf\', 1]]</code>（<code>B1</code> 本身是 <code>[\'default\', [\'…/kernel/Kconfig\', 144]]</code>）' })

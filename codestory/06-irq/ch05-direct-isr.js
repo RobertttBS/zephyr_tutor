@@ -99,7 +99,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       ex:  { has: 'z_arm_int_exit();', near: 226, refs: ['c-exit'] },
     },
   })
-  .p(`footer 只看一件事：${r('c-ret', '<code>_body</code> 的回傳值')}。不是 0 就呼叫 ${r('c-exit', '<code>z_arm_int_exit</code>')}。它就是上回的 <code>z_arm_exc_exit</code>，只是另一個名字：`,
+  .p(`footer 只看一件事：${r('c-ret', '<code>_body</code> 的回傳值')}。不是 0 就呼叫 ${r('c-exit', '<code>z_arm_int_exit</code>')}。它就是上回的 <code>z_arm_exc_exit</code>，同一個函式有兩個名字。<code>isr2</code> 是回傳 1 的例子：`,
      { cite: [EX, 'FUNC_ALIAS(z_arm_exc_exit, z_arm_int_exit, void);'] })
   .code({
     file: TEST, fn: 'ISR_DIRECT_DECLARE(isr2)', end: '#ifdef ISR3_OFFSET', to: '}',

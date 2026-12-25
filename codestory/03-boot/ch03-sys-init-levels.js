@@ -94,7 +94,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   })
   .p(`跟 <code>SYS_INIT</code> 比，有兩個差別。第一，欄位反過來：<code>init_fn</code> 是 NULL，<code>dev</code> 指向裝置。` +
      `裝置自己的 init 函式存在 <code>struct device</code> 裡，不在 init_entry 裡。`)
-  .p(`第二，sub_prio 不是 0，而是 <code>Z_DEVICE_INIT_SUB_PRIO(node_id)</code>。它取的是 devicetree 節點的<b>相依序號</b>，補成 5 位數字串，例如 UART0 的 ${r('d-row', '<code>00018</code>')}。` +
+  .p(`第二，sub_prio 不是固定填 0，而是 <code>Z_DEVICE_INIT_SUB_PRIO(node_id)</code>。它取的是 devicetree 節點的<b>相依序號</b>，補成 5 位數字串，例如 UART0 的 ${r('d-row', '<code>00018</code>')}。` +
      '這個序號是 devicetree 工具排好的：被依賴的節點序號比較小。',
      { cite: [[DH, '(DT_DEP_ORD_STR_SORTABLE(node_id)), (0))'], ['zephyr/include/zephyr/devicetree/ordinals.h', '#define DT_DEP_ORD_STR_SORTABLE(node_id) DT_CAT(node_id, _ORD_STR_SORTABLE)']] })
   .code({
@@ -220,7 +220,9 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     caption: '前三列是裝置，<code>SUB_</code> 後面是 devicetree 相依序號（第 2 節）；第 4 列是 SYS_INIT，<code>SUB_</code> 後面固定是 <code>0</code>。',
   })
   .p(`看第 ${r('t4', '4 列')}。它和前三列優先級都是 50，但排在後面。原因是名字比較：前三個是 <code>SUB_00018_</code>，它是 <code>SUB_0_</code>。` +
-     '前 5 個字元 <code>SUB_0</code> 都一樣，第 6 個字元一邊是 <code>0</code>（0x30），一邊是 <code>_</code>（0x5F），<code>0</code> 比較小，所以<b>同優先級的裝置項目都排在 SYS_INIT 項目前面</b>。')
+     '前 5 個字元 <code>SUB_0</code> 都一樣，第 6 個字元一邊是 <code>0</code>（0x30），一邊是 <code>_</code>（0x5F），<code>0</code> 比較小，所以<b>同優先級時，devicetree 裝置都排在 SYS_INIT 項目前面</b>。' +
+     '沒有 devicetree 節點的裝置是例外：它的 sub_prio 也是 0，和 SYS_INIT 只看名字分不出先後。',
+     { cite: [DH, '(DT_DEP_ORD_STR_SORTABLE(node_id)), (0))'] })
   .p(`有趣的是，第 ${r('t4', '4 列')}的 <code>uart_stellaris_init</code>（SoC 版本）做的事是在 <code>RCGC1</code> 暫存器打開三個 UART 的時脈；` +
      `而${r('t1 t2 t3', '前三列')}的驅動 init 已經在設定 UART 的鮑率和控制暫存器了。`,
      { cite: [[SOC, 'RCGC1 |= RCGC1_UART0_EN;'], [UART, 'baudrate_set(dev, data->baud_rate,']] })
@@ -231,7 +233,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
      '<code>soc_early_init_hook</code>、<code>board_early_init_hook</code> 在 <code>B1</code> 是空的；<code>k_kernel_init_pre_entry</code> 的區段在 <code>B1</code> 也是空的（起點等於終點）。' +
      '<code>z_smp_arch_init()</code> 在單核上什麼都不做。<br>驗收表裡的 <code>uart_console_init</code> 在 PRE_KERNEL_1，是因為 <code>B1</code> 開了 <code>CONFIG_EARLY_CONSOLE=y</code>；沒開時它在 POST_KERNEL。' +
      '它的優先級 60 大於 50，所以一定排在 UART 裝置之後。註解寫明：UART console 在 UART 裝置之後初始化。', { kind: 'deep' })
-  .conclude('同一等級、同一優先級時，名字排序讓裝置項目排在 SYS_INIT 前面；B1 的 UART 時脈因此在 3 個 UART 裝置之後才打開。',
+  .conclude('同一等級、同一優先級時，名字排序讓 devicetree 裝置排在 SYS_INIT 前面；B1 的 UART 時脈因此在 3 個 UART 裝置之後才打開。',
     { proof: '<code>zephyr.map</code> 裡優先級 50 的 section 依序是 <code>P_50_SUB_00018_</code>、<code>_00019_</code>、<code>_00022_</code>、<code>P_50_SUB_0_</code>' })
 
   .verify('<p>在 QEMU 用 GDB 停在 <code>z_cstart</code>，讀 <code>x/16wx &amp;__init_start</code>，再對照 <code>zephyr.map</code> 的 <code>.z_init_*</code> section 順序：</p>' +

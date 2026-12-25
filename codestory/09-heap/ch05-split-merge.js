@@ -68,7 +68,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       l: { has: 'set_left_chunk_size(h, right_chunk(h, rc), newsz);' },
     },
   })
-  .p('合併更簡單：左邊那塊的大小改成兩者之和，再讓右邊的鄰居知道新的 <code>LEFT_SIZE</code>。被併掉的表頭變成普通的資料，沒有人會再讀它。')
+  .p('合併更簡單：左邊那塊的大小改成兩者之和，再讓右邊的鄰居知道新的 <code>LEFT_SIZE</code>。被併掉的表頭變成普通的資料，正常使用時沒有人會再讀它。')
   .fig({
     type: 'memory', id: 'mg', title: '歸還 B（chunk 12）',
     states: [

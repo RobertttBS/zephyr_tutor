@@ -139,7 +139,7 @@
       "done": "同一個 10 ms 計時器：在 k_sched_lock 期間 ISR 照常執行 1 次；在 irq_lock 期間是 0 次，解鎖後才執行。資料會被 ISR 改到時，k_sched_lock 不夠。",
       "status": "written",
       "predict": {
-        "q": "main 呼叫 k_sched_lock 之後空轉 40 ms，計時器在第 10 ms 到期。計時器的 ISR 會執行嗎？",
+        "q": "main 呼叫 k_sched_lock 之後空轉 40 ms，一個 10 ms 的計時器在這段期間到期。計時器的 ISR 會執行嗎？",
         "a": "會。k_sched_lock 只阻止換執行緒，不影響中斷。"
       },
       "minutes": 8,
@@ -184,7 +184,7 @@
       "conclusions": [
         "ISR 在「檢查」和「睡著」之間執行時，叫醒會落空：旗標已經是 1，main 仍然把 50 ms 睡滿。",
         "k_sem_take 要等待時不自己解鎖，而是把鎖和 key 交給 z_pend_curr；進入時 BASEPRI 仍是 0x20，count 不可能在這段期間被改。",
-        "z_pend_curr 先拿排程器的鎖、把自己排進 wait queue，才放開呼叫者的鎖；單核時中斷從頭到尾都關著。",
+        "z_pend_curr 先拿排程器的鎖、把自己排進 wait queue，才放開呼叫者的鎖；單核時，中斷一直關到換人那一步才打開。",
         "中斷直到 arch_swap 的 irq_unlock(0) 才打開；最早進來的 ISR 看到 high 已經是 PENDING、排在隊伍裡，叫醒不會落空。"
       ]
     },

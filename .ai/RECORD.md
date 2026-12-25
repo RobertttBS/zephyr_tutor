@@ -7,6 +7,7 @@ Status: 全部頁面做完並走查過；2026-12-25 push 到 `main`
 Current blocking issue: 無
 蘇格拉底家教（`tutor/`）：2026-12-25 起全部 88 回都有題庫，也都能用 Claude 語音上課。每回都經另一個沒看過答案的審題者盲答和核對原始碼，P1 全部修正並重審（包含原型留下的 Ch5 第 5 回，換掉 4 題）。
 - 已驗證：全部測試（含 88 回各走一次開課、出題、作答、換節、下課存筆記）；88 回用 1440 和 390 寬、深淺色在瀏覽器自動檢查；上課面板用 `--mock` 服務和真的 CLI 走過。
+- 教材正文：約 64 條錯誤已在 branch `fix/textbook-errors` 修正，等使用者決定合併。
 - 未驗證：真的語音通話換回、換章。只有使用者能試。
 
 ## Active goals
@@ -273,9 +274,7 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
   Priority: 1
   Next action: 上 1 節課，再用對話紀錄的時間戳比對。也試一次「上第 6 章第 2 回」和下課後接下一回。使用者另一份副本的舊服務要先更新並重啟（`status.remote` 要是 3）。
 
-- TODO: 修正題庫審題時發現的教材錯誤（約 64 條，清單在 `codestory/HISTORY.md` 最後一節）。
-  Priority: 2
-  Next action: 使用者同意改正文後，逐章對原始碼確認再修，並檢查題庫的 `evidence` 是否仍逐字對得上。
+- DONE: 2026-12-25 題庫審題時發現的教材錯誤約 64 條全部修正（branch `fix/textbook-errors`，合併到 `main` 前要問使用者）。清單在 `codestory/HISTORY.md` 最後一節。
 - TODO: 使用者 2026-12-25 回報語音家教「目前語音是不錯」，但想改用 Claude 自己的聲音。家教原型其餘試用（`tutor/README.md`），並決定 `tutor/SPEC.md` §9 的 6 個問題。
   Priority: 2
   Next action: 收到 skill 的 Note structure 後改 `tutor/lib/note.js`。

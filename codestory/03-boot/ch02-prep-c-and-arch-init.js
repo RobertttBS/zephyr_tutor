@@ -26,7 +26,7 @@ const ram = (o = {}) => [
 ];
 
 P.chapter({ series: __dirname + '/series.json', n: 2 })
-  .recall('上回說到，CPU 從向量表拿到 MSP 和 <code>z_arm_reset</code>，用 BASEPRI=0x20 擋住一般中斷，' +
+  .recall('上回說到，CPU 從向量表拿到 MSP 和 <code>z_arm_reset</code>，用 BASEPRI=0x20 架好擋中斷的門檻，' +
           '再把 PSP 指到 <code>z_interrupt_stacks</code> 頂端，切換成用 PSP，然後 <code>bl z_prep_c</code>。' +
           '此刻 C 程式已經在跑，但全域變數還沒準備好，MSP 也還留在 <code>z_main_stack</code> 上。')
 
@@ -109,7 +109,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   // ── 3 ────────────────────────────────────────────────
   .section('讓全域變數有正確的初始值', {
     goal: '讓 C 的全域變數一開始就是 C 語言保證的值。',
-    problem: 'RAM 上電後是垃圾，沒有人會自動清零或填初始值，所以要在進入 C 之前手動做。' })
+    problem: 'RAM 上電後是垃圾，沒有人會自動清零或填初始值，所以開機程式要在用到全域變數之前自己做。' })
   .p('C 語言保證兩件事：沒有初始值的全域變數一開始是 0，有初始值的全域變數一開始就是那個值。' +
      '但 RAM 斷電就沒了，沒有人會自動做這兩件事。<code>B1</code> 是 XIP（程式直接在 Flash 上執行），' +
      '所以初始值只能先存在 Flash，開機時再搬到 RAM。這就是下面兩個函式的工作：')
@@ -270,7 +270,8 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .p(`${r('x-pendsv', '<b>PendSV</b>')}（Pendable Service Call，可懸置的系統服務例外，Zephyr 用它做執行緒切換）設成 <code>_EXC_PENDSV_PRIO</code>（0xff），也就是最低優先級。註解說：不管用不用，PendSV 一律設成最低。` +
      `${r('x-svc', '<b>SVCall</b>')}（Supervisor Call，<code>svc</code> 指令觸發的系統呼叫例外）設成 <code>_EXC_SVC_PRIO</code>，在 <code>B1</code> 是 0。` +
      `三種 ${r('x-fault', 'fault')} 都設成 <code>_EXC_FAULT_PRIO</code>，也是 0（這些系統例外的優先級存放在 SCB 的 <b>SHPR1–SHPR3</b> 暫存器）。`,
-     { cite: [EXC, '#define _EXC_PENDSV_PRIO      0xff'] })
+     { cite: [[EXC, '#define _EXC_PENDSV_PRIO      0xff'],
+              ['modules/hal/cmsis_6/CMSIS/Core/Include/core_cm3.h', 'SCB->SHPR[(((uint32_t)IRQn) & 0xFUL)-4UL] = (uint8_t)((priority << (8U - __NVIC_PRIO_BITS)) & (uint32_t)0xFFUL);']] })
   .p(`最後一行把 SCB 的 <b>SHCSR</b>（系統處理常式控制與狀態暫存器）裡三個 enable 位元打開，註解寫的是「Enable Usage, Mem, &amp; Bus Faults」。GDB 看到 ${r('x-shcsr', 'SHCSR')} 的這三個位元從 0 變成 1。`)
   .p('接著 <code>z_arm_fault_init</code> 在 ARMv7-M 上設定 <code>SCB->CCR</code>（組態與控制暫存器）的 <code>DIV_0_TRP</code>，讓除以零觸發 UsageFault。',
      { cite: [FLT, 'SCB->CCR |= SCB_CCR_DIV_0_TRP_Msk;'] })
@@ -284,7 +285,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     rows: [
       { id: 'x-fault', cells: ['SHPR1', '0', '0', 'MemManage / BusFault / UsageFault 優先級 0'] },
       { id: 'x-svc', cells: ['SHPR2', '0', '0', 'SVCall 優先級 0'] },
-      { id: 'x-pendsv', cells: ['SHPR3', '0', '<b>0x20e00000</b>', 'PendSV 位元組 = 0xe0（0xff 只保留高 3 位）；SysTick = 0x20'], cls: 'hot' },
+      { id: 'x-pendsv', cells: ['SHPR3', '0', '<b>0x20e00000</b>', 'PendSV 位元組 = 0xe0（0xff 左移 5 位，只留低 8 位）；SysTick = 0x20'], cls: 'hot' },
       { id: 'x-shcsr', cells: ['SHCSR', '0', '<b>0x00070000</b>', '位元 16–18：三種 fault 打開'], cls: 'hot' },
       { id: 'x-ccr', cells: ['CCR', '0x00000200', '<b>0x00000210</b>', '加上位元 4：DIV_0_TRP'], cls: 'hot' },
     ],

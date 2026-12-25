@@ -68,7 +68,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .section('確保堆疊是我們指定的', {
     goal: '不管 CPU 是怎麼被啟動的，MSP 都指向 <code>z_main_stack</code> 頂端。',
     problem: '上一節的向量表已經把 MSP 設好了，為什麼還要再設？因為不是每次啟動都經過向量表。' +
-     'bootloader 或 debugger 可能直接跳到 <code>z_arm_reset</code>，這時 MSP 是舊值；省電喚醒也一樣。' +
+     'bootloader 或 debugger 可能直接跳到 <code>z_arm_reset</code>，這時 MSP 是舊值。' +
      '所以 <code>z_arm_reset</code> 的第一件事，就是不靠硬體，自己再設一次。' })
   .p('程式只有兩行：')
   .code({
@@ -107,7 +107,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 
   // ── 3 ────────────────────────────────────────────────
   .section('開機期間擋住中斷', {
-    goal: '核心準備好之前，一般中斷進不來。',
+    goal: '架好擋中斷的門檻，讓一般中斷等核心準備好再進來。',
     problem: '此刻中斷處理需要的東西（堆疊、排程器、驅動）都還沒建好。如果這時進來一個中斷，系統會當掉。' +
      '所以要先「關門」，等核心準備好再開。' })
   .p('很多資料說用 <code>cpsid i</code>，但 <code>reset.S</code> 依架構分兩條路：')
@@ -126,7 +126,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .p(`${r('t-v6', 'ARMv6-M / ARMv8-M Baseline')} 沒有 BASEPRI 暫存器，只能用 <code>cpsid i</code> 把 <b>PRIMASK</b>（1 位元的總中斷遮罩暫存器，設成 1 就一刀切擋掉所有可設定優先級的中斷）設成 1。` +
      `${r('t-v7', 'ARMv7-M / ARMv8-M Mainline')} 走另一條路：把 <code>_EXC_IRQ_DEFAULT_PRIO</code> 寫進 <b>BASEPRI</b>，只擋低於門檻的中斷，配合 <b>NVIC</b>（Nested Vectored Interrupt Controller，Cortex-M 內建的中斷控制器，管理每個外部 IRQ 的開關與優先級）分級控管。` +
      '<code>B1</code> 是 Cortex-M3，<code>.config</code> 裡是 <code>CONFIG_ARMV7_M_ARMV8_M_MAINLINE=y</code>，所以走 BASEPRI。')
-  .p('BASEPRI 的意思是「寫入非零值時，優先級數值大於或等於這個值的例外全部擋住」（寫 0 代表關閉遮罩、全部放行）。B1 寫進去的值是 <b>0x20</b>（最小的非零門檻），所以一般中斷都進不來。' +
+  .p('BASEPRI 的意思是「寫入非零值時，優先級數值大於或等於這個值的例外全部擋住」（寫 0 代表關閉遮罩、全部放行）。B1 寫進去的值是 <b>0x20</b>（最小的非零門檻）。這一步只架好門檻：下一回把每個 IRQ 的優先級設成 0x20 之後，一般中斷才真的被擋住。' +
      '可設定優先級的 fault 放在優先級 0，不受影響。',
      { cite: [[EXC, 'assign the highest interrupt priority level (level 0) to processor faults'],
               [EXC, '#define _EXC_IRQ_DEFAULT_PRIO Z_EXC_PRIO(_IRQ_PRIO_OFFSET)'],
@@ -145,7 +145,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .aside('0x20 是怎麼來的？<code>_EXC_IRQ_DEFAULT_PRIO</code> = <code>Z_EXC_PRIO(_IRQ_PRIO_OFFSET)</code>。B1 的 <code>_IRQ_PRIO_OFFSET</code> = 1，' +
      'lm3s6965 的 NVIC 只有 3 個優先級位元，所以 <code>1 &lt;&lt; (8-3)</code> = 0x20。',
      { kind: 'deep' })
-  .conclude('B1 是 ARMv7-M，BASEPRI=0x20 擋住一般中斷（不是用 cpsid i）；優先級 0 的 fault 仍然可以進來。',
+  .conclude('B1 是 ARMv7-M，用 BASEPRI=0x20 當鎖中斷的門檻（不是用 cpsid i）；優先級 0 的 fault 仍然可以進來。',
     { proof: '停在 <code>z_prep_c</code>：<code>info registers basepri</code> → <code>0x20</code>（復位時是 <code>0x0</code>）' })
 
   // ── 4 ────────────────────────────────────────────────
@@ -220,7 +220,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .verify('<p>在 QEMU 用 GDB 停兩次，每次執行 <code>info registers pc msp psp control basepri</code>：① 復位後第一條指令，② <code>z_prep_c</code> 第一行。</p>' +
     '<p>用 ② 的值對照本回的完成狀態：</p>' +
     `<p>${r('r2-msp', '<code>msp 0x20001058</code>')}：MSP 仍在 <code>z_main_stack</code> 頂端。` +
-    `${r('r2-bp', '<code>basepri 0x20</code>')}：一般中斷被擋住。` +
+    `${r('r2-bp', '<code>basepri 0x20</code>')}：擋中斷的門檻架好了。` +
     `${r('r2-psp r2-ctl', '<code>psp 0x20000b58</code> 加上 <code>control 0x2</code>')}：C 程式用 PSP，在 <code>z_interrupt_stacks</code> 頂端往下長。` +
     `${r('r2-pc', '<code>pc 0x1d30</code>')}：CPU 停在 <code>z_prep_c</code> 第一行。<b>CPU 已能安全執行 C。</b></p>` +
     '<p>從 ① 到 ②，變的正好是第 3、4 節改的三個暫存器（PSP、CONTROL、BASEPRI）；MSP 沒有動。</p>', {
@@ -238,7 +238,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
           { id: 'r2-msp', name: 'msp', val: '0x20001058', note: '沒變', cls: 'meta' },
           { id: 'r2-psp', name: 'psp', val: '0x20000b58', note: 'z_interrupt_stacks 頂端', cls: 'hot' },
           { id: 'r2-ctl', name: 'control', val: '0x2', note: 'SPSEL=1，用 PSP', cls: 'hot' },
-          { id: 'r2-bp', name: 'basepri', val: '0x20', note: '擋住一般中斷', cls: 'hot' } ] },
+          { id: 'r2-bp', name: 'basepri', val: '0x20', note: '擋中斷的門檻', cls: 'hot' } ] },
       ],
       caption: '標成重點色的三格，就是本回程式改掉的暫存器。',
     } })

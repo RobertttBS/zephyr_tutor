@@ -142,11 +142,11 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     ],
     caption: '由上往下是實際執行順序：find_package(Zephyr) 把整套 Zephyr 模組載完之後，才回到 hello_world 的最後兩行。',
   })
-  .aside('<code>find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})</code> 的 <code>HINTS</code> 只是提示：環境變數 <code>ZEPHYR_BASE</code> 有設，就先去那裡找。<code>B1</code> 的應用程式本身就在 <code>zephyr/</code> 樹裡，ZephyrConfig.cmake 發現「專案在 Zephyr repository 裡」，直接把 <code>ZEPHYR_BASE</code> 設成這棵樹。',
+  .aside('<code>find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})</code> 的 <code>HINTS</code> 只是提示：環境變數 <code>ZEPHYR_BASE</code> 有設，就先去那裡找。用 west 建置時，west 會先設好這個環境變數，ZephyrConfig.cmake 就直接採用。所以 <code>B1</code> 第一次設定的 log 會印 <code>Loading Zephyr default modules (Zephyr base).</code>。環境變數和 CMake cache 裡都沒有這個值時，ZephyrConfig.cmake 才會看專案放在哪個目錄，自己推算。',
      { kind: 'deep' })
   .conclude('hello_world 的 CMakeLists 只寫了 find_package(Zephyr)；CMake 執行 ZephyrConfig.cmake，再 include zephyr_default，Zephyr 的流程從這裡開始。',
     { proof: '設定階段 log 第 3、6 行：<code>-- Application: ~/zephyrproject/zephyr/samples/hello_world</code>、<code>-- Zephyr version: 4.5.99 (~/zephyrproject/zephyr)</code>（這兩行都由 <code>zephyr_default</code> 和它載入的 <code>version</code> 模組印出）',
-      cite: [ZD, 'message(STATUS "Application: ${APPLICATION_SOURCE_DIR}")'] })
+      cite: [[ZD, 'message(STATUS "Application: ${APPLICATION_SOURCE_DIR}")'], [ZCF, 'if((NOT DEFINED ZEPHYR_BASE) AND (DEFINED ENV_ZEPHYR_BASE))']] })
 
   // ── 4 ────────────────────────────────────────────────
   .section('按固定順序載入 Zephyr 的模組', {

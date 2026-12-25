@@ -30,7 +30,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       { cells: ['編譯前換掉巨集', '什麼都沒有', '不能，要重新 build'], cls: 'hot' },
     ] })
   .conclude('追蹤點是寫在核心函式裡的全大寫巨集，名字裡帶著物件種類（k_sem）和動作（give）。',
-    { proof: '原始碼 <code>sem.c</code> 的 <code>z_impl_k_sem_give</code> 有 ENTER 和 EXIT 兩個巨集；同一個檔案的 take、init、reset 也有。', cite: [SEM, 'SYS_PORT_TRACING_OBJ_FUNC_ENTER(k_sem, take, sem, timeout);'] })
+    { proof: '原始碼 <code>sem.c</code> 的 <code>z_impl_k_sem_give</code> 有 ENTER 和 EXIT 兩個巨集；同一個檔案的 take 也有這兩個，init 和 reset 用的是不分進出的 <code>SYS_PORT_TRACING_OBJ_FUNC</code>。', cite: [[SEM, 'SYS_PORT_TRACING_OBJ_FUNC_ENTER(k_sem, take, sem, timeout);'], [SEM, 'SYS_PORT_TRACING_OBJ_FUNC(k_sem, reset, sem);']] })
 
   // 2
   .section('讓它換成一段什麼都不做的文字', {

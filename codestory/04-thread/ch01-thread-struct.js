@@ -31,7 +31,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       state: { has: 'uint8_t thread_state;', refs: ['b-state'] },
     },
   })
-  .p(`第一個成員是 ${r('b-q', '排隊用的節點')}。<code>sys_dnode_t</code> 是雙向串列的節點，<code>rbnode</code> 是紅黑樹的節點，兩者放在 <code>union</code> 裡共用同一塊記憶體，因為一個執行緒同一時間只會在一個佇列上。` +
+  .p(`第一個成員是 ${r('b-q', '排隊用的節點')}。<code>sys_dnode_t</code> 是雙向串列的節點，<code>rbnode</code> 是紅黑樹的節點，兩者放在 <code>union</code> 裡共用同一塊記憶體，因為能跑的執行緒排在 ready queue，等東西的執行緒排在 wait queue，同一時間只會在其中一個。計時用的 timeout 佇列另有自己的節點，下一節會看到。` +
      '節點直接嵌在執行緒裡，所以把執行緒放進佇列<b>不需要配置任何記憶體</b>，只要改幾個指標。')
   .p(`接著是 ${r('b-prio', '<code>prio</code>')}：有號的 8 位元優先級，負數代表 cooperative 執行緒（Ch5 細講）。` +
      `它和 ${r('b-lock', '<code>sched_locked</code>')} 頭尾相接，合成一個 16 位元的 <code>preempt</code>，讓「能不能被搶」只要比較一個數字：<code>preempt &gt;= 0x0080</code> 就不能被搶。` +
@@ -190,8 +190,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     ],
     caption: '換人時真正會被讀寫的是兩塊 hot：callee_saved 和 arch。「3 個欄位」是 init_data、join_queue、resource_pool；mutex PI 的 16 B 含 3 B 空洞。寬度是示意。',
   })
-  .p('這樣的結構在 <code>B1</code> 有兩份：<code>z_main_thread</code> 和 <code>z_idle_threads[0]</code>。它們是 <code>kernel/init.c</code> 裡的普通全域變數，沒有初始值，所以放在 <code>.bss</code>。',
-     { cite: [[INIT, 'struct k_thread z_main_thread;'], [INIT, 'struct k_thread z_idle_threads[CONFIG_MP_MAX_NUM_CPUS];']] })
+  .p('在 <code>B1</code>，兩個執行緒各有一份這樣的結構：<code>z_main_thread</code> 和 <code>z_idle_threads[0]</code>。另外還有一份 <code>_thread_dummy</code>，它不是真的執行緒，只是開機時的替身（Ch3 第 4 回）。三份都是核心的普通全域變數，沒有初始值，所以放在 <code>.bss</code>。',
+     { cite: [[INIT, 'struct k_thread z_main_thread;'], [INIT, 'struct k_thread z_idle_threads[CONFIG_MP_MAX_NUM_CPUS];'], ['zephyr/kernel/sched.c', '__incoherent struct k_thread _thread_dummy;']] })
   .conclude('B1 的 struct k_thread 在編譯期就固定成 128 B，main 和 idle 各一份放在 .bss。',
     { proof: '<code>p sizeof(struct k_thread)</code> → <code>128</code>；<code>nm -S</code>：<code>z_main_thread</code> <code>0x200000d0</code> 大小 <code>0x80</code>、<code>z_idle_threads</code> <code>0x20000050</code> 大小 <code>0x80</code>，類型 <code>B</code>（.bss）' })
 

@@ -84,7 +84,7 @@ st('ksem.chk', '同一個巨集接著放一個 <code>BUILD_ASSERT</code>：上�
   cite: ['zephyr/include/zephyr/toolchain/gcc.h', '#define BUILD_ASSERT(EXPR, MSG...) _Static_assert((EXPR), "" MSG)'],
 });
 set({ cc: 'section(...)', 'obj.a': '16 B', 'obj.b': '16 B' });
-st('tsi.sec', '<code>STRUCT_SECTION_ITERABLE(k_sem, thread_a_sem)</code> 最後變成 <code>__in_section(_k_sem, static, thread_a_sem_)</code>：叫編譯器不要把它放進一般的 <code>.data</code>，而是放進一個名字標明型別的區段。', {
+st('tsi.sec', '<code>STRUCT_SECTION_ITERABLE(k_sem, thread_a_sem)</code> 最後變成 <code>__in_section(_k_sem, static, thread_a_sem_)</code>：叫編譯器不要把它放進一般變數用的 <code>.data.thread_a_sem</code>，而是放進一個名字標明型別的區段。', {
   short: '貼標籤', simple: '編譯器把這份資料放進一個名字寫著「我是號誌」的格子，而不是跟其他變數混在一起。',
   active: ['c-sec'], focus: ['obj.a'], hw: ['obj.a'],
 });

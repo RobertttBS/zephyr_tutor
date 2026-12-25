@@ -102,7 +102,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     ],
     caption: '寬度只是示意。bitmask 0x810000 = 第 16 位和第 23 位是 1。',
   })
-  .aside('呼叫 <code>z_priq_mq_add</code> 的是 <code>run_q.h</code> 的 <code>queue_thread</code>：它先設 QUEUED 位元（Ch4 第 2 回），單核時再呼叫 <code>runq_add</code> → <code>_priq_run_add</code>。<code>runq_add</code> 用 <code>__ASSERT</code> 擋掉 idle 和 dummy，所以 idle 永遠不會進佇列。',
+  .aside('呼叫 <code>z_priq_mq_add</code> 的是 <code>run_q.h</code> 的 <code>queue_thread</code>：它先設 QUEUED 位元（Ch4 第 2 回），單核時再呼叫 <code>runq_add</code> → <code>_priq_run_add</code>。idle 不走這條路：開機時 <code>kernel/init.c</code> 的 <code>init_idle_thread</code> 只建立它，沒有呼叫 <code>z_ready_thread</code> 把它放進佇列。<code>runq_add</code> 裡也有檢查 idle 的 <code>__ASSERT_NO_MSG</code>，但 <code>B7</code> 沒開 <code>CONFIG_ASSERT</code>，這個檢查不會執行。',
      { kind: 'deep', title: '進階（可跳過）：誰呼叫 z_priq_mq_add' })
   .conclude('z_priq_mq_add 把執行緒接到那一格的尾端、點亮位元、必要時更新快取格號；三個執行緒放進後 bitmask 是 0x810000，queues[23] 是 thread_b → thread_a，格號 16。',
     { proof: '<code>bg_thread_main</code> 入口：<code>bitmask</code> = <code>0x10000</code>、格號 16；<code>main</code> 入口：<code>0x810000</code>、16；<code>main.c</code> 的 <code>return 0;</code>：<code>queues[23]</code> head = thread_b、tail = thread_a（<code>0x20000100</code>）' })

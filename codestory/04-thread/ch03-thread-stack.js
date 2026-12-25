@@ -24,7 +24,7 @@ const top = [
 ];
 
 P.chapter({ series: __dirname + '/series.json', n: 3 })
-  .recall('上回說到，<code>thread_state</code> 用 8 個獨立位元記錄狀態：main 從 SLEEPING 走到 QUEUED，結束時變成 DEAD；idle 一直是 0，只在 ready queue 空的時候被選上。' +
+  .recall('上回說到，<code>thread_state</code> 用 8 個獨立位元記錄狀態：main 從 SLEEPING 走到 QUEUED，結束時變成 DEAD；idle 清掉 SLEEPING 之後一直是 0，只在 ready queue 空的時候被選上。' +
           '第 1 回還留了一個伏筆：被換下的執行緒有一半暫存器存在它<b>自己的堆疊</b>上。這一回看這塊堆疊從哪裡來。')
 
   // ── 1 ────────────────────────────────────────────────
@@ -131,7 +131,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .p(`先看頭尾。<code>map_thread_stack</code> 在 <code>B1</code> 只做一件事：回傳 ${r('p-objtop', '<code>stack + obj_size</code>')}，也就是物件的頂端。` +
      `<code>reserve_stack_headroom</code> 算出頂端要預留多少（<code>delta</code>），最後回傳 ${r('p-sp', '<code>stack_ptr - delta</code>')}。`,
      { cite: [TH, 'stack_ptr = (char *)stack + geo->obj_size;'] })
-  .p('中間三個函式 <code>fill_init_stack</code>、<code>set_stack_sentinel</code>、<code>set_stack_info</code> 是溢位檢查用的，第 5 節再看。')
+  .p('中間三個函式 <code>fill_init_stack</code>、<code>set_stack_sentinel</code>、<code>set_stack_info</code> 不影響這個計算，第 5 節再看。')
   .p('<code>reserve_stack_headroom</code> 在 <code>B1</code> 只累加 TLS 的大小，最後向上取整到 8：',
      { cite: [TH, 'return ROUND_UP(delta, ARCH_STACK_PTR_ALIGN);'] })
   .fig({
@@ -185,15 +185,15 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .section('確認溢位時有沒有人來擋', {
     goal: '知道 B1 的堆疊用太多時，會發生什麼事。',
     problem: '第 2 節說 <code>B1</code> 沒有 MPU guard。但 Zephyr 還有不靠硬體的檢查方式：在堆疊底部放一個特殊值，事後看它被蓋掉沒有；或者記下堆疊範圍，讓除錯工具檢查。' +
-      '第 3 節那三個函式就是做這些的。它們在 <code>B1</code> 有沒有作用？' })
+      '第 3 節的 <code>set_stack_sentinel</code> 和 <code>set_stack_info</code> 就是做這兩件事。它們在 <code>B1</code> 有沒有作用？' })
   .p('看其中一個，<code>set_stack_sentinel</code>：')
   .code({
     file: TH, fn: 'static inline void set_stack_sentinel(char *buf_start)',
   })
-  .p('整段都包在 <code>#ifdef CONFIG_STACK_SENTINEL</code> 裡，<code>B1</code> 沒開，所以只剩 <code>ARG_UNUSED</code>，什麼都不做。另外兩個也一樣：<code>fill_init_stack</code> 要 <code>CONFIG_INIT_STACKS</code>，<code>set_stack_info</code> 要 <code>CONFIG_THREAD_STACK_INFO</code>，<code>B1</code> 都沒開。',
-     { cite: [[TH, 'memset(buf_start, 0xaa, buf_size);'], [TH, 'new_thread->stack_info.start = (uintptr_t)buf_start;']] })
+  .p('整段都包在 <code>#ifdef CONFIG_STACK_SENTINEL</code> 裡，<code>B1</code> 沒開，所以只剩 <code>ARG_UNUSED</code>，什麼都不做。<code>set_stack_info</code> 也一樣，它要 <code>CONFIG_THREAD_STACK_INFO</code>，<code>B1</code> 沒開。第 3 節剩下的 <code>fill_init_stack</code> 不檢查溢位：它先把堆疊填滿 <code>0xaa</code>，之後就能量出堆疊用了多少。它要 <code>CONFIG_INIT_STACKS</code>，<code>B1</code> 也沒開。',
+     { cite: [[TH, '/* Pre-fill the stack buffer with a known pattern for usage measurement. */'], [TH, 'memset(buf_start, 0xaa, buf_size);'], [TH, 'new_thread->stack_info.start = (uintptr_t)buf_start;']] })
   .p(`所以 <code>B1</code> <b>沒有任何堆疊溢位檢查</b>。再看第 1 節的排列：${r('o-main', 'main 的堆疊')}底部，正好是 ${r('o-idle', 'idle 堆疊')}的頂端。` +
-     `main 用超過 1024 B，第一個被蓋掉的就是 idle 的 ${r('o-tls', 'TLS 區')}，接著是 idle 的 ${r('o-frame', '初始 frame')}。`)
+     `main 堆疊的頂端 16 B 已經給了 TLS，所以函式呼叫用超過 1008 B 就會越過底部。第一個被蓋掉的就是 idle 的 ${r('o-tls', 'TLS 區')}，接著是 idle 的 ${r('o-frame', '初始 frame')}。`)
   .fig({
     type: 'memory', id: 'ovf', title: 'main 堆疊溢位時，往下會蓋到 idle 的頂端',
     regions: [
@@ -203,21 +203,22 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       { id: 'o-tls', label: 'idle TLS', sub: '16 B', w: 3, cls: 'bad' },
       { id: 'o-main', label: 'z_main_stack', sub: '1024 B', w: 8, cls: 'data' },
     ],
-    caption: 'main 的堆疊往左（低位址）長；idle 還沒跑過，它的初始 frame 一直躺在堆疊頂端，等第一次被換上。main 一溢位，最先壞的就是它。',
+    caption: 'main 的堆疊往左（低位址）長；idle 還沒跑過，它的初始 frame 一直躺在堆疊頂端，等第一次被換上。main 溢位時，先壞的是 idle 的 TLS，再來就是這塊 frame。',
   })
   .p('這會造成什麼後果？我們在 GDB 裡模擬一次：停在 <code>main</code>，只把 idle 初始 frame 裡 pc 那一格（原本是 <code>z_thread_entry</code> 的位址）改成 0，再繼續執行。')
-  .aside('<code>main()</code> 照常印出 Hello World 並返回。main 結束、CPU 換到 idle 的那一刻，QEMU 輸出：<br>' +
-     '<code>***** USAGE FAULT *****</code>、<code>Illegal use of the EPSR</code>（<code>EPSR</code> 是 <code>xPSR</code> 裡記錄 Thumb 執行狀態的子暫存器；跳往偶數 <code>0x0</code> 時因非法狀態觸發錯誤）、<code>Faulting instruction address (r15/pc): 0x00000000</code>、<code>Current thread: 0x20000050</code>、<code>Halting system</code>。<br>' +
+  .aside('<code>main()</code> 照常印出 Hello World 並返回，CPU 換到 idle，從位址 0 開始執行。位址 0 放的是向量表，不是程式，CPU 卻把它當成指令一路往下跑，又跑進緊接在後面的 <code>main()</code>。所以 Hello World 會印第二次，接著 QEMU 輸出：<br>' +
+     '<code>***** USAGE FAULT *****</code>、<code>Illegal use of the EPSR</code>、<code>Faulting instruction address (r15/pc): 0x00000000</code>、<code>Current thread: 0x20000050</code>、<code>Halting system</code>。<br>' +
+     '錯誤發生在第二次的 <code>main()</code> 返回時。<code>EPSR</code> 是 <code>xPSR</code> 的一部分，裡面有一個位元記錄 CPU 是否在 Thumb 模式，Cortex-M 只能在這個模式執行。idle 的 frame 裡 <code>lr</code> 是 0，所以 <code>main()</code> 返回時跳到 0。返回位址的最低位元是 0，會清掉 Thumb 位元，CPU 就報錯。換到 idle 的那一刻沒有出錯，是因為 Thumb 位元取自 frame 裡的 <code>xPSR</code>，那一格沒有被改。<br>' +
      'GDB 停在 <code>z_arm_fault</code> 時，讀錯誤狀態暫存器 <code>CFSR</code>（Configurable Fault Status Register，<code>p/x *(unsigned int*)0xE000ED28</code>）→ <code>0x20000</code>。', { kind: 'note', title: 'GDB 實測' })
-  .conclude('B1 沒有任何堆疊溢位檢查；main 溢位會先蓋掉 idle 的 TLS 和初始 frame，等到切換到 idle 時才出錯。',
-    { proof: 'idle 初始 frame 從 <code>0x20000c28</code> 開始，pc 那一格在 <code>0x20000c40</code>，原值 <code>0x15c</code>；idle TLS 從 <code>0x20000c48</code> 開始。改掉 <code>0x20000c40</code> 一個字之後，切換到 idle 時觸發 UsageFault（CFSR=<code>0x20000</code>），<code>Current thread: 0x20000050</code>（idle），系統停止' })
+  .conclude('B1 沒有任何堆疊溢位檢查；main 溢位會先蓋掉 idle 的 TLS 和初始 frame，等到換上 idle 之後才出錯。',
+    { proof: 'idle 初始 frame 從 <code>0x20000c28</code> 開始，pc 那一格在 <code>0x20000c40</code>，原值 <code>0x15c</code>；idle TLS 從 <code>0x20000c48</code> 開始。改掉 <code>0x20000c40</code> 這個字，換上 idle 之後觸發 UsageFault（CFSR=<code>0x20000</code>），<code>Current thread: 0x20000050</code>（idle），系統停止' })
 
   .verify('<p>在 QEMU 用 GDB 讀值，對照本回的完成狀態：</p>' +
     '<ol><li><code>nm -S</code>：<code>z_main_stack</code> <code>0x20000c58</code> 大小 1024、<code>z_idle_stacks</code> <code>0x20000b58</code> 大小 256，兩者都是 8 的倍數；<code>info symbol</code> 顯示在 <code>noinit</code>。</li>' +
     '<li>物件大小等於 Kconfig 的堆疊大小，沒有保留區（<code>MPU_GUARD_ALIGN_AND_SIZE</code> = 0）。</li>' +
     '<li><code>z_setup_new_thread</code> 回傳 <code>0x20001048</code>；<code>z_main_thread.tls</code> = <code>0x2000104c</code>；<code>x/wx 0x20001054</code> = <code>0x200000d0</code>（<code>z_tls_current</code>）。</li>' +
     '<li><code>.config</code> 沒有 <code>MPU_STACK_GUARD</code>、<code>STACK_SENTINEL</code>、<code>THREAD_STACK_INFO</code>、<code>INIT_STACKS</code>。</li>' +
-    '<li><code>0x20000b58</code> + 256 = <code>0x20000c58</code>：idle 堆疊頂端緊貼 main 堆疊底部；改掉 idle frame 的一個字，就讓切換到 idle 時出錯。</li></ol>' +
+    '<li><code>0x20000b58</code> + 256 = <code>0x20000c58</code>：idle 堆疊頂端緊貼 main 堆疊底部；改掉 idle frame 的一個字，換上 idle 之後就會出錯。</li></ol>' +
     '<p><b>每個執行緒都有一塊大小固定、位置已知的堆疊；B1 沒有替它設任何護欄。</b></p>')
   .next('身分、狀態、堆疊都準備好了。現在回到 <code>B1</code> 唯一的一次換人：<code>main()</code> 返回之後，main 執行緒要結束自己，CPU 要交給 idle。' +
         '下一回從 <code>k_thread_abort</code> 開始，看核心怎麼選出 idle，又為什麼不直接跳過去，而是把工作交給 PendSV。')

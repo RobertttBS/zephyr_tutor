@@ -43,7 +43,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'c-k', cells: ['<code>0x200003dc</code>', '<code>_kernel</code>', '288 B', '核心全域狀態：CPU 狀態（含 <code>current</code>）和 ready queue', '核心'], cls: 'info' },
       { id: 'c-sb', cells: ['<code>0x20000518</code>', '<code>_k_thread_stack_thread_b</code>', '1024 B', 'thread_b 堆疊', '<code>K_THREAD_DEFINE</code>'], cls: 'data' },
       { id: 'c-sa', cells: ['<code>0x20000918</code>', '<code>thread_a_stack_area</code>', '1024 B', 'thread_a 堆疊', 'sample'], cls: 'data' },
-      { id: 'c-isr', cells: ['<code>0x20000d18</code>', '<code>z_interrupt_stacks</code>', '2048 B', '中斷堆疊（MSP）', '核心'], cls: 'data' },
+      { id: 'c-isr', cells: ['<code>0x20000d18</code>', '<code>z_interrupt_stacks</code>', '2048 B', '中斷堆疊（MSP）', '<code>init.c</code>'], cls: 'data' },
       { id: 'c-is', cells: ['<code>0x20001518</code>', '<code>z_idle_stacks</code>', '256 B', 'idle 堆疊', '<code>init.c</code>'], cls: 'data' },
       { id: 'c-ms', cells: ['<code>0x20001618</code>', '<code>z_main_stack</code>', '1024 B', 'main 堆疊', '<code>init.c</code>'], cls: 'data' },
       { id: 'c-end', cells: ['<code>0x20001a18</code>', '<code>_end</code>', '—', '映像用到的 RAM 到此為止', '連結器'], cls: 'hot' },
@@ -51,7 +51,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     caption: '沒有一個核心物件需要在執行期才決定位址。映像用到的 RAM 是 0x20000000–0x20001a18，共 6680 B，編譯完就印出來了。',
   })
   .aside('表裡只列執行緒、堆疊、semaphore 和 <code>_kernel</code>。其餘 32 個小變數（timeout 佇列、時間片計數、UART 驅動資料）同樣在 <code>0x20000000</code>–<code>0x20000511</code> 之間，大小都在 32 B 以下。' +
-     '<br><code>z_interrupt_stacks</code> 定義在架構相關的程式裡，Ch3 第 1、2 回會講它怎麼變成 MSP。',
+     '<br><code>z_interrupt_stacks</code> 也定義在 <code>init.c</code>。Ch3 第 1、2 回會講它怎麼變成 MSP。',
      { kind: 'deep' })
   .conclude('B7 的 5 個執行緒結構（含 _thread_dummy）、5 塊堆疊、2 個 semaphore 和 _kernel 全部在連結期就有位址，映像用到的 RAM 結束在 _end = 0x20001a18。',
     { proof: '<code>arm-zephyr-eabi-nm -S -n zephyr.elf</code> 列出上表；<code>west build</code> 結尾印出 <code>RAM: 6680 B 64 KB 10.19%</code>（0x1a18 = 6680）' })
@@ -81,17 +81,17 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     },
     note: '這個 <code>#if</code> 一直延伸到 <code>k_malloc</code> 之後；條件不成立時只剩 <code>#define _SYSTEM_HEAP NULL</code>。<code>K_HEAP_MEM_POOL_SIZE</code> 不在 <code>.config</code> 裡，所以這個區塊沒有被反灰。',
   })
-  .p(`${r('h-mp', '<code>K_HEAP_MEM_POOL_SIZE</code>')} 不是 Kconfig 符號，而是 <code>kernel/CMakeLists.txt</code> 把 <code>CONFIG_HEAP_MEM_POOL_SIZE</code> 和各子系統用 <code>CONFIG_HEAP_MEM_POOL_ADD_SIZE_*</code> 要求的大小加總後，用 <code>-D</code> 傳給編譯器的。<code>B7</code> 兩者都是 0，所以 <b><code>k_malloc</code> 根本沒有被編譯</b>。`,
-     { cite: [KCM, 'zephyr_compile_definitions(K_HEAP_MEM_POOL_SIZE=${final_heap_size})'] })
-  .p(`最後是 <code>kheap.c</code>：它一定會被編譯（列在 <code>kernel_sources</code> 裡），提供 <code>k_heap_init</code>、<code>k_heap_alloc</code>。但 <code>B7</code> 沒有任何程式呼叫它們，${r('h-kh', '連結器把它們丟掉了')}。`,
+  .p(`${r('h-mp', '<code>K_HEAP_MEM_POOL_SIZE</code>')} 不是 Kconfig 符號，而是 <code>kernel/CMakeLists.txt</code> 算出來，再用 <code>-D</code> 傳給編譯器的。它先把各子系統用 <code>CONFIG_HEAP_MEM_POOL_ADD_SIZE_*</code> 要求的大小加總，再和 <code>CONFIG_HEAP_MEM_POOL_SIZE</code> 比，取比較大的那個。<code>B7</code> 兩者都是 0，所以 <b><code>k_malloc</code> 根本沒有被編譯</b>。`,
+     { cite: [[KCM, 'if(CONFIG_HEAP_MEM_POOL_SIZE LESS "${add_size_sum}")'], [KCM, 'zephyr_compile_definitions(K_HEAP_MEM_POOL_SIZE=${final_heap_size})']] })
+  .p(`最後是 <code>kheap.c</code>：它一定會被編譯（列在 <code>kernel_sources</code> 裡），提供 <code>k_heap_init</code>、<code>k_heap_alloc</code>。但 <code>B7</code> 沒有任何程式呼叫它們，所以${r('h-kh', '連結器沒有從 <code>libkernel.a</code> 取出 <code>kheap.c.obj</code>')}。`,
      { cite: [KCM, 'kheap.c', 61] })
   .fig({
     type: 'table', id: 'dyn',
     cols: ['檔案', '提供什麼', '<code>B7</code> 為什麼沒有'],
     rows: [
       { id: 'h-dyn', cells: ['<code>dynamic.c</code>', '<code>k_thread_stack_alloc</code>：執行期配置堆疊', '<code>CONFIG_DYNAMIC_THREAD</code> 沒開；換成回傳 <code>NULL</code> 的 <code>dynamic_disabled.c</code>'] },
-      { id: 'h-mp', cells: ['<code>mempool.c</code>', '<code>k_malloc</code>、<code>k_free</code>、系統 heap', '<code>K_HEAP_MEM_POOL_SIZE=0</code>，整段沒被編譯'] },
-      { id: 'h-kh', cells: ['<code>kheap.c</code>', '<code>k_heap_init</code>、<code>k_heap_alloc</code>', '有編譯，但沒人呼叫，被 <code>--gc-sections</code> 丟掉'] },
+      { id: 'h-mp', cells: ['<code>mempool.c</code>', '<code>k_malloc</code>、<code>k_free</code>、系統 heap', '<code>K_HEAP_MEM_POOL_SIZE=0</code>，<code>k_malloc</code> 和系統 heap 沒被編譯；<code>k_free</code> 有編譯，但沒人用到，沒被連結進來'] },
+      { id: 'h-kh', cells: ['<code>kheap.c</code>', '<code>k_heap_init</code>、<code>k_heap_alloc</code>', '有編譯，但沒人呼叫，沒被連結進來'] },
     ],
     caption: '三個檔案都存在，所以不是「零動態配置」；三條路在 B7 都沒有進入映像，所以是「預設靜態配置」。',
   })
@@ -99,7 +99,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
      '<br><code>dynamic_disabled.c</code> 的 <code>z_impl_k_thread_stack_alloc</code> 本身也沒人呼叫，所以同樣不在 <code>B7</code> 的符號表裡。',
      { kind: 'deep' })
   .conclude('三個動態配置的檔案都存在，但 B7 沒有開 DYNAMIC_THREAD、系統 heap 大小是 0、k_heap 沒人用，所以映像裡沒有任何核心的動態配置函式。',
-    { proof: '<code>nm zephyr.elf | grep -E \'k_malloc|k_free|k_heap_alloc|k_heap_init|k_thread_stack_alloc\'</code> → 沒有輸出；<code>compile_commands.json</code> 裡 106 個編譯指令都帶 <code>-DK_HEAP_MEM_POOL_SIZE=0</code>' })
+    { proof: '<code>nm zephyr.elf | grep -E \'k_malloc|k_free|k_heap_alloc|k_heap_init|k_thread_stack_alloc\'</code> → 沒有輸出；<code>zephyr.map</code> 裡找不到 <code>kheap.c.obj</code> 和 <code>mempool.c.obj</code>；<code>compile_commands.json</code> 裡 106 個編譯指令都帶 <code>-DK_HEAP_MEM_POOL_SIZE=0</code>' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('看清楚剩下的 RAM 被誰準備好了', {

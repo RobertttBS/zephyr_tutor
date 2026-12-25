@@ -125,7 +125,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     caption: 'say() 裡只有一行 uart_poll_out。',
   })
   .p('在 QEMU 上執行，序列埠看到：<code>say: hello</code> 和 <code>ram: buf=hello len=5</code>。第二行證明字元真的進了陣列。')
-  .conclude('say() 的程式碼沒有任何分支，換一個 dev 就換一個實作。',
+  .conclude('say() 不判斷是哪一種 driver，換一個 dev 就換一個實作。',
     { proof: 'GDB：<code>con poll_out is stellaris=1 ram poll_out is ram=1</code>；序列埠 <code>ram: buf=hello len=5</code>' })
 
   .section('知道框架替你擋到哪裡', {
@@ -141,7 +141,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     file: DC, fn: 'const struct device *z_impl_device_get_binding(const char *name)',
     focus: { l: { has: 'STRUCT_SECTION_FOREACH(device, dev) {', refs: ['z-n'] }, r: { has: 'return z_impl_device_is_ready(dev) ? dev : NULL;', refs: ['z-b'] } },
   })
-  .p(`它${r('z-n', '走完整張裝置表')}比名字，找到了還要檢查是否就緒，沒就緒回傳 NULL。但 <code>DEVICE_GET</code> 只取位址，不檢查。`)
+  .p(`它${r('z-n', '從頭走裝置表')}比名字，找到同名的就停下來檢查是否就緒，沒就緒回傳 NULL。但 <code>DEVICE_GET</code> 只取位址，不檢查。`)
   .p('至於 NULL 函式，各個 API 自己決定。<code>uart_err_check</code> 有檢查：')
   .code({
     file: U, fn: 'static inline int z_impl_uart_err_check(const struct device *dev)',

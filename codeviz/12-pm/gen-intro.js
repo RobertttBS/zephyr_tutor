@@ -63,7 +63,7 @@ st('最後一題：裝置的開關也由 idle 決定嗎？', {
   short: '問題 3', simple: '房間裡某盞燈要不要關，是睡覺的人決定的嗎？',
   focus: ['idle'],
   ask: '一個感測器沒人用了。是 idle thread 把它關掉的嗎？',
-  answer: '<b>在這個 build 不是</b>。Device Runtime PM 依裝置自己的使用計數開關（連載第 5、6 回），和 idle 選狀態各自獨立。',
+  answer: '<b>在這個 build 不是</b>。Device Runtime PM 依裝置自己的使用計數開關（連載第 5、6 回），idle 選狀態時不看這個計數。',
   link: { href: stepOf(path.join(__dirname, 'overview.html'), 'idle 關中斷'), label: '去總覽：睡 300 ms 的一次決定' },
 });
 T.emit(__dirname + '/intro.html');

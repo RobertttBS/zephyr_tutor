@@ -125,9 +125,9 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     focus: { r: { has: 'z_reschedule_irqlock(arch_irq_lock());', refs: ['r-b'] } },
     note: '它用的是 <code>arch_irq_lock</code>，只關自己的中斷，沒有去拿 <code>global_lock</code>。',
   })
-  .p('拿著 <code>irq_lock</code> 的執行緒自己呼叫時，中斷本來就關著，不會換人，也就不會放鎖。',
-    { cite: ['zephyr/kernel/sched.c', 'return arch_irq_unlocked(key) && !arch_is_in_isr();'] })
-  .p('另一個執行緒呼叫就不一樣。只要它因此換人，而且換上來的執行緒沒拿全域鎖，<code>global_lock</code> 就被清成 0。原本的持有者可能正在臨界區裡執行，它不會收到任何通知，也不會重新搶鎖。',
+  .p('拿著 <code>irq_lock</code> 的執行緒自己呼叫時，中斷本來就關著，所以不會換人。但是 <code>z_reschedule_irqlock</code> 不換人時會呼叫 <code>irq_unlock</code>，層數因此少 1。如果它只上了一層鎖，層數就回到 0，<code>global_lock</code> 被清成 0。它還沒執行到自己的解鎖那一行，鎖就先沒了。',
+    { cite: [['zephyr/kernel/sched.c', 'return arch_irq_unlocked(key) && !arch_is_in_isr();'], ['zephyr/kernel/sched.c', 'irq_unlock(key);', 480], [SMP, '(void)atomic_clear(&global_lock);', 81]] })
+  .p('另一個執行緒呼叫，也可能清掉這把鎖。只要它因此換人，而且換上來的執行緒沒拿全域鎖，<code>global_lock</code> 就被清成 0。原本的持有者可能正在臨界區裡執行，它不會收到任何通知，也不會重新搶鎖。',
     { cite: [['zephyr/kernel/thread.c', 'z_reschedule_unlocked();'], [SMP, '(void)atomic_clear(&global_lock);', 90]] })
   .p('<code>B17</code> 量一次。<code>holder</code> 在 CPU0 拿著 <code>irq_lock</code> 忙 50 ms。CPU1 的 <code>changer</code> 把自己的優先級降低，讓 CPU1 換成 <code>intruder</code>：')
   .code({
@@ -175,7 +175,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     rows: [
       { cells: ['很短、不睡覺的臨界區', '<code>k_spinlock</code>', '每份資料一把鎖，不相干的不互相等'], cls: 'ok' },
       { cells: ['臨界區裡要睡覺或很長', '<code>k_mutex</code>（Ch8）', '等的人去睡覺，不佔住 CPU'], cls: 'ok' },
-      { cells: ['舊程式相容', '<code>irq_lock</code>', '全系統一把鎖，不能跨換人；別人改優先級時可能被清掉（第 4 節）'], cls: 'dim' },
+      { cells: ['舊程式相容', '<code>irq_lock</code>', '全系統一把鎖，不能跨換人；改優先級時可能被清掉（第 4 節）'], cls: 'dim' },
     ],
   })
   .conclude('拿著全域鎖睡覺不只讓別人多等，還可能讓叫醒它的中斷永遠進不來；新程式用 k_spinlock 或 k_mutex。',

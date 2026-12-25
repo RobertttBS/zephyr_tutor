@@ -140,7 +140,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     rows: [
       { id: 'e-cfg', cells: ['<code>1d90</code>', '<code>ldr r3, [r0, #4]</code>', '讀 <code>dev-&gt;config</code>', '<code>0x22c0</code>'] },
       { id: 'e-u', cells: ['<code>1d92</code>', '<code>ldr r3, [r3, #0]</code>', '讀 <code>config-&gt;uart</code>', '<code>r3 = 0x4000c000</code>'] },
-      { id: 'e-poll', cells: ['<code>1d94–1d98</code>', '<code>ldr</code> / <code>lsls</code> / <code>bpl</code>', '等傳送 FIFO 有空位（<code>poll_tx_ready</code>）', '—'], cls: 'dim' },
+      { id: 'e-poll', cells: ['<code>1d94–1d98</code>', '<code>ldr</code> / <code>lsls</code> / <code>bpl</code>', '等傳送 FIFO 全空（<code>poll_tx_ready</code>）', '—'], cls: 'dim' },
       { id: 'e-dr', cells: ['<code>1d9a</code>', '<code>str r1, [r3, #0]</code>', '把字元寫進 <code>dr</code>', '<code>r1 = 0x2a</code>（<code>\'*\'</code>）'], cls: 'hot' },
       { id: 'e-ret', cells: ['<code>1d9c</code>', '<code>bx lr</code>', '返回呼叫者', '—'], cls: 'dim' },
     ],
@@ -150,7 +150,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
      { kind: 'deep' })
   .conclude('printk 的第一個字元經 console_out → uart_poll_out → uart_stellaris_poll_out，dev 是 0x2124，config 是 0x22c0，最後 str r1, [r3] 把 0x2a 寫進 0x4000c000。',
     { proof: 'GDB（<code>west build -d build -t debugserver</code>，斷點 <code>*0x1d9a</code>）：<code>uart_stellaris_poll_out (dev=0x2124 &lt;__device_dts_ord_18&gt;, c=42 \'*\')</code>；<code>r3(uart)=0x4000c000</code>；<code>dev-&gt;config=0x22c0</code>；<code>dev-&gt;name=uart@4000c000</code>；<code>x/2wx 0x22c0</code> → <code>0x4000c000 0x00b71b00</code>；呼叫鏈 <code>printk</code> → <code>vprintk</code> → <code>__l_vfprintf</code> → <code>console_out</code> → <code>uart_poll_out</code>',
-      cite: [UC, '__printk_hook_install(console_out);'] })
+      cite: [[UC, '__printk_hook_install(console_out);'], [US, 'return (config->uart->fr & UARTFR_TXFE);']] })
 
   // ── 5 ────────────────────────────────────────────────
   .section('把整條建置路徑串起來', {
@@ -183,7 +183,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ],
     caption: 'DT 巨集 .h 指 devicetree_generated.h。兩份標頭檔分別經由 -I 和 -imacros 進入編譯。edt.pickle 同時餵給 C 巨集和 Kconfig，所以它必須最先產生。',
   })
-  .p(`從 ${r('w-west', '<code>west build</code>')} 出發，設定階段先造出 ${r('w-pk', '<code>edt.pickle</code>')}，再分流產生 ${r('w-dth', '<code>devicetree_generated.h</code>')} 與 ${r('w-ac', '<code>autoconf.h</code>')}，最後在 ${r('w-cc', '106 次 gcc 編譯')} 匯入成 ${r('w-elf', '<code>zephyr.elf</code>')}。最終映像裡沒有 DTS、沒有 Kconfig、沒有 pickle；留下來的只有被編譯器「烤」進去的常數：<code>0x22c0</code> 的 <code>{0x4000c000, 12000000}</code>、<code>console_out</code> 常數池裡的 <code>0x2124</code>、以及因為 <code>CONFIG_UART_STELLARIS=y</code> 才存在的 <code>uart_stellaris_poll_out</code> 這 7 條指令。`)
+  .p(`從 ${r('w-west', '<code>west build</code>')} 出發，設定階段先造出 ${r('w-pk', '<code>edt.pickle</code>')}，再分流產生 ${r('w-dth', '<code>devicetree_generated.h</code>')} 與 ${r('w-ac', '<code>autoconf.h</code>')}，最後在 ${r('w-cc', '106 次 gcc 編譯')} 匯入成 ${r('w-elf', '<code>zephyr.elf</code>')}。燒進 flash 的內容裡，沒有 DTS 檔、沒有 Kconfig 檔、也沒有 pickle（<code>zephyr.elf</code> 的符號表另外列了 284 個 <code>CONFIG_*</code> 的值，但符號表不會燒進 flash）。留下來的是被編譯器「烤」進去的常數：<code>0x22c0</code> 的 <code>{0x4000c000, 12000000}</code>、<code>console_out</code> 常數池裡的 <code>0x2124</code>、以及因為 <code>CONFIG_UART_STELLARIS=y</code> 才存在的 <code>uart_stellaris_poll_out</code> 這 7 條指令。`)
   .conclude('Zephyr 的建置在 CMake 設定階段把硬體描述和功能選擇都算成常數：DTS 先變成 edt.pickle，再分流成 DT 巨集和 Kconfig 的依賴；最後 hello_world 的輸出走的每一步都是編譯期決定好的。',
     { proof: '<code>west build -d build -t run</code> 的 QEMU 輸出：<code>*** Booting Zephyr OS build v4.5.0-5778-gf6d6c71e94a3 ***</code>、<code>Hello World! qemu_cortex_m3/ti_lm3s6965</code>' })
 

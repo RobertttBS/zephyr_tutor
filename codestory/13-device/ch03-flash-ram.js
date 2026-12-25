@@ -59,7 +59,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 
   .section('把會改的東西放在 RAM', {
     goal: '知道 data 和 state 在 RAM，而且開機時從 Flash 複製初值。',
-    problem: 'baud rate 可能在執行中被改，初始化結果要在開機時寫入。這兩樣一定要放 RAM。但 RAM 斷電就清空，初值得從 Flash 搬過去。' })
+    problem: '<code>data</code> 是 driver 可以在執行中改寫的資料，<code>state</code> 的初始化結果要在開機時寫入。這兩樣要放 RAM。但 RAM 斷電就清空，初值得從 Flash 搬過去。' })
   .p('state 不加 <code>const</code>，並指定分區 <code>.z_devstate</code>：')
   .code({
     file: H, fn: '#define Z_DEVICE_STATE_DEFINE(dev_id)                                          \\', end: '__attribute__((__section__(".z_devstate")))',
@@ -79,7 +79,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ],
     caption: '兩段之間是其他變數。',
   })
-  .p('這兩樣的生命週期不同。<code>data</code> 由 driver 自己讀寫：Stellaris 的 <code>init</code> 讀 <code>data->baud_rate</code> 去算暫存器的值。<code>state</code> 由核心寫：開機時填一次初始化結果，之後 <code>device_is_ready</code> 只讀。driver 函式不需要碰 state。',
+  .p('這兩樣的生命週期不同。<code>data</code> 由 driver 自己讀寫：Stellaris 的 <code>init</code> 讀 <code>data->baud_rate</code> 去算暫存器的值，之後沒有改它。<code>state</code> 由核心寫：開機時填一次初始化結果，之後 <code>device_is_ready</code> 只讀。driver 函式不需要碰 state。',
      { cite: [['zephyr/drivers/serial/uart_stellaris.c', 'baudrate_set(dev, data->baud_rate,'], ['zephyr/kernel/device.c', 'dev->state->init_res = rc;']] })
   .p('為什麼不把 state 塞進 data？data 的內容由每個 driver 自己決定，核心看不懂。state 是固定格式，所有裝置共用，核心才能用同一段程式處理。')
   .conclude('data 在 RAM 的資料區，state 在專屬的 device_states 區；兩者的初值都從 Flash 複製到 RAM。',

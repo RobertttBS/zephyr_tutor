@@ -118,7 +118,7 @@
       "slug": "thread-state",
       "title": "用一個位元組說出執行緒能不能跑",
       "goal": "讓核心只看 thread_state 一個位元組，就能判斷一個執行緒能不能跑。",
-      "done": "8 個狀態位元的意義已列出；沒有 READY 位元，能跑等於「5 個阻擋位元都沒設」；main 從 SLEEPING 到 QUEUED（0x80）再到 DEAD（0x08），idle 一直是 0x00。",
+      "done": "8 個狀態位元的意義已列出；沒有 READY 位元，能跑等於「5 個阻擋位元都沒設」；main 從 SLEEPING 到 QUEUED（0x80）再到 DEAD（0x08），idle 清掉 SLEEPING 之後一直是 0x00。",
       "status": "written",
       "minutes": 13,
       "conclusions": [
@@ -126,7 +126,7 @@
         "Zephyr 沒有 READY 位元；能跑就是 5 個阻擋位元一個都沒設，一次 AND 就能判斷。",
         "QUEUED 位元記住執行緒已在 ready queue 上，ready_thread 靠它避免重複加入；正在跑的 main 也帶著這個位元。",
         "main 的 thread_state 依序是 0x04、0x00、0x80，結束時變成 0x08；它被換下 CPU 時是 DEAD、而且已不在 ready queue 上。",
-        "idle 能跑但永遠不進 ready queue，thread_state 一直是 0x00；佇列空時 next_up 直接回傳它。"
+        "idle 能跑但永遠不進 ready queue，清掉 SLEEPING 之後 thread_state 就一直是 0x00；佇列空時 next_up 直接回傳它。"
       ],
       "predict": {
         "q": "Zephyr 的執行緒狀態裡沒有 READY 這個位元。那核心怎麼判斷一個執行緒能不能跑？",
@@ -140,17 +140,17 @@
       "goal": "讓每個執行緒有一塊大小固定、位置已知的堆疊。",
       "done": "z_main_stack 1024 B、z_idle_stacks 256 B 在連結期配好，8 B 對齊、沒有保留區；頂端是 TLS 區和初始 frame；B1 沒有 MPU guard、sentinel 或堆疊範圍記錄，main 堆疊底緊貼 idle 堆疊頂。",
       "status": "written",
-      "minutes": 15,
+      "minutes": 16,
       "conclusions": [
         "main 和 idle 的堆疊是 noinit 區段裡的全域陣列，位址和大小在連結期就固定了。",
         "B1 的堆疊物件沒有保護區：MPU_GUARD_ALIGN_AND_SIZE 是 0，因為 lm3s6965 沒有 MPU，這個選項根本無法開啟。",
         "新執行緒的第一個堆疊指標是物件頂端減去 TLS 預留量；main 是 0x20001058 − 16 = 0x20001048。",
         "TLS 區放在每個執行緒堆疊的最頂端，位址記在 k_thread.tls；main 和 idle 各有一塊。",
-        "B1 沒有任何堆疊溢位檢查；main 溢位會先蓋掉 idle 的 TLS 和初始 frame，等到切換到 idle 時才出錯。"
+        "B1 沒有任何堆疊溢位檢查；main 溢位會先蓋掉 idle 的 TLS 和初始 frame，等到換上 idle 之後才出錯。"
       ],
       "predict": {
         "q": "<code>B1</code> 的 main 堆疊緊貼著 idle 的堆疊，中間沒有保護。main 用過頭時會立刻當掉嗎？",
-        "a": "不會立刻發生。它先蓋掉 idle 堆疊頂端的資料，等到切換到 idle 時才出錯。"
+        "a": "不會立刻發生。它先蓋掉 idle 堆疊頂端的資料，等到換上 idle 之後才出錯。"
       }
     },
     {

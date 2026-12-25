@@ -103,7 +103,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   // ── 3 ────────────────────────────────────────────────
   .section('把每筆紀錄放進它號碼的那一格', {
     goal: '腳本讀完 .intList 後，手上有兩個長度 43 的陣列：direct 的紀錄放進向量表陣列，一般的紀錄放進 software ISR 表陣列。',
-    problem: '紀錄在 <code>.intList</code> 裡是照連結順序排的，不是照 IRQ 號碼。腳本要依每筆的 <code>flags</code> 決定放哪張表，依 <code>irq</code> 決定放第幾格；兩個驅動登記同一號時要報錯，而不是默默蓋掉。' })
+    problem: '紀錄在 <code>.intList</code> 裡是照連結順序排的，不是照 IRQ 號碼。腳本要依每筆的 <code>flags</code> 決定放哪張表，依 <code>irq</code> 決定放第幾格；還有一個狀況：兩個驅動可能不小心登記了同一號。' })
   .p('<code>gen_isr_tables.py</code> 的 <code>main</code> 用 <code>elftools</code>（用來解析 ELF 區段與符號表的 Python 套件）打開 <code>zephyr_pre0.elf</code>、取出 <code>.intList</code> 的位元組，交給 parser；<code>B8</code> 沒開 <code>ISR_TABLES_LOCAL_DECLARATION</code>，所以用 <code>gen_isr_tables_parser_carrays.py</code>。parser 先把表頭和每 16 B 拆成 (irq, flags, func, param)，再跑這個迴圈：',
      { cite: [[GEN, 'return irq - offset'], [GEN, 'intlist_data = read_intList_sect(kernel, config.get_intlist_snames())'], [GEN, "parser_module = importlib.import_module('gen_isr_tables_parser_carrays')"], [PAR, 'intlist_entry_fmt = prefix + "iiII"']] })
   .code({
@@ -121,7 +121,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     },
   })
   .p(`${r('a-41', '<code>flags</code> 有 direct 位元')}的紀錄，函式位址直接放進向量表陣列 <code>vt</code> 的第 irq 格；direct ISR 不能有參數，有的話報錯。` +
-     `其他紀錄算出 ${r('a-39', '<code>table_index</code>')}（<code>B8</code> 沒有多層中斷，就是 irq − offset = irq），把 (param, func) 加進 <code>swt</code> 那一格的串列。<code>B8</code> 沒開共享中斷（<code>CONFIG_SHARED_INTERRUPTS</code>），所以那一格已經有人時報錯，訊息直接問你是不是對同一號呼叫了兩次 <code>IRQ_CONNECT</code>。`)
+     `其他紀錄算出 ${r('a-39', '<code>table_index</code>')}（<code>B8</code> 沒有多層中斷，就是 irq − offset = irq），把 (param, func) 加進 <code>swt</code> 那一格的串列。<code>B8</code> 沒開共享中斷（<code>CONFIG_SHARED_INTERRUPTS</code>），所以那一格已經有人時報錯，訊息直接問你是不是對同一號呼叫了兩次 <code>IRQ_CONNECT</code>。direct 那一支沒有這個檢查：兩筆 direct 紀錄同一號時，後面的會直接蓋掉前面的，不報錯。`)
   .fig({
     type: 'table', id: 'arr', title: 'B8 的 4 筆紀錄被放到哪裡',
     cols: ['.intList 紀錄 (irq, flags, func, param)', '放進', '那一格變成'],
@@ -136,7 +136,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   })
   .aside('腳本怎麼知道 <code>B8</code> 開了哪些 Kconfig？它讀 <code>zephyr_pre0.elf</code> 的符號表：Zephyr 把每個 <code>CONFIG_*</code> 都放成一個絕對位址符號，值就是設定值（<code>nm</code> 看到 <code>00000001 A CONFIG_GEN_SW_ISR_TABLE</code>）。<code>gen_isr_config</code> 的 <code>check_sym</code> 就是查這張符號表。',
     { kind: 'deep', title: '進階（可跳過）：腳本從哪裡讀 Kconfig' })
-  .conclude('parser 依 flags 把 direct 紀錄放進 vt[irq]、一般紀錄放進 swt[irq]，重複登記報錯；B8 得到 vt[41]、vt[42] 和 swt[39]、swt[40] 四格有內容。',
+  .conclude('parser 依 flags 把 direct 紀錄放進 vt[irq]、一般紀錄放進 swt[irq]，swt 同一格重複登記會報錯；B8 得到 vt[41]、vt[42] 和 swt[39]、swt[40] 四格有內容。',
     { proof: '產生的 <code>isr_tables.c</code>：向量表最後兩格是 <code>493</code>、<code>537</code>（<code>0x1ed</code>、<code>0x219</code>）；<code>_sw_isr_table</code> 的 <code>/* 39 */</code>、<code>/* 40 */</code> 兩行是 <code>{0xca55e77e, 0x125}</code>、<code>{0xb01dface, 0x101}</code>' })
 
   // ── 4 ────────────────────────────────────────────────

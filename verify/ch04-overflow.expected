@@ -1,0 +1,4 @@
+ch4-3 idle starts: pc=0x0 T=1 cfsr=0x0 current is idle=1
+ch4-3 main again: pc is main=1 lr=0x0 current is idle=1
+ch4-3 main returned: pc=0x0 T=0
+ch4-3 fault: cfsr=0x20000 current is idle=1

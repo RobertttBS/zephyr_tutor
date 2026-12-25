@@ -57,14 +57,14 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .p(`灰色的部分就是被 <code>#ifdef CONFIG_SMP</code> 拿掉的「原地等」。前後兩個 <code>validate</code> 函式是${r('a-val', '除錯用的檢查')}：開了 <code>CONFIG_SPIN_VALIDATE</code> 才有內容，<code>B10</code> 沒有開，所以是空的。真正剩下來的只有 ${r('a-irq', '<code>arch_irq_lock()</code>')}，就是上一回那個函式。`)
   .p('反組譯 <code>k_sem_take</code> 的開頭，可以直接看到結果：')
   .fig({
-    type: 'table', id: 'asm', title: 'z_impl_k_sem_take 的前幾條指令（objdump，B10）',
+    type: 'table', id: 'asm', title: 'z_impl_k_sem_take 開頭的上鎖指令（objdump，B10）',
     cols: ['指令', '對應的 C'],
     rows: [
       { id: 'a-irq', cells: ['<code>mrs r1, BASEPRI</code><br><code>movs r4, #32</code><br><code>msr BASEPRI_MAX, r4</code>', '<code>k_spin_lock(lock)</code>：讀舊門檻、設成 32（0x20）'], cls: 'hot' },
       { id: 'a-cnt', cells: ['<code>ldr r4, [r0, #8]</code>', '<code>sem-&gt;count</code>'] },
       { id: 'a-val', cells: ['（沒有任何指令）', '<code>z_spinlock_validate_pre</code> / <code>post</code>'], cls: 'dim' },
     ],
-    caption: '三條指令之後就開始讀 count。參數 lock 完全沒有被用到，沒有任何指令去讀或寫那把鎖。',
+    caption: '最前面還有一條 push，用來保存暫存器，和上鎖無關，表中略去。上鎖的三條指令之後就開始讀 count。參數 lock 完全沒有被用到，沒有任何指令去讀或寫那把鎖。',
   })
   .conclude('單核的 k_spin_lock 只剩 arch_irq_lock：讀 BASEPRI、設成 0x20，共三條指令，傳進來的鎖完全沒有被讀寫。',
     { proof: '<code>objdump -d --disassemble=z_impl_k_sem_take build-lab/zephyr/zephyr.elf</code>：<code>mrs r1, BASEPRI</code>、<code>movs r4, #32</code>、<code>msr BASEPRI_MAX, r4</code>、<code>ldr r4, [r0, #8]</code>；<code>.config</code> 沒有 <code>CONFIG_SPIN_VALIDATE</code>' })
@@ -124,9 +124,11 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       z:    { has: '#define Z_SCHED_SPINLOCK K_SPINLOCK(&_sched_spinlock)', refs: ['r-zss'] },
     },
   })
-  .p(`<code>K_SPINLOCK(&amp;lock) { … }</code> 的意思是「大括號裡的程式上鎖，離開時自動解鎖」，用一個只跑一次的 <code>for</code> 做成。${r('r-zss', '<code>Z_SCHED_SPINLOCK</code>')} 就是對排程器的鎖這樣做。` +
+  .p(`<code>K_SPINLOCK(&amp;lock) { … }</code> 的意思是「大括號裡的程式上鎖，執行到結尾時自動解鎖」，用一個只跑一次的 <code>for</code> 做成。${r('r-zss', '<code>Z_SCHED_SPINLOCK</code>')} 就是對排程器的鎖這樣做。` +
      `${r('r-lss', '<code>LOCK_SCHED_SPINLOCK</code>')} 只差一點：單核時展開成<b>空的</b>。註解說明了原因：它只用在外面已經有另一把 spinlock 的地方，那把鎖已經關了中斷，不需要再關一次。`,
      { cite: [KSPIN, 'would degenerate into an IRQ lock). For that degenerate case, this macro'] })
+  .p('自動解鎖有一個條件：大括號裡的程式要執行到結尾。中途用 <code>break</code>、<code>goto</code> 或 <code>return</code> 跳出去，就<b>不會解鎖</b>。要提早離開，得用 <code>K_SPINLOCK_BREAK</code>。',
+     { cite: [SPIN, 'The code block must execute to its end or be left by calling'] })
   .fig({
     type: 'table', id: 'cheat', title: '核心裡的鎖，在單核等於什麼',
     cols: ['寫法', '單核（B10）做什麼', '多核另外做什麼'],
@@ -145,7 +147,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .verify('<p>用 <code>B10</code> 的 ELF 和 GDB 對照本回的完成狀態：</p>' +
     '<ol><li>鎖的大小：<code>p sizeof(struct k_spinlock)</code> → <code>0</code>。</li>' +
     '<li>三把鎖位址相同：<code>nm</code> 顯示都在 <code>0x2000089d</code>。</li>' +
-    '<li>上鎖只剩關中斷：<code>k_sem_take</code> 的前三條指令就是 <code>arch_irq_lock</code>。</li>' +
+    '<li>上鎖只剩關中斷：<code>k_sem_take</code> 保存暫存器之後，接著的三條指令就是 <code>arch_irq_lock</code>。</li>' +
     '<li>high 帶著鎖進入 <code>z_pend_curr</code> 時 <code>BASEPRI=0x20</code>，key 是 <code>0x0</code>。</li></ol>')
   .next('關中斷把所有人都擋住，連不相干的 UART 中斷也得等。如果只是不想被「其他執行緒」插隊，有沒有代價比較小的方法？Ch5 看過的 <code>k_sched_lock</code> 就是。下一回用同一個計時器比較它們。')
   .emit();

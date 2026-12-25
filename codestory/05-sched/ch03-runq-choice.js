@@ -102,7 +102,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ],
     caption: '紅黑樹靠 (prio, order_key) 這組雙重鍵值保持唯一順序，讓同優先級也能維持先來先排。',
   })
-  .aside('<code>next_order_key</code> 繞回 0 時，<code>z_priq_rb_add</code> 會把樹裡所有執行緒重新編號一次；樹變空時歸零。這兩件事在一般系統幾乎不會碰到，原始碼註解也這樣說。',
+  .aside('<code>next_order_key</code> 繞回 0 時，<code>z_priq_rb_add</code> 會把樹裡所有執行緒重新編號一次。<code>priority_q.h</code> 的註解說，這在實際系統幾乎不會碰到。另外，每次樹變空，<code>z_priq_rb_remove</code> 就把 <code>next_order_key</code> 歸零，下一個人又從 0 號開始。',
      { kind: 'deep', title: '進階（可跳過）：order_key 用完怎麼辦' })
   .conclude('SCALABLE 用紅黑樹，先比優先級、再比加入時發的 order_key，放進和拿掉都是 O(log N)；B7 沒有編進它。',
     { proof: '<code>nm build-sync/zephyr/zephyr.elf</code> 找不到 <code>rb_insert</code>，<code>.config</code>：<code># CONFIG_SCHED_SCALABLE is not set</code>' })

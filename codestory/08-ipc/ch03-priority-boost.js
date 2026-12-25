@@ -68,7 +68,7 @@ chapter(3)
     ['b-4', ['（若 low 在等鎖）', '—', '換下一個主人重複']],
   ]))
   .aside('<code>MUTEX_CHAIN_WALK_MAX_HOPS</code> 是 16：最多追 16 層，避免在持有鎖時走太久。超過的主人不會被提高。死結偵測那段 <code>#if</code> 在 B11 沒有開啟。', { kind: 'deep' })
-  .p('優先級繼承<b>只改排隊的順序</b>，不改誰擁有鎖。low 仍然要自己跑到 unlock 那一行，high 才拿得到。所以臨界區越長，high 等越久，繼承只保證「中間不會再被 mid 插隊」。上面的實測裡 high 等的時間，大約就是 low 剩下要做的那段工作。')
+  .p('優先級繼承<b>只改排隊的順序</b>，不改誰擁有鎖。low 仍然要自己跑到 unlock 那一行，high 才拿得到。所以臨界區越長，high 等越久，繼承只保證「中間不會再被 mid 插隊」。實測時，high 用 semaphore 等了約 160 ms，用 mutex 只等約 30～40 ms，大約就是 low 剩下要做的那段工作。')
   .aside('改了優先級之後，<code>resched</code> 會記下「需要重新選人」。不過 high 接著就在 <code>z_pend_curr</code> 睡著，換人本來就會發生。', { kind: 'deep' })
   .p('<code>adjust_owner_prio</code> 只在新值和目前值不同時才動作；迴圈裡另外用 <code>z_is_prio_higher</code> 擋掉「反而變不重要」的情況，所以繼承只會往高處走。如果之後又有一個更重要的人來等同一把鎖，同樣的流程會再跑一次，把主人再往上提。')
   .conclude('high 睡著之前把 low 從 8 提高到 4，並順著等待鏈一路往下做。', { proof: 'GDB：停在 <code>z_pend_curr</code> 時 <code>low prio=4 orig=8</code>；輸出 <code>pi_mutex: low_prio=4 order=HM</code>' })

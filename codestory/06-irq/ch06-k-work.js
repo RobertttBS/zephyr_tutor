@@ -150,9 +150,9 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     file: WORK, fn: 'int z_work_submit_to_queue(struct k_work_q *queue,', from: 'int ret = submit_to_queue_locked(work, &queue);', to: '}', toNear: 393,
     focus: { rs: { has: 'z_reschedule(&work_lock, key);', refs: ['h-sw'] } },
   })
-  .p(`送出成功（<code>ret</code> = 1）就呼叫 ${r('h-sw', '<code>z_reschedule</code>')}。上回看過它裡面的 <code>resched</code>：不在 ISR 裡、中斷沒鎖，而且 cache ≠ current，所以呼叫 <code>z_swap</code>，經過 Ch4 的 PendSV 換成 sysworkq。` +
+  .p(`送出成功時 <code>ret</code> 大於 0：一般是 1；如果工作正在執行時又被送一次，是 2。這次是 1，所以呼叫 ${r('h-sw', '<code>z_reschedule</code>')}。上回看過它裡面的 <code>resched</code>：不在 ISR 裡、中斷沒鎖，而且 cache ≠ current，所以呼叫 <code>z_swap</code>，經過 Ch4 的 PendSV 換成 sysworkq。` +
      'sysworkq 從 <code>z_sched_wait</code> 返回，<code>continue</code> 回到迴圈開頭：',
-     { cite: [SCHED, 'if (resched(key.key) && need_swap()) {'] })
+     { cite: [[WORK, 'ret = 2;'], [SCHED, 'if (resched(key.key) && need_swap()) {']] })
   .code({
     file: WORK, fn: 'static void work_queue_main(void *workq_ptr, void *p2, void *p3)', from: 'node = sys_slist_get(&queue->pending);', to: '}', toNear: 732,
     skip: [['} else if (flag_test_and_clear(&queue->flags,', ';', 709, 731], ['/* Mark that there\'s some work active that\'s', '*/'], ['/* Static code analysis tool can raise a false-positive violation', '*/']],
@@ -228,7 +228,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { from: 'f-ex', to: 'f-wq', kind: 'pass' },
       { from: 'f-wq', to: 'f-h', kind: 'call' },
     ],
-    caption: '上半部（前四格）在中斷模式快速收尾，下半部（後兩格）切回執行緒模式慢慢做完可等待的工作。',
+    caption: '上半部（前五格）在中斷模式快速收尾，下半部（後兩格）切回執行緒模式慢慢做完可等待的工作。',
   })
   .conclude('ISR 只做讀硬體和 k_work_submit；submit 不會等待，ISR 裡也不當場換人，而是由 z_arm_exc_exit 設 PendSV，返回後由工作執行緒呼叫 handler。',
     { proof: '<code>B10</code>，計時器 ISR 呼叫 <code>k_work_submit</code>：ISR 裡 IPSR=15、current 是 idle。到 <code>z_arm_exc_exit</code>：<code>lab_work.flags</code>=<code>0x4</code>（QUEUED）、cache 已是 sysworkq、current 仍是 idle。接著進入 PendSV（VECTACTIVE=14）。handler 裡 IPSR=0、current 是 sysworkq' })

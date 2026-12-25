@@ -23,9 +23,9 @@ Update 2026-12-05（2）: 依使用者選擇補 4 個高槓桿新手段落（SPE
 - Date: 2026-12-04
   Outcome: code-walkthrough 的 `project({encoding})` 必須用預設 latin1；設成 utf8 時，含非 ASCII 註解的行（thread.c 的 `don’t`）會被 check.js 判為 stale。
 
-### 2026-12-25: 題庫審題時發現的教材錯誤（未修正）
+### 2026-12-25: 題庫審題時發現的教材錯誤（已修正）
 
-出題和審題的 subagent 對照原始碼時記下的，格式是「章/回 節」。使用者指示這次不改正文。部分項目重複或只是用字不精確；修正前先對原始碼再確認一次。題庫已避開這些說法。
+出題和審題時對照原始碼記下的，格式是「章/回 節」。2026-12-25 逐條對照原始碼、`.config`、反組譯或 GDB 確認後全部修正，沒有不成立的條目；同章其他頁、圖解頁和題庫的相同說法一起改了。下面保留修正前的問題描述，行號是修正前的。新增的量測：`verify/ch04-overflow`、`verify/ch12-basepri`。
 
 - 01/01 §2 圖說「同一份 main.c 在 Ch10 會變成什麼」：沒有使用者執行緒就不走 svc（ch01-one-image.js:82）；01/02 §2 BUILD_ASSERT「退回 common.h 的寫法」對 GCC 不成立，會變成空的（ch02-sem-define.js:101）
 - 01/02 §3「一般全域變數放進 .data」：B7 有 -fdata-sections，.o 裡是 .data.<名稱>

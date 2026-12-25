@@ -118,7 +118,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     },
   })
   .p(`${r('l-bp', '<code>msr BASEPRI, r0</code>')}：把上一節取出的 0 寫進 BASEPRI。注意這裡用的是 <code>BASEPRI</code> 不是 <code>BASEPRI_MAX</code>，所以可以放寬。放寬之後中斷可以再進來，但這時 <code>current</code> 和 <code>z_arm_tls_ptr</code> 都已經改好了。`)
-  .aside('這時 r4–r11 和 PSP 還是 main 的值，被中斷打斷會不會出事？不會，原因有三。' +
+  .aside('這時 PSP 還是 main 的值，r4–r11 也還沒換成 idle 的值（其中 r4、r6、r7 已被 PendSV 拿來暫存）。被中斷打斷會不會出事？不會，原因有三。' +
      '第一，PendSV 跑在 handler 模式，巢狀中斷的 frame 推在 MSP 上，不碰 PSP。' +
      '第二，中斷處理函式是一般 C 函式，依呼叫慣例，它用到 r4–r11 前會先存、返回前還原。' +
      '第三，PendSV 正在執行時不會再進一次；中斷若又掛號 PendSV，要等這次結束才進來。' +

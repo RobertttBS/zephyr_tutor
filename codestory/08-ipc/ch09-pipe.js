@@ -48,7 +48,7 @@ chapter(9)
   .code({ file: PIPE, fn: 'static size_t copy_to_pending_readers(struct k_pipe *pipe, bool *need_resched,', from: 'reader_buf = reader->base.swap_data;', to: 'z_sched_ready_locked(reader);', skip: [['/*', '*/', 133]],
     focus: { cp: { has: 'memcpy(&reader_buf->data[reader_buf->used],', refs: ['x-1', 'x-2'] }, more: { has: 'if (reader_buf->used < reader_buf->len) {', refs: ['x-1'] }, rd: { has: 'z_sched_ready_locked(reader);', refs: ['x-3'] } } })
   .p(`讀方睡之前在<b>自己的堆疊</b>上放一張小單子（<code>pipe_buf_spec</code>：目的地、要多少、已經收多少），位址存在 <code>swap_data</code>。寫方照單直接抄。${r('x-1', '還不夠就讓他繼續睡')}，${r('x-3', '湊滿才叫醒')}。`)
-  .fig(tbl('dr', 'reader 要 6 B，寫方送兩次 3 B', ['步驟', 'used', 'pipe 緩衝區', 'reader'], [
+  .fig(tbl('dr', 'reader 要 6 B，寫方送兩次 3 B', ['步驟', '單子上的 used', 'pipe 緩衝區', 'reader'], [
     ['x-1', ['write "xyz"', '3', '空的', '繼續睡'], 'hot'],
     ['x-2', ['write "uvw"', '6', '空的', '—']],
     ['x-3', ['湊滿', '6', '空的', '醒，回傳 6'], 'ok'],
@@ -57,7 +57,7 @@ chapter(9)
   .p('為什麼要用小單子而不是只傳一個指標？因為一次寫入可能只填一部分，核心必須記得填到哪裡。單子放在讀方的堆疊上，只要他還睡著就一直有效；這整段在排程器的鎖裡做，避免他的逾時處理中途把他叫醒。', { cite: [PIPE, 'The copy has to be done under the scheduler lock to ensure all the', 107] })
   .p('讀的方向有一個對稱的情況沒有直接抄：寫方睡著時，讀方不會從寫方的緩衝區抄，只叫醒他，由他自己放進緩衝區。')
   .p('範例刻意把 6 B 拆成兩次 3 B。第一次寫完時，讀方的單子上 <code>used</code> 是 3、<code>len</code> 是 6，他仍在 <code>data</code> 隊伍裡睡著，<code>pipe_r_ret</code> 還是初始值 0。第二次寫完才湊滿。')
-  .conclude('有讀方在等時，寫入直接抄到他的緩衝區，湊滿要求的量才叫醒。', { proof: '輸出 <code>pipe_direct: reader_after_3=0 reader=6:xyzuvw</code>；GDB：寫完 xyz 時 <code>used=0 waiting=1 rbuf=xyz</code>' })
+  .conclude('有讀方在等時，寫入直接抄到他的緩衝區，湊滿要求的量才叫醒。', { proof: '輸出 <code>pipe_direct: reader_after_3=0 reader=6:xyzuvw</code>；GDB：寫完 xyz 時 <code>used=0 waiting=1 rbuf=xyz</code>（這個 <code>used</code> 是 pipe 緩衝區裡的位元組數，不是單子上的 <code>used</code>）' })
 
   .section('不再傳了：讓兩邊都離開', {
     goal: '知道關閉 pipe 時，睡著的人怎麼辦。',
@@ -69,6 +69,7 @@ chapter(9)
     ['c-1', ['任何 write', '<code>-EPIPE</code>']],
     ['c-2', ['read，緩衝區還有資料', '回傳讀到的數量']],
     ['c-3', ['read，緩衝區空了', '<code>-EPIPE</code>']],
+    ['c-4', ['睡著的 read，被 close 叫醒前已收到一部分', '回傳已收到的數量']],
   ]))
   .p('另有 <code>k_pipe_reset</code>：丟掉緩衝區內容，讓正在等的人回傳 <code>-ECANCELED</code>，pipe 本身保持開啟，可以繼續用。')
   .conclude('close 叫醒所有人並禁止再寫，剩下的資料仍可讀完。', { proof: '在範例的暫存副本尾端放 3 B、呼叫 <code>k_pipe_close</code>，再 write 1 次、read 2 次，輸出 <code>close: write=-32 read=3 read=-32</code>（<code>-EPIPE</code> 是 -32）' })

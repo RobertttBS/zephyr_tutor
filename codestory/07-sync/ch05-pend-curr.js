@@ -36,11 +36,11 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     cols: ['時間', 'main', '計時器 ISR', 'flag_set'],
     rows: [
       { id: 't-chk', cells: ['0 ms', '檢查旗標：是 0，決定要睡', '', '0'] },
-      { id: 't-isr', cells: ['10 ms', '還在空檔裡，<b>沒有睡著</b>', '設旗標，呼叫 <code>k_wakeup</code>', '1'], cls: 'bad' },
+      { id: 't-isr', cells: ['10～20 ms 之間', '還在空檔裡，<b>沒有睡著</b>', '設旗標，呼叫 <code>k_wakeup</code>', '1'], cls: 'bad' },
       { id: 't-slp', cells: ['20 ms', '照原計畫睡 50 ms', '', '1'], cls: 'bad' },
-      { id: 't-end', cells: ['70 ms', '睡滿才醒，剩下 0 ms', '', '1'] },
+      { id: 't-end', cells: ['70～80 ms 之間', '睡滿才醒，剩下 0 ms', '', '1'] },
     ],
-    caption: '輸出 lost_wakeup: flag=1 left=0。旗標早就是 1，main 還是把 50 ms 睡完。',
+    caption: '輸出 lost_wakeup: flag=1 left=0。旗標早就是 1，main 還是把 50 ms 睡完。到期和睡醒的時間是範圍，因為核心以 10 ms 為一格計時（第 3 回）。',
   })
   .p('<code>k_wakeup</code> 沒有出錯。它只叫醒正在睡的執行緒，對一個還在跑的執行緒，它什麼都不做，也不會留下記錄。這種情況叫<b>遺失的喚醒</b>（lost wakeup）。這裡睡 50 ms 還會醒；如果是 <code>K_FOREVER</code>，就再也醒不過來。',
      { cite: [TC, 'if (z_is_thread_sleeping(thread)) {', 1754] })
@@ -105,7 +105,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     caption: '單核時兩把鎖都只是「中斷關著」，所以保護沒有中斷過。',
   })
   .aside('函式一開頭先檢查是不是在 ISR 裡，是的話直接 <code>k_panic()</code>。ISR 沒有自己的執行緒，如果讓它「睡著」，睡的會是剛好被打斷的那個執行緒。所以 ISR 裡只能用 <code>K_NO_WAIT</code> 呼叫 <code>k_sem_take</code>。', { title: 'ISR 不能等待' })
-  .conclude('z_pend_curr 先拿排程器的鎖、把自己排進 wait queue，才放開呼叫者的鎖；單核時中斷從頭到尾都關著。',
+  .conclude('z_pend_curr 先拿排程器的鎖、把自己排進 wait queue，才放開呼叫者的鎖；單核時，中斷一直關到換人那一步才打開。',
     { proof: 'GDB：進入時 <code>state=0x80</code>，到 <code>arch_swap</code> 時 <code>state=0x2</code>，兩處 <code>basepri</code> 都是 <code>0x20</code>（<code>verify/ch07-wait.gdb</code>）' })
 
   // ── 4 ────────────────────────────────────────────────

@@ -18,7 +18,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 
   // ── 1 ────────────────────────────────────────────────
   .section('定下一個時間片有多長', {
-    goal: '知道一個執行緒最多連續跑幾個 tick，就要讓給同優先級的下一個人。',
+    goal: '知道時間片有多長：一個執行緒連續跑完一個時間片，就要讓給同優先級的下一個人。',
     problem: '要輪流，先得有一個長度。Kconfig 用毫秒設定（人好懂），但核心的計時以 tick 為單位（硬體計時器每次中斷算一個 tick）。所以要換算一次，而且不能算成 0。' })
   .code({
     file: TS, fn: 'static int slice_ticks = DIV_ROUND_UP(CONFIG_TIMESLICE_SIZE * Z_HZ_ticks, Z_HZ_ms);', end: 'static int slice_max_prio = CONFIG_TIMESLICE_PRIORITY;',
@@ -35,14 +35,14 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 's-ticks', name: 'slice_ticks', type: 'int', val: '2', note: '20 ms × 100 Hz', cls: 'hot' },
       { id: 's-prio', name: 'slice_max_prio', type: 'int', val: '0', note: '優先級數值 ≥ 0（不比 0 高）才輪流' },
     ],
-    caption: 'slice_ticks 決定每次最多連續跑幾個 tick；slice_max_prio 是時間片輪轉的天花板，優先級比它更高的執行緒不會被時間片打斷。',
+    caption: 'slice_ticks 是時間片的長度，單位是 tick；slice_max_prio 是時間片輪轉的天花板，優先級比它更高的執行緒不會被時間片打斷。',
   })
   .conclude('B7 的時間片是 2 個 tick（20 ms），只對優先級不高於 0 的執行緒生效。',
     { proof: 'GDB：<code>p slice_ticks</code> → <code>2</code>、<code>p slice_max_prio</code> → <code>0</code>；<code>.config</code>：<code>CONFIG_TIMESLICE_SIZE=20</code>、<code>CONFIG_SYS_CLOCK_TICKS_PER_SEC=100</code>' })
 
   // ── 2 ────────────────────────────────────────────────
   .section('只替該輪流的執行緒計時', {
-    goal: '換上一個新執行緒時，決定它要不要計時；要的話，排一個 2 tick 後到期的計時器。',
+    goal: '換上一個新執行緒時，決定它要不要計時；要的話，排一個時間片長度的計時器。',
     problem: '不是每個執行緒都該輪流：cooperative 被承諾不會被搶（第 1 回），idle 沒有同伴，不能跑的執行緒也不用計時。' +
       '計時器要在「換上新人」的那一刻重新開始，否則新人可能一上場就只剩半個時間片。' })
   .code({
@@ -66,6 +66,8 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       add: { has: 'z_add_timeout(&slice_timeouts[cpu], slice_timeout,', refs: ['z-timer'] },
     },
   })
+  .p('<code>delay</code> 那一行處理不滿一個 tick 的零頭。新人通常在兩個 tick 中間上場，<code>z_add_timeout</code> 會多等 1 個 tick，讓時間片不會短於 2 個 tick，所以實際是 2 到 3 個 tick。如果新人是因為時間片到期才換上來，他剛好從 tick 的邊界開始；這時先減 1 抵銷，就是整整 2 個 tick。',
+     { cite: [TO, 'the current tick. Rounding up by one tick guarantees'] })
   .fig({
     type: 'table', id: 'who', title: 'B7 的四個執行緒誰會被計時',
     cols: ['執行緒', 'prio', 'z_time_slice_size'],
@@ -77,7 +79,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ],
     caption: '計時器是 <code>slice_timeouts[0]</code>，到期時呼叫 <code>slice_timeout</code>。',
   })
-  .conclude('z_time_slice_size 對 idle、不能跑的和 cooperative 回傳 0，對優先級 ≥ 0 的可搶佔執行緒回傳 2；換人時 slice_reset 重新排一個 2 tick 的計時器。',
+  .conclude('z_time_slice_size 對 idle、不能跑的和 cooperative 回傳 0，對優先級 ≥ 0 的可搶佔執行緒回傳 2；換人時 slice_reset 替新人從頭計時。',
     { proof: 'GDB：<code>slice_timeout</code> 在 main 執行期間被呼叫，參數 <code>timeout=0x20000390 &lt;slice_timeouts&gt;</code>，<code>current</code> = <code>0x20000250</code>（main）' })
 
   // ── 3 ────────────────────────────────────────────────

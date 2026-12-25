@@ -73,7 +73,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .code({ file: UC, fn: 'void sys_trace_k_sem_give_enter(struct k_sem *sem)', focus: { u: { has: 'sys_trace_k_sem_give_enter_user(sem);', refs: ['c-3'] } } })
   .code({ file: UC, fn: 'void __weak sys_trace_k_sem_give_enter_user(struct k_sem *sem) {}', end: 'void __weak sys_trace_k_sem_give_enter_user(struct k_sem *sem) {}',
     focus: { w: { has: 'void __weak sys_trace_k_sem_give_enter_user(struct k_sem *sem) {}', refs: ['c-3'] } } })
-  .p('所以一次 give 一共經過兩個函式呼叫：<code>sys_trace_k_sem_give_enter</code>，再到你的 <code>_user</code> 版本。')
+  .p('所以 give 的進入點經過兩個函式呼叫：<code>sys_trace_k_sem_give_enter</code>，再到你的 <code>_user</code> 版本。離開點也有自己的兩個，所以一次 give 一共多出 4 個呼叫。', { cite: [UC, 'sys_trace_k_sem_give_exit_user(sem);'] })
   .p('<code>__weak</code> 表示<b>弱符號</b>：這個空函式只是備用品。連結器（把各個檔案接成一支程式的工具）如果找到同名的一般函式，就用那一個，丟掉弱的。範例 app 就這樣寫：')
   .code({ file: APP, fn: 'void sys_trace_k_sem_give_enter_user(struct k_sem *sem)',
     focus: { c: { has: 'dbg_trace_give++;', refs: ['c-4'] } } })

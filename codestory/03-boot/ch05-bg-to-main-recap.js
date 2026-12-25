@@ -74,8 +74,9 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       end:  { has: 'z_malloc_heap_end = POINTER_TO_UINT(heap_base) + heap_size;', refs: ['h-end'] },
     },
   })
-  .p(`前兩行取 <code>HEAP_BASE</code> 和 <code>HEAP_SIZE</code>（<code>malloc.c</code> 在檔案前段自行 <code>#define ALLOCATE_HEAP_AT_STARTUP</code>，所以這段條件成立並被編譯），然後 ${r('h-heap', '<code>sys_heap_init</code>')} 把這段記憶體初始化成一個 <code>sys_heap</code>。` +
-     `最後記下 ${r('h-end', 'heap 的結尾')}。大小如果小於最小值，會印警告並跳過，<code>B1</code> 不會走到那裡。<code>sys_heap</code> 本身怎麼切記憶體，是 Ch9 的主題。`)
+  .p(`<code>B1</code> 沒有 MMU 也沒有 MPU，前兩個條件都不成立，所以走 <code>#else</code>：取 <code>HEAP_BASE</code> 和 <code>HEAP_SIZE</code>。然後 ${r('h-heap', '<code>sys_heap_init</code>')} 把這段記憶體初始化成一個 <code>sys_heap</code>。` +
+     `最後記下 ${r('h-end', 'heap 的結尾')}。大小如果小於最小值，會印警告並跳過，<code>B1</code> 不會走到那裡。<code>sys_heap</code> 本身怎麼切記憶體，是 Ch9 的主題。`,
+     { cite: [MAL, '# if defined(CONFIG_MMU) && CONFIG_COMMON_LIBC_MALLOC_ARENA_SIZE < 0'] })
   .fig({
     type: 'memory', id: 'heap', title: 'B1 的整塊 SRAM（64 KB，寬度示意）',
     regions: [
@@ -179,7 +180,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .section('把整條開機路徑串起來', {
     goal: '把五回的目標串成一張圖，確認每一步為什麼存在。',
     problem: '前面逐點看過，現在要看全貌。' })
-  .p('我們把五回走過的路排在一起。每個方框都是你在原始碼裡找得到的函式，每個數字都是 GDB 在 <code>B1</code> 上讀到的。')
+  .p('我們把五回走過的路排在一起。方框大多是你在原始碼裡找得到的函式。例外有三個：向量表是一張位址表，PRE_KERNEL_1/2 是兩個初始化等級，idle 是執行緒。方框裡的值都是 GDB 在 <code>B1</code> 上讀到的。')
   .fig({
     type: 'flow', id: 'all', title: 'B1 開機全景（時間由上往下）',
     nodes: [

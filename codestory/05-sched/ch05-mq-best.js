@@ -98,7 +98,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       head: { has: 'sys_dnode_t *n = sys_dlist_peek_head(&pq->queues[index]);', refs: ['c-head'] },
       ret:  { has: 'return CONTAINER_OF(n, struct k_thread, base.qnode_dlist);', refs: ['c-ret'] },
     },
-    note: '<code>#ifndef CONFIG_SMP</code> 在單核的 <code>B7</code> 成立，直接讀 <code>cached_queue_index</code>，不編譯 <code>#else</code> 的每次重算分支。',
+    note: '單核的 <code>B7</code> 沒有定義 <code>CONFIG_SMP</code>，所以編譯 <code>#else</code> 那一行，直接讀 <code>cached_queue_index</code>。<code>#ifdef CONFIG_SMP</code> 那一行每次重算，不編譯。',
   })
   .p(`單核時（<code>B7</code> 沒有 <code>CONFIG_SMP</code>）直接讀 ${r('c-ci', '<code>cached_queue_index</code>')}，取那一格的 ${r('c-head', '串列頭')}。` +
      `串列頭是嵌在 <code>struct k_thread</code> 裡的 <code>qnode_dlist</code>，用 ${r('c-ret', '<code>CONTAINER_OF</code>')} 減掉它在結構裡的位置，就回到執行緒本身。SMP 時沒有快取，每次都呼叫 <code>z_priq_mq_best_queue_index</code>。`)
