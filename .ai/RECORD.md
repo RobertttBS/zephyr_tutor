@@ -246,7 +246,7 @@ Known gap: 390 寬時面板會蓋住高亮的程式碼行。
 
 ## Open TODOs
 
-- DONE: 2026-12-25 `origin/fix/ch01-07-review` 的內容修正已移植到 `main`（未用 merge）。版型改動（`story.template.html`、`viewer.template.html`、`quiz.css`，含 1180 px 以下改單欄）沒有移植。部分移植項目沿用分支審查的依據，沒有另外對原始碼；未重跑 QEMU／GDB。branch 保留。
+- DONE: 2026-12-25 `origin/fix/ch01-07-review` 的內容修正已移植到 `main`（未用 merge）。版型改動（`story.template.html`、`viewer.template.html`、`quiz.css`，含 1180 px 以下改單欄）沒有移植。部分移植項目沿用分支審查的依據，沒有另外對原始碼；未重跑 QEMU／GDB。branch 已依使用者指示從 GitHub 刪除（最後的 commit 是 `78a4a34`）。
 
 T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
