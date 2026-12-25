@@ -1,20 +1,37 @@
 #!/usr/bin/env node
 // 給外部代理（例如 Claude Code 語音對話）操作本機家教頁面的 CLI。
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const { loadConfig } = require('./lib/config');
 const { listBanks, loadBank } = require('./lib/bank');
-const { loadPage, sectionText } = require('./lib/page');
+const { loadPage, sectionText, pointTarget } = require('./lib/page');
 
-const LESSON_FILE = path.join(__dirname, '.claude-lesson'); // 第 1 行課堂 ID，第 2 行最後出的題號
 const { port } = loadConfig();
 const BASE = `http://127.0.0.1:${port}`;
-const OLD_SERVER_MSG = '目前的本機服務是舊版（缺少 /api/tutor/events 或 /api/tutor/wait）。請重新啟動 node tutor/server.js';
+const OLD_SERVER_MSG = '目前的本機服務是舊版（不支援新版遠端上課，需要 remote >= 2）。請重新啟動 node tutor/server.js';
+const USAGE = '用法：node tutor/claude.js <start [節] [--new] | point <區塊>[:起始行[-結束行]]… | ask probe|confirm [--skip-probe] | wait | answer <A-D> <選項內容片段> | answer unsure | next [--skip] | goto <節> | end [--summary 文字] [--takeaway 文字]… | defer <話題> <理由> [--user] | status>';
+const POINT_USAGE = '用法：node tutor/claude.js point <區塊>[:起始行[-結束行]] …（1 到 3 處，例如：point 3:65-70 5）';
+const STATUS_LABEL = { open: '未完成', passed: '通過', review: '待複習', skipped: '跳過' };
+const CIRCLED = ['①', '②', '③'];
+const TYPE_LABEL = { p: '段落', code: '程式碼', fig: '圖表', aside: '補充', conclude: '結果' };
+const WAIT_LIMIT_MS = 15 * 60 * 1000;
+const KNOWN_CMDS = new Set(['start', 'point', 'ask', 'wait', 'answer', 'next', 'goto', 'end', 'defer', 'status']);
 
 function die(msg) {
   console.error(msg);
   process.exit(1);
+}
+
+const isFlag = a => typeof a === 'string' && (a.startsWith('--') || /^-[a-zA-Z]/.test(a));
+
+async function checkServer() {
+  let res;
+  try {
+    res = await fetch(`${BASE}/api/tutor/status`);
+  } catch {
+    die('本機服務沒有在跑。請先執行 node tutor/server.js');
+  }
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !(j.remote >= 2)) die(OLD_SERVER_MSG);
 }
 
 async function post(name, body) {
@@ -26,7 +43,9 @@ async function post(name, body) {
       body: JSON.stringify(body),
     });
   } catch {
-    die('本機服務沒有在跑。請先執行 node tutor/server.js');
+    die(name === 'wait'
+      ? '本機服務已關閉或連線中斷。請確認 node tutor/server.js 還在跑'
+      : '本機服務沒有在跑。請先執行 node tutor/server.js');
   }
   const j = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -65,11 +84,10 @@ async function readReplay() {
   }
 }
 
-function readLessonId() {
-  let id = '';
-  try { id = fs.readFileSync(LESSON_FILE, 'utf8').split('\n')[0].trim(); } catch { /* handled below */ }
-  if (!id) die('還沒有開始上課。請先執行 node tutor/claude.js start');
-  return id;
+async function requireLesson() {
+  const lesson = await readReplay();
+  if (!lesson || lesson.ended) die('目前沒有進行中的課堂。請先執行 node tutor/claude.js start');
+  return lesson;
 }
 
 function onlyBank() {
@@ -87,20 +105,95 @@ function printSection(bankId, n) {
   console.log(sectionText(sec));
 }
 
+function firstPointableBlock(bankId, n) {
+  const bank = loadBank(bankId);
+  const page = loadPage(bank.page);
+  const sec = page.sections[n - 1];
+  if (!sec) return null;
+  for (let k = 1; k <= sec.blocks.length; k++) {
+    if (pointTarget(sec, k)) return k;
+  }
+  return null;
+}
+
+async function autoPoint(id, bankId, n) {
+  const k = firstPointableBlock(bankId, n);
+  if (k != null) await post('tool', { id, name: 'point_at', args: { block: k } });
+}
+
 function parseIntArg(raw, name) {
   if (!/^-?\d+$/.test(String(raw))) die(`${name} 必須是整數`);
   return Number(raw);
 }
 
+function fmtTime(iso) {
+  if (!iso) return '??:??';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '??:??';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function fmtRecords(records = []) {
+  return records.map(r => `${r.n}:${STATUS_LABEL[r.status] || r.status}`).join('  ');
+}
+
+function printQuestion(q, write = console.log) {
+  write(`[${q.kind}] ${q.question_id}`);
+  write(q.question);
+  for (const o of q.options || []) write(`${o.key}. ${o.text}`);
+}
+
+const normMatch = s => String(s ?? '').replace(/`/g, '').replace(/\s+/g, '').toLowerCase();
+
+function linesLabel(t) {
+  if (!t?.lines) return '';
+  return t.lines[0] === t.lines[1] ? `第 ${t.lines[0]} 行` : `第 ${t.lines[0]}–${t.lines[1]} 行`;
+}
+
 async function main([cmd, ...args]) {
+  if (!KNOWN_CMDS.has(cmd)) die(USAGE);
+  await checkServer();
+
   switch (cmd) {
     case 'start': {
-      const section = args[0] == null ? 1 : parseIntArg(args[0], 'section');
+      let isNew = false;
+      let section = null;
+      for (const a of args) {
+        if (a === '--new') isNew = true;
+        else if (isFlag(a)) die(`未知旗標：${a}`);
+        else if (section == null) section = parseIntArg(a, 'section');
+        else die(`多餘的參數：${a}`);
+      }
       const bankId = onlyBank();
       const bank = loadBank(bankId);
-      await readReplay(); // 確認 server 有 /api/tutor/events（避免連到舊版 server）
-      const snap = await post('start', { bank: bankId, section, remote: true });
-      fs.writeFileSync(LESSON_FILE, snap.id + '\n');
+      const existing = await readReplay();
+      if (!isNew && existing && !existing.ended) {
+        console.log(`接續 ${fmtTime(existing.started_at)} 開始的課堂（ID：${existing.id}）`);
+        console.log(`頁面：http://localhost:${port}/${bank.page}?tutor=claude`);
+        console.log(`各節狀態：${fmtRecords(existing.records)}`);
+        if (section != null) {
+          const { result, lesson } = await post('tool', { id: existing.id, name: 'goto_section', args: { section } });
+          if (result?.error) die(result.error);
+          if (result.moved) await autoPoint(existing.id, bankId, result.section.n);
+          else if (lesson?.pending) {
+            console.log('等待中的題目：');
+            printQuestion(lesson.pending);
+          }
+          console.log('---');
+          printSection(bankId, result.section.n);
+        } else {
+          console.log(`目前：第 ${existing.section.n} 節「${existing.section.title}」`);
+          if (existing.pending) {
+            console.log('等待中的題目：');
+            printQuestion(existing.pending);
+          }
+          console.log('---');
+          printSection(bankId, existing.section.n);
+        }
+        break;
+      }
+      const snap = await post('start', { bank: bankId, section: section == null ? 1 : section, remote: true });
+      await autoPoint(snap.id, bankId, snap.section.n);
       console.log(`頁面：http://localhost:${port}/${bank.page}?tutor=claude`);
       console.log(`課堂 ID：${snap.id}`);
       console.log('---');
@@ -108,60 +201,192 @@ async function main([cmd, ...args]) {
       break;
     }
     case 'point': {
-      if (args.length < 1 || args.length > 3) die('用法：node tutor/claude.js point <block> [from] [to]');
-      const id = readLessonId();
-      const toolArgs = { block: parseIntArg(args[0], 'block') };
-      if (args[1] != null) toolArgs.from = parseIntArg(args[1], 'from');
-      if (args[2] != null) toolArgs.to = parseIntArg(args[2], 'to');
-      const { result } = await post('tool', { id, name: 'point_at', args: toolArgs });
-      if (result?.error) die(result.error);
-      const lines = result.target?.lines ? `（第 ${result.target.lines[0]}–${result.target.lines[1]} 行）` : '';
-      console.log(`已標示〔${toolArgs.block}〕${lines}`);
+      for (const a of args) if (isFlag(a)) die(`未知旗標：${a}`);
+      if (args.length < 1 || args.length > 3) die(POINT_USAGE);
+      const points = args.map(raw => {
+        const m = String(raw).match(/^(\d+)(?::(\d+)(?:-(\d+))?)?$/);
+        if (!m) die(`格式不正確：${raw}\n${POINT_USAGE}`);
+        const p = { block: Number(m[1]) };
+        if (m[2] != null) p.from = Number(m[2]);
+        if (m[3] != null) p.to = Number(m[3]);
+        return p;
+      });
+      const lesson = await requireLesson();
+      const { result } = await post('tool', { id: lesson.id, name: 'point_at', args: { points } });
+      if (result?.error) die(`${result.error}\n${POINT_USAGE}`);
+      const targets = result.targets || (result.target ? [result.target] : []);
+      if (targets.length === 1) {
+        const lines = linesLabel(targets[0]);
+        console.log(`已標示〔${points[0].block}〕${lines ? `（${lines}）` : ''}`);
+      } else {
+        const parts = targets.map((t, i) => {
+          const lines = linesLabel(t);
+          const lbl = TYPE_LABEL[t?.type] || '區塊';
+          return `${CIRCLED[i] || `#${i + 1}`} 〔${points[i].block}〕${lbl}${lines ? `（${lines}）` : ''}`;
+        });
+        console.log(`已標示：${parts.join('、')}`);
+      }
       break;
     }
     case 'ask': {
-      const kind = args[0];
-      if (kind !== 'probe' && kind !== 'confirm') die('用法：node tutor/claude.js ask probe|confirm');
-      const id = readLessonId();
-      const { result } = await post('tool', { id, name: 'show_question', args: { kind } });
+      let kind = null;
+      let skipProbe = false;
+      for (const a of args) {
+        if (a === '--skip-probe') skipProbe = true;
+        else if (isFlag(a)) die(`未知旗標：${a}`);
+        else if (kind == null) kind = a;
+        else die(`多餘的參數：${a}`);
+      }
+      if (kind !== 'probe' && kind !== 'confirm') die('用法：node tutor/claude.js ask probe|confirm [--skip-probe]');
+      if (skipProbe && kind !== 'confirm') die('--skip-probe 只能用在 ask confirm');
+      const lesson = await requireLesson();
+      const toolArgs = skipProbe ? { kind, skip_probe: true } : { kind };
+      const { result } = await post('tool', { id: lesson.id, name: 'show_question', args: toolArgs });
       if (result?.error) die(result.error);
-      fs.writeFileSync(LESSON_FILE, `${id}\n${result.question_id}\n`);
-      console.log(`[${result.kind}] ${result.question_id}`);
-      console.log(result.question);
-      for (const o of result.options || []) console.log(`${o.key}. ${o.text}`);
+      printQuestion(result);
       break;
     }
     case 'wait': {
-      const id = readLessonId();
-      const qid = fs.readFileSync(LESSON_FILE, 'utf8').split('\n')[1];
+      for (const a of args) if (isFlag(a)) die(`未知旗標：${a}`);
+      if (args.length > 0) die('用法：node tutor/claude.js wait');
+      const lesson = await requireLesson();
+      const qid = lesson.pending?.question_id || lesson.last_question;
       if (!qid) die('還沒有出題。請先執行 ask probe 或 ask confirm');
-      const result = await post('wait', { id, question_id: qid });
-      console.log(JSON.stringify(result, null, 2));
+      const deadline = Date.now() + WAIT_LIMIT_MS;
+      while (true) {
+        const remain = deadline - Date.now();
+        if (remain <= 0) {
+          console.log(JSON.stringify({ waiting: true }, null, 2));
+          break;
+        }
+        const timeout_ms = Math.min(90000, Math.max(1, remain));
+        const result = await post('wait', { id: lesson.id, question_id: qid, timeout_ms });
+        if (!result.waiting) {
+          console.log(JSON.stringify(result, null, 2));
+          break;
+        }
+      }
       break;
     }
     case 'answer': {
-      const raw = String(args[0] ?? '').trim();
-      const choice = raw.toLowerCase() === 'unsure' ? 'unsure' : raw.toUpperCase();
-      if (!['A', 'B', 'C', 'D', 'unsure'].includes(choice)) die('用法：node tutor/claude.js answer <A-D|unsure>');
-      const id = readLessonId();
-      const lesson = await readReplay();
-      if (!lesson || lesson.id !== id) die('這堂課已經不是目前的遠端課堂，請重新執行 node tutor/claude.js start');
+      if (args.length === 0) die('用法：node tutor/claude.js answer <A-D> <選項內容片段> | unsure');
+      if (isFlag(args[0])) die(`未知旗標：${args[0]}`);
+      const raw = String(args[0]).trim();
+      const isUnsure = raw.toLowerCase() === 'unsure';
+      const choice = isUnsure ? 'unsure' : raw.toUpperCase();
+      if (!isUnsure && !['A', 'B', 'C', 'D'].includes(choice)) {
+        die('用法：node tutor/claude.js answer <A-D> <選項內容片段> | unsure');
+      }
+      if (isUnsure && args.length > 1) {
+        const bad = args.slice(1).find(isFlag);
+        die(bad ? `未知旗標：${bad}` : 'answer unsure 不需要額外參數');
+      }
+      if (!isUnsure) {
+        const bad = args.slice(1).find(isFlag);
+        if (bad) die(`未知旗標：${bad}`);
+      }
+      const lesson = await requireLesson();
       if (!lesson.pending) die('目前沒有等待回答的題目。請先執行 ask probe 或 ask confirm');
-      const { result } = await post('tool', { id, name: 'submit_answer', args: { question_id: lesson.pending.question_id, choice } });
+      if (!isUnsure) {
+        const frag = normMatch(args.slice(1).join(' '));
+        const opt = (lesson.pending.options || []).find(o => o.key === choice);
+        if ([...frag].length < 2 || !opt || !normMatch(opt.text).includes(frag)) {
+          console.error(`選項 ${choice} 的內容片段對不上（去掉反引號和空白後至少 2 個字，並符合目前這一題的選項 ${choice}），已取消送出。`);
+          printQuestion(lesson.pending, console.error);
+          process.exit(1);
+        }
+      }
+      const { result } = await post('tool', { id: lesson.id, name: 'submit_answer', args: { question_id: lesson.pending.question_id, choice } });
       if (result?.error) die(result.error);
       console.log(JSON.stringify(result, null, 2));
       break;
     }
     case 'next': {
-      const id = readLessonId();
-      const { result } = await post('tool', { id, name: 'next_section', args: {} });
+      let skip = false;
+      for (const a of args) {
+        if (a === '--skip') skip = true;
+        else if (isFlag(a)) die(`未知旗標：${a}`);
+        else die(`多餘的參數：${a}`);
+      }
+      const lesson = await requireLesson();
+      const { result } = await post('tool', { id: lesson.id, name: 'next_section', args: skip ? { skip: true } : {} });
       if (result?.error) die(result.error);
       if (result.finished) { console.log('這是最後一節。'); break; }
-      printSection(onlyBank(), result.section.n);
+      const bankId = onlyBank();
+      await autoPoint(lesson.id, bankId, result.section.n);
+      printSection(bankId, result.section.n);
       break;
     }
-    default:
-      die('用法：node tutor/claude.js <start [section] | point <block> [from] [to] | ask probe|confirm | wait | answer <A-D|unsure> | next>');
+    case 'goto': {
+      for (const a of args) if (isFlag(a)) die(`未知旗標：${a}`);
+      if (args.length !== 1) die('用法：node tutor/claude.js goto <節>');
+      const section = parseIntArg(args[0], 'section');
+      const lesson = await requireLesson();
+      const { result } = await post('tool', { id: lesson.id, name: 'goto_section', args: { section } });
+      if (result?.error) die(result.error);
+      const bankId = onlyBank();
+      if (result.moved) await autoPoint(lesson.id, bankId, result.section.n);
+      printSection(bankId, result.section.n);
+      break;
+    }
+    case 'end': {
+      let summary;
+      const takeaways = [];
+      for (let i = 0; i < args.length; i++) {
+        const a = args[i];
+        if (a === '--summary') {
+          if (i + 1 >= args.length) die('--summary 後面需要文字');
+          summary = args[++i];
+        } else if (a === '--takeaway') {
+          if (i + 1 >= args.length) die('--takeaway 後面需要文字');
+          takeaways.push(args[++i]);
+        } else if (isFlag(a)) {
+          die(`未知旗標：${a}`);
+        } else {
+          die(`多餘的參數：${a}`);
+        }
+      }
+      const lesson = await requireLesson();
+      const toolArgs = {};
+      if (summary !== undefined) toolArgs.summary = summary;
+      if (takeaways.length) toolArgs.takeaways = takeaways;
+      const { result } = await post('tool', { id: lesson.id, name: 'end_session', args: toolArgs });
+      if (result?.error) die(result.error);
+      console.log(`筆記已存：${result.file}${result.wip ? '（還沒走完，標成 wip）' : ''}`);
+      break;
+    }
+    case 'defer': {
+      let isUser = false;
+      const pos = [];
+      for (const a of args) {
+        if (a === '--user') isUser = true;
+        else if (isFlag(a)) die(`未知旗標：${a}`);
+        else pos.push(a);
+      }
+      if (pos.length !== 2) die('用法：node tutor/claude.js defer <話題> <理由> [--user]');
+      const lesson = await requireLesson();
+      const toolArgs = { topic: pos[0], reason: pos[1] };
+      if (isUser) toolArgs.source = 'user_deferred';
+      const { result } = await post('tool', { id: lesson.id, name: 'defer_topic', args: toolArgs });
+      if (result?.error) die(result.error);
+      console.log(`已記下待回頭看：${pos[0]}`);
+      break;
+    }
+    case 'status': {
+      for (const a of args) if (isFlag(a)) die(`未知旗標：${a}`);
+      if (args.length > 0) die('用法：node tutor/claude.js status');
+      const lesson = await requireLesson();
+      console.log(`課堂 ID：${lesson.id}`);
+      console.log(`目前：第 ${lesson.section.n} 節「${lesson.section.title}」`);
+      console.log(`各節狀態：${fmtRecords(lesson.records)}`);
+      if (lesson.pending) {
+        console.log('等待中的題目：');
+        printQuestion(lesson.pending);
+      } else {
+        console.log('等待中的題目：無');
+      }
+      break;
+    }
   }
 }
 

@@ -7,6 +7,7 @@ const DEPTH = {
   partial: '使用者懂一部分。從他說對的地方接下去，補上缺的那一塊。',
   misconception: '使用者有常見的誤解。先不要說「錯」，用一個反例讓他自己發現，再講解。',
   unsure: '使用者還沒有想法。從最簡單的例子或類比開始，一次只講一個概念。',
+  skipped: '沒有做探底題，直接進入確認。',
 };
 
 class ToolError extends Error {}
@@ -16,7 +17,9 @@ class Lesson {
     if (!bank.sections[start - 1]) throw new ToolError('沒有這一節');
     this.id = id; this.bank = bank; this.start = start; this.startedAt = now;
     this.idx = start - 1;
+    this.furthest = start;
     this.pending = null; // 目前顯示在畫面上、還沒作答的題目
+    this.lastQuestion = null;
     this.deferred = [];
     this.records = bank.sections.map(s => ({ n: s.n, title: s.title, probe: null, confirm: [], status: 'open' }));
     this.ended = null;
@@ -35,8 +38,14 @@ class Lesson {
 
   /** 依目前進度決定下一題，模型只能說要探底還是確認 */
   /** said：上次判定之後家教講了幾個字，由畫面回報。太少代表還沒講解，不能直接出確認題 */
-  showQuestion({ kind, said }) {
+  showQuestion({ kind, said, skip_probe = false }) {
     const r = this.record, s = this.section;
+    if (kind === 'confirm' && skip_probe === true && !r.probe) {
+      if (r.status !== 'open') throw new ToolError('這一節已經確認完了。請呼叫 next_section。');
+      if (said < 60) throw new ToolError('還沒講解。先把這一節的重點講完整，再出確認題。');
+      r.probe = { question_id: s.probe.id, kind: 'probe', choice: null, level: 'skipped', text: '沒有作答', question: s.probe.q, source: null };
+      this.pending = null;
+    }
     if (this.pending) return { ...this.view(this.pending.q, this.pending.kind), note: '這一題已經在畫面上，等使用者回答。' };
     let q;
     if (kind === 'probe') {
@@ -49,6 +58,7 @@ class Lesson {
       q = s.confirm[r.confirm.length];
     } else throw new ToolError('kind 只能是 probe 或 confirm');
     this.pending = { q, kind };
+    this.lastQuestion = q.id;
     return { ...this.view(q, kind), note: '題目已經顯示在畫面上。請把題目唸出來，選項簡短帶過，然後停下來等使用者回答。' };
   }
 
@@ -70,8 +80,8 @@ class Lesson {
 
   gradeProbe(q, i, unsure, source) {
     const o = unsure ? { text: '不確定', level: 'unsure', reply: '' } : q.options[i];
-    const res = { question_id: q.id, kind: 'probe', choice: unsure ? null : KEYS[i], level: o.level };
-    this.record.probe = { ...res, text: o.text, question: q.q, source };
+    const res = { question_id: q.id, kind: 'probe', choice: unsure ? null : KEYS[i], level: o.level, source };
+    this.record.probe = { ...res, text: o.text, question: q.q };
     return { ...res, reply: o.reply, directive: `${DEPTH[o.level]}講完後呼叫 show_question（kind=confirm）。` };
   }
 
@@ -80,8 +90,8 @@ class Lesson {
     const o = unsure ? null : q.options[i];
     const correct = !!(o && o.correct);
     const attempt = r.confirm.length + 1;
-    const res = { question_id: q.id, kind: 'confirm', choice: unsure ? null : KEYS[i], correct };
-    r.confirm.push({ ...res, text: o ? o.text : '不確定', question: q.q, misconception: o && !correct ? o.misconception : null, source });
+    const res = { question_id: q.id, kind: 'confirm', choice: unsure ? null : KEYS[i], correct, source };
+    r.confirm.push({ ...res, text: o ? o.text : '不確定', question: q.q, misconception: o && !correct ? o.misconception : null });
     if (correct) {
       r.status = 'passed';
       return { ...res, why: o.why, deeper: s.deeper, directive: `答對了。用一句話具體說明他哪裡想對了。可以問一次加深問題，但不要強迫他回答。接著${this.last ? '問他還有沒有想補充的，然後呼叫 end_session' : '呼叫 next_section'}。` };
@@ -97,9 +107,9 @@ class Lesson {
 
   findAnswer(id) {
     for (const r of this.records) {
-      if (r.probe && r.probe.question_id === id) return { question_id: id, kind: 'probe', choice: r.probe.choice, level: r.probe.level };
+      if (r.probe && r.probe.question_id === id) return { question_id: id, kind: 'probe', choice: r.probe.choice, level: r.probe.level, source: r.probe.source };
       const c = r.confirm.find(x => x.question_id === id);
-      if (c) return { question_id: id, kind: 'confirm', choice: c.choice, correct: c.correct };
+      if (c) return { question_id: id, kind: 'confirm', choice: c.choice, correct: c.correct, source: c.source };
     }
     return null;
   }
@@ -113,6 +123,23 @@ class Lesson {
     this.pending = null;
     if (this.last) return { finished: true, directive: '這是最後一節。請呼叫 end_session 收尾。' };
     this.idx++;
+    if (this.section.n > this.furthest) this.furthest = this.section.n;
+    return { moved: true, section: { n: this.section.n, title: this.section.title } };
+  }
+
+  gotoSection(n) {
+    if (!Number.isInteger(n) || n < 1 || n > this.bank.sections.length) throw new ToolError('沒有這一節');
+    if (n === this.section.n) return { moved: false, section: { n: this.section.n, title: this.section.title } };
+    if (n > this.section.n) {
+      for (let i = this.idx; i < n - 1; i++) {
+        if (this.records[i].status === 'open') this.records[i].status = 'skipped';
+      }
+    }
+    if (this.records[n - 1].status === 'skipped') this.records[n - 1].status = 'open';
+    if (n < this.start) this.start = n;
+    this.idx = n - 1;
+    if (n > this.furthest) this.furthest = n;
+    this.pending = null;
     return { moved: true, section: { n: this.section.n, title: this.section.title } };
   }
 
@@ -143,6 +170,7 @@ class Lesson {
 
   snapshot() {
     return { id: this.id, section: { n: this.section.n, title: this.section.title }, pending: this.pending ? this.view(this.pending.q, this.pending.kind) : null,
+      last_question: this.lastQuestion, started_at: this.startedAt.toISOString(),
       records: this.records.map(({ n, status }) => ({ n, status })), started: !!this.record.probe || !!this.pending, ended: this.ended };
   }
 }

@@ -146,3 +146,101 @@ test('4 節 sectionText 的每個〔k〕都能由 pointTarget 解析', () => {
     }
   }
 });
+
+test('submitAnswer 與 findAnswer 都回傳 source', () => {
+  const l = lesson();
+  const pq = l.showQuestion({ kind: 'probe' });
+  const pr = l.submitAnswer({ question_id: pq.question_id, choice: 'B', source: 'click' });
+  assert.equal(pr.source, 'click');
+  assert.equal(l.findAnswer(pq.question_id).source, 'click');
+
+  const cq = l.showQuestion({ kind: 'confirm' });
+  const src = l.section.confirm.find(c => c.id === cq.question_id);
+  const cr = l.submitAnswer({ question_id: cq.question_id, choice: right(src), source: 'voice' });
+  assert.equal(cr.source, 'voice');
+  assert.equal(l.findAnswer(cq.question_id).source, 'voice');
+
+  const again = l.submitAnswer({ question_id: cq.question_id, choice: 'A', source: 'click' });
+  assert.equal(again.already_answered, true);
+  assert.equal(again.source, 'voice');
+});
+
+test('showQuestion skip_probe：無論 probe 是否 pending 都標 skipped 並出 confirm', () => {
+  // probe 尚未出題
+  const l1 = lesson();
+  assert.throws(() => l1.showQuestion({ kind: 'confirm' }), /還沒探底/);
+  assert.throws(() => l1.showQuestion({ kind: 'confirm', skip_probe: true, said: 10 }), /還沒講解/);
+  assert.equal(l1.record.probe, null);
+  const c1 = l1.showQuestion({ kind: 'confirm', skip_probe: true });
+  assert.equal(c1.kind, 'confirm');
+  assert.equal(l1.record.probe.level, 'skipped');
+  assert.equal(l1.record.probe.choice, null);
+  assert.equal(l1.record.probe.text, '沒有作答');
+  assert.equal(l1.record.probe.source, null);
+  assert.equal(l1.record.probe.question_id, bank.sections[0].probe.id);
+
+  // probe 已 pending
+  const l2 = lesson();
+  const p2 = l2.showQuestion({ kind: 'probe' });
+  const c2 = l2.showQuestion({ kind: 'confirm', skip_probe: true });
+  assert.equal(c2.kind, 'confirm');
+  assert.notEqual(c2.question_id, p2.question_id);
+  assert.equal(l2.pending.q.id, c2.question_id);
+  assert.equal(l2.record.probe.level, 'skipped');
+  assert.equal(l2.record.probe.source, null);
+  assert.match(l2.progressText(), /s1-c1/);
+  l2.pending = null;
+  assert.match(l2.progressText(), /沒有做探底題/);
+});
+
+test('gotoSection：往後跳標 skipped、往前跳保留狀態、同節不動、furthest 與 note 正確', () => {
+  const l = lesson(2);
+  for (const bad of [0, 5, 1.5, '2', NaN]) assert.throws(() => l.gotoSection(bad), /沒有這一節/);
+
+  // 同節不動，不清空 pending
+  const q2 = l.showQuestion({ kind: 'probe' });
+  const stay = l.gotoSection(2);
+  assert.deepEqual(stay, { moved: false, section: { n: 2, title: bank.sections[1].title } });
+  assert.equal(l.pending.q.id, q2.question_id);
+
+  // 往後跳 2 -> 4：2、3 open 都變 skipped，pending 清掉
+  const fwd = l.gotoSection(4);
+  assert.deepEqual(fwd, { moved: true, section: { n: 4, title: bank.sections[3].title } });
+  assert.equal(l.pending, null);
+  assert.equal(l.records[1].status, 'skipped');
+  assert.equal(l.records[2].status, 'skipped');
+  assert.equal(l.records[3].status, 'open');
+  assert.equal(l.furthest, 4);
+
+  // 往前跳 4 -> 1：第 4 節維持 open，start 變 1，furthest 維持 4
+  const back = l.gotoSection(1);
+  assert.deepEqual(back, { moved: true, section: { n: 1, title: bank.sections[0].title } });
+  assert.equal(l.start, 1);
+  assert.equal(l.records[3].status, 'open');
+  assert.equal(l.furthest, 4);
+
+  // 跳到原本 skipped 的節會改回 open
+  l.gotoSection(3);
+  assert.equal(l.records[2].status, 'open');
+
+  // 往前跳後 note 仍寫到第 4 節
+  l.gotoSection(1);
+  const n = renderNote({ lesson: l, page });
+  assert.match(n, /走過第 1 到第 4 節/);
+});
+
+test('snapshot 包含 last_question 與 started_at', () => {
+  const now = new Date('2026-12-25T01:02:03.000Z');
+  const l = new Lesson({ id: 'snap-test', bank, start: 1, now });
+  const s0 = l.snapshot();
+  assert.equal(s0.last_question, null);
+  assert.equal(s0.started_at, now.toISOString());
+
+  const q = l.showQuestion({ kind: 'probe' });
+  const s1 = l.snapshot();
+  assert.equal(s1.last_question, q.question_id);
+  assert.equal(s1.started_at, now.toISOString());
+
+  l.submitAnswer({ question_id: q.question_id, choice: 'A' });
+  assert.equal(l.snapshot().last_question, q.question_id);
+});

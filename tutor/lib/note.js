@@ -28,7 +28,8 @@ function renderNote({ lesson, page, summary, takeaways = [], now = new Date() })
   if (todo.length) L.push('## TODO — Next Steps', '', ...todo, '');
 
   const pass = scope.filter(r => r.status === 'passed').length;
-  L.push('> [!summary] 這次的重點', `> 走過第 ${scope[0].n}${lesson.section.n > scope[0].n ? ` 到第 ${lesson.section.n}` : ''} 節，${pass} / ${scope.length} 節通過確認。`);
+  const end = Math.max(lesson.furthest ?? lesson.section.n, lesson.section.n);
+  L.push('> [!summary] 這次的重點', `> 走過第 ${scope[0].n}${end > scope[0].n ? ` 到第 ${end}` : ''} 節，${pass} / ${scope.length} 節通過確認。`);
   if (one(summary)) L.push('>', `> ${one(summary)}（家教整理，未核對）`);
   L.push('');
   if (wip) L.push('> [!warning] 還沒走完', ...open.map(r => `> - 第 ${r.n} 節「${r.title}」：${LABEL[r.status]}`), '');

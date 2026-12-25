@@ -202,3 +202,218 @@ test('比 wait 早點選，wait 仍拿得到含 directive 的完整結果', asyn
   assert.ok(got.directive);
   assert.ok(got.reply);
 });
+
+test('status 回傳 remote: 2；goto_section 會換節並清掉 lastPoint', async t => {
+  const r = await rig(t);
+  const st = await (await fetch(`${r.base}/api/tutor/status`)).json();
+  assert.equal(st.remote, 2);
+
+  const snap = await r.api('start', { bank: BANK, section: 1, remote: true });
+  await r.api('tool', { id: snap.id, name: 'point_at', args: { block: 1 } });
+  const { result: g } = await r.api('tool', { id: snap.id, name: 'goto_section', args: { section: 3 } });
+  assert.equal(g.moved, true);
+  assert.equal(g.section.n, 3);
+
+  const sub = await r.openEvents();
+  const s = await sub.next(e => e.type === 'start', 'replay after goto');
+  assert.equal(s.lesson.section.n, 3);
+  await new Promise(ok => setTimeout(ok, 40));
+  assert.equal(sub.events.some(e => e.name === 'point_at'), false);
+  await sub.close();
+});
+
+test('放棄題目時 wait 立刻與事後都收到 cancelled:true（skip_probe、next skip、goto、end_session、API end）', async t => {
+  const r = await rig(t);
+  // 1. skip_probe（probe pending）
+  let s = await r.api('start', { bank: BANK, section: 1, remote: true });
+  let q = (await r.api('tool', { id: s.id, name: 'show_question', args: { kind: 'probe' } })).result;
+  let w = r.api('wait', { id: s.id, question_id: q.question_id, timeout_ms: 5000 });
+  await new Promise(ok => setTimeout(ok, 20));
+  const { result: c1 } = await r.api('tool', { id: s.id, name: 'show_question', args: { kind: 'confirm', skip_probe: true } });
+  assert.equal(c1.kind, 'confirm');
+  const expected = { question_id: q.question_id, cancelled: true, directive: '這一題已經收掉，不用回應。' };
+  assert.deepEqual(await w, expected);
+  assert.deepEqual(await r.api('wait', { id: s.id, question_id: q.question_id, timeout_ms: 100 }), expected);
+
+  // 2. next_section skip
+  w = r.api('wait', { id: s.id, question_id: c1.question_id, timeout_ms: 5000 });
+  await new Promise(ok => setTimeout(ok, 20));
+  await r.api('tool', { id: s.id, name: 'next_section', args: { skip: true } });
+  assert.equal((await w).cancelled, true);
+
+  // 3. goto_section
+  q = (await r.api('tool', { id: s.id, name: 'show_question', args: { kind: 'probe' } })).result;
+  w = r.api('wait', { id: s.id, question_id: q.question_id, timeout_ms: 5000 });
+  await new Promise(ok => setTimeout(ok, 20));
+  await r.api('tool', { id: s.id, name: 'goto_section', args: { section: 4 } });
+  assert.equal((await w).cancelled, true);
+
+  // 4. end_session
+  q = (await r.api('tool', { id: s.id, name: 'show_question', args: { kind: 'probe' } })).result;
+  w = r.api('wait', { id: s.id, question_id: q.question_id, timeout_ms: 5000 });
+  await new Promise(ok => setTimeout(ok, 20));
+  await r.api('tool', { id: s.id, name: 'end_session', args: {} });
+  assert.equal((await w).cancelled, true);
+  assert.equal((await r.api('wait', { id: s.id, question_id: q.question_id, timeout_ms: 100 })).cancelled, true);
+
+  // 5. API end（對 remote 課堂廣播 end_session，重播不再送舊 lastPoint/pending）
+  s = await r.api('start', { bank: BANK, section: 1, remote: true });
+  await r.api('tool', { id: s.id, name: 'point_at', args: { block: 1 } });
+  q = (await r.api('tool', { id: s.id, name: 'show_question', args: { kind: 'probe' } })).result;
+  const sub = await r.openEvents();
+  await sub.next(e => e.type === 'start', 'pre-end start');
+  w = r.api('wait', { id: s.id, question_id: q.question_id, timeout_ms: 5000 });
+  await new Promise(ok => setTimeout(ok, 20));
+  await r.api('end', { id: s.id });
+  assert.equal((await w).cancelled, true);
+  const endEv = await sub.next(e => e.type === 'tool' && e.name === 'end_session', 'API end broadcast');
+  assert.ok(endEv.result.file);
+  await sub.close();
+
+  const replaySub = await r.openEvents();
+  const rs = await replaySub.next(e => e.type === 'start', 'replay ended');
+  assert.ok(rs.lesson.ended);
+  await new Promise(ok => setTimeout(ok, 40));
+  assert.equal(replaySub.events.some(e => e.name === 'point_at' || e.name === 'show_question'), false);
+  await replaySub.close();
+});
+
+test('每題結果只算第一次送達：already_delivered、age_seconds、語音作答算第二次送達', async t => {
+  const r = await rig(t);
+  const s = await r.api('start', { bank: BANK, section: 1, remote: true });
+  const q1 = (await r.api('tool', { id: s.id, name: 'show_question', args: { kind: 'probe' } })).result;
+
+  // 點選作答：第一次 wait 不標 already_delivered，且帶整數 age_seconds
+  await r.api('answer', { id: s.id, question_id: q1.question_id, choice: 'B' });
+  const w1 = await r.api('wait', { id: s.id, question_id: q1.question_id, timeout_ms: 100 });
+  assert.equal(w1.already_delivered, undefined);
+  assert.equal(w1.source, 'click');
+  assert.equal(Number.isInteger(w1.age_seconds), true);
+  assert.ok(w1.directive && !w1.directive.includes('剛才已經拿到了'));
+
+  // 第二次 wait 標 already_delivered 並換 directive，但保留完整欄位
+  const w2 = await r.api('wait', { id: s.id, question_id: q1.question_id, timeout_ms: 100 });
+  assert.equal(w2.already_delivered, true);
+  assert.equal(w2.choice, 'B');
+  assert.equal(w2.reply, w1.reply);
+  assert.equal(w2.directive, '這個結果剛才已經拿到了，不要再回應一次。');
+  assert.equal(Number.isInteger(w2.age_seconds), true);
+
+  // 語音作答時，正在等的 wait 算第二次送達
+  const c1 = (await r.api('tool', { id: s.id, name: 'show_question', args: { kind: 'confirm' } })).result;
+  const wc = r.api('wait', { id: s.id, question_id: c1.question_id, timeout_ms: 5000 });
+  await new Promise(ok => setTimeout(ok, 20));
+  const rightIdx = bank.sections[0].confirm[0].options.findIndex(o => o.correct);
+  await r.api('tool', { id: s.id, name: 'submit_answer', args: { question_id: c1.question_id, choice: 'ABCD'[rightIdx] } });
+  const got = await wc;
+  assert.equal(got.already_delivered, true);
+  assert.equal(got.source, 'voice');
+  assert.equal(got.directive, '這個結果剛才已經拿到了，不要再回應一次。');
+  assert.ok(got.why);
+});
+
+test('point_at 支援多處 points（1..3）、同區塊兩段行號、無效行號整筆 ToolError、單處維持舊行為', async t => {
+  const { loadPage } = require('../lib/page');
+  const page = loadPage(bank.page);
+  const s2 = page.sections[1];
+  const codeIdx = s2.blocks.findIndex(b => b.type === 'code');
+  const nums = s2.blocks[codeIdx].lines.filter(l => !l.gap).map(l => l.n);
+  const figIdx = s2.blocks.findIndex(b => b.type === 'fig');
+
+  const r = await rig(t);
+  const s = await r.api('start', { bank: BANK, section: 2, remote: true });
+
+  // 多處（含同區塊兩段行號）
+  const { result: multi } = await r.api('tool', {
+    id: s.id,
+    name: 'point_at',
+    args: { points: [{ block: codeIdx + 1, from: nums[0], to: nums[1] }, { block: codeIdx + 1, from: nums[2], to: nums[2] }, { block: figIdx + 1 }] },
+  });
+  assert.equal(multi.targets.length, 3);
+  assert.deepEqual(multi.target, multi.targets[0]);
+  assert.deepEqual(multi.targets[0].lines, [nums[0], nums[1]]);
+  assert.deepEqual(multi.targets[1].lines, [nums[2], nums[2]]);
+
+  // points 無效行號 → ToolError 指明第幾處
+  const { result: badLine } = await r.api('tool', {
+    id: s.id,
+    name: 'point_at',
+    args: { points: [{ block: codeIdx + 1, from: nums[0] }, { block: codeIdx + 1, from: 999999 }] },
+  });
+  assert.match(badLine.error, /第 2 處.*行號/);
+
+  // 數量超界
+  assert.ok((await r.api('tool', { id: s.id, name: 'point_at', args: { points: [] } })).result.error);
+  assert.ok((await r.api('tool', { id: s.id, name: 'point_at', args: { points: [{ block: 1 }, { block: 1 }, { block: 1 }, { block: 1 }] } })).result.error);
+
+  // 單處舊行為不變，但帶 targets
+  const { result: single } = await r.api('tool', { id: s.id, name: 'point_at', args: { block: codeIdx + 1, from: 999999 } });
+  assert.equal(single.target.lines, null);
+  assert.equal(single.targets.length, 1);
+  assert.deepEqual(single.targets[0], single.target);
+});
+
+test('start remote:true 時，舊課堂未結束且有紀錄會先存筆記並 broadcast end_session', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-remote-switch-'));
+  const cfg = { key: '', model: 'gemini-live-1', lang: 'zh-Hant', voice: '', notesDir: dir, apiVersion: 'v1beta', httpBase: 'http://127.0.0.1:0', wsBase: 'ws://127.0.0.1:0' };
+  const server = createServer(cfg);
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.closeAllConnections(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const api = async (name, body) => (await fetch(`${base}/api/tutor/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+
+  const ac = new AbortController();
+  const res = await fetch(`${base}/api/tutor/events`, { signal: ac.signal });
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  const events = [];
+  let buf = '';
+  const pump = (async () => {
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n\n')) !== -1) {
+          const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+          const m = chunk.match(/^data: (.*)$/m);
+          if (m) events.push(JSON.parse(m[1]));
+        }
+      }
+    } catch {}
+  })();
+
+  // 無紀錄的課堂被取代時不存筆記
+  await api('start', { bank: BANK, section: 1, remote: true });
+  const s1 = await api('start', { bank: BANK, section: 1, remote: true });
+  assert.equal(fs.readdirSync(dir).length, 0);
+
+  // 有出題紀錄的課堂被取代時會先存筆記並 broadcast end_session
+  await api('tool', { id: s1.id, name: 'show_question', args: { kind: 'probe' } });
+  const s2 = await api('start', { bank: BANK, section: 2, remote: true });
+  assert.notEqual(s2.id, s1.id);
+  await new Promise(ok => setTimeout(ok, 40));
+  ac.abort();
+  await pump;
+
+  const files = fs.readdirSync(dir).filter(f => f.endsWith('.md'));
+  assert.equal(files.length, 1);
+  assert.ok(events.some(e => e.type === 'tool' && e.name === 'end_session' && e.lesson.id === s1.id));
+});
+
+test('題目收掉後跳回同一節可以重出，wait 會等新的作答', async t => {
+  const r = await rig(t);
+  const snap = await r.api('start', { bank: BANK, section: 1, remote: true });
+  const tool = (name, args) => r.api('tool', { id: snap.id, name, args });
+  const q = (await tool('show_question', { kind: 'probe' })).result;
+  await tool('goto_section', { section: 2 });
+  await tool('goto_section', { section: 1 });
+  const again = (await tool('show_question', { kind: 'probe' })).result;
+  assert.equal(again.question_id, q.question_id);
+  assert.deepEqual(await r.api('wait', { id: snap.id, question_id: q.question_id, timeout_ms: 40 }), { waiting: true });
+  await r.api('answer', { id: snap.id, question_id: q.question_id, choice: 'B' });
+  const got = await r.api('wait', { id: snap.id, question_id: q.question_id, timeout_ms: 100 });
+  assert.equal(got.choice, 'B');
+  assert.equal(got.already_delivered, undefined);
+});

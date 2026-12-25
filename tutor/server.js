@@ -36,14 +36,38 @@ function createServer(cfg) {
     const msg = { type, name, result, bank: x.lesson.bank.id, page: x.lesson.bank.page, lesson: snap };
     for (const res of [...subscribers]) sendSse(res, msg);
   };
-  const resolveWaiters = (id, question_id, result) => {
-    if (result.already_answered) return;
-    lessons.get(id).results.set(question_id, result); // 比 wait 早作答時，完整結果留著給它
+  const ALREADY_DELIVERED_DIRECTIVE = '這個結果剛才已經拿到了，不要再回應一次。';
+  const CANCELLED_DIRECTIVE = '這一題已經收掉，不用回應。';
+  const hasActivity = x => x.lesson.lastQuestion != null || x.lesson.records.some(r => r.probe || r.confirm.length > 0);
+  const formatWaitResult = (x, question_id, base) => {
+    if (base.cancelled) return { ...base };
+    const at = x.answeredAt.get(question_id);
+    const age_seconds = at != null ? Math.max(0, Math.floor((Date.now() - at) / 1000)) : 0;
+    if (!x.delivered.has(question_id)) return { ...base, age_seconds };
+    return { ...base, already_delivered: true, age_seconds, directive: ALREADY_DELIVERED_DIRECTIVE };
+  };
+  const notifyWaiters = (id, question_id, result) => {
     const key = `${id}:${question_id}`;
     const set = waiters.get(key);
     if (!set) return;
     waiters.delete(key);
     for (const fn of [...set]) fn(result);
+  };
+  const resolveWaiters = (id, question_id, result, { deliverFirst = false } = {}) => {
+    const x = lessons.get(id);
+    if (!result.already_answered) {
+      x.results.set(question_id, result); // 比 wait 早作答時，完整結果留著給它
+      x.answeredAt.set(question_id, Date.now());
+    }
+    if (deliverFirst) x.delivered.add(question_id);
+    notifyWaiters(id, question_id, result);
+  };
+  const cancelWaiters = (id, question_id) => {
+    if (!question_id) return;
+    const x = lessons.get(id);
+    const res = { question_id, cancelled: true, directive: CANCELLED_DIRECTIVE };
+    if (!x.results.has(question_id)) x.results.set(question_id, res);
+    notifyWaiters(id, question_id, res);
   };
 
   function serveFile(req, res, pathname) {
@@ -80,9 +104,13 @@ function createServer(cfg) {
 
   function endLesson(x, args = {}) {
     if (!x.lesson.ended) {
+      const prevPending = x.lesson.pending?.q.id || null;
+      x.lesson.pending = null;
+      if (x.remote) x.lastPoint = null;
       const file = saveNote({ dir: cfg.notesDir, lesson: x.lesson, page: x.page, summary: args.summary, takeaways: Array.isArray(args.takeaways) ? args.takeaways : [] });
       x.lesson.ended = { file: path.basename(file), wip: !x.lesson.complete };
       console.log(`筆記已存：${file}`);
+      if (prevPending) cancelWaiters(x.lesson.id, prevPending);
     }
     // 道別在存筆記之後才說，所以每次都用最新的內容重寫這堂課自己的逐字稿
     if (x.transcript.length) x.lesson.ended.transcript = saveTranscript({ dir: cfg.notesDir, note: x.lesson.ended.file, page: x.page, lines: x.transcript });
@@ -93,12 +121,29 @@ function createServer(cfg) {
     show_question: (x, a) => x.lesson.showQuestion(a),
     submit_answer: (x, a) => x.lesson.submitAnswer({ ...a, source: 'voice' }),
     next_section: (x, a) => x.lesson.nextSection(a),
+    goto_section: (x, a) => x.lesson.gotoSection(a.section),
     defer_topic: (x, a) => x.lesson.deferTopic(a),
     end_session: (x, a) => ({ ...endLesson(x, a), directive: '筆記已經存好。說一句簡短的道別就停下來。' }),
     point_at: (x, a) => {
-      const target = pointTarget(x.page.sections[x.lesson.section.n - 1], a.block, a.from, a.to);
+      const sec = x.page.sections[x.lesson.section.n - 1];
+      if (a.points !== undefined) {
+        if (!Array.isArray(a.points) || a.points.length < 1 || a.points.length > 3) {
+          throw new ToolError('points 必須是 1 到 3 處的陣列');
+        }
+        const targets = a.points.map((p, i) => {
+          if (!p || typeof p !== 'object') throw new ToolError(`第 ${i + 1} 處格式不正確`);
+          const target = pointTarget(sec, p.block, p.from, p.to);
+          if (!target) throw new ToolError(`第 ${i + 1} 處沒有這個編號（${p.block}）。請用這一節教材裡〔〕的編號。`);
+          if (target.type === 'code' && p.from != null && !target.lines) {
+            throw new ToolError(`第 ${i + 1} 處的行號不在這個區塊`);
+          }
+          return target;
+        });
+        return { target: targets[0], targets };
+      }
+      const target = pointTarget(sec, a.block, a.from, a.to);
       if (!target) throw new ToolError('沒有這個編號。請用這一節教材裡〔〕的編號。');
-      return { target };
+      return { target, targets: [target] };
     },
   };
 
@@ -109,8 +154,13 @@ function createServer(cfg) {
       const bank = loadBank(id), page = loadPage(bank.page);
       const err = checkBank(bank, page);
       if (err.length) throw new HttpError(409, `題庫和頁面對不上，請先執行 node tutor/check.js：${err[0]}`);
+      if (remote === true && activeRemote && !activeRemote.lesson.ended && hasActivity(activeRemote)) {
+        const prev = activeRemote;
+        const endRes = endLesson(prev);
+        broadcast(prev, 'tool', 'end_session', endRes, prev.lesson.snapshot());
+      }
       const lesson = new Lesson({ id: crypto.randomUUID(), bank, start: Number(section) });
-      const x = { lesson, page, transcript: [], remote: remote === true, lastPoint: null, results: new Map() };
+      const x = { lesson, page, transcript: [], remote: remote === true, lastPoint: null, results: new Map(), answeredAt: new Map(), delivered: new Set() };
       lessons.set(lesson.id, x);
       const snap = lesson.snapshot();
       if (x.remote) { activeRemote = x; broadcast(x, 'start', 'start', snap, snap); }
@@ -136,14 +186,24 @@ function createServer(cfg) {
       if (!Object.hasOwn(TOOL, name)) return { result: { error: `沒有這個工具：${name}` }, lesson: x.lesson.snapshot() };
       try {
         if (x.lesson.ended && name !== 'end_session') throw new ToolError('這堂課已經結束');
+        const prevPending = x.lesson.pending?.q.id || null;
+        const prevProbe = x.lesson.record.probe;
         const result = TOOL[name](x, { ...(args && typeof args === 'object' ? args : {}), said });
         const snap = x.lesson.snapshot();
+        if (name === 'show_question') {
+          // 收掉的題目可以重出（跳走又跳回來），之前的「已收掉」不能再算數
+          if (x.results.get(result.question_id)?.cancelled) x.results.delete(result.question_id);
+          if (prevPending && prevPending !== x.lesson.pending?.q.id) cancelWaiters(id, prevPending);
+          else if (!prevProbe && x.lesson.record.probe?.level === 'skipped') cancelWaiters(id, x.lesson.record.probe.question_id);
+        } else if ((name === 'next_section' || name === 'goto_section') && prevPending && !x.lesson.pending) {
+          cancelWaiters(id, prevPending);
+        }
         if (x.remote) {
           if (name === 'point_at') x.lastPoint = result;
-          else if ((name === 'next_section' && result.moved) || name === 'end_session') x.lastPoint = null;
+          else if (((name === 'next_section' || name === 'goto_section') && result.moved) || name === 'end_session') x.lastPoint = null;
           broadcast(x, 'tool', name, result, snap);
         }
-        if (name === 'submit_answer') resolveWaiters(id, result.question_id, result);
+        if (name === 'submit_answer') resolveWaiters(id, result.question_id, result, { deliverFirst: true });
         return { result, lesson: snap };
       } catch (e) {
         if (!(e instanceof ToolError)) throw e;
@@ -168,7 +228,14 @@ function createServer(cfg) {
     },
     // 診斷用：只記事件和音量，不記說了什麼
     log({ line }) { console.log(`${new Date().toTimeString().slice(0, 8)} ${String(line).replace(/\s+/g, ' ').slice(0, 200)}`); return {}; },
-    end({ id }) { return { result: endLesson(find(id)), lesson: find(id).lesson.snapshot() }; },
+    end({ id }) {
+      const x = find(id);
+      const wasEnded = !!x.lesson.ended;
+      const result = endLesson(x);
+      const snap = x.lesson.snapshot();
+      if (x.remote && !wasEnded) broadcast(x, 'tool', 'end_session', result, snap);
+      return { result, lesson: snap };
+    },
   };
 
   return http.createServer(async (req, res) => {
@@ -178,7 +245,7 @@ function createServer(cfg) {
       const { pathname } = new URL(req.url, 'http://localhost');
       if (pathname.startsWith('/api/tutor/')) {
         const name = pathname.slice('/api/tutor/'.length);
-        if (name === 'status' && req.method === 'GET') return json(200, { tutor: true, hasKey: !!cfg.key, model: cfg.model, mock: !!cfg.mock });
+        if (name === 'status' && req.method === 'GET') return json(200, { tutor: true, hasKey: !!cfg.key, model: cfg.model, mock: !!cfg.mock, remote: 2 });
         if (name === 'events' && req.method === 'GET') {
           res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
           res.flushHeaders?.();
@@ -199,24 +266,43 @@ function createServer(cfg) {
           const x = find(id);
           if (typeof question_id !== 'string' || !question_id) throw new HttpError(400, '缺少 question_id');
           const done = x.results.get(question_id) || x.lesson.findAnswer(question_id);
-          if (done) return json(200, done);
+          if (done) {
+            if (!res.writableEnded && !res.destroyed) {
+              const body = formatWaitResult(x, question_id, done);
+              if (!done.cancelled) x.delivered.add(question_id);
+              json(200, body);
+            }
+            return;
+          }
           const ms = timeout_ms == null ? 90000 : Math.min(Math.max(1, Number(timeout_ms) || 90000), 100000);
           const key = `${id}:${question_id}`;
           return await new Promise(resolve => {
             let settled = false;
-            const finish = body => {
-              if (settled) return;
-              settled = true;
+            const cleanup = () => {
               clearTimeout(timer);
               const set = waiters.get(key);
               if (set) { set.delete(onAnswer); if (!set.size) waiters.delete(key); }
               res.off('close', onClose);
-              if (!res.writableEnded && !res.destroyed) json(200, body);
+            };
+            const onAnswer = raw => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              if (!res.writableEnded && !res.destroyed) {
+                const body = formatWaitResult(x, question_id, raw);
+                if (!raw.cancelled) x.delivered.add(question_id);
+                json(200, body);
+              }
               resolve();
             };
-            const onAnswer = result => finish(result);
-            const onClose = () => finish({ waiting: true });
-            const timer = setTimeout(() => finish({ waiting: true }), ms);
+            const onClose = () => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              if (!res.writableEnded && !res.destroyed) json(200, { waiting: true });
+              resolve();
+            };
+            const timer = setTimeout(onClose, ms);
             timer.unref?.();
             if (!waiters.has(key)) waiters.set(key, new Set());
             waiters.get(key).add(onAnswer);

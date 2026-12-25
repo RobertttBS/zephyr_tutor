@@ -68,3 +68,14 @@ body.tv-live article .tq{display:none}
 @media(min-width:900px){.tv-on .tv-back{left:calc((100vw - 400px)/2)}}
 @media(max-width:899px){.tv-back{bottom:76px;white-space:nowrap} .tv-on .tv-back{bottom:calc(50vh + 12px)}}
 @media(prefers-reduced-motion:reduce){.tv-now{transition:none}}
+/* Claude 模式：狀態提示與多處標示 */
+.tq-note{margin:6px 0 0;font-size:13px;color:var(--mute);line-height:1.5}
+.tv-now[data-tv-mark]{position:relative}
+.tv-now[data-tv-mark]::before{content:attr(data-tv-mark);position:absolute;top:-19px;left:0;min-width:22px;height:22px;padding:0 4px;border-radius:999px;background:var(--accent);color:var(--panel);font:700 13px/22px system-ui,sans-serif;text-align:center;pointer-events:none;z-index:2}
+.code .hd[data-tv-mark]{position:relative;padding-left:40px}
+.code .hd[data-tv-mark]::before{content:attr(data-tv-mark);position:absolute;left:10px;top:50%;transform:translateY(-50%);min-width:22px;height:22px;padding:0 4px;border-radius:999px;background:var(--accent);color:var(--panel);font:700 13px/22px system-ui,sans-serif;text-align:center;pointer-events:none}
+.code:has(.ln[data-tv-mark]) .ln{position:relative;padding-left:26px}
+.code:has(.ln[data-tv-mark]) .gap{padding-left:92px}
+.code .ln[data-tv-mark]::before{content:attr(data-tv-mark);position:absolute;left:3px;top:2px;min-width:18px;height:18px;padding:0 2px;border-radius:999px;background:var(--accent);color:var(--panel);font:700 13px/18px system-ui,sans-serif;text-align:center;pointer-events:none}
+.tv-jumps{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tq-btn.tv-jump{margin:0;min-height:40px;padding:6px 12px;font-size:13px;max-width:100%}

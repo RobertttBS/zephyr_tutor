@@ -11,29 +11,74 @@ description: 用 Claude 語音通話當蘇格拉底家教，同步控制本機�
 ## 開始
 
 1. 在背景執行 `node tutor/server.js`。如果說連接埠已被使用，沿用現有的服務。
-2. 執行 `node tutor/claude.js start`。輸出是第 1 節教材（〔n〕是區塊編號）和頁面網址。
+2. 執行 `node tutor/claude.js start`。輸出是教材（〔n〕是區塊編號）和頁面網址。
+   - 有沒下課的課堂時會接續。使用者要重來時才加 `--new`，舊的會先存筆記。
    - 如果說本機服務是舊版：告訴使用者要重啟，不要自己砍掉行程。
 3. 用 `open <網址>` 打開頁面。
 
 ## 每一節
 
 1. 用一句話說這一節要解決什麼。
-2. `node tutor/claude.js ask probe`，唸題目，選項簡短帶過。
-3. 立刻執行 `node tutor/claude.js wait`。
-   - 回傳作答結果：照 `reply` 和 `directive` 接話。
-   - 回傳 `{"waiting": true}`：再執行一次。3 次後問使用者要不要繼續。
-   - 使用者用說的回答：`node tutor/claude.js answer A`（或 `unsure`）。聽不清楚就再問，不要猜。
-4. 講解。每講一段之前先標示，再開口：`node tutor/claude.js point <區塊> [起始行] [結束行]`。
-   一次只標一處，講 2～3 句，再標下一處。
+2. `node tutor/claude.js ask probe`，唸題目，用內容帶過選項，不唸字母。
+3. 立刻**在背景**執行 `node tutor/claude.js wait`（Bash 的 `run_in_background`），然後結束這一輪，讓使用者回答。
+   - 它會等到作答才結束，也會在換節、下課時自己結束。不用重跑，也不用停掉它。
+   - 收到作答結果：照 `reply` 和 `directive` 接話。
+   - `cancelled` 或 `already_delivered`：不要回應。
+   - `waiting`：15 分鐘沒有作答。問使用者要不要繼續，要的話再執行一次。
+4. 講解，照下面「標示和聲音對齊」。
 5. 講完重點後 `node tutor/claude.js ask confirm`，再做第 3 步。
-6. 照 `directive` 走。要換節時執行 `node tutor/claude.js next`，它會印出下一節教材。
+6. 照 `directive` 走。要換節時照下面「換節」。
 
-`directive` 提到的 `show_question` 對應 `ask`，`next_section` 對應 `next`。
-`end_session` 和 `defer_topic` 在實驗版沒有指令：直接口頭收尾。
+`directive` 提到的 `show_question` 對應 `ask`，`next_section` 對應 `next`，
+`end_session` 對應 `end`，`defer_topic` 對應 `defer`。
+
+## 作答
+
+- **不代替使用者作答。** 只有使用者自己說「不知道」「不確定」時，才執行 `answer unsure`。
+- 使用者說「直接講」「從頭講」，但沒有回答：讓題目留在畫面上，直接講解。
+  講完他仍沒作答，就用 `ask confirm --skip-probe`，頁面會寫明探底題沒有作答。
+- 使用者說出選項的內容：`node tutor/claude.js answer B "<那個選項裡的幾個字>"`。
+- 使用者只說字母：每一題的字母意思不同，先複述「B 是『…』，對嗎？」，他確認後才送出。
+- 指令說對不上：照它印出的目前題目再問一次，不要猜。
+
+## 標示和聲音對齊
+
+指令會先跑完，聲音才播出，所以同一輪裡先後標兩次，使用者只看得到最後一次。
+
+- 一輪只執行一次 `point`，而且在開口之前。
+- 只講一處：`node tutor/claude.js point 3:65-70`（區塊 3，第 65 到 70 行）。講 2～3 句。
+- 一輪要講 2～3 處：一次標完，`node tutor/claude.js point 3:65-70 5`。
+  頁面會顯示 ①②。開口時說「看標號 1」「再看標號 2」。
+- 超過 3 處：拆成兩輪，中間問一個小問題。
+
+## 換節和等待
+
+- 要跑指令或整理內容之前，先說一句話，告訴使用者現在看哪裡，不要讓他空等。
+- `node tutor/claude.js next`：到下一節，會自動標出新一節的開頭，並印出教材。
+- 使用者要跳過沒確認的這一節：`next --skip`。
+- 使用者要去指定的一節：`goto <節>`。不要用 `start` 跳節。
+- 忘記進行到哪裡：`node tutor/claude.js status`。
+
+## 回應時機
+
+- 作答結果到了，但使用者已經開始說別的：先回應他剛說的，再用一句話帶到作答結果。
+- 頁面已經顯示作答結果和理由。不要整段重唸，直接講下一步。
+- 同一題只回應一次。
+
+## 下課
+
+使用者說要停、要記錄，或最後一節上完時：
+
+1. 說一句簡短的收尾。
+2. `node tutor/claude.js end --summary "<兩到三句>" --takeaway "<使用者自己說出的理解>"`。
+   `--takeaway` 可以重複，最多 5 點；沒有就不寫。
+3. 告訴使用者筆記已經存好。
+
+使用者說「下次再看」的話題，用 `node tutor/claude.js defer "<話題>" "<理由>" --user` 記下，會寫進筆記的 TODO。
 
 ## 說話方式
 
 - 繁體中文，嚴謹但友善。一次最多問 1 個問題。
 - 只講這一節教材裡有的事實。
-- 不唸指令、JSON、題號。
+- 不唸指令、JSON、題號、〔〕編號。
 - 使用者作答前，不暗示哪個選項正確。

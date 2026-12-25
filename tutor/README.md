@@ -44,7 +44,12 @@
 
 在 Claude Desktop 開一個 Claude Code session，選這個資料夾，按「Talk to Claude」，說「開始上課」。
 Claude 照 `.claude/skills/tutor-voice/SKILL.md`，用 `node tutor/claude.js` 控制頁面的高亮和選擇題。
-不需要 Gemini 金鑰。目前只有 Ch5 第 5 回，不存筆記。
+不需要 Gemini 金鑰。目前只有 Ch5 第 5 回。
+
+- 作答可以點選，也可以用說的。頁面會顯示記錄到的答案。
+- 說「跳到第 3 節」會留在同一堂課，前後幾節的作答存進同一份筆記。
+- 說「下課」，或按面板的「結束並存筆記」，就會存筆記到 `tutor/notes/`。這個模式沒有逐字稿。
+- 沒有下課就關掉本機服務，這堂課的紀錄會消失。
 
 ## 教材重建之後
 

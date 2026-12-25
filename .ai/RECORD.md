@@ -92,6 +92,16 @@ Current blocking issue: 無
 
 ## Architecture and decisions
 
+### 2026-12-25: Claude 語音上課改用背景等待、同課跳節和標號
+
+Status: Accepted（使用者：「一切按照你的建議」）。真的語音通話未驗證
+Decision:
+- `wait` 固定在背景執行，作答、收題、下課時自己結束。每題結果只算第一次送達，之後標 `already_delivered`。
+- 新增 `goto`、`next --skip`、`end`、`defer`、`status`、`ask confirm --skip-probe`。跳節留在同一堂課；`start` 會接續沒下課的課堂，`--new` 才重開，並先存舊筆記。課堂狀態只存在服務的記憶體，不再用 `tutor/.claude-lesson`。
+- 高亮和語音無法用時間對齊（CLI 不知道聲音何時播出），改成一次標最多 3 處並編號，講解時說標號。
+- `answer` 要附選項內容片段，和目前這題對不上就不送出。Claude 不代使用者作答，語音記錄的答案會顯示在頁面。
+Verification: `node --test tutor/test/*.test.js` 51 項通過，`tutor/check.js` 通過；用 headless Chromium 在 1440、1024、390 寬走過出題、點選、說的作答、跳節、重新整理、下課，沒有頁面錯誤。
+
 ### 2026-12-25: 公開檔案不放本機家目錄；回的長度不加長
 
 Status: Accepted（使用者：「都照你的推薦」）
@@ -236,6 +246,12 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
 以下項目等使用者要求或寫到該章時才做。
 
+- TODO: 2026-12-25 使用者需求（2026-12-25 提出）：下載這個專案的讀者打開來用時，可以標記哪些內容學過、哪些沒學過。範圍（回／小節、手動標或上課後自動標、存在哪裡）還沒決定，做之前先跟使用者確認。建議：以小節為單位，用現有確認題的結果自動標，另可手動改，存在瀏覽器 localStorage。
+- DONE: 2026-12-25 `tutor-voice` 的 6 個操作卡點，以及同一堂課記下的代送作答、換節空等、下課紀錄，都已修改（見同日決策）。
+- TODO: 在真的語音通話驗證 `tutor-voice` 的修改：標號 1、2、3 是否跟得上講解；背景 `wait` 結束後 Claude 是否接話，而且不和使用者交錯。
+  Priority: 1
+  Next action: 使用者重啟 `node tutor/server.js` 後上 1 節課。
+
 - TODO: 使用者 2026-12-25 回報語音家教「目前語音是不錯」，但想改用 Claude 自己的聲音。家教原型其餘試用（`tutor/README.md`），並決定 `tutor/SPEC.md` §9 的 6 個問題。
   Priority: 2
   Next action: 使用者試過公開頁題目和至少 2 節語音課後，決定是否擴到其他回；收到 skill 的 Note structure 後改 `tutor/lib/note.js`。
@@ -287,6 +303,6 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - Ch8 起各章有自己的 app（`apps/<名稱>`），build ID 見 `SPEC.md` §2。A53 的量測用 `verify/ch14-run.sh`。
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 使用者在 `tutor-claude-voice` branch 試用 Claude 語音上課（`tutor/README.md`），回答 4 件事：高亮和聲音是否對得上、點選後 Claude 是否主動接話、延遲、講解是否照 skill。結果決定合併或丟掉。實驗版只在本機 commit，未 push。`fix/local-paths` 已於 2026-12-25 合併並 push。
+Current priority: 使用者重啟 `node tutor/server.js`，在 `tutor-claude-voice` branch 再試一次 Claude 語音上課（`tutor/README.md`），看標號是否跟得上講解、作答後的回應是否還會交錯。結果決定合併或丟掉。實驗版只在本機 commit，未 push。`fix/local-paths` 已於 2026-12-25 合併並 push。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；圖解產生器讀原始碼的預設編碼是 `utf8`；`.config` 沒列出的 `CONFIG_*` 一律視為沒定義，會反灰，不能當 focus。
