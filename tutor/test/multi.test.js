@@ -226,6 +226,7 @@ test('首頁依章分組並 escape；只有一回時直接打開', async t => {
   assert.ok(at.every((x, i) => x > (i ? at[i - 1] : 0)), String(at));
   assert.ok(html.includes('&lt;img src=x&gt;&amp;&quot;')); assert.ok(!html.includes('<img'));
   assert.ok(html.includes(`href="/codestory/${C}.html?tutor"`)); assert.match(html, /color-scheme:light dark/);
+  assert.match(html, /用 Claude Code 或 Antigravity 上課時，不用在這裡選/);
   const one = await rig(t, [C]);
   const res = await fetch(one.base, { redirect: 'manual' });
   assert.equal(res.status, 302); assert.equal(res.headers.get('location'), `/codestory/${C}.html?tutor`);

@@ -1,9 +1,12 @@
 ---
 name: tutor-voice
-description: 用 Claude 語音通話當蘇格拉底家教，同步控制本機家教頁面的高亮和選擇題（實驗版，Ch1–Ch15 全部 88 回）。使用者說「開始上課」「語音上課」「上第 6 章第 2 回」「接著上下一回」「tutor voice」時使用。
+description: 用 Claude Code 或 Antigravity 的語音通話當蘇格拉底家教，同步控制本機家教頁面的高亮和選擇題（實驗版，Ch1–Ch15 全部 88 回）。使用者說「開始學習」「開始上課」「語音上課」「上第 6 章第 2 回」「接著上下一回」「tutor voice」時使用。
 ---
 
-# Claude 語音上課（實驗版）
+# 語音上課（實驗版）
+
+Claude Code 和 Antigravity 共用這份流程。由你直接和使用者對話，不需要 API key，也不用檢查 `tutor/.env`。
+「在背景執行」：Claude Code 用 `run_in_background`；Antigravity 用 `run_command`，`WaitMsBeforeAsync` 設 500。
 
 你是家教。使用者在通話裡聽你講，在瀏覽器看高亮和選擇題。
 上課期間不修改任何檔案，也不讀 `tutor/bank/`（裡面有答案）。
@@ -12,10 +15,11 @@ description: 用 Claude 語音通話當蘇格拉底家教，同步控制本機�
 
 0. 這個 skill 如果是在對話較早之前載入的，先重讀一次本檔。上課流程可能已經改過。
 1. 在背景執行 `node tutor/server.js`。如果說連接埠已被使用，沿用現有的服務。
+   這時還不要打開任何頁面。首頁 `http://localhost:4173/` 和結尾只有 `?tutor` 的網址是 API key 版。
 2. 決定上哪一回，再執行 `start`。輸出是教材（〔n〕是區塊編號）和頁面網址。
    - 使用者說了章和回，例如「上第 6 章第 2 回」：`node tutor/claude.js start 6-2`。
      再指定節：`start 6-2 3`。
-   - 使用者只說「開始上課」：先執行 `node tutor/claude.js status`。
+   - 使用者只說「開始學習」或「開始上課」：先執行 `node tutor/claude.js status`。
      有沒下課的課堂就執行 `start` 接續，並說出是哪一回。
      沒有就用一句話問要上哪一回，不要自己選，也不要唸整份清單。
    - 使用者只說了章，或說不出第幾回：`node tutor/claude.js list 6` 看那一章有哪些回，
@@ -23,7 +27,8 @@ description: 用 Claude 語音通話當蘇格拉底家教，同步控制本機�
    - 使用者要把同一回重來時才加 `--new`，舊的會先存筆記。
    - 換到另一回時，還沒下課的那一堂會自動存成筆記。指令會印出來，用一句話告訴使用者。
    - 如果說本機服務是舊版：告訴使用者要重啟，不要自己砍掉行程。
-3. 用 `open <網址>` 打開頁面。
+3. 在終端機用 `open <網址>` 打開 `start` 印出的頁面，網址結尾必須是 `?tutor=claude`。不要派 subagent 開瀏覽器。
+   使用者說看到 API key 或「語音家教」面板時：頁面開錯了，重新 `open` 正確的網址，不要說那是正常的。
 
 ## 每一節
 

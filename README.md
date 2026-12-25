@@ -29,29 +29,30 @@ Zephyr RTOS 核心導讀教材，原始碼固定在 commit `f6d6c71e94a`。
 | Ch14 對稱多處理 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/14-smp/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/14-smp/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/14-smp/overview.html) · [換手細看](https://robertttbs.github.io/zephyr_tutor/codeviz/14-smp/handoff.html) |
 | Ch15 核心追蹤與除錯基礎設施 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/15-debug/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/15-debug/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/15-debug/overview.html) |
 
-## 用 Claude 語音上課（實驗版）
+## 語音上課：Claude Code 或 Antigravity（實驗版）
 
-Claude 會用說的講解，同時在頁面標出正在講的地方，並出選擇題。Ch1–Ch15 的 88 回都可以上。每一頁的選擇題也可以直接在線上作答，不需要 Claude。
+這兩個工具本身就有即時語音，所以**不需要 API key，也不用設定 `tutor/.env`**。家教直接在通話裡和你對話，同時在頁面標出正在講的地方，並出選擇題。Ch1–Ch15 的 88 回都可以上。
 
-需要 Claude 桌面版（有「Talk to Claude」語音功能）和 Node 22 以上，不需要其他金鑰。
-
-1. 把這個 repo clone 到自己的電腦。
-2. 在 Claude 桌面版開一個 Claude Code session，選這個資料夾。
-3. 按「Talk to Claude」，說「上第 5 章第 5 回」。只說「開始上課」時，Claude 會先問你要上哪一回。
-
-作答、跳節和筆記的說明見 [tutor/README.md](https://github.com/RobertttBS/zephyr_tutor/blob/main/tutor/README.md)。
-
-## 用 Gemini 語音上課
-
-不用 Claude，直接在網頁上和 Gemini 對話。需要 Node 22 以上和自己的 Gemini 金鑰。
+需要 Node 22 以上，以及下表其中一個工具。
 
 1. 把這個 repo clone 到自己的電腦。
-2. 到 https://aistudio.google.com/apikey 申請金鑰。
-3. 執行 `cp tutor/.env.example tutor/.env`，把金鑰填在 `tutor/.env` 的 `GEMINI_API_KEY=` 後面。
-4. 執行 `node tutor/server.js`。
-5. 用 Chrome 打開 http://localhost:4173/ ，選一回，按「開始」，允許使用麥克風。
+2. 用其中一個工具開這個資料夾，再開語音：
 
-免費層的對話內容，Google 可能拿去改進產品。示範模式、打斷方式和筆記位置見 [tutor/README.md](https://github.com/RobertttBS/zephyr_tutor/blob/main/tutor/README.md)。
+   | 工具 | 怎麼開語音 |
+   |---|---|
+   | Claude 桌面版 | 開一個 Claude Code session，按「Talk to Claude」 |
+   | Antigravity | 開一個本機對話，訊息框留空，按「Start Voice mode」 |
+
+3. 說「開始學習」。家教會問你要上哪一回。也可以直接說「上第 5 章第 5 回」。
+
+選好之後，家教會自己啟動本機服務並打開頁面，你不用先開 http://localhost:4173/ 。
+正確的頁面網址結尾是 `?tutor=claude`（Antigravity 也一樣），面板標題是「語音上課」。如果面板標題是「語音家教」，而且有「開始」按鈕，那是下面的 API key 版。這時對家教說「用直接互動的方式上課」。
+
+作答、跳節和筆記的說明見 [tutor/README.md](https://github.com/RobertttBS/zephyr_tutor/blob/main/tutor/README.md)。每一頁的選擇題也可以直接在線上作答，不需要家教。
+
+## 沒有這兩個工具時：API key 版
+
+用 Claude Code 或 Antigravity 的人不需要這一節。這個版本由網頁自己連到 Gemini，需要 Node 22 以上和自己的 Gemini API key。設定步驟見 [tutor/README.md](https://github.com/RobertttBS/zephyr_tutor/blob/main/tutor/README.md#api-key-版)。
 
 ## 章節規劃與重跑量測
 

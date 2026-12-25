@@ -151,7 +151,7 @@ back.addEventListener('click', () => { if (focusEl) scrollToEl(focusEl); back.hi
 let card = null, where = null, claudeLessonId = null;
 let finishClaudeLesson = null;
 let autoPointed = false; // 這一題作答後，服務已經標好接下來要講的地方
-const receivedText = () => (autoPointed ? '已收到，看標示的地方聽講解' : '已收到，等 Claude 接話');
+const receivedText = () => (autoPointed ? '已收到，看標示的地方聽講解' : '已收到，等家教接話');
 function dismissCard() {
   if (!card) return;
   const { el } = card;
@@ -300,9 +300,9 @@ $('.tv-x').addEventListener('click', () => { panel.hidden = true; opener.hidden 
 if (isClaude) {
   const st = $('.tv-st');
   const ft = panel.querySelector('.tv-ft:not(.tv-say)');
-  panel.setAttribute('aria-label', 'Claude 語音上課');
-  $('.tv-hd b').textContent = 'Claude 語音上課';
-  opener.textContent = 'Claude 語音上課';
+  panel.setAttribute('aria-label', '語音上課');
+  $('.tv-hd b').textContent = '語音上課';
+  opener.textContent = '語音上課';
   pick.hidden = true; say.hidden = true; $('.tv-mic').hidden = true;
   Object.values(btn).forEach(b => { b.hidden = true; });
   ft.hidden = true;

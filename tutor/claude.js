@@ -15,10 +15,10 @@ const CIRCLED = ['①', '②', '③'];
 const TYPE_LABEL = { p: '段落', code: '程式碼', fig: '圖表', aside: '補充', conclude: '結果' };
 const WAIT_LIMIT_MS = 15 * 60 * 1000;
 // 代理記得的 skill 可能是舊版，所以關鍵步驟由指令當場提醒
-const ASK_NEXT = '（給 Claude，不要唸）下一步：在背景執行 node tutor/claude.js wait（run_in_background），然後立刻結束這一輪，把題目唸給使用者。在前景等會讓使用者聽不到任何話。';
+const ASK_NEXT = '（給家教，不要唸）下一步：在背景執行 node tutor/claude.js wait（Claude Code 用 run_in_background，Antigravity 用 WaitMsBeforeAsync 500），然後立刻結束這一輪，把題目唸給使用者。在前景等會讓使用者聽不到任何話。';
 const ANSWER_NEXT = '使用者正在等你開口。最多先跑一次 point，就直接回話。';
 const POINTED_NEXT = '使用者正在等你開口。不要跑任何指令，直接講這幾處。';
-const UPCOMING_NOTE = '（給 Claude）這一節的下一題。出題時才唸；在那之前不要說出題目，也不要暗示答案。';
+const UPCOMING_NOTE = '（給家教）這一節的下一題。出題時才唸；在那之前不要說出題目，也不要暗示答案。';
 const KNOWN_CMDS = new Set(['list', 'start', 'point', 'ask', 'wait', 'answer', 'next', 'goto', 'end', 'defer', 'status']);
 
 function die(msg) {
