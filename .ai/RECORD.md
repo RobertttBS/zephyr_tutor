@@ -246,6 +246,8 @@ Known gap: 390 寬時面板會蓋住高亮的程式碼行。
 
 ## Open TODOs
 
+- TODO: `origin/fix/ch01-07-review`（2026-12-24 的 Ch1–Ch7 審查修正，25 個 commit）沒有合併到 `main`。試合併有 94 個檔案衝突。抽查：`3c40081` 的 `gen-lib.js` `#if` 反灰修正不在 `main`。等使用者決定移植、放棄或保留。
+
 T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
 - DONE: T1 2026-12-22 的改版已 commit 到本機，沒有 push。
