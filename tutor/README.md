@@ -1,10 +1,10 @@
 # 蘇格拉底家教
 
-每節先探底、再講解、最後確認。規格看 [SPEC.md](SPEC.md)。目前只有 Ch5 第 5 回。
+每節先探底、再講解、最後確認。規格看 [SPEC.md](SPEC.md)。Ch1–Ch15 的 88 回都有題目。
 
 ## 只看選擇題
 
-打開 `codestory/05-sched/05-mq-best.html` 就可以作答，不需要金鑰。
+打開任何一回的頁面（例如 `codestory/05-sched/05-mq-best.html`）就可以作答，不需要金鑰。
 
 ## 在自己的電腦上用語音家教
 
@@ -16,7 +16,7 @@
    node tutor/server.js --mock
    ```
 
-2. 用 Chrome 打開 http://localhost:4173/ ，按「開始」。
+2. 用 Chrome 打開 http://localhost:4173/ ，選一回，按「開始」。
 
 3. 要用真的語音時，先建立設定檔：
 
@@ -42,13 +42,17 @@
 
 ## 用 Claude 的聲音上課（實驗版）
 
-在 Claude Desktop 開一個 Claude Code session，選這個資料夾，按「Talk to Claude」，說「開始上課」。
+在 Claude Desktop 開一個 Claude Code session，選這個資料夾，按「Talk to Claude」，說「上第 5 章第 5 回」。
+只說「開始上課」時，Claude 會先問要上哪一回。
 Claude 照 `.claude/skills/tutor-voice/SKILL.md`，用 `node tutor/claude.js` 控制頁面的高亮和選擇題。
-不需要 Gemini 金鑰。目前只有 Ch5 第 5 回。
+不需要 Gemini 金鑰。
 
 - 作答可以點選，也可以用說的。頁面會顯示記錄到的答案。
 - 說「跳到第 3 節」會留在同一堂課，前後幾節的作答存進同一份筆記。
 - 說「下課」，或按面板的「結束並存筆記」，就會存筆記到 `tutor/notes/`。這個模式沒有逐字稿。
+- 還沒下課就換到另一回時，會先把這一堂存成筆記，再開新的。
+- 上完一回，Claude 會告訴你下一回是什麼。
+- 想自己查有哪些回：`node tutor/claude.js list`，或 `list 5` 只看第 5 章。
 - 沒有下課就關掉本機服務，這堂課的紀錄會消失。
 
 ## 教材重建之後
@@ -64,8 +68,9 @@ node tutor/check.js
 
 ## 新增一回的題庫
 
-1. 在 `tutor/bank/<章>/` 新增 `<回>.json`，欄位照 `05-sched/05-mq-best.json`。
+1. 在 `tutor/bank/<章>/` 新增 `<回>.json`，欄位照 `05-sched/05-mq-best.json`，題目照 [SPEC.md](SPEC.md) §5 的出題守則。
 2. 執行上面兩個指令。
+3. 請沒看過出題過程的人先盲答，再核對答案。
 
 ## 測試
 

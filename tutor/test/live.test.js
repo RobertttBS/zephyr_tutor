@@ -7,7 +7,7 @@ const path = require('path');
 const http = require('http');
 const { createServer } = require('../server');
 const { startMock } = require('../mock/live');
-const { loadBank } = require('../lib/bank');
+const { loadBank, listBanks } = require('../lib/bank');
 
 const BANK = '05-sched/05-mq-best', bank = loadBank(BANK);
 const KEY = 'secret-test-key';
@@ -35,6 +35,8 @@ async function rig(t, opts = {}) {
   t.after(() => { client.drop(); server.closeAllConnections(); server.close(); mock.close(); });
   return { mock, client, until, ev, dir, base, seen, speaker, mic, api };
 }
+// 電腦忙的時候固定等幾十毫秒不夠，改成等到條件成立
+const waitFor = async f => { for (let i = 0; i < 200 && !f(); i++) await new Promise(x => setTimeout(x, 20)); };
 const pickFor = (q, ok) => { const c = bank.sections.flatMap(s => s.confirm).find(x => x.id === q.question_id); return 'ABCD'[c.options.findIndex(o => !!o.correct === ok)]; };
 const isQ = (kind, n) => (t, d) => t === 'question' && d.kind === kind && d.question_id.startsWith(`s${n}-`);
 
@@ -112,7 +114,7 @@ test('打斷時清掉還沒播的聲音；被取消的工具呼叫不執行', as
   c.send({ serverContent: { interrupted: true } });
   c.send({ toolCallCancellation: { ids: ['fc-1'] } }); c.call('show_question', { kind: 'probe' });
   const bad = c.received.length; c.call('show_question', { kind: 'confirm' });
-  await new Promise(x => setTimeout(x, 60));
+  await waitFor(() => c.received.slice(bad).some(m => m.toolResponse)); await new Promise(x => setTimeout(x, 60));
   assert.equal(r.speaker.cleared, n + 1);
   assert.ok(!r.ev.some(e => e.type === 'question'));
   assert.match(c.received.slice(bad).at(-1).toolResponse.functionResponses[0].response.error, /還沒探底/);
@@ -151,7 +153,7 @@ test('本機服務只開放教材，擋掉其他網站', async t => {
   assert.equal((await raw('/tutor/web/quiz.js')).status, 200);
   for (const p of ['/tutor/.env', '/tutor/.env.example', '/.git/config', '/tutor/web/../.env', '/tutor/web/%2e%2e/.env', '/codestory/..%2f.git/config', '/tutor/notes/x.md', '/tutor/server.js', '/codestory/', '/tutor/web/%00'])
     assert.notEqual((await raw(p)).status, 200, p);
-  assert.equal((await raw('/')).status, 302);
+  assert.equal((await raw('/')).status, listBanks().length === 1 ? 302 : 200);
   assert.equal((await raw('/', { host: 'evil.example' })).status, 403);
   const J = { 'content-type': 'application/json' };
   assert.equal((await raw('/api/tutor/start', { ...J, origin: 'https://evil.example' }, 'POST', '{}')).status, 403);
@@ -195,10 +197,10 @@ test('用喇叭時，家教講話期間只送靜音；戴耳機或按插話就�
 test('只標示沒開口就結束時，會請家教接著講', async t => {
   const r = await rig(t, { manual: true });
   const live = r.until((t, d) => t === 'state' && d.state === 'live'); await r.client.start({ bank: BANK, section: 1 }); await live; await new Promise(x => setTimeout(x, 30));
-  const c = r.mock.log.conns[0], p = r.until(t => t === 'point'); c.call('point_at', { block: 1 }); await p; await new Promise(x => setTimeout(x, 20));
+  const c = r.mock.log.conns[0], p = r.until(t => t === 'point'); c.call('point_at', { block: 1 }); await p; await waitFor(() => c.received.some(m => m.toolResponse));
   const nudges = () => c.received.filter(m => /請直接接著講解/.test(JSON.stringify(m.clientContent || ''))).length;
   assert.equal(c.received.find(m => m.toolResponse).toolResponse.functionResponses[0].scheduling, 'SILENT');
-  c.turn(); await new Promise(x => setTimeout(x, 20)); assert.equal(nudges(), 1);
+  c.turn(); await waitFor(() => nudges() > 0); assert.equal(nudges(), 1);
   c.call('point_at', { block: 1 }); c.speak('這一段講得夠長，'.repeat(8)); c.turn(); await new Promise(x => setTimeout(x, 40)); assert.equal(nudges(), 1);
 });
 
