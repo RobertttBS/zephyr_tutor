@@ -2,6 +2,7 @@
 
 ## Current state
 
+- 2026-12-25：repo 從 Desktop 搬到 `~/orca/projects/zephyr_tutor`。指向舊路徑的 13 個 build 目錄已從新位置重建，`tools/build-all.sh` 回傳 0。重建後沒有重跑 `verify/run.sh`（使用者決定）。`build-pm`（`B5`）原本帶的 `apps/pm/latency.overlay` 在 repo 裡不存在，這次依 `SPEC.md` §2 不帶 overlay 重建。
 - 2026-12-25：Ch1–Ch15 都做完了。Ch8–Ch15 由一章一個 subagent 製作，各經一次 `SPEC.md` §6 審查，P1 全部修掉。`tools/build-all.sh` 回傳 0，`verify/run.sh` 59 組全部 ok（含 `ch14-run.sh`）。Ch8–Ch15 每頁在 1100 與 500 寬看過截圖；圖解頁在最後一輪只看第 1、中、末步，淺色模式、收合區塊和互動沒有全部走過。
 Status: 全部頁面做完並走查過；2026-12-25 push 到 `main`
 Current blocking issue: 無
@@ -11,7 +12,8 @@ Current blocking issue: 無
 - 2026-12-25 傍晚：使用者在真的語音通話上了 Ch1 第 1 回（停在第 2 節確認題）。通話紀錄顯示語音端曾在使用者送出確認題答案前講出答案；原因未確認（用那堂課的通話時間戳確認）。
 - 首頁 `README.md` 已補 Gemini 語音的啟動步驟；步驟未實際照做。
 - 未驗證：真的語音通話換章。只有使用者能試。
-- 2026-12-26：`fix/voice-latency` 減少語音上課的停頓，測試通過，等使用者同意合併。
+- 2026-12-26：`fix/voice-latency`（減少語音上課的停頓）和 `tutor-claude-voice`（repo 搬家紀錄）合併到 `main`，全部頁面已重建，163 項測試通過。
+- 2026-12-26：閱讀用副本在 `~/Desktop/ZephyrStudy/zephyr` 和 `~/orca/projects/zephyr` 都找不到；`AGENTS.md`、`SPEC.md` 仍寫舊路徑。教材不引用它，不影響建置。
 
 ## Active goals
 
@@ -23,7 +25,7 @@ Current blocking issue: 無
 
 各章的實測值在 `codestory/<NN>-<slug>/measurements.md`。可重跑的量測在 `verify/`。
 
-- Fact: source root `~/zephyrproject` 和 `~/Desktop/ZephyrStudy/zephyr` 都在同一個 commit `f6d6c71e94a`（Zephyr 4.5.99）。
+- Fact: source root `~/zephyrproject` 和閱讀用副本 `~/Desktop/ZephyrStudy/zephyr` 當時都在同一個 commit `f6d6c71e94a`（Zephyr 4.5.99）。
   Scope: 所有章節
   Evidence: 2026-12-04 對兩邊各跑一次 `git rev-parse --short=11 HEAD`，結果相同。
 - Fact: `B1`（`~/zephyrproject/build`，`qemu_cortex_m3`，hello_world）可以 build，也可以在 QEMU 上執行，並印出 `Hello World! qemu_cortex_m3/ti_lm3s6965`。
@@ -100,7 +102,7 @@ Current blocking issue: 無
 
 ### 2026-12-26: 語音上課少跑工具：作答後自動標示、`ask --wait`
 
-Status: Accepted（使用者：「照你的建議做」）。在 `fix/voice-latency`，未合併。真的語音通話未驗證
+Status: Accepted（使用者：「照你的建議做」）。2026-12-26 合併到 `main`。真的語音通話未驗證
 Decision:
 - 作答後由服務自動標示：探底後標第一題確認題的 `evidence`，確認題答錯標那一題的，答對不標。最多 3 處，程式碼對得到單一行時只標那一行。不用探底題自己的依據，因為 356 題裡有 272 題的依據只在目標或問題句。712 題確認題中 19 題標不到，由 Claude 照舊用 `point`。
 - `wait`、`answer` 的結果附 `pointed` 和 `next_question`（不含答案）；`start`、`next`、`goto` 先印探底題。所以 `ask <種類> --wait` 可以在背景一次完成出題和等待。
@@ -341,10 +343,11 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
 ## Handoff summary
 
+- 2026-12-25：工作位置改為 `~/orca/projects/zephyr_tutor`。build 目錄仍在 `~/zephyrproject`。下次跑 `verify/run.sh` 時，若位址和 `measurements.md` 不同，先確認是否因路徑改變。
 - 2026-12-25：15 章全部完成。修缺陷開 `fix/<主題>` branch，合併到 `main` 前先問（本次 Ch8–Ch15 製作期間使用者授權直接 push `main`）。下文提到 `tutor` branch 的舊決策只是紀錄。
 - Ch8 起各章有自己的 app（`apps/<名稱>`），build ID 見 `SPEC.md` §2。A53 的量測用 `verify/ch14-run.sh`。
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 重啟服務，在 `fix/voice-latency` 上 1 節語音課，量作答到開口的秒數；接著查語音端提早講出答案的問題（Ch1 第 1 回第 1 節確認題），看 `tutor-voice` 能不能防止。
+Current priority: 重啟服務，在 `main` 上 1 節語音課，量作答到開口的秒數；接著查語音端提早講出答案的問題（Ch1 第 1 回第 1 節確認題），看 `tutor-voice` 能不能防止。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；圖解產生器讀原始碼的預設編碼是 `utf8`；`.config` 沒列出的 `CONFIG_*` 一律視為沒定義，會反灰，不能當 focus。
