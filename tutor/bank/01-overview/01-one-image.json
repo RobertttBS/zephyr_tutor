@@ -1,0 +1,130 @@
+{
+  "page": "codestory/01-overview/01-one-image.html",
+  "title": "把應用程式和核心連成同一個映像",
+  "vocab": ["Zephyr", "zephyr.elf", "libapp.a", "libkernel.a", "main.c", "CMakeLists", "target_sources", "k_sem_take", "z_impl_k_sem_take", "CONFIG_USERSPACE", "hello_loop", "semaphore", "SVC", "bl", "flash", "MMU", "MPU", "inline", "映像", "連結器", "靜態函式庫", "包裝函式", "位址空間", "堆疊", "執行緒"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓應用程式和核心編進同一個執行檔",
+      "probe": {
+        "id": "s1-probe",
+        "q": "你寫好一支小程式，要放進一顆沒有檔案系統的 MCU，它要和 Zephyr 核心一起工作。你覺得該怎麼放進去？",
+        "options": [
+          { "text": "程式單獨成一個檔，開機後由核心載入", "level": "misconception", "reply": "電腦上常是這樣做。但這顆 MCU 沒有檔案系統，核心要從哪裡找到那個檔案？" },
+          { "text": "先和核心合在一起，再一次燒進去", "level": "solid", "reply": "方向對了。往下看是誰負責合起來，也留意應用程式在合起來之前是什麼形式。" },
+          { "text": "程式和核心各燒一次，放在不同位址", "level": "partial", "reply": "有些系統會這樣設計。再想一步：程式要呼叫核心的函式時，怎麼知道那個函式在哪個位址？" },
+          { "text": "不確定", "level": "unsure", "reply": "先想一個問題：在電腦上點兩下就能開程式，是誰把它從磁碟搬進記憶體？MCU 上有這個角色嗎？" }
+        ],
+        "evidence": ["一顆只有 256 KB flash、沒有檔案系統的 MCU 上，沒有人能在執行期幫你「載入」程式"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "你只改了 `main.c` 的一行，核心的原始碼都沒動。重新建置之後，要讓板子跑新版，該燒哪一個？",
+          "options": [
+            { "text": "新的 `libapp.a`，因為只有它變了", "misconception": "以為應用程式可以單獨更新到板子上", "why": "`libapp.a` 只是連結用的材料，裡面是還沒連結的 .o 檔。它不能單獨拿來執行。" },
+            { "text": "新的 `main.c.obj`，改過的程式在裡面", "misconception": "把編譯完的 .o 檔當成可以執行的程式", "why": "`main.c.obj` 還沒有和核心連結。它呼叫的核心函式在哪裡，這時還沒有填好。" },
+            { "text": "新的 `zephyr.elf`，重新連結過的映像", "correct": true, "why": "應用程式和核心在同一個映像裡。就算只改一行，也要重新連結，再燒這個映像。" },
+            { "text": "`libapp.a` 和 `libkernel.a`，開機時再合併", "misconception": "以為應用程式和核心是在開機時才合起來", "why": "合併是連結器在電腦上做的，建置時就完成了。板子上沒有程式會去合併 .a 檔。" }
+          ],
+          "evidence": ["燒進 flash 的就是這唯一的一個映像", "最後一步，連結器把這些 .a 全部連成一個 zephyr.elf"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "你在 sample 裡新增 `sensor.c`，讓 `main.c` 呼叫它，並照 `main.c` 的寫法把它加進 `CMakeLists.txt`。`sensor.c` 編譯後會到哪裡？",
+          "options": [
+            { "text": "變成另一個映像，和原本的分開燒", "misconception": "以為每個 .c 檔會變成一個獨立的程式", "why": "加進 `app` 只是替同一個目標多加一個原始檔。這樣不會多出第二個映像。" },
+            { "text": "進入 `libapp.a`，再連進 `zephyr.elf`", "correct": true, "why": "`app` 這個目標會編成 `libapp.a`。`sensor.c` 和 `main.c` 走同一條路，最後連進同一個映像。" },
+            { "text": "進入 `libkernel.a`，再連進 `zephyr.elf`", "misconception": "以為所有程式碼都歸核心的函式庫管", "why": "`target_sources` 指定的目標是 `app`，不是核心。`libkernel.a` 裝的是 `sem.c` 這類核心程式碼。" },
+            { "text": "存進 flash，`main.c` 呼叫時才載入", "misconception": "以為執行時才會載入需要的檔案", "why": "這顆 MCU 執行時沒有人負責載入程式。需要的程式碼在建置時就要連進去。" }
+          ],
+          "evidence": ["target_sources(app …) 把 main.c 加進一個叫 app 的目標", "main.c 被編成 app/libapp.a，和 libkernel.a 在內的所有 Zephyr 靜態函式庫一起連結成唯一的 zephyr.elf"]
+        }
+      ],
+      "reteach": "想像幾位作者合寫一本書。每個人各交一疊稿子，印刷廠把所有稿子裝訂成一本，再送到讀者手上。讀者拿到的是整本書，看不出哪裡是拼起來的。如果有人改了一個字，就要重新裝訂一本。稿子像 .a 檔，印刷廠像連結器，書就是 `zephyr.elf`。比喻到這裡為止：連結器不只把東西疊在一起，還會替每個函式和變數決定位址。",
+      "deeper": { "q": "在 B7，如果 `libkernel.a` 裡有一個 .o 檔沒有任何人用到，它會占用 flash 嗎？", "a": "不會。B7 沒有開 `CONFIG_KERNEL_WHOLE_ARCHIVE`，核心用的是一般連結。連結器只拉進有人用到的 .o 檔，沒用到的不會出現在映像裡。" }
+    },
+    {
+      "n": 2,
+      "title": "讓呼叫核心服務只是一次函式呼叫",
+      "probe": {
+        "id": "s2-probe",
+        "q": "Zephyr 有兩種設定。一種讓應用程式直接呼叫核心，另一種規定要先經過一道關卡。同一支程式要能用在兩種設定，你會怎麼設計？",
+        "options": [
+          { "text": "程式寫法不變，建置時由設定決定走法", "level": "solid", "reply": "方向對了。往下看是哪一段程式碼負責切換，並留意在 B7 裡有哪幾行會留下來。" },
+          { "text": "寫兩份程式，看設定選一份來編譯", "level": "partial", "reply": "這樣做得到，但每次修改都要改兩份。想一想：能不能只把「呼叫核心」這一步換掉？" },
+          { "text": "不用處理，兩種設定編出來會一樣", "level": "misconception", "reply": "如果編出來一樣，那道關卡要由誰來執行？往下讀時，留意不同的設定會留下哪幾行程式碼。" },
+          { "text": "不確定", "level": "unsure", "reply": "先想一想 C 語言的 `#ifdef`：同一個檔案，為什麼可以編出不同的結果？" }
+        ],
+        "evidence": ["同一份 main.c 要在兩種設定下都能編，所以 k_sem_take 這個名字背後一定有一個依設定切換的包裝"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "B7 沒有開 `CONFIG_USERSPACE`。`hello_loop` 呼叫 `k_sem_take`，到核心的 `z_impl_k_sem_take` 開始執行為止，CPU 是怎麼跳過去的？",
+          "options": [
+            { "text": "跳一次，直接到 `z_impl_k_sem_take`", "correct": true, "why": "包裝函式是 `static inline`，已經展開在 `hello_loop` 裡。剩下的就是一條 `bl`，直接跳到真正的實作。" },
+            { "text": "跳兩次，先到 `k_sem_take`，再到實作", "misconception": "以為包裝函式在機器碼裡也是一個獨立的函式", "why": "原始碼看起來有兩層。但包裝函式已經展開在呼叫的地方，不需要另外跳進去。" },
+            { "text": "跳一次，先到例外處理，再由它呼叫實作", "misconception": "以為呼叫核心都要經過例外", "why": "B7 沒有開使用者模式，經過例外的那一段沒有編進去。所以 `hello_loop` 裡沒有 `svc` 指令，是直接呼叫。" },
+            { "text": "不用跳，實作也展開在 `hello_loop` 裡", "misconception": "以為 inline 會把後面呼叫的函式也一起展開", "why": "展開的只有包裝那一層。`z_impl_k_sem_take` 在核心的 `sem.c` 裡，還是要用 `bl` 跳過去。" }
+          ],
+          "evidence": ["因為包裝是 static inline，編譯器會把它展開在呼叫的地方", "k_sem_take 的包裝被展開成一條 bl z_impl_k_sem_take"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "`hello_loop` 的原始碼一行都不改，但用有開 `CONFIG_USERSPACE` 的設定建置，並且由使用者執行緒來執行它。它呼叫 `k_sem_take` 時，會發生什麼事？",
+          "options": [
+            { "text": "編譯失敗，要改呼叫另一個函式", "misconception": "以為換了設定，應用程式就要跟著改寫", "why": "包裝函式的名字和參數都沒有變，切換寫在它裡面。所以 `hello_loop` 不用改就能編譯。" },
+            { "text": "和 B7 一樣，用 `bl` 直接跳到核心實作", "misconception": "以為 `hello_loop` 沒改，編出來的機器碼就相同", "why": "`hello_loop` 沒改，但包裝函式多編進了 `#ifdef` 那一段。使用者執行緒會走那一段，不能直接碰核心。" },
+            { "text": "用 `svc` 進核心，改跑另一套 semaphore 程式", "misconception": "以為兩種設定各有一套 semaphore 的實作", "why": "進入核心的方式不同，但真正做事的仍是同一個 `z_impl_k_sem_take`。" },
+            { "text": "用 `svc` 進核心，檢查參數後才呼叫實作", "correct": true, "why": "使用者執行緒要先用 `svc` 陷入核心。核心檢查參數之後，再呼叫 `z_impl_k_sem_take`。" }
+          ],
+          "evidence": ["使用者執行緒：svc 陷入核心，由核心檢查參數再呼叫 z_impl_k_sem_take", "那時應用程式不能直接碰核心，必須用 SVC 例外（系統呼叫專用的例外）陷入核心"]
+        }
+      ],
+      "reteach": "想像你的便條寫著「打給櫃檯」，而櫃檯的說明只有一句「請改撥會計分機」。幫你謄寫便條的人看到了，就直接把會計分機寫上去。你照著便條撥，一通就到會計，中間沒有櫃檯。櫃檯就是 B7 的 `k_sem_take` 包裝，會計就是 `z_impl_k_sem_take`，謄寫的人是編譯器。比喻到這裡為止：謄寫發生在編譯時，不是在程式執行時。",
+      "deeper": { "q": "包裝函式裡還有一行 `compiler_barrier()`。它會讓每次呼叫多執行一條指令嗎？", "a": "不會。它只是告訴編譯器，不要把前後的記憶體存取調換順序，本身不產生任何指令。所以 B7 的這次呼叫，編出來還是一條 `bl`。" }
+    },
+    {
+      "n": 3,
+      "title": "讓每個執行緒用同一個位址找到同一個物件",
+      "probe": {
+        "id": "s3-probe",
+        "q": "兩個執行緒跑在同一個映像裡，要共用同一個 semaphore。在沒有 MMU 的 MCU 上，你覺得它們怎麼找到這個 semaphore？",
+        "options": [
+          { "text": "各用各的位址，由核心轉到同一塊記憶體", "level": "misconception", "reply": "這很像 Linux 行程共用記憶體的做法。但位址轉換要靠 MMU，這顆 MCU 沒有，那還能怎麼做？" },
+          { "text": "各留一份，有變動時再互相通知對方", "level": "partial", "reply": "你想到兩邊看到的內容要一致。但兩份就可能不同步。如果只留一份，兩個執行緒要怎麼指到它？" },
+          { "text": "用同一個位址，指向同一塊記憶體", "level": "solid", "reply": "方向對了。往下看這個位址是在哪個時候決定的，又怎麼交到兩個執行緒手上。" },
+          { "text": "不確定", "level": "unsure", "reply": "先想一個 C 語言的問題：同一支程式裡的兩個函式，要怎麼用到同一個全域變數？" }
+        ],
+        "evidence": ["那兩個執行緒要怎麼共用一個 semaphore？", "整個系統只有一個位址空間"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "在 B7 加一個全域變數 `total`，初值是 0。`thread_a` 先把 5 寫進去，之後 `thread_b` 才讀，沒有別人改過它。兩邊看到的 `&total` 和讀到的值會是什麼？",
+          "options": [
+            { "text": "位址相同，`thread_b` 讀到 0", "misconception": "以為每個執行緒各有一份全域變數", "why": "位址相同，就是同一塊 RAM。`thread_a` 已經把裡面改成 5，沒有另一份還留著 0。" },
+            { "text": "位址相同，`thread_b` 讀到 5", "correct": true, "why": "整個系統只有一個位址空間。`total` 的位址在連結時就固定，兩個執行緒用的是同一塊 RAM。" },
+            { "text": "位址不同，`thread_b` 讀到 5", "misconception": "以為核心會替每個執行緒轉換位址", "why": "讀到 5 是對的，但 B7 沒有位址轉換。`&total` 是連結時決定的同一個數字。" },
+            { "text": "位址不同，`thread_b` 讀到 0", "misconception": "把執行緒當成 Linux 上彼此分開的行程", "why": "Linux 的行程才各有自己的位址空間。B7 的執行緒都在同一個位址空間裡。" }
+          ],
+          "evidence": ["整個系統只有一個位址空間，物件的位址在連結時就決定了，誰拿到這個位址，誰就能用", "兩個執行緒拿到的是同一個位址，指向 RAM 裡同一塊 16 B"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "在 B7，`thread_a` 的區域變數 `x` 放在它自己的堆疊裡，值是 7。它把 `&x` 交給 `thread_b`，然後留在這個函式裡等。`thread_b` 用這個位址去讀，會怎樣？",
+          "options": [
+            { "text": "讀到 `thread_b` 自己堆疊裡的某個值", "misconception": "以為同一個位址會對應到各自的堆疊", "why": "`&x` 是絕對位址，指到的就是 `thread_a` 的堆疊。它不會因為換人使用就改指別處。" },
+            { "text": "讀取失敗，硬體會擋下跨堆疊的存取", "misconception": "以為每個執行緒的堆疊有硬體隔離", "why": "這需要 MPU 這類硬體保護。B7 沒有啟用 MPU，不會檢查這塊記憶體屬於哪個執行緒。" },
+            { "text": "讀到 7，就是 `thread_a` 堆疊裡的 `x`", "correct": true, "why": "兩個堆疊在同一個位址空間，B7 也沒有啟用 MPU。拿到位址就能讀到那塊記憶體。" },
+            { "text": "讀到 7，但那是核心複製過來的一份", "misconception": "以為執行緒之間傳位址時，核心會複製內容", "why": "交過去的只是一個數字，核心沒有參與。`thread_b` 讀的就是原本那個 `x`。" }
+          ],
+          "evidence": ["兩個執行緒各自的堆疊也在同一個位址空間裡，只是位置不同", "所以 B7 沒有啟用 MPU，任何執行緒都能讀寫任何位址"]
+        }
+      ],
+      "reteach": "想像一個小鎮只有一套門牌。你和朋友的紙條上都寫著 40 號，兩個人走到的就是同一間屋子。如果一個人在屋裡的白板上寫字，另一個人晚點來，看到的就是那些字。門牌就是位址，屋子就是 semaphore 這類物件。Linux 的行程則像住在不同的鎮，兩個 40 號可以是不同的屋子。比喻到這裡為止：Zephyr 的這套門牌，在連結時就編好了。",
+      "deeper": { "q": "`thread_a` 的 `my_sem` 和 `thread_b` 的 `other_sem` 名字不同，為什麼指的是同一個 semaphore？", "a": "`my_sem` 和 `other_sem` 只是 `hello_loop` 的參數名稱，裡面裝的是位址。`thread_a` 的 `my_sem` 和 `thread_b` 的 `other_sem` 都是 `&thread_a_sem`，也就是 0x20000040。數字相同，指到的就是同一個物件。" }
+    }
+  ]
+}
