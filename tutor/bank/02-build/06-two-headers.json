@@ -1,0 +1,212 @@
+{
+  "page": "codestory/02-build/06-two-headers.html",
+  "title": "讓每個 .c 同時看見兩份產物（大完結）",
+  "vocab": ["Zephyr","Kconfig","devicetree","autoconf.h","devicetree_generated.h","imacros","include","CONFIG_SERIAL","device.h","DEVICE_DT_GET","DT_CHOSEN","uart_console","console_out","printk","poll_out","edt.pickle","zephyr.elf","巨集","標頭檔","編譯器","連結器","重定位","常數池","暫存器","裝置物件"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓每個原始檔一開頭就認得所有設定",
+      "probe": {
+        "id": "s1-probe",
+        "q": "某個設定在 `.config` 裡是開的。一個 .c 檔用 `#ifdef` 檢查它，卻沒有任何地方帶入定義這個巨集的標頭檔。你覺得編譯時會怎樣？",
+        "options": [
+          {"text":"編譯器報錯，說不認得這個巨集","level":"misconception","reply":"用一個沒宣告的變數確實會報錯。但 `#ifdef` 問的是「有沒有定義」，沒有定義時它會怎麼回答？"},
+          {"text":"編譯會過，那段程式也照樣編進去","level":"partial","reply":"「編譯會過」這一半沒錯。再想一下：`#ifdef` 是看 `.config`，還是看眼前有沒有這個巨集？"},
+          {"text":"編譯會過，但那段程式被當成沒開","level":"solid","reply":"對，而且沒有人會提醒你，這就是麻煩的地方。往下看 Zephyr 怎麼避免有人忘記。"},
+          {"text":"不確定","level":"unsure","reply":"先回想 `#ifdef` 的意思：它只檢查一件事，就是這個名字有沒有被 `#define` 過。"}
+        ],
+        "evidence": ["漏寫一個，那個檔案裡所有的 #ifdef 都會靜靜地變成「沒開」，而且編譯不會報錯"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "你在 B1 的 Zephyr library 新增一個 .c 檔，沒有任何 `#include`，第一行就是 `#ifdef CONFIG_SERIAL`。B1 的 `CONFIG_SERIAL` 是 y。這段程式會編進去嗎？",
+          "options": [
+            {"text":"不會，要自己 include autoconf.h","misconception":"以為每個檔案都要自己帶入設定","why":"建置系統已經在編譯指令裡加上 `-imacros autoconf.h`，不需要每個檔案自己寫。"},
+            {"text":"會，autoconf.h 在原始碼之前就處理了","correct":true,"why":"編譯指令帶著 `-imacros autoconf.h`。編譯器先收下裡面的巨集，再讀你的第一行，所以 `CONFIG_SERIAL` 已經有定義。"},
+            {"text":"會，gcc 看到 CONFIG_ 會去查 .config","misconception":"以為編譯器認得 Kconfig 的設定檔","why":"gcc 不認得 `.config`。它看到的只是巨集，來源是由 Kconfig 產生的 autoconf.h。"},
+            {"text":"不會，寫在第一行時巨集還沒生效","misconception":"以為巨集要等檔案開始讀之後才帶進來","why":"`-imacros` 的檔案在原始碼之前處理，所以第一行就能用這些巨集。"}
+          ],
+          "evidence": ["在處理原始碼之前，先處理這個檔案，只保留它定義的巨集","所以原始碼的第一行就能用 CONFIG_*"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "假設刪掉這一節 ASM 的那一行。一個 .c 檔和組語檔都寫了 `#ifdef CONFIG_SERIAL`，都沒有直接或間接 include autoconf.h。B1 的 `SERIAL` 是 y。哪個檔的那一段會編進去？",
+          "options": [
+            {"text":"兩個檔都會","misconception":"以為加給 C 的選項也會套用到組語檔","why":"程式碼裡的條件寫明 `COMPILE_LANGUAGE:C`，只對 C 檔生效。組語檔要靠被刪掉的那一行。"},
+            {"text":"兩個檔都不會","misconception":"以為少了一行，所有檔案都拿不到設定","why":"三種語言各有一行。刪掉 ASM 的，C 的那一行還在。"},
+            {"text":"只有組語檔會","misconception":"把刪掉的那一行當成 C 語言用的","why":"剛好相反。被刪的是 ASM 那一行，少了巨集的是組語檔。"},
+            {"text":"只有 .c 檔會","correct":true,"why":".c 檔的編譯指令仍有 `-imacros autoconf.h`，巨集有定義。組語檔少了它，巨集沒有定義，那一段就被跳過。"}
+          ],
+          "evidence": ["C、C++ 和組語各加一次，所以 .S 檔也看得到 CONFIG_*","都會靜靜地變成「沒開」，而且編譯不會報錯"]
+        }
+      ],
+      "reteach": "想像考試前，監考老師在每張桌上都先放好同一張公式表。考生不用自己記得帶，翻開考卷第一題時，公式表已經在手邊。老師是建置系統，公式表是 autoconf.h，放到桌上的動作是 `-imacros`。如果改成「請自己帶」，總會有人忘記，而且考卷上看不出來。比喻到這裡為止：公式表可以整張看，編譯器卻只收下檔案裡的巨集定義。",
+      "deeper": {"q":"同樣是在原始碼之前先處理一個檔案，`-imacros` 和 `-include` 差在哪裡？","a":"`-include` 會把整個檔案的內容放進來。`-imacros` 只留下巨集定義，丟掉其他輸出。這裡只需要 `CONFIG_*` 這些巨集，所以用 `-imacros` 就夠了。"}
+    },
+    {
+      "n": 2,
+      "title": "讓用到硬體描述的檔案拿到 DT 巨集",
+      "probe": {
+        "id": "s2-probe",
+        "q": "devicetree_generated.h 有三千多行，內容都是描述硬體的巨集。你覺得哪些 .c 檔應該拿到它？",
+        "options": [
+          {"text":"用得到硬體描述的檔案才拿","level":"solid","reply":"和 Zephyr 的選擇一樣。往下看「用得到的檔案」是用什麼方式拿到的。"},
+          {"text":"每個檔案都強制塞一份比較保險","level":"partial","reply":"上一節的設定就是這樣做。但想一下：不碰硬體的檔案，拿到這三千多行能做什麼？"},
+          {"text":"只有寫在 `drivers/` 裡的檔案才能拿","level":"misconception","reply":"驅動確實常用到它。但如果應用程式想知道 console 接在哪個 UART，它該怎麼辦？"},
+          {"text":"不確定","level":"unsure","reply":"先比較兩件事：「有沒有開某功能」和「UART 在哪個位址」。哪一個幾乎每個檔案都可能要問？"}
+        ],
+        "evidence": ["而是讓想用 DT 巨集的檔案 include devicetree.h 時自動帶進來"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "B1 裡有一個 .c 檔，沒有直接或間接 include `devicetree.h`，也沒有 include 產生的標頭檔。它的編譯指令有 `-I …/include/generated`。它能用 DT 巨集嗎？",
+          "options": [
+            {"text":"能，因為 `-I` 已經指到那個目錄","misconception":"把 `-I` 當成會帶入檔案內容的選項","why":"`-I` 只告訴編譯器去哪個目錄找。沒有人寫 `#include`，編譯器就不會打開那個檔。"},
+            {"text":"能，它和 autoconf.h 一樣每個檔都有","misconception":"以為兩份產物進入 .c 檔的方式相同","why":"autoconf.h 是用 `-imacros` 強制帶入的。devicetree_generated.h 沒有這樣做。"},
+            {"text":"不能，要有 `#include` 才會帶入內容","correct":true,"why":"`-I` 只提供尋找的目錄，`#include` 才會把內容帶進來。這個檔案少了後者，所以沒有 DT 巨集。"},
+            {"text":"不能，要先在 `prj.conf` 開啟 DT 巨集","misconception":"以為 DT 巨集由 Kconfig 選項開關","why":"拿不拿得到，看的是檔案有沒有 include，和 `prj.conf` 無關。"}
+          ],
+          "evidence": ["Kconfig 是強制的，DTS 是用到才有","編譯指令的 -I …/include/generated 讓它找得到"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "B1 裡有兩個 .c 檔。甲檔只寫了 `#include <zephyr/device.h>`，乙檔沒有任何 `#include`。它們各看得到哪些巨集？",
+          "options": [
+            {"text":"都看得到 `CONFIG_*`，只有甲看得到 DT 巨集","correct":true,"why":"`CONFIG_*` 由編譯指令強制帶入，兩個檔都有。`device.h` 會 include `devicetree.h`，所以甲也拿到 DT 巨集。"},
+            {"text":"都看得到 `CONFIG_*`，但都看不到 DT 巨集","misconception":"以為要親自寫 `#include <zephyr/devicetree.h>` 才算","why":"include 會一層一層帶進來。`device.h` 裡面已經 include 了 `devicetree.h`，甲不必自己寫。"},
+            {"text":"甲看得到兩種巨集，乙兩種都看不到","misconception":"以為 `CONFIG_*` 也要靠 `#include` 才有","why":"DT 巨集的部分對了。但 `CONFIG_*` 是編譯指令用 `-imacros` 帶入的，乙不寫 `#include` 也有。"},
+            {"text":"甲和乙都看得到 `CONFIG_*` 和 DT 巨集","misconception":"以為兩份產物都會強制塞給每個檔案","why":"`CONFIG_*` 的部分對了。DT 巨集要經過 `#include` 才進得來，乙沒有寫。"}
+          ],
+          "evidence": ["驅動用的 <zephyr/device.h> 會 include devicetree.h，所以驅動不必自己寫","-imacros：每個檔案都有"]
+        }
+      ],
+      "reteach": "想像公司裡的兩種資料。請假規定很短，每個人桌上都發一張。設備手冊很厚，放在資料室，公告欄只寫資料室在哪裡，要用的人自己去拿。請假規定是 autoconf.h，設備手冊是 devicetree_generated.h。公告欄是 `-I`，去拿手冊的動作是 `#include`。比喻到這裡為止：手冊不會被拿走，很多檔案可以同時 include 同一份。",
+      "deeper": {"q":"`devicetree.h` 在原始碼目錄，devicetree_generated.h 在 build 目錄。`#include <zephyr/devicetree_generated.h>` 為什麼找得到？","a":"因為每條編譯指令都有 `-I …/build/zephyr/include/generated`。編譯器會在這個目錄底下找 `zephyr/devicetree_generated.h`，檔案剛好就在那個位置。"}
+    },
+    {
+      "n": 3,
+      "title": "讓 console 找到 UART0 這個裝置",
+      "probe": {
+        "id": "s3-probe",
+        "q": "UART0 的裝置物件定義在 `uart_stellaris.c`，console 寫在另一個 .c 檔。單獨編譯 console 這個檔時，編譯器知道那個物件最後放在哪個位址嗎？",
+        "options": [
+          {"text":"知道，就是 DTS 寫的 `0x4000c000`","level":"misconception","reply":"`0x4000c000` 是 UART0 硬體暫存器的位址。裝置物件是 C 的一個結構變數，它們是同一個東西嗎？"},
+          {"text":"不知道，要等開機之後才查得出來","level":"partial","reply":"「現在還不知道」是對的。但真的要拖到開機嗎？往下看建置過程中還有哪個階段。"},
+          {"text":"不知道，要等檔案都排好位置才確定","level":"solid","reply":"對。那編譯器現在該寫什麼？往下看它怎麼處理這個還不知道的數字。"},
+          {"text":"不確定","level":"unsure","reply":"先想一下：編譯器一次只看一個 .c 檔。別的檔案裡的變數會放在哪裡，它看得到嗎？"}
+        ],
+        "evidence": ["編譯單一 .c 時還不知道外部變數最後排在哪個位址"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "B1 建置到一半：兩個 .c 檔都已編成 .o，還沒有連結。`uart_stellaris.c.obj` 裡的 UART0 暫存器位址，和 `uart_console.c.obj` 裡的裝置物件位址，哪個已經是最後的值？",
+          "options": [
+            {"text":"兩個都是，巨集在前處理就展開完了","misconception":"以為巨集展開完，就都變成整數了","why":"兩個巨集都展開了，但展開的結果不同。一個是整數，一個是外部變數的位址，後者還沒有確定的數字。"},
+            {"text":"兩個都不是，位址都要等連結才填","misconception":"以為所有位址都由連結器決定","why":"暫存器位址是 DTS 寫明的硬體位址。巨集展開後就是一個整數，編譯器直接把它寫進 .o。"},
+            {"text":"只有裝置物件位址，暫存器還是空位","misconception":"把兩條路線的結果記反了","why":"剛好相反。裝置物件是別的檔案裡的變數，編譯 console 時還不知道它會排在哪裡。"},
+            {"text":"只有暫存器位址，裝置物件還是空位","correct":true,"why":"暫存器位址由 DTS 展開成整數，編譯時就寫進去了。裝置物件是外部變數，.o 裡先留空位並附上重定位記號。"}
+          ],
+          "evidence": ["編譯器先在 .o 留個空位與記號，等連結器排好所有檔案再把真正位址填進去","位址值在前處理就定了；裝置物件放在哪，要等連結器排好所有檔案才知道"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "後來別的檔案加了很多程式，UART0 的裝置物件從 `0x2124` 移到 `0x2200`。DTS 和 console 的原始碼都沒改。重新建置後，映像裡哪個數字會變？",
+          "options": [
+            {"text":"UART0 暫存器位址會變，console 的常數不變","misconception":"以為移動裝置物件，硬體位址也會跟著移","why":"暫存器位址是晶片決定的，和物件排在 flash 哪裡無關。會跟著物件走的是指向物件的那個常數。"},
+            {"text":"console 的常數會變，UART0 暫存器位址不變","correct":true,"why":"console 常數池裡放的是裝置物件的位址，連結器會改填 `0x2200`。暫存器位址來自 DTS，仍是 `0x4000c000`。"},
+            {"text":"兩個都會變，因為都是從 DTS 巨集來的","misconception":"以為同樣來自 DT 巨集，就會一起改變","why":"來源相同，展開的結果不同。暫存器位址展開成固定的整數，不受檔案排列影響。"},
+            {"text":"兩個都不變，因為都寫死成常數了","misconception":"以為寫死的常數在重新建置後也不會變","why":"「寫死」是指執行時不用再查。重新建置時，連結器會依新的排列重新填這個常數。"}
+          ],
+          "evidence": ["DEVICE_DT_GET 展開成外部變數的位址 &__device_dts_ord_18，由連結器填入最終位址 0x2124","算出 __device_dts_ord_18 在 0x2124，填進那個 .word"]
+        }
+      ],
+      "reteach": "想像你在印喜帖。日期早就定了，直接印上去。餐廳還沒訂好，就先留一格空白，旁邊註明「這裡填餐廳地址」，等訂好了再由別人補上。日期像 UART0 的暫存器位址，餐廳地址像裝置物件的位址，補上地址的人是連結器。比喻到這裡為止：連結器靠名字 `__device_dts_ord_18` 對上該填哪個位址，而且在建置時就填好，不會等到開機。",
+      "deeper": {"q":"假設 `uart1` 也是 okay，你只把 DTS 的 `zephyr,console` 改成指向 `uart1`，`CONFIG_UART_CONSOLE` 仍是 y。`uart_console.c` 需要改嗎？","a":"不用改。Kconfig 決定這個檔案要不要編，它仍是 y，所以照樣編進去。DTS 決定用哪個裝置，`DT_CHOSEN(zephyr_console)` 會改成 UART1 的節點，`DEVICE_DT_GET` 就展開成 UART1 裝置物件的位址。"}
+    },
+    {
+      "n": 4,
+      "title": "把一個字元送到 0x4000c000",
+      "probe": {
+        "id": "s4-probe",
+        "q": "console 要送出一個字元，它手上只有指向 UART0 裝置物件的指標 `dev`。你覺得驅動怎麼從 `dev` 得到該寫入的暫存器位址？",
+        "options": [
+          {"text":"`dev` 的值本身就是暫存器位址","level":"misconception","reply":"上一節 `dev` 的值是 `0x2124`，UART0 的暫存器在 `0x4000c000`。這兩個數字一樣嗎？"},
+          {"text":"從 `dev` 指到的物件裡，順著指標讀出來","level":"solid","reply":"方向對了。往下看要順著幾個指標走，每一步讀到的是什麼。"},
+          {"text":"拿 `dev` 的名字去一張裝置表裡比對","level":"partial","reply":"假如真有這張表，每送一個字都要比對一次。你手上已經有 `dev`，它指到的物件裡會不會就有需要的資料？"},
+          {"text":"不確定","level":"unsure","reply":"先回想第 3 回：UART0 的暫存器位址，被存進了哪個結構的欄位？"}
+        ],
+        "evidence": ["console 交給裝置 0x2124，裝置的 config 給出暫存器位址"]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "看這一節的程式碼。UART1 用同一個 Stellaris 驅動，暫存器在別的位址。如果把 UART1 的裝置物件當成 `dev`，傳進同一個 `uart_stellaris_poll_out`，字元會寫到哪裡？",
+          "options": [
+            {"text":"UART1 的 `dr`，位址是從傳入的 `dev` 讀來的","correct":true,"why":"函式裡沒有寫死是哪一個 UART。它從傳入的 `dev` 讀出 `config`，再得到 UART1 的暫存器位址。"},
+            {"text":"UART0 的 `dr`，位址已經寫死在函式裡","misconception":"以為 `0x4000c000` 直接寫在函式的指令裡","why":"寫死的是 flash 裡 UART0 的設定結構，不是函式。函式每次都從傳入的 `dev` 開始讀。"},
+            {"text":"UART0 的 `dr`，因為 console 選的是 UART0","misconception":"以為驅動會去看 console 的設定","why":"console 的設定只決定 console 傳哪個 `dev`。這裡傳的是 UART1，驅動只看收到的參數。"},
+            {"text":"UART1 的裝置物件，因為 `dev` 指向那裡","misconception":"把裝置物件當成硬體暫存器","why":"`dev` 指向的是 flash 裡的結構。函式要從它裡面讀出暫存器位址，才會寫入。"}
+          ],
+          "evidence": ["const struct uart_stellaris_config *config = dev->config;","config->uart->dr = (uint32_t)c;"]
+        },
+        {
+          "id": "s4-c2",
+          "q": "假設 `dev` 是 `0x3000`，從 `dev->config` 讀到 `0x3100`，再從 `config->uart` 讀到 `0x50000000`。`dr` 仍是 `struct _uart` 的第一個欄位。字元會寫進哪個位址？",
+          "options": [
+            {"text":"`0x3000`","misconception":"以為字元寫進裝置物件","why":"`0x3000` 是裝置物件的位址。它只是起點，還要讀出 `config`，再讀出 `uart`。"},
+            {"text":"`0x3100`","misconception":"以為 `config` 就是暫存器位址","why":"`0x3100` 是設定結構的位址，裡面存著暫存器位址。還要再讀一次 `config->uart`。"},
+            {"text":"`0x50000000`","correct":true,"why":"`config->uart` 是 `0x50000000`。`dr` 是第一個欄位，偏移是 0，所以寫入的位址就是 `0x50000000`。"},
+            {"text":"`0x50000004`","misconception":"把 `config` 在裝置物件裡的偏移，用到 `dr` 上","why":"指令裡的 `#4` 是讀 `dev->config` 時用的偏移。`dr` 是 `struct _uart` 的第一個欄位，偏移是 0。"}
+          ],
+          "evidence": ["struct _uart 的第一個欄位是資料暫存器 dr，偏移 0，所以 寫 dr 就是寫 0x4000c000"]
+        }
+      ],
+      "reteach": "想像你拿到一張名片，上面沒有倉庫地址，只寫著「詳細資料在 3 號檔案夾」。你打開檔案夾，才看到倉庫地址，然後把貨送過去。名片是裝置物件，檔案夾是設定結構，倉庫是硬體暫存器。名片和檔案夾都只是紙，貨不會送到紙上。比喻到這裡為止：這裡的每一步都是讀一次記憶體，內容在建置時就寫好了，不需要搜尋。",
+      "deeper": {"q":"如果呼叫 `uart_stellaris_poll_out` 時，`poll_tx_ready` 一直回傳 0，會發生什麼事？","a":"`while (!poll_tx_ready(dev))` 會一直重複檢查，直到它回傳非 0。之後才執行寫 `dr` 的那一行。所以還沒準備好時，字元不會寫進去，CPU 會在這個迴圈裡等。"}
+    },
+    {
+      "n": 5,
+      "title": "把整條建置路徑串起來",
+      "probe": {
+        "id": "s5-probe",
+        "q": "zephyr.elf 建置完成，準備放到板子上跑。你覺得 DTS、`.config` 和 edt.pickle 這些檔案，還會在 zephyr.elf 裡面嗎？",
+        "options": [
+          {"text":"會，核心開機時還要讀它們","level":"misconception","reply":"回想上一節送字元的過程：程式有沒有打開過 DTS，或查過哪個設定檔？"},
+          {"text":"不會，但它們的結果已經編進去了","level":"solid","reply":"對。往下看這些結果以什麼樣子留下來，以及每份產物是由誰產生的。"},
+          {"text":"不會，所以它們和 zephyr.elf 無關","level":"partial","reply":"「不會在裡面」是對的。但如果無關，UART0 的位址是怎麼進到程式裡的？"},
+          {"text":"不確定","level":"unsure","reply":"先想一下 C 的 `#define`：編譯完之後，執行檔裡還有那一行 `#define` 嗎？數字去了哪裡？"}
+        ],
+        "evidence": ["最後的 zephyr.elf 裡一個都不在","最後 hello_world 的輸出走的每一步都是編譯期決定好的"]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "看這一節的圖。你只改了 `prj.conf` 裡的一個 Kconfig 設定，DTS 和原始碼都沒動，然後重新建置。依照箭頭，內容可能改變的是哪一組？",
+          "options": [
+            {"text":"edt.pickle、autoconf.h、zephyr.elf","misconception":"以為改設定會讓 DTS 重新解析出不同結果","why":"edt.pickle 來自 .dts 和 .dtsi。圖上沒有從 Kconfig 片段走到 edt.pickle 的箭頭。"},
+            {"text":"autoconf.h、zephyr.elf","correct":true,"why":"從 Kconfig 片段出發，箭頭經過 kconfiglib 到 autoconf.h，再經過 gcc 到 zephyr.elf。edt.pickle 和 DT 巨集不在這條路上。"},
+            {"text":"DT 巨集 .h、autoconf.h、zephyr.elf","misconception":"以為兩份標頭檔都由 Kconfig 產生","why":"DT 巨集 .h 是從 edt.pickle 產生的。這次 DTS 沒有改，它的內容不變。"},
+            {"text":"autoconf.h，但不包括 zephyr.elf","misconception":"以為設定只影響標頭檔，不影響最後的映像","why":"autoconf.h 會進入 gcc 的編譯。設定改變時，編進去的程式可能不同，zephyr.elf 也就可能不同。"}
+          ],
+          "evidence": ["Kconfig 片段 → kconfiglib","kconfiglib → autoconf.h","autoconf.h → gcc × 106"]
+        },
+        {
+          "id": "s5-c2",
+          "q": "同一張圖，這次只改 DTS 裡一個節點的 `status`，Kconfig 片段和原始碼都沒動，然後重新建置。autoconf.h 和 DT 巨集 .h 這兩份標頭檔，哪些可能改變？",
+          "options": [
+            {"text":"兩份都可能，它們都會用到 edt.pickle","correct":true,"why":"edt.pickle 有兩條往外的箭頭：一條到 DT 巨集 .h，一條到 kconfiglib，再到 autoconf.h。所以兩份都可能改變。"},
+            {"text":"只有 DT 巨集 .h，autoconf.h 只看 Kconfig 片段","misconception":"以為 DTS 只影響 DT 巨集，不影響 Kconfig","why":"Kconfig 的 `DT_HAS_*` 是查 edt.pickle 得到的。節點狀態改變，autoconf.h 裡的設定就可能跟著變。"},
+            {"text":"只有 autoconf.h，節點狀態是給 Kconfig 查的","misconception":"以為節點狀態只影響 Kconfig 的設定值","why":"Kconfig 確實會查節點狀態。但 DT 巨集 .h 也是從 edt.pickle 產生的，它也可能改變。"},
+            {"text":"兩份都不會，只有 zephyr.elf 會跟著改變","misconception":"以為 DTS 不經過標頭檔，直接進入映像","why":"圖上沒有從 DTS 直接到 zephyr.elf 的箭頭。DTS 的內容要先變成標頭檔，再經過 gcc 編譯。"}
+          ],
+          "evidence": ["edt.pickle 同時餵給 C 巨集和 Kconfig，所以它必須最先產生","為什麼改 DTS 會讓 Kconfig 的值改變"]
+        }
+      ],
+      "reteach": "把這張圖看成一條河和它的支流，箭頭就是水流的方向。在某個地方倒進顏料，只有下游會染色，上游不會。要知道改一個檔案會影響誰，就從它開始，沿著箭頭走到底。比喻到這裡為止：下游只是「可能」改變。實際有沒有變，還要看你改的內容有沒有被用到。",
+      "deeper": {"q":"CPU 執行時不會去查 `.config`。那麼 `CONFIG_UART_STELLARIS=y` 對執行的程式造成了什麼差別？","a":"差別在 `uart_stellaris_poll_out` 這些指令存不存在。因為這個設定是 y，驅動才被編進映像。CPU 執行的是被選進來的指令，不需要再查設定。"}
+    }
+  ]
+}
