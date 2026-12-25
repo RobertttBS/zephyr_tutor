@@ -5,7 +5,7 @@
 - 所有教材都從 source root `~/zephyrproject`（west workspace）讀取原始碼。
 - 這個 root 底下包含 3 種內容：`zephyr/`、`modules/`、`build*/`（build 產生的 header）。
 - 固定在 commit `f6d6c71e94a`（Zephyr 4.5.99）。
-- `~/Desktop/ZephyrStudy/zephyr` 也是同一個 commit，但教材不引用它，它只是一份閱讀用的副本。
+- `~/orca/projects/zephyr` 也是同一個 commit，但教材不引用它，它只是一份閱讀用的副本。
 - 例外：本 repo 的 `apps/` 是教材自製的範例，引用時路徑寫 `apps/lab/src/main.c`。只有現成 sample 看不到某個行為時，才在這裡加程式碼。
 - 選這個 root 的理由：
   - 一個 root 就能涵蓋原始碼、module 和 build 產生的檔案。

@@ -2,6 +2,7 @@
 
 ## Current state
 
+- 2026-12-25：repo 從 Desktop 搬到 `~/orca/projects/zephyr_tutor`，閱讀用副本在 `~/orca/projects/zephyr`。指向舊路徑的 13 個 build 目錄已從新位置重建，`tools/build-all.sh` 回傳 0。重建後沒有重跑 `verify/run.sh`（使用者決定）。`build-pm`（`B5`）原本帶的 `apps/pm/latency.overlay` 在 repo 裡不存在，這次依 `SPEC.md` §2 不帶 overlay 重建。
 - 2026-12-25：Ch1–Ch15 都做完了。Ch8–Ch15 由一章一個 subagent 製作，各經一次 `SPEC.md` §6 審查，P1 全部修掉。`tools/build-all.sh` 回傳 0，`verify/run.sh` 59 組全部 ok（含 `ch14-run.sh`）。Ch8–Ch15 每頁在 1100 與 500 寬看過截圖；圖解頁在最後一輪只看第 1、中、末步，淺色模式、收合區塊和互動沒有全部走過。
 Status: 全部頁面做完並走查過；2026-12-25 push 到 `main`
 Current blocking issue: 無
@@ -17,7 +18,7 @@ Current blocking issue: 無
 
 各章的實測值在 `codestory/<NN>-<slug>/measurements.md`。可重跑的量測在 `verify/`。
 
-- Fact: source root `~/zephyrproject` 和 `~/Desktop/ZephyrStudy/zephyr` 都在同一個 commit `f6d6c71e94a`（Zephyr 4.5.99）。
+- Fact: source root `~/zephyrproject` 和 `~/orca/projects/zephyr` 都在同一個 commit `f6d6c71e94a`（Zephyr 4.5.99）。
   Scope: 所有章節
   Evidence: 2026-12-04 對兩邊各跑一次 `git rev-parse --short=11 HEAD`，結果相同。
 - Fact: `B1`（`~/zephyrproject/build`，`qemu_cortex_m3`，hello_world）可以 build，也可以在 QEMU 上執行，並印出 `Hello World! qemu_cortex_m3/ti_lm3s6965`。
@@ -283,6 +284,7 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
 ## Handoff summary
 
+- 2026-12-25：工作位置改為 `~/orca/projects/zephyr_tutor`。build 目錄仍在 `~/zephyrproject`。下次跑 `verify/run.sh` 時，若位址和 `measurements.md` 不同，先確認是否因路徑改變。
 - 2026-12-25：15 章全部完成。修缺陷開 `fix/<主題>` branch，合併到 `main` 前先問（本次 Ch8–Ch15 製作期間使用者授權直接 push `main`）。下文提到 `tutor` branch 的舊決策只是紀錄。
 - Ch8 起各章有自己的 app（`apps/<名稱>`），build ID 見 `SPEC.md` §2。A53 的量測用 `verify/ch14-run.sh`。
 
