@@ -90,7 +90,7 @@
       "title": "把不會變和會變的分開",
       "probe": {
         "id": "s3-probe",
-        "q": "Flash 是唯讀的，RAM 可以讀寫。一個 UART 的暫存器位址不會變，傳輸速度可能在執行中被改。你會怎麼放這兩個值？",
+        "q": "Flash 是唯讀的，RAM 可以讀寫。一個 UART 的暫存器位址不會變。假設它的傳輸速度可以在執行中改。你會怎麼放這兩個值？",
         "options": [
           { "text": "兩個都放 Flash，可以省下 RAM", "level": "misconception", "reply": "省 RAM 是好目標。但執行中要改速度的時候，Flash 裡的值改得了嗎？" },
           { "text": "兩個都放 RAM，要改要讀都可以", "level": "partial", "reply": "這樣可以運作。再想一步：不會變的那個值，有需要占用 RAM 嗎？" },
@@ -109,7 +109,7 @@
             { "text": "放 `data`，它在執行中會一直改變", "correct": true, "why": "每送一個字元，這個數字就要更新。會變的值要放在可讀寫的 RAM，也就是 `data` 那一包。" },
             { "text": "兩邊都放，讀寫時才不會互相影響", "misconception": "以為 `config` 和 `data` 是同一份資料的兩個備份", "why": "這兩包的內容本來就不同。同一個值放兩份，其中一份又不能改，兩邊很快就對不上。" }
           ],
-          "evidence": ["不變的放 config（暫存器位址、時脈），可能改的放 data（baud_rate）"]
+          "evidence": ["不變的放 config（暫存器位址、時脈），driver 可以改寫的放 data（baud_rate）"]
         },
         {
           "id": "s3-c2",
@@ -120,7 +120,7 @@
             { "text": "目前音量和時脈頻率", "misconception": "以為普通的數值都放 Flash，位址才放 RAM", "why": "分法看的是會不會變，不是數值或位址。音量要能調整，Flash 是唯讀的。" },
             { "text": "三個欄位都留在 Flash", "misconception": "以為一個 driver 的資料要整包放在一起", "why": "整包放 Flash，音量就改不了。拆成兩個指標，就是為了讓兩種資料分開放。" }
           ],
-          "evidence": ["如果混在一起，整包都得放 RAM。分成兩個指標，不變的那一包就能留在 Flash", "不變的放 config（暫存器位址、時脈），可能改的放 data（baud_rate）"]
+          "evidence": ["如果混在一起，整包都得放 RAM。分成兩個指標，不變的那一包就能留在 Flash", "不變的放 config（暫存器位址、時脈），driver 可以改寫的放 data（baud_rate）"]
         }
       ],
       "reteach": "想像一家店門口有兩塊牌子。一塊是刻好的石牌，刻上去就不改。另一塊是白板，隨時可以擦掉重寫。要決定一件事寫在哪一塊，只問一個問題：開店之後還會不會改它？石牌像 Flash 裡的 `config`，白板像 RAM 裡的 `data`。比喻到這裡為止：這兩塊牌子每個 UART 各有一組，由 `struct device` 的兩個指標指過去。",

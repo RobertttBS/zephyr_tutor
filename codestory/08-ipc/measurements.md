@@ -5,6 +5,7 @@ build：`B11`（`build-ipc`，本 repo 的 `apps/ipc`）。重跑：`PORT=24800 
 ## 2026-12-25 實測
 
 - 序列埠全部 18 行見 `apps/ipc/src/main.c` 各段的 `printk`；重點：`pi_sem: low_prio=8 order=MH high_waited=160ms`、`pi_mutex: low_prio=4 order=HM high_waited=30～40ms`、`pi_two: both=4 after_a=6 after_b=8`、`pi_timeout: ret=-11 low_prio=4 then 8`。毫秒值受 10 ms tick 和 QEMU 影響，只看大小。
+- 2026-12-25 重跑（雲端 QEMU）：不帶 `-icount` 時 `pi_sem` 多為 130～140 ms、`pi_mutex` 30～40 ms；帶 `-icount shift=6,align=off,sleep=off` 時 3 次都是 130 和 30 ms。電腦很忙時會變大（量到過 260 和 80 ms），上一行的 160 ms 應該也是這樣來的（未確認）。頁面改用 130～140 ms，等於 mid 的 100 ms 加上 low 剩下的 30～40 ms。
 - GDB：`verify/ch08-*.expected`。
 - 「動手改」：`ipc_condvar_demo` 的 `k_condvar_broadcast` 改成 `k_condvar_signal`，輸出 `woken=0 done=1`。用暫存副本 build 並執行過。
 - 第 9 回 close：暫存副本加 `k_pipe_close` 後 `close: write=-32 read=3 read=-32`。

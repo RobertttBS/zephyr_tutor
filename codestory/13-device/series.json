@@ -94,7 +94,7 @@
       "conclusions": [
         "三個 UART 共用 uart_stellaris.c 這一份程式，差別只在資料：位址各不相同。",
         "struct device 是一張固定格式的索引卡：五個指標、一個初始化函式、一個旗標，本 build 共 28 B。",
-        "不變的放 config（暫存器位址、時脈），可能改的放 data（baud_rate）。UART0 的 config 8 B，data 4 B。",
+        "不變的放 config（暫存器位址、時脈），driver 可以改寫的放 data（baud_rate）。UART0 的 config 8 B，data 4 B。",
         "driver 函式只收 dev 指標；位址從 dev->config->uart 取得，同一份程式就能服務三個 UART。",
         "struct 的欄位順序就是暫存器的位址順序：dr 在起點，fr 在起點 + 0x18。"
       ]
@@ -114,7 +114,7 @@
       "conclusions": [
         "DT_INST_FOREACH_STATUS_OKAY 讓同一段巨集依啟用節點數展開三次，每次各宣告自己的 config、data 和裝置物件。",
         "一行 DEVICE_DT_INST_DEFINE 生出 state、struct device 和開機清單的一筆 init_entry；後兩者的值在編譯時填好，state 一開始是 0。",
-        "清單項目的分區名稱帶著階段、優先級和 ordinal，linker 只要依名稱排序，就排出開機順序。",
+        "清單項目的分區名稱帶著階段、優先級和 ordinal，linker 先依優先級的位數分批，每批再依名稱排序，就排出開機順序。",
         "DEVICE_DT_GET 只是取裝置變數的位址，編譯時就決定了；console 拿到的是 UART0 的 0x2124。"
       ]
     },

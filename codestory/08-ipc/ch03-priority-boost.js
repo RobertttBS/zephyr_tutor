@@ -16,13 +16,13 @@ chapter(3)
     ['i-2', ['②', 'high 要鎖 → 睡著', '鎖在 low 手上']],
     ['i-3', ['③', '<b>mid 跑 100 ms</b>', 'mid（6）比 low（8）重要'], 'bad'],
     ['i-4', ['④', 'low 做完剩下的事、放鎖', 'mid 做完才輪到它']],
-    ['i-5', ['⑤', 'high 終於拿到鎖', '等了約 160 ms']],
+    ['i-5', ['⑤', 'high 終於拿到鎖', '等了約 130～140 ms']],
   ]))
   .p('high 比 mid 重要，卻要等 mid 做完。這就是<b>優先級反轉</b>（priority inversion）：重要程度在實際執行時倒過來了。問題不在 mid，而在 low 太不重要，排不到 CPU，放不了鎖。')
   .aside('像急診醫師在等一間手術室，裡面的實習生正要收尾，卻一直被叫去處理別的比較急的小事，醫師只能乾等。', { kind: 'analogy', limit: '現實中可以請實習生讓出房間；鎖不能搶走，只能讓拿鎖的人快點做完。' })
   .p('注意 main 的角色。它的優先級是 0，比三個人都重要，所以建立 high 和 mid 之後，它們不會立刻執行，要等 main 呼叫 <code>k_msleep</code> 讓出 CPU。這時 ready queue 裡同時有 high、mid、low，排程器先選最重要的 high。high 一碰到鎖就睡，下一個輪到 mid，low 排最後。')
   .p('這個問題特別難抓，因為每一段程式單獨看都沒有錯：low 有放鎖，mid 沒有碰鎖，high 也只是正常地等。只有三者在特定時間點湊在一起才會出現，而 high 被拖多久，取決於 mid 要算多久，和鎖本身無關。')
-  .conclude('用 semaphore 當鎖時，跟鎖無關的 mid 能插在 low 前面，讓 high 一起被拖住。', { proof: '輸出 <code>pi_sem: low_prio=8 order=MH high_waited=160ms</code>（毫秒值受 10 ms tick 影響，只看大小）' })
+  .conclude('用 semaphore 當鎖時，跟鎖無關的 mid 能插在 low 前面，讓 high 一起被拖住。', { proof: '輸出 <code>pi_sem: low_prio=8 order=MH high_waited=130ms</code>。毫秒值受 10 ms tick 和電腦負載影響，每次跑不一定相同，只看大小' })
 
   .section('記下自己在等哪一把鎖', {
     goal: '知道 high 睡著之前留下了什麼線索。',
@@ -68,13 +68,13 @@ chapter(3)
     ['b-4', ['（若 low 在等鎖）', '—', '換下一個主人重複']],
   ]))
   .aside('<code>MUTEX_CHAIN_WALK_MAX_HOPS</code> 是 16：最多追 16 層，避免在持有鎖時走太久。超過的主人不會被提高。死結偵測那段 <code>#if</code> 在 B11 沒有開啟。', { kind: 'deep' })
-  .p('優先級繼承<b>只改排隊的順序</b>，不改誰擁有鎖。low 仍然要自己跑到 unlock 那一行，high 才拿得到。所以臨界區越長，high 等越久，繼承只保證「中間不會再被 mid 插隊」。實測時，high 用 semaphore 等了約 160 ms，用 mutex 只等約 30～40 ms，大約就是 low 剩下要做的那段工作。')
+  .p('優先級繼承<b>只改排隊的順序</b>，不改誰擁有鎖。low 仍然要自己跑到 unlock 那一行，high 才拿得到。所以臨界區越長，high 等越久，繼承只保證「中間不會再被 mid 插隊」。實測時，high 用 mutex 只等約 30～40 ms，大約就是 low 剩下要做的那段工作。用 semaphore 等了約 130～140 ms，多出來的 100 ms 就是 mid 插隊的時間。')
   .aside('改了優先級之後，<code>resched</code> 會記下「需要重新選人」。不過 high 接著就在 <code>z_pend_curr</code> 睡著，換人本來就會發生。', { kind: 'deep' })
   .p('<code>adjust_owner_prio</code> 只在新值和目前值不同時才動作；迴圈裡另外用 <code>z_is_prio_higher</code> 擋掉「反而變不重要」的情況，所以繼承只會往高處走。如果之後又有一個更重要的人來等同一把鎖，同樣的流程會再跑一次，把主人再往上提。')
   .conclude('high 睡著之前把 low 從 8 提高到 4，並順著等待鏈一路往下做。', { proof: 'GDB：停在 <code>z_pend_curr</code> 時 <code>low prio=4 orig=8</code>；輸出 <code>pi_mutex: low_prio=4 order=HM</code>' })
 
   .verify('<p>同一段情節，只換鎖的種類：</p>', { fig: tbl('v', 'B11 的序列埠輸出', ['鎖', 'low 被看到的優先級', '完成順序', 'high 等了'], [
-    ['v-s', ['semaphore', '8', 'mid 先', '約 160 ms'], 'bad'],
+    ['v-s', ['semaphore', '8', 'mid 先', '約 130～140 ms'], 'bad'],
     ['v-m', ['mutex', '4', 'high 先', '約 30～40 ms'], 'ok'],
   ]) })
   .next('low 現在是 4。放掉鎖之後它必須退回原本的重要程度。如果它同時拿著兩把鎖，該退到哪裡？')

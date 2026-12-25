@@ -43,7 +43,7 @@ P.chapter({ series, n: 4 })
   .p('真實晶片會在 <code>WFI</code> 前設定時脈、穩壓器和睡眠模式，那些暫存器隨晶片而不同。前後兩個 <code>arch_pm_state_set_*</code> 是 Zephyr 原本的函式，解決上面的兩難：')
   .code({ file: CPU, fn: 'unsigned int arch_pm_state_set_prepare(void)', title: 'arch_pm_state_set_prepare（節錄）', skip: [['* The idle thread already holds', '*/']],
     focus: { d: { has: '__disable_irq();', refs: ['b-mask'] }, b: { has: '__set_BASEPRI(0);', refs: ['b-mask'] } } })
-  .p('Cortex-M3 有兩個擋中斷的開關。<code>PRIMASK</code> 擋住 ISR 執行，但<b>不妨礙 <code>WFI</code> 被叫醒</b>；<code>BASEPRI</code> 擋住的中斷則叫不醒。所以先開 <code>PRIMASK</code>，再把 <code>BASEPRI</code> 放到 0。QEMU 沒有模擬「叫不醒」這一點：實測把 <code>BASEPRI</code> 留在 <code>0x20</code>，SysTick 在 QEMU 上照樣叫醒 CPU。',
+  .p('Cortex-M3 有兩個擋中斷的開關。<code>PRIMASK</code> 擋住 ISR 執行，但<b>不妨礙 <code>WFI</code> 被叫醒</b>；<code>BASEPRI</code> 擋住的中斷則叫不醒。所以先開 <code>PRIMASK</code>，再把 <code>BASEPRI</code> 放到 0。QEMU 沒有模擬「叫不醒」這一點：實測把 <code>BASEPRI</code> 留在 <code>0x20</code>，SysTick 在 QEMU 上照樣叫醒 CPU（重跑：<code>verify/run.sh ch12-basepri</code>，<code>WFI</code> 之後 <code>basepri=0x20 systick_pending=1</code>）。',
      { cite: [CPU, '* current BASEPRI value before clearing it. BASEPRI inhibits WFI from'] })
   .fig({ type: 'table', id: 'mask', title: '中斷開關的變化（GDB，B15）',
     cols: ['時間點', 'BASEPRI', 'PRIMASK', 'ISR 能執行嗎'],

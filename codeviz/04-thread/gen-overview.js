@@ -129,16 +129,18 @@ st('p.stm', 'PendSV 從 <code>current</code>（還是 main）找到 <code>callee
 
 // ── ③ PendSV：換人並載入 ──────────────────────────────────────────
 T.phase('③ PendSV：載入 idle');
-set({ 'kern.cur': '0x20000050', 'core.BASEPRI': '0x20（暫時）' });
+set({ 'kern.cur': '0x20000050', 'core.BASEPRI': '0x20（暫時）', 'core.r411': '4 格非 0' });
 st('p.setcur', 'PendSV 先用 <code>BASEPRI_MAX</code> 擋住中斷，再讀 <code>ready_q.cache</code>，寫進 <code>current</code>：從這一刻起，目前執行緒是 idle。', {
   lane: 1, short: 'current = idle', simple: '把下一個執行緒記成目前執行緒。',
-  active: ['p-kern'], focus: ['kern.cur'], hw: ['kern.cur', 'core.BASEPRI'],
+  active: ['p-kern'], focus: ['kern.cur'], hw: ['kern.cur', 'core.BASEPRI', 'core.r411'],
+  deep: 'main 的 r4–r11 已經存好，所以 PendSV 可以拿 r6、r7 當暫存：r7 = <code>0xe000ed04</code>（ICSR 的位址），r6 = <code>0x8000000</code>（PENDSVCLR）。加上原本的 r5、r9，共 4 格非 0。GDB 停在 <code>0x828</code>（<code>verify/ch04-regs.gdb</code>）。',
   drill: { page: D, short: 'current = idle', label: '選人與鎖' },
 });
-set({ 'kern.tls': '0x20000c4c' });
+set({ 'kern.tls': '0x20000c4c', 'core.r411': '5 格非 0' });
 st('p.tlsst', 'idle 的 <code>tls</code> 寫進 <code>z_arm_tls_ptr</code>，之後讀 TLS 變數拿到的是 idle 那一份。', {
   lane: 1, short: '換 TLS', simple: '把新執行緒的私有資料位置，放到編譯器會去找的地方。',
-  focus: ['kern.tls', 'ith.tls'], hw: ['kern.tls'],
+  focus: ['kern.tls', 'ith.tls'], hw: ['kern.tls', 'core.r411'],
+  deep: 'r4 也被拿來暫存 <code>z_arm_tls_ptr</code> 的位址 <code>0x200001f0</code>，所以變成 5 格非 0。下一步的 <code>ldmia</code> 會把這些全部換成 idle 的值。',
   drill: { page: D, short: '換 TLS', label: 'TLS 與 BASEPRI' },
 });
 set({ 'core.BASEPRI': '0x0', 'core.r411': '全 0' });

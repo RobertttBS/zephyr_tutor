@@ -76,7 +76,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 
   .section('把不會變和會變的分開', {
     goal: '知道 <code>config</code> 和 <code>data</code> 各放什麼。',
-    problem: '一個 UART 的資料有兩種。暫存器位址開機後永遠不變。速度、callback 這類資料可能在執行中被改。' +
+    problem: '一個 UART 的資料有兩種。暫存器位址開機後永遠不變。另一種是 driver 在執行中可以改寫的資料，例如中斷要呼叫哪一個 callback。' +
       '如果混在一起，整包都得放 RAM。分成兩個指標，不變的那一包就能留在 Flash。' })
   .p('每個 driver 自己定義這兩種結構。Stellaris 的定義如下：')
   .code({
@@ -84,11 +84,12 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     focus: { u: { has: 'volatile struct _uart *uart;', refs: ['m-cu'] }, k: { has: 'uint32_t sys_clk_freq;', refs: ['m-ck'] } },
   })
   .code({
-    file: D, fn: 'struct uart_stellaris_dev_data_t {', title: '資料：可能改',
+    file: D, fn: 'struct uart_stellaris_dev_data_t {', title: '資料：driver 可以改寫',
     focus: { b: { has: 'uint32_t baud_rate;', refs: ['m-b'] } },
   })
   .p(`<code>uart</code> 是指向暫存器區的指標。<code>volatile</code> 告訴編譯器：每次都要真的去讀寫，因為硬體會自己改值。` +
-     `灰掉的行是中斷模式才有的欄位，本 build 沒有開。`)
+     `灰掉的行是中斷模式才有的欄位，本 build 沒有開。所以 data 只剩 <code>baud_rate</code>。這個 driver 只在初始化時讀它，之後沒有改（第 3 回）。`,
+     { cite: [[D, 'baudrate_set(dev, data->baud_rate,'], [D, 'dev_data->cb = cb;']] })
   .fig({
     type: 'struct', id: 'two', title: 'UART0 的兩包資料（GDB，B1）',
     structs: [
@@ -101,7 +102,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       ] },
     ],
   })
-  .conclude('不變的放 config（暫存器位址、時脈），可能改的放 data（baud_rate）。UART0 的 config 8 B，data 4 B。',
+  .conclude('不變的放 config（暫存器位址、時脈），driver 可以改寫的放 data（baud_rate）。UART0 的 config 8 B，data 4 B。',
     { proof: 'GDB：<code>cfg0: uart=0x4000c000 sys_clk_freq=12000000 data0: baud_rate=115200</code>、<code>config=8 data=4</code>' })
 
   .section('讓函式從一個指標拿到全部', {

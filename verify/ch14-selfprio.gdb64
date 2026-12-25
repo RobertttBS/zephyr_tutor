@@ -1,0 +1,16 @@
+# build: build-smp-app
+# holder 拿著 irq_lock 時自己呼叫 k_thread_priority_set：沒有換人，全域鎖卻被清掉（Ch14 第 3 回第 4 節）。
+# 範例裡沒有這一行，所以停在它忙等的地方，借它的身分呼叫一次。
+set print thread-events off
+break z_impl_k_busy_wait if _kernel.cpus[0].current == &holder_thread
+continue
+printf "ch14 before: global_lock=%ld count=%d cpu0 is holder=%d\n", (long)global_lock, holder_thread.base.global_lock_count, _kernel.cpus[0].current == &holder_thread
+delete
+set $ret = $pc
+set $x30 = $pc
+set $x0 = &holder_thread
+set $x1 = 5
+set $pc = &z_impl_k_thread_priority_set
+break *$ret
+continue
+printf "ch14 after: global_lock=%ld count=%d cpu0 is holder=%d irq masked=%d\n", (long)global_lock, holder_thread.base.global_lock_count, _kernel.cpus[0].current == &holder_thread, ((long)$cpsr >> 7) & 1

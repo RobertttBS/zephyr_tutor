@@ -59,7 +59,7 @@ T.panel({ id: 'map', type: 'diagram', title: '誰寫了哪一格', layout: LAYOU
   legend: '方框裡的值由本頁的移植程式算出。實線外框 = 這一步寫入，虛線外框 = 這一步讀取。' })
  .panel({ id: 'stk', type: 'ds', title: '兩塊堆疊頂端（每列 4 B）',
   legend: '左邊是 main 堆疊，右邊是 idle 堆疊。PSP 箭頭指向目前 PSP 所在的字組。' })
- .panel({ id: 'regs', type: 'grid', title: 'CPU 暫存器', legend: 'r0–r3、r4、r6、r7 在 PendSV 裡被當成暫存用。' })
+ .panel({ id: 'regs', type: 'grid', title: 'CPU 暫存器', legend: 'r0–r4、r6、r7、r12 在 PendSV 裡被當成暫存用。' })
  .panel({ id: 'vars', type: 'kv', title: '記憶體裡的欄位' });
 
 // ── 狀態：位址與初值都是 B1 的 GDB 實測 ─────────────────────────

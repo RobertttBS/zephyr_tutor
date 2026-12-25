@@ -20,7 +20,7 @@
       "confirm": [
         {
           "id": "s1-c1",
-          "q": "沿用這一節的錯誤寫法，只改兩個數字：計時器 5 ms 到期，`k_msleep` 改睡 100 ms。空等仍是 20 ms。main 大約在第幾毫秒睡醒？",
+          "q": "沿用這一節的錯誤寫法，只改兩個數字：計時器 5 ms 到期，`k_msleep` 改睡 100 ms。空等仍是 20 ms。為了好算，假設計時器和睡眠都剛好準時，不多算一格。main 大約在第幾毫秒睡醒？",
           "options": [
             { "text": "第 5 毫秒", "misconception": "以為 `k_wakeup` 會讓空等提早結束", "why": "第 5 毫秒時 main 在空等，CPU 一直在執行它。`k_wakeup` 只管正在睡的執行緒，空等照樣做滿。" },
             { "text": "第 20 毫秒", "misconception": "以為早到的叫醒會存起來，一睡就用掉", "why": "`k_wakeup` 不會留下記錄。main 在第 20 毫秒開始睡時，沒有東西告訴它剛才有人叫過。" },
@@ -31,7 +31,7 @@
         },
         {
           "id": "s1-c2",
-          "q": "同一段程式，計時器改成 40 ms 到期。main 仍先空等 20 ms，再用 `k_msleep` 睡 50 ms。最後印出的 flag 和 left 會是什麼？",
+          "q": "同一段程式，計時器改成 40 ms 到期，一樣假設剛好準時。main 仍先空等 20 ms，再用 `k_msleep` 睡 50 ms。最後印出的 flag 和 left 會是什麼？",
           "options": [
             { "text": "flag 是 1，left 大於 0", "correct": true, "why": "第 40 毫秒時 main 正在睡。ISR 設好旗標並叫醒它，50 ms 還沒睡完，所以 left 大於 0。" },
             { "text": "flag 是 1，left 等於 0", "misconception": "以為這種寫法每次都會錯過叫醒", "why": "叫醒落空的條件是 main 還沒睡。main 從第 20 毫秒開始睡，第 40 毫秒的叫醒有效，所以沒有睡滿。" },
