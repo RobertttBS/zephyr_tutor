@@ -5,6 +5,7 @@ const P = S.project({ root: require('os').homedir() + '/zephyrproject',
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 
 const GD = 'zephyr/scripts/dts/gen_defines.py';
+const GE = 'zephyr/scripts/dts/gen_edt.py';
 const EDT = 'zephyr/scripts/dts/python-devicetree/src/devicetree/edtlib.py';
 const DTH = 'zephyr/include/zephyr/devicetree.h';
 const DRV = 'zephyr/drivers/serial/uart_stellaris.c';
@@ -66,8 +67,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     },
   })
   .p(`第 <code>i</code> 段 reg 的位址叫 ${r('v-ad', '<code>…_REG_IDX_&lt;i&gt;_VAL_ADDRESS</code>')}，值是上一回 edtlib 算好的 <code>reg.addr</code>，寫成十進位，後面附十六進位的註解；大小叫 ${r('v-sz', '<code>…_REG_IDX_&lt;i&gt;_VAL_SIZE</code>')}。` +
-     `一般屬性由 <code>write_vanilla_props</code> 處理，名字是 <code>…_P_&lt;屬性名&gt;</code>，例如 ${r('v-cs', '<code>current-speed</code>')} 變成 <code>_P_current_speed</code>。它只走上一回的 <code>node.props</code>。節點有 binding 時，裡面是 binding 宣告過的屬性。節點沒有 binding 時，只有 <code>compatible</code>、<code>reg</code>、<code>status</code> 這類標準屬性，其他屬性不會產生巨集。`,
-     { cite: [[GD, '        macro = f"{node.z_path_id}_P_{prop_id}"'], [EDT, '_DEFAULT_PROP_TYPES: dict[str, str] = {']] })
+     `一般屬性由 <code>write_vanilla_props</code> 處理，名字是 <code>…_P_&lt;屬性名&gt;</code>，例如 ${r('v-cs', '<code>current-speed</code>')} 變成 <code>_P_current_speed</code>。它只走上一回的 <code>node.props</code>。節點有 binding 時，裡面是 binding 宣告過的屬性。節點沒有 binding 時，只有 <code>compatible</code>、<code>reg</code>、<code>status</code> 這類標準屬性，其他屬性不會產生巨集。例外是 <code>/cpus</code> 和 <code>/zephyr,user</code>（給應用程式放自訂屬性的節點）：<code>gen_edt.py</code> 要求工具直接從屬性的寫法推出 binding，所以裡面的每個屬性都有巨集。<code>B1</code> 的 <code>/cpus</code> 就有 <code>DT_N_S_cpus_P_timebase_frequency</code>。`,
+     { cite: [[GD, '        macro = f"{node.z_path_id}_P_{prop_id}"'], [EDT, '_DEFAULT_PROP_TYPES: dict[str, str] = {'], [GE, 'infer_binding_for_paths=["/zephyr,user", "/cpus"],']] })
   .fig({
     type: 'table', id: 'vals',
     cols: ['值', '巨集名稱（省略 DT_N_S_soc_S_uart_4000c000 前綴）', '寫進 .h 的值'],

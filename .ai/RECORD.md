@@ -247,6 +247,8 @@ Known gap: 390 寬時面板會蓋住高亮的程式碼行。
 ## Open TODOs
 
 - DONE: 2026-12-25 `origin/fix/ch01-07-review` 的內容修正已移植到 `main`（未用 merge）。版型改動（`story.template.html`、`viewer.template.html`、`quiz.css`，含 1180 px 以下改單欄）沒有移植。部分移植項目沿用分支審查的依據，沒有另外對原始碼；未重跑 QEMU／GDB。branch 已依使用者指示從 GitHub 刪除（最後的 commit 是 `78a4a34`）。
+- DONE: 2026-12-25 雲端審查重查移植後的 `main`（`beb5615`）：舊的 16 條 P1 都已修好，重建 143 頁和手寫檔一致。剩下的 1 條 P1（Ch2 第 3 回：沒有 binding 的節點，漏了 `/cpus`、`/zephyr,user` 例外）在 `fix/dt-macro-binding-exception` 修正，使用者同意後已合併到 `main`。
+- TODO: 同一次審查還有 10 條 P2 沒修，多半是同一個說法在別頁漏改：`codeviz/04-thread/gen-overview.js:96`（r4–r11）、`gen-pendsv.js:62`（漏 r12）、`codestory/12-pm/ch06-async.js:5`、`13-device/ch01`（baud_rate）、`13-device/ch02-define-macro.js:108`（排序）、`08-ipc/ch03`（160 ms 重跑多為 130 ms）、`15-debug/ch03-sentinel.js`（漏 sentinel 例外）、`12-pm/ch04` 和 `14-smp/ch03` 的實測沒附重跑方法、題庫 `07-sync/05`、`14-smp/03` 的解說。
 
 T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
