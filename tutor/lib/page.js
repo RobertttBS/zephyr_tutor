@@ -96,6 +96,20 @@ function pointTarget(s, k, from, to) {
   return { type: b.type, nth, text, lines };
 }
 
+// 題目的 evidence 在哪些區塊：依教材順序，最多 3 處。程式碼對得到單一行時只標那一行
+function evidencePoints(s, evidence) {
+  const texts = s.blocks.map(b => norm(blockText(b))), found = new Map();
+  for (const e of (evidence || []).map(norm)) {
+    const i = texts.findIndex(t => t.includes(e));
+    if (i < 0) continue;
+    const b = s.blocks[i];
+    const hit = b.type === 'code' ? b.lines.filter(l => !l.gap && norm(l.t).includes(e)) : [];
+    found.set(i, [...(found.get(i) || []), hit.length === 1 ? hit[0].n : null]);
+  }
+  return [...found].sort((a, b) => a[0] - b[0]).slice(0, 3).map(([i, lines]) => (
+    lines.includes(null) ? { block: i + 1 } : { block: i + 1, from: Math.min(...lines), to: Math.max(...lines) }));
+}
+
 function conclusion(s) {
   const c = s.blocks.find(b => b.type === 'conclude');
   return c ? strip(c.html) : '';
@@ -105,4 +119,4 @@ function loadPage(rel, repo = REPO) {
   return extractData(fs.readFileSync(path.join(repo, rel), 'utf8'));
 }
 
-module.exports = { REPO, extractData, strip, norm, sectionText, pointTarget, conclusion, loadPage };
+module.exports = { REPO, extractData, strip, norm, sectionText, pointTarget, evidencePoints, conclusion, loadPage };

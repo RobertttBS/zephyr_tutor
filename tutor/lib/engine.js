@@ -36,6 +36,20 @@ class Lesson {
     return { question_id: q.id, kind, question: q.q, options: q.options.map((o, i) => ({ key: KEYS[i], text: o.text })) };
   }
 
+  /** 這一節接下來會出的題目，不含答案。有題目在等作答，或這一節已確認完時是 null */
+  get upcoming() {
+    const r = this.record, s = this.section;
+    if (this.pending || r.status !== 'open') return null;
+    return r.probe ? this.view(s.confirm[r.confirm.length], 'confirm') : this.view(s.probe, 'probe');
+  }
+
+  /** 作答後該講的教材依據：探底後講第一題確認題要用的內容，確認題答錯就重講那一題 */
+  evidenceAfter({ question_id, kind, correct }) {
+    const { confirm } = this.section;
+    if (kind === 'probe') return confirm[0].evidence;
+    return correct ? [] : confirm.find(q => q.id === question_id)?.evidence || [];
+  }
+
   /** 依目前進度決定下一題，模型只能說要探底還是確認 */
   /** said：上次判定之後家教講了幾個字，由畫面回報。太少代表還沒講解，不能直接出確認題 */
   showQuestion({ kind, said, skip_probe = false }) {
@@ -170,7 +184,7 @@ class Lesson {
 
   snapshot() {
     return { id: this.id, section: { n: this.section.n, title: this.section.title }, pending: this.pending ? this.view(this.pending.q, this.pending.kind) : null,
-      last_question: this.lastQuestion, started_at: this.startedAt.toISOString(),
+      upcoming: this.upcoming, last_question: this.lastQuestion, started_at: this.startedAt.toISOString(),
       records: this.records.map(({ n, status }) => ({ n, status })), started: !!this.record.probe || !!this.pending, ended: this.ended };
   }
 }

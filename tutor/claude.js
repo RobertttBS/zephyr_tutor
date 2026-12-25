@@ -7,8 +7,8 @@ const { loadPage, sectionText, pointTarget } = require('./lib/page');
 
 const { port } = loadConfig();
 const BASE = `http://127.0.0.1:${port}`;
-const OLD_SERVER_MSG = '目前的本機服務是舊版（不支援新版遠端上課，需要 remote >= 3）。請重新啟動 node tutor/server.js';
-const USAGE = '用法：node tutor/claude.js <list [章] | start [<章>-<回> [節]] [--new] | point <區塊>[:起始行[-結束行]]… | ask probe|confirm [--skip-probe] | wait | answer <A-D> <選項內容片段> | answer unsure | next [--skip] | goto <節> | end [--summary 文字] [--takeaway 文字]… | defer <話題> <理由> [--user] | status>';
+const OLD_SERVER_MSG = '目前的本機服務是舊版（不支援新版遠端上課，需要 remote >= 4）。請重新啟動 node tutor/server.js';
+const USAGE = '用法：node tutor/claude.js <list [章] | start [<章>-<回> [節]] [--new] | point <區塊>[:起始行[-結束行]]… | ask probe|confirm [--skip-probe] [--wait] | wait | answer <A-D> <選項內容片段> | answer unsure | next [--skip] | goto <節> | end [--summary 文字] [--takeaway 文字]… | defer <話題> <理由> [--user] | status>';
 const POINT_USAGE = '用法：node tutor/claude.js point <區塊>[:起始行[-結束行]] …（1 到 3 處，例如：point 3:65-70 5）';
 const STATUS_LABEL = { open: '未完成', passed: '通過', review: '待複習', skipped: '跳過' };
 const CIRCLED = ['①', '②', '③'];
@@ -17,6 +17,8 @@ const WAIT_LIMIT_MS = 15 * 60 * 1000;
 // 代理記得的 skill 可能是舊版，所以關鍵步驟由指令當場提醒
 const ASK_NEXT = '（給 Claude，不要唸）下一步：在背景執行 node tutor/claude.js wait（run_in_background），然後立刻結束這一輪，把題目唸給使用者。在前景等會讓使用者聽不到任何話。';
 const ANSWER_NEXT = '使用者正在等你開口。最多先跑一次 point，就直接回話。';
+const POINTED_NEXT = '使用者正在等你開口。不要跑任何指令，直接講這幾處。';
+const UPCOMING_NOTE = '（給 Claude）這一節的下一題。出題時才唸；在那之前不要說出題目，也不要暗示答案。';
 const KNOWN_CMDS = new Set(['list', 'start', 'point', 'ask', 'wait', 'answer', 'next', 'goto', 'end', 'defer', 'status']);
 
 function die(msg) {
@@ -34,7 +36,7 @@ async function checkServer() {
     die('本機服務沒有在跑。請先執行 node tutor/server.js');
   }
   const j = await res.json().catch(() => ({}));
-  if (!res.ok || !(j.remote >= 3)) die(OLD_SERVER_MSG);
+  if (!res.ok || !(j.remote >= 4)) die(OLD_SERVER_MSG);
 }
 
 async function post(name, body) {
@@ -165,6 +167,35 @@ function linesLabel(t) {
   return t.lines[0] === t.lines[1] ? `第 ${t.lines[0]} 行` : `第 ${t.lines[0]}–${t.lines[1]} 行`;
 }
 
+const pointName = ({ block, from, to }) => `〔${block}〕${linesLabel({ lines: from == null ? null : [from, to] })}`;
+
+/** 作答結果加上「現在該做什麼」。已標好就直接開口，不用再跑 point */
+function printAnswer(result) {
+  const { pointed, ...rest } = result;
+  const marks = pointed?.map((p, i) => (pointed.length > 1 ? CIRCLED[i] : '') + pointName(p));
+  const next_step = marks ? `頁面已經標好 ${marks.join('、')}。${POINTED_NEXT}` : ANSWER_NEXT;
+  console.log(JSON.stringify({ ...rest, ...(marks && { pointed: marks }), ...(rest.next_question && { next_question_note: UPCOMING_NOTE }), next_step }, null, 2));
+}
+
+async function waitAnswer(id, question_id) {
+  const deadline = Date.now() + WAIT_LIMIT_MS;
+  for (;;) {
+    const remain = deadline - Date.now();
+    if (remain <= 0) return console.log(JSON.stringify({ waiting: true }, null, 2));
+    const result = await post('wait', { id, question_id, timeout_ms: Math.min(90000, Math.max(1, remain)) });
+    if (result.waiting) continue;
+    if (result.cancelled || result.already_delivered) return console.log(JSON.stringify(result, null, 2));
+    return printAnswer(result);
+  }
+}
+
+/** 先印出這一節的下一題，出題時就能用 ask --wait 一次完成 */
+function printUpcoming(lesson) {
+  if (!lesson?.upcoming) return;
+  console.log(`---\n${UPCOMING_NOTE}`);
+  printQuestion(lesson.upcoming);
+}
+
 async function main([cmd, ...args]) {
   if (!KNOWN_CMDS.has(cmd)) die(USAGE);
   if (cmd === 'list') {
@@ -222,6 +253,7 @@ async function main([cmd, ...args]) {
           }
           console.log('---');
           printSection(bankId, result.section.n);
+          printUpcoming(lesson);
         } else {
           console.log(`目前：第 ${existing.section.n} 節「${existing.section.title}」`);
           if (existing.pending) {
@@ -230,6 +262,7 @@ async function main([cmd, ...args]) {
           }
           console.log('---');
           printSection(bankId, existing.section.n);
+          printUpcoming(existing);
         }
         break;
       }
@@ -242,6 +275,7 @@ async function main([cmd, ...args]) {
       console.log(`課堂 ID：${snap.id}`);
       console.log('---');
       printSection(bankId, snap.section.n);
+      printUpcoming(snap);
       break;
     }
     case 'point': {
@@ -275,18 +309,21 @@ async function main([cmd, ...args]) {
     case 'ask': {
       let kind = null;
       let skipProbe = false;
+      let wait = false;
       for (const a of args) {
         if (a === '--skip-probe') skipProbe = true;
+        else if (a === '--wait') wait = true;
         else if (isFlag(a)) die(`未知旗標：${a}`);
         else if (kind == null) kind = a;
         else die(`多餘的參數：${a}`);
       }
-      if (kind !== 'probe' && kind !== 'confirm') die('用法：node tutor/claude.js ask probe|confirm [--skip-probe]');
+      if (kind !== 'probe' && kind !== 'confirm') die('用法：node tutor/claude.js ask probe|confirm [--skip-probe] [--wait]');
       if (skipProbe && kind !== 'confirm') die('--skip-probe 只能用在 ask confirm');
       const lesson = await requireLesson();
       const toolArgs = skipProbe ? { kind, skip_probe: true } : { kind };
       const { result } = await post('tool', { id: lesson.id, name: 'show_question', args: toolArgs });
       if (result?.error) die(result.error);
+      if (wait) { await waitAnswer(lesson.id, result.question_id); break; }
       printQuestion(result);
       console.log(ASK_NEXT);
       break;
@@ -297,21 +334,7 @@ async function main([cmd, ...args]) {
       const lesson = await requireLesson();
       const qid = lesson.pending?.question_id || lesson.last_question;
       if (!qid) die('還沒有出題。請先執行 ask probe 或 ask confirm');
-      const deadline = Date.now() + WAIT_LIMIT_MS;
-      while (true) {
-        const remain = deadline - Date.now();
-        if (remain <= 0) {
-          console.log(JSON.stringify({ waiting: true }, null, 2));
-          break;
-        }
-        const timeout_ms = Math.min(90000, Math.max(1, remain));
-        const result = await post('wait', { id: lesson.id, question_id: qid, timeout_ms });
-        if (!result.waiting) {
-          const silent = result.cancelled || result.already_delivered;
-          console.log(JSON.stringify(silent ? result : { ...result, next_step: ANSWER_NEXT }, null, 2));
-          break;
-        }
-      }
+      await waitAnswer(lesson.id, qid);
       break;
     }
     case 'answer': {
@@ -344,7 +367,7 @@ async function main([cmd, ...args]) {
       }
       const { result } = await post('tool', { id: lesson.id, name: 'submit_answer', args: { question_id: lesson.pending.question_id, choice } });
       if (result?.error) die(result.error);
-      console.log(JSON.stringify(result, null, 2));
+      printAnswer(result);
       break;
     }
     case 'next': {
@@ -355,11 +378,12 @@ async function main([cmd, ...args]) {
         else die(`多餘的參數：${a}`);
       }
       const lesson = await requireLesson();
-      const { result } = await post('tool', { id: lesson.id, name: 'next_section', args: skip ? { skip: true } : {} });
+      const { result, lesson: now } = await post('tool', { id: lesson.id, name: 'next_section', args: skip ? { skip: true } : {} });
       if (result?.error) die(result.error);
       if (result.finished) { console.log('這是最後一節。'); printNext(lesson.bank); break; }
       await autoPoint(lesson.id, lesson.bank, result.section.n);
       printSection(lesson.bank, result.section.n);
+      printUpcoming(now);
       break;
     }
     case 'goto': {
@@ -367,10 +391,11 @@ async function main([cmd, ...args]) {
       if (args.length !== 1) die('用法：node tutor/claude.js goto <節>');
       const section = parseIntArg(args[0], 'section');
       const lesson = await requireLesson();
-      const { result } = await post('tool', { id: lesson.id, name: 'goto_section', args: { section } });
+      const { result, lesson: now } = await post('tool', { id: lesson.id, name: 'goto_section', args: { section } });
       if (result?.error) die(result.error);
       if (result.moved) await autoPoint(lesson.id, lesson.bank, result.section.n);
       printSection(lesson.bank, result.section.n);
+      printUpcoming(now);
       break;
     }
     case 'end': {

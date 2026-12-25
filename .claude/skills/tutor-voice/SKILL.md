@@ -27,17 +27,22 @@ description: 用 Claude 語音通話當蘇格拉底家教，同步控制本機�
 
 ## 每一節
 
-1. 用一句話說這一節要解決什麼。
-2. `node tutor/claude.js ask probe`，唸題目，用內容帶過選項，不唸字母。
-3. 立刻**在背景**執行 `node tutor/claude.js wait`（Bash 的 `run_in_background`），然後結束這一輪，讓使用者回答。
-   - 它會等到作答才結束，也會在換節、下課時自己結束。不用重跑，也不用停掉它。
-   - 收到作答結果：照 `reply` 和 `directive` 接話。使用者正在等，讀完結果後最多跑一次 `point` 就開口；
-     工作清單、筆記、紀錄都等說完再更新。
-   - `cancelled` 或 `already_delivered`：不要回應。
-   - `waiting`：15 分鐘沒有作答。問使用者要不要繼續，要的話再執行一次。
-4. 講解，照下面「標示和聲音對齊」。
-5. 講完重點後 `node tutor/claude.js ask confirm`，再做第 3 步。
-6. 照 `directive` 走。要換節時照下面「換節」。
+`start`、`next`、`goto` 會在教材後面印出這一節的探底題。作答結果的 `next_question` 是下一題確認題。
+出題之前不要說出題目，也不要暗示答案。
+
+1. **在背景**執行 `node tutor/claude.js ask probe --wait`（Bash 的 `run_in_background`）。它會出題，並等到作答才結束。
+2. 用一句話說這一節要解決什麼，再唸剛才看到的題目。用內容帶過選項，不唸字母。然後結束這一輪，讓使用者回答。
+3. 背景指令結束時，照 `reply` 和 `directive` 接話，並照 `next_step` 做：
+   - 有 `pointed`：頁面已經標好這幾處，**不跑任何指令，直接開口**講這幾處。編號對應頁面的 ①②③。
+   - 沒有 `pointed`：最多跑一次 `point` 就開口。
+   - 工作清單、筆記、紀錄都等說完再更新。
+   - `cancelled` 或 `already_delivered`：不要回應。換節、下課時它會自己結束，不用重跑，也不用停掉它。
+   - `waiting`：15 分鐘沒有作答。問使用者要不要繼續，要的話在背景執行 `node tutor/claude.js wait`。
+   - 指令失敗：題目沒有出現。照錯誤訊息處理，並告訴使用者先不用作答。
+4. 講完重點後，在背景執行 `node tutor/claude.js ask confirm --wait`，唸 `next_question` 的題目，再做第 3 步。
+5. 照 `directive` 走。要換節時照下面「換節」。
+
+忘記題目內容時執行 `status`，它會印出等待中的題目。
 
 `directive` 提到的 `show_question` 對應 `ask`，`next_section` 對應 `next`，
 `end_session` 對應 `end`，`defer_topic` 對應 `defer`。
@@ -46,7 +51,8 @@ description: 用 Claude 語音通話當蘇格拉底家教，同步控制本機�
 
 - **不代替使用者作答。** 只有使用者自己說「不知道」「不確定」時，才執行 `answer unsure`。
 - 使用者說「直接講」「從頭講」，但沒有回答：讓題目留在畫面上，直接講解。
-  講完他仍沒作答，就用 `ask confirm --skip-probe`，頁面會寫明探底題沒有作答。
+  講完他仍沒作答，就在前景執行 `ask confirm --skip-probe`（這時還沒看過確認題，要先讀到題目），
+  再照它的提示在背景執行 `wait`。頁面會寫明探底題沒有作答。
 - 使用者說出選項的內容：`node tutor/claude.js answer B "<那個選項裡的幾個字>"`。
 - 使用者只說字母：每一題的字母意思不同，先複述「B 是『…』，對嗎？」，他確認後才送出。
 - 指令說對不上：照它印出的目前題目再問一次，不要猜。
@@ -55,7 +61,8 @@ description: 用 Claude 語音通話當蘇格拉底家教，同步控制本機�
 
 指令會先跑完，聲音才播出，所以同一輪裡先後標兩次，使用者只看得到最後一次。
 
-- 一輪只執行一次 `point`，而且在開口之前。
+- 作答後頁面會自動標好（`pointed`），那一輪不要再執行 `point`。
+- 其他時候要換地方講，一輪只執行一次 `point`，而且在開口之前。
 - 只講一處：`node tutor/claude.js point 3:65-70`（區塊 3，第 65 到 70 行）。講 2～3 句。
 - 一輪要講 2～3 處：一次標完，`node tutor/claude.js point 3:65-70 5`。
   頁面會顯示 ①②。開口時說「看標號 1」「再看標號 2」。

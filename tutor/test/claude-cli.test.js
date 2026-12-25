@@ -65,10 +65,10 @@ async function rig(t) {
   return { port, base, notesDir, api };
 }
 
-test('舊版服務（status 沒有 remote>=3）會顯示升級訊息並 exit 1', async t => {
+test('舊版服務（status 沒有 remote>=4）會顯示升級訊息並 exit 1', async t => {
   const old = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ tutor: true, hasKey: false, model: 'm', mock: false, remote: 2 }));
+    res.end(JSON.stringify({ tutor: true, hasKey: false, model: 'm', mock: false, remote: 3 }));
   });
   await new Promise(r => old.listen(0, '127.0.0.1', r));
   t.after(() => { old.closeAllConnections(); old.close(); });
@@ -112,7 +112,10 @@ test('claude.js 全流程：start/接續/--new、wait 等點選、goto 取消 wa
   assert.equal(w1Json.choice, 'B');
   assert.equal(w1Json.source, 'click');
   assert.equal(w1Json.already_delivered, undefined);
-  assert.match(w1Json.next_step, /直接回話/);
+  // 作答後已標好第一題確認題的依據，並附上那一題
+  assert.ok(w1Json.pointed.length >= 1 && w1Json.pointed.length <= 3);
+  assert.match(w1Json.next_step, /已經標好/);
+  assert.equal(w1Json.next_question.question_id, bank.sections[0].confirm[0].id);
   const again = await runCli(r.port, ['wait']);
   assert.equal(JSON.parse(again.stdout).already_delivered, true);
   assert.equal(JSON.parse(again.stdout).next_step, undefined);
