@@ -7,6 +7,13 @@ Status: 全部頁面做完並走查過；2026-12-25 push 到 `main`
 Current blocking issue: 無
 蘇格拉底家教原型（`tutor/`，只有 Ch5 第 5 回）已在 2026-12-25 合併到 `main`（使用者決定未試用就公開），仍待試用。Claude 語音版也在 2026-12-25 合併到 `main`（使用者同意），首頁 README 有說明；上過 2 堂，停頓已修改，待下一堂驗證。
 
+### 進行中：把語音上課和選擇題擴到全部 88 回（`feat/tutor-all-chapters`，2026-12-25 起）
+
+- 出題：88 回都有題庫檔（`tutor/bank/`）。沒 commit 的就是還沒審完。
+- 已審、已放進頁面、已 commit：Ch7。其餘各章以 `git log --oneline` 裡的「ChN 題庫」為準。
+- 程式支援多回：在獨立 worktree 製作，尚未搬進本 branch。
+- 唯一的下一步：把審完的章逐章 commit，再合入多回程式，做整合驗收，然後合併到 `main`（使用者已授權，條件是驗收全過）。
+
 ## Active goals
 
 1. Goal: 用 code-story 系列製作 `OUTLINE.md` 的 15 章 Zephyr 核心導讀，每章一個系列。選定的流程另外用 code-walkthrough 做成逐步頁面。
@@ -212,6 +219,12 @@ Status: Trial（使用者同意做最小實驗）
 Decision: Claude Code 語音通話用 `tutor/claude.js` 驅動本機面板（`?tutor=claude`，SSE 加 long poll）。判對錯仍用 `lib/engine.js`。Gemini 模式保留。
 Verification: `node --test tutor/test/*.test.js` 39 項通過；用 CLI 加 headless Chrome 走過高亮、出題、點選、答錯回饋，看過 1440、1280、1024、390；Gemini mock 模式可開始上課。未用真的語音通話試過。
 Known gap: 390 寬時面板會蓋住高亮的程式碼行。
+
+### 2026-12-25: 題庫擴到全部章節
+- 決定：每一回由一個 subagent 出題，另一個沒看過出題過程的 subagent 先盲答再核對。P1 修完要重審；P2 照審題者原文採用時不重審。全部 subagent 用 Opus（使用者指定）。
+- 決定：教材正文的錯只記錄，不在這個 branch 改。
+- 決定：`tools/build-all.sh` 造成的 `generated` 時間戳差異不 commit，只 commit 題庫區塊。
+- 出題守則寫在 `tutor/SPEC.md` §5。
 
 ## Constraints and conventions
 
