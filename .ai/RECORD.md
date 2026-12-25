@@ -5,14 +5,9 @@
 - 2026-12-25：Ch1–Ch15 都做完了。Ch8–Ch15 由一章一個 subagent 製作，各經一次 `SPEC.md` §6 審查，P1 全部修掉。`tools/build-all.sh` 回傳 0，`verify/run.sh` 59 組全部 ok（含 `ch14-run.sh`）。Ch8–Ch15 每頁在 1100 與 500 寬看過截圖；圖解頁在最後一輪只看第 1、中、末步，淺色模式、收合區塊和互動沒有全部走過。
 Status: 全部頁面做完並走查過；2026-12-25 push 到 `main`
 Current blocking issue: 無
-蘇格拉底家教原型（`tutor/`，只有 Ch5 第 5 回）已在 2026-12-25 合併到 `main`（使用者決定未試用就公開），仍待試用。Claude 語音版也在 2026-12-25 合併到 `main`（使用者同意），首頁 README 有說明；上過 2 堂，停頓已修改，待下一堂驗證。
-
-### 進行中：把語音上課和選擇題擴到全部 88 回（`feat/tutor-all-chapters`，2026-12-25 起）
-
-- 出題：88 回都有題庫檔（`tutor/bank/`）。沒 commit 的就是還沒審完。
-- 已審、已放進頁面、已 commit：Ch7。其餘各章以 `git log --oneline` 裡的「ChN 題庫」為準。
-- 程式支援多回：在獨立 worktree 製作，尚未搬進本 branch。
-- 唯一的下一步：把審完的章逐章 commit，再合入多回程式，做整合驗收，然後合併到 `main`（使用者已授權，條件是驗收全過）。
+蘇格拉底家教（`tutor/`）：2026-12-25 起全部 88 回都有題庫，也都能用 Claude 語音上課。每回都經另一個沒看過答案的審題者盲答和核對原始碼，P1 全部修正並重審（包含原型留下的 Ch5 第 5 回，換掉 4 題）。
+- 已驗證：全部測試（含 88 回各走一次開課、出題、作答、換節、下課存筆記）；88 回用 1440 和 390 寬、深淺色在瀏覽器自動檢查；上課面板用 `--mock` 服務和真的 CLI 走過。
+- 未驗證：真的語音通話換回、換章。只有使用者能試。
 
 ## Active goals
 
@@ -224,6 +219,8 @@ Known gap: 390 寬時面板會蓋住高亮的程式碼行。
 - 決定：每一回由一個 subagent 出題，另一個沒看過出題過程的 subagent 先盲答再核對。P1 修完要重審；P2 照審題者原文採用時不重審。全部 subagent 用 Opus（使用者指定）。
 - 決定：教材正文的錯只記錄，不在這個 branch 改。
 - 決定：`tools/build-all.sh` 造成的 `generated` 時間戳差異不 commit，只 commit 題庫區塊。
+- 決定：`start` 要指定 `<章>-<回>`；沒指定時只接續目前的課堂，沒有課堂就列清單，不默默選一回。換到別回時，舊課堂一律先存筆記。
+- 決定：筆記檔名和標題加上「Ch章-回」。`status.remote` 升到 3，舊服務要重啟。舊分頁顯示連到新一回的連結，不自動跳頁。
 - 出題守則寫在 `tutor/SPEC.md` §5。
 
 ## Constraints and conventions
@@ -274,11 +271,14 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - DONE: 2026-12-25 語音上課的 2 次停頓已查出原因並修改（見同日決策「停頓」）。效果要在下一項的語音課驗證。
 - TODO: 在真的語音通話驗證 `tutor-voice` 的修改：標號 1、2、3 是否跟得上講解；背景 `wait` 結束後 Claude 是否接話，而且不和使用者交錯；出題後是否馬上唸題、點選後幾秒開口。
   Priority: 1
-  Next action: 上 1 節課，再用對話紀錄的時間戳比對。
+  Next action: 上 1 節課，再用對話紀錄的時間戳比對。也試一次「上第 6 章第 2 回」和下課後接下一回。使用者另一份副本的舊服務要先更新並重啟（`status.remote` 要是 3）。
 
+- TODO: 修正題庫審題時發現的教材錯誤（約 64 條，清單在 `codestory/HISTORY.md` 最後一節）。
+  Priority: 2
+  Next action: 使用者同意改正文後，逐章對原始碼確認再修，並檢查題庫的 `evidence` 是否仍逐字對得上。
 - TODO: 使用者 2026-12-25 回報語音家教「目前語音是不錯」，但想改用 Claude 自己的聲音。家教原型其餘試用（`tutor/README.md`），並決定 `tutor/SPEC.md` §9 的 6 個問題。
   Priority: 2
-  Next action: 使用者試過公開頁題目和至少 2 節語音課後，決定是否擴到其他回；收到 skill 的 Note structure 後改 `tutor/lib/note.js`。
+  Next action: 收到 skill 的 Note structure 後改 `tutor/lib/note.js`。
 - TODO: Meta-IRQ（Ch5 第 2 回）只讀過原始碼，沒有實測。
   Priority: 3
   Next action: 需要另一個開 `NUM_METAIRQ_PRIORITIES` 的 build。
@@ -327,6 +327,6 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - Ch8 起各章有自己的 app（`apps/<名稱>`），build ID 見 `SPEC.md` §2。A53 的量測用 `verify/ch14-run.sh`。
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 在 `main` 再試一次 Claude 語音上課（`tutor/README.md`），看標號是否跟得上講解、作答後的回應是否還會交錯。`tutor-claude-voice` 已於 2026-12-25 合併並 push，push 前掃過沒有金鑰、筆記或家目錄路徑。`fix/local-paths` 已於 2026-12-25 合併並 push。
+Current priority: 在 `main` 用真的語音通話上一堂 Ch5 以外的課（`tutor/README.md`），看換回流程、標號和作答後的回應。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；圖解產生器讀原始碼的預設編碼是 `utf8`；`.config` 沒列出的 `CONFIG_*` 一律視為沒定義，會反灰，不能當 focus。

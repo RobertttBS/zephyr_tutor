@@ -22,3 +22,72 @@ Update 2026-12-05（2）: 依使用者選擇補 4 個高槓桿新手段落（SPE
 
 - Date: 2026-12-04
   Outcome: code-walkthrough 的 `project({encoding})` 必須用預設 latin1；設成 utf8 時，含非 ASCII 註解的行（thread.c 的 `don’t`）會被 check.js 判為 stale。
+
+### 2026-12-25: 題庫審題時發現的教材錯誤（未修正）
+
+出題和審題的 subagent 對照原始碼時記下的，格式是「章/回 節」。使用者指示這次不改正文。部分項目重複或只是用字不精確；修正前先對原始碼再確認一次。題庫已避開這些說法。
+
+- 01/01 §2 圖說「同一份 main.c 在 Ch10 會變成什麼」：沒有使用者執行緒就不走 svc（ch01-one-image.js:82）；01/02 §2 BUILD_ASSERT「退回 common.h 的寫法」對 GCC 不成立，會變成空的（ch02-sem-define.js:101）
+- 01/02 §3「一般全域變數放進 .data」：B7 有 -fdata-sections，.o 裡是 .data.<名稱>
+- 01/05 §1 補充：z_interrupt_stacks 實際定義在 zephyr/kernel/init.c:137，不是架構程式
+- 01/05 §2 kheap.c：不是被 --gc-sections 丟掉，是一開始就沒從 libkernel.a 取出（B7 zephyr.map 無 kheap.c.obj）
+- 01/05 §2 表格 mempool.c 列：k_free 有編譯（mempool.c:58 在 #if 之前），只是沒進映像
+- 01/05 §2（ch05-static-by-default.js:84）系統 heap 大小「加總」：實際是各 ADD_SIZE_* 加總後與 CONFIG_HEAP_MEM_POOL_SIZE 取較大值（kernel/CMakeLists.txt:150-172）
+- 02/01 §3 補充（ch01-west-to-cmake.js:145）B1 不是走「專案在 repo 裡」那條路，west 先設 ZEPHYR_BASE（實跑 log 證實）；02/02 §5（ch02-devicetree-merge.js:262、266）「後面的步驟都讀 edt.pickle」漏了 dtc（dts.cmake:330）
+- 02/03 §2（ch03-dt-macros.js:69）「沒有 binding 的值不會產生巨集」太絕對：標準屬性會產生（edtlib.py:1881-1887）；圖說（:82）status 另有字串版
+- 02/04 §1「B1 只有前兩項有東西」：依同節圖，有東西的是 [0] defconfig 和 [2] prj.conf
+- 02/04 §2 進階（ch04-kconfig-merge.js:101）MD5 比對漏了 devicetree 與 Kconfig 檔（kconfig.cmake:397-419）
+- 02/06 §4（ch06-two-headers.js:143）「等 FIFO 有空位」應為「等 FIFO 全空」（uart_stellaris.c:253 TXFE）；§5（:186）「最終映像裡沒有 Kconfig」：zephyr.elf 符號表有 284 個 CONFIG_*
+- 03/01 §3「BASEPRI=0x20 後一般中斷都進不來」：復位後 IRQ 優先級都是 0，擋不住，與 3-2 §4 矛盾；03/02 §3「要在進入 C 之前」：arch_bss_zero 本身是 C 函式
+- 03/02 §6 SHPR3「0xff 只保留高 3 位」：實際是左移 5 位（core_cm3.h:1742-1753）；03/01 §2「省電喚醒也一樣」與 reset.S 註解不符
+- 03/03 §5〔3〕「裝置項目都排在 SYS_INIT 前面」：沒有 devicetree 節點的裝置 sub_prio 也是 0（device.h:1292-1294）
+- 03/04 §5 圖說 PSP「指向結尾」實際低 16 B；「程式開頭的 CONFIG_INSTRUMENT_THREAD_SWITCHING」位置不對
+- 03/05 §2〔3〕ALLOCATE_HEAP_AT_STARTUP：需 CONFIG_MMU 才定義，B1 走 #else（malloc.c:40-42、221；ch05-bg-to-main-recap.js:77）；§5〔1〕「每個方框都是函式」不精確
+- 04/01 §1「同一時間只會在一個佇列上」和 §2 timeout 佇列矛盾（timeout 是另一個節點）
+- 04/01 §5「這樣的結構在 B1 有兩份」：還有 _thread_dummy，共三份（sched.c:42；ch01-thread-struct.js:193）
+- 04/02 §5 idle thread_state「一直是 0」和同節表格 0x04 矛盾
+- 04/03 §3〔4〕、§5：把 fill_init_stack 說成溢位檢查，它只量用量；§5〔7〕「跳往偶數 0x0 時觸發錯誤」不精確（Thumb 狀態取自 xPSR；QEMU 實測先從 0 正常執行一次）
+- 04/03 §5「main 用超過 1024 B」：頂端 16 B 是 TLS，函式呼叫超過 1008 B 就越界
+- 04/05 §4 圖說（ch05-pendsv-save.js:178）callee_saved.psp 是「唯一的連結」：k_thread.tls 也指進同一塊堆疊
+- 04/06 §3 進階「這時 r4–r11 和 PSP 還是 main 的值」：r4、r6、r7 已被 PendSV 當暫存用（swap_helper.S:146、148、183）
+- 05/02 §4「睡覺、等待、結束」讓第 ② 條成立：實際傳進 update_cache 的都是 1，走第 ① 條（sched.c:138、:268、:674）；表格結果仍正確
+- 05/03 §3 進階：「樹變空時歸零幾乎不會碰到」不對，註解只說重新編號那件事；歸零常發生（priority_q.h z_priq_rb_remove；ch03-runq-choice.js:105）
+- 05/04 §3 進階「runq_add 用 __ASSERT 擋掉 idle」：B7 沒開 ASSERT，真正原因是 idle 沒呼叫 z_ready_thread（ch04-mq-add-remove.js:105）
+- 05/05 §3 程式碼下方的註（ch05-mq-best.js:101）：兩個分支說反了。實際是 `#ifdef CONFIG_SMP` 每次重算，`#else` 讀快取；「B7 讀快取」的結論正確（priority_q.h:358-362）
+- 05/06 §1 slice_ticks 是「最多」連續跑的 tick 數：timeout 多加 1 tick，可能跑 2–3 tick（由原始碼推得）
+- 06/02 §2 目標句（ch02-irq-connect.js:57）「每呼叫一次」應為「原始碼裡每寫一行」
+- 06/02 §2「每呼叫一次 IRQ_CONNECT…放一筆」易誤解，應說「每寫一行」；「名字不能重複」的理由在 { } 作用域內不成立（未編譯驗證）
+- 06/03 §3「兩個驅動登記同一號時要報錯」：只有 swt 分支會報；兩筆 direct 同號會默默蓋掉（gen_isr_tables_parser_carrays.py:152，讀碼得出）
+- 06/05 §3（ch05-direct-isr.js:102）「只是另一個名字：」冒號後接的是 isr2，不是別名宣告
+- 06/06 §5 圖說「前四格」應為前五格；§4 ret=1 未提 2 的情況
+- 07-sync/02 §2 表格標題「前幾條指令」漏了 push（objdump）
+- 07-sync/02 §4 K_SPINLOCK「離開時自動解鎖」漏了 break/goto/return 不解鎖的例外（spinlock.h）
+- 07-sync/03 §2「計時器在第 10 ms 到期、晚 30 ms」：timeout.c 多加 1 tick，實際 10–20 ms、晚 20–30 ms（ch03-sched-lock.js:70、series.json:142）
+- 07-sync/05 §3【結果】「單核時中斷從頭到尾都關著」和同節表格④矛盾（ch05-pend-curr.js:108、series.json:187）
+- 08/02 §5「放開的人一定是拿的人」就用 mutex：說法太寬，與 8-1 §1 DMA 例子衝突（建議補「而且一次只能一個人」）
+- 08/03 §3〔7〕「上面的實測裡 high 等的時間大約就是 low 剩下的工作」：前文只有 semaphore 160 ms；應補 mutex 實測 30～40 ms（ch03-priority-boost.js:71）
+- 08/09 §3 實測 used=0 和表格 used=3 指不同的 used，未註明
+- 08/09 §4 表格「read，緩衝區空了 → -EPIPE」漏：睡著時已收到一部分的讀方被 close 叫醒，回傳已收到數量（pipe.c rc = buf.used ? …）
+- 09/03 §1〔3〕「所有管理資料」：每段大小與旗標在各 chunk 表頭
+- 09/05 §2〔4〕「沒有人會再讀它」和 §3〔4〕重複歸還會讀到舊表頭矛盾，應加「正常使用時」
+- 10/05 §3 問題與先猜一題：把 void 當成中止的理由；k_sem_take 回傳 int 也一樣 K_OOPS（kernel/sem.c:205-209）
+- 11/04 §3「剛通報完，沒有已經走掉的格數」：回呼超過 1 tick 時不成立
+- 11/05 §3〔2〕「還沒到期過（次數 0）」不精確：應為「上次讀取之後還沒到期過」（ch05-callback.js:95）
+- 12/01 §2〔5〕毫秒除以 10 漏無條件進位（clock.h:127、133）；12/02 §1〔2〕min-residency-us 也包含進入時間
+- 12/02 §2「拿 C 行（睡 300 ms）走一次」沒說明 C 行是 nap("C", 300)
+- 12/04 §2〔6〕〔8〕「BASEPRI 擋住的中斷則叫不醒」：真實硬體成立；QEMU 實測照樣醒，正文沒說明
+- 12/05 §2「usage 的修改都包在一把全域 spinlock 裡」：pm_device_runtime_enable（device_runtime.c:602）沒拿鎖；ISR-safe 裝置用 pm->lock
+- 12/05 §2「只有 usage 0→1 的 get 會呼叫恢復」：第 6 回撤銷預約是例外
+- 12/06 §4 兩套機制「各自獨立」和 §3（put_async 的 timeout 影響 idle）不一致
+- 13/02 §2 state「三者都在編譯時填好值」：Z_DEVICE_STATE_DEFINE 沒給初值（device.h:1091-1093）；§3「數字小的排前面」其實是字串排序（linker-defs.h:71-74）
+- 13/04 §3「linker 比的是字串」漏了優先級位數不同時位數少的先排（9 在 10 前；ld 實測）；13/03 §2「baud rate 可能在執行中被改」：這個 driver 只讀不改（uart_stellaris.c:228、581）
+- 13/05 §4【結果】「say() 的程式碼沒有任何分支」：main.c:67 的 while 也是分支，應說「沒有判斷是哪一種 driver」
+- 13/05 §5「它走完整張裝置表比名字」：device.c:101-105 找到就 return（ch05-one-api.js:144）
+- 14/01 §1「確認兩個 CPU 真的同時在跑」：hello_loop 是輪流印，證明不了同時
+- 14/03 §4「不會換人，也就不會放鎖」：irq_unlock 會減層數，單層時 global_lock 會被清掉（sched.c:474；ch03-global-lock.js:128；GDB 已實測：global_lock 1→0，執行者不變）
+- 14/05 §5「它的暫存器一個都還沒存」：進中斷時 x0–x18、lr 已存（vector_table.S），還沒存的是 x19 之後
+- 15/01 §1【結果】「有 ENTER 和 EXIT 兩個巨集；take、init、reset 也有」：init/reset 用的是單一 SYS_PORT_TRACING_OBJ_FUNC（sem.c:73,81,195）
+- 15/02 §3（ch02-hook-on.js:76）「一次 give 一共經過兩個函式呼叫」只算進入點，實際共 4 個；15/01 §1（ch01-hook-off.js:33）init、reset 只有單一追蹤點（sem.c:73、81、195）
+- 15/02 §3「一次 give 一共經過兩個函式呼叫」：只算進入點，離開點另有 exit 和 _user（tracing_user.c:891-894）
+- 15/03 §1「它和上面的塗料不同」：這句之前沒提過塗料
+- 15/03 §3〔5〕中斷處理程式「沒有東西可以單獨丟掉」：只靠 __ASSERT 擋，沒開時仍會 k_thread_abort（kernel/fatal.c，讀碼得出）
