@@ -335,7 +335,7 @@
       "title": "佇列全空時交給 idle",
       "probe": {
         "id": "s4-probe",
-        "q": "thread_a 在睡，thread_b 在等信號量，ready queue 裡一個人都沒有。你覺得 `next_up` 怎麼找到 idle？",
+        "q": "thread_a 在睡，thread_b 在等 semaphore，ready queue 裡一個人都沒有。你覺得 `next_up` 怎麼找到 idle？",
         "options": [
           {
             "text": "idle 排在優先級最低的那一格，自然輪到它",
@@ -395,7 +395,7 @@
         },
         {
           "id": "s4-c2",
-          "q": "單核的 B7 停在 idle。thread_a 睡醒，被放進第 23 格，thread_b 還在等信號量。這時 `next_up` 會回傳誰？",
+          "q": "單核的 B7 停在 idle。thread_a 睡醒，被放進第 23 格，thread_b 還在等 semaphore。這時 `next_up` 會回傳誰？",
           "options": [
             {
               "text": "idle，它還在跑，要等它先讓出",
@@ -415,12 +415,12 @@
             {
               "text": "thread_b，它本來就排在 thread_a 前面",
               "misconception": "以為在等信號量的執行緒也排在佇列裡",
-              "why": "thread_b 在等信號量，不在 ready queue。第 23 格現在只有 thread_a。"
+              "why": "thread_b 在等 semaphore，不在 ready queue。第 23 格現在只有 thread_a。"
             }
           ],
           "evidence": [
             "return (thread != NULL) ? thread : _current_cpu->idle_thread;",
-            "thread_b 在等信號量"
+            "thread_b 在等 semaphore"
           ]
         }
       ],

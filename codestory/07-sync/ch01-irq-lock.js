@@ -14,7 +14,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   // ── 1 ────────────────────────────────────────────────
   .section('找出一行 C 可能在哪裡被打斷', {
     goal: '知道「把計數加 1」不是一個動作，中斷可以插在中間，讓其中一次加法消失。',
-    problem: '這一章要講執行緒怎麼等待別人。最常見的等待對象是 <b>semaphore</b>（信號量）：它裡面有一個計數，give 加 1，take 減 1，減不下去就等。' +
+    problem: '這一章要講執行緒怎麼等待別人。最常見的等待對象是 <b>semaphore</b>（號誌）：它裡面有一個計數，give 加 1，take 減 1，減不下去就等。' +
       'give 可以由執行緒呼叫，也可以由 ISR（中斷服務函式）呼叫。所以同一個計數，隨時可能有兩個人要改。' })
   .p('先看 semaphore 的 give 在沒有人等待時做的事。這裡只看最內層的一行，外面那些 lock 和 wake 是後面幾回的主題：')
   .code({
@@ -53,7 +53,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .section('把中斷擋在門外', {
     goal: '進入臨界區時把中斷門檻升高，一般中斷進不來。',
     problem: '在只有一個 CPU 的機器上，能插隊的只有中斷。就連「換成別的執行緒」也是靠一個例外（PendSV，Ch4）完成的。所以只要擋住中斷，這段程式就不會被任何人打斷。' +
-      '開關已經看過：Ch3 第 1 回用 <code>BASEPRI</code> 設門檻，數值大於或等於門檻的中斷都進不來；Ch3 第 2 回把所有一般中斷的優先級設成 <code>0x20</code>。' })
+      '開關已經看過：Ch3 第 1 回用 <code>BASEPRI</code> 設門檻，數值大於或等於門檻的中斷都進不來；Ch3 第 2 回把所有一般中斷的優先級預設成 <code>0x20</code>。驅動用 <code>IRQ_CONNECT</code> 指定的優先級，核心會先加 1（Ch6 第 2 回），所以最重要也只到 <code>0x20</code>，一定被門檻擋住。' })
   .p('應用程式用的名字是 <code>irq_lock()</code>。在單核的 <code>B10</code> 上，它就是 <code>arch_irq_lock()</code>：', { cite: [IRQ, '#define irq_lock() arch_irq_lock()'] })
   .code({
     file: ASM, fn: 'static ALWAYS_INLINE unsigned int arch_irq_lock(void)',
@@ -71,11 +71,11 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     structs: [
       { name: '呼叫前', fields: [
         { id: 'l-old', name: 'BASEPRI', val: '0x0', note: '全部放行' },
-        { id: 'l-isr0', name: '一般中斷（優先級 0x20）', val: '進得來', cls: 'ok' },
+        { id: 'l-isr0', name: '一般中斷（優先級 ≥ 0x20）', val: '進得來', cls: 'ok' },
       ] },
       { name: '呼叫後', fields: [
         { id: 'l-bp', name: 'BASEPRI', val: '0x20', note: '數值 ≥ 0x20 的都擋住', cls: 'hot' },
-        { id: 'l-isr1', name: '一般中斷（優先級 0x20）', val: '進不來', cls: 'bad' },
+        { id: 'l-isr1', name: '一般中斷（優先級 ≥ 0x20）', val: '進不來', cls: 'bad' },
         { id: 'l-key', name: 'key（回傳值）', val: '0x0', note: '上鎖前的 BASEPRI', cls: 'meta' },
       ] },
     ],

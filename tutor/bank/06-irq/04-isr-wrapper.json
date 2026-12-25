@@ -161,7 +161,7 @@
             { "text": "不設 PendSV，返回後由甲繼續執行", "correct": true, "why": "最該跑的還是甲，所以 `ready_q.cache` 和 `current` 都是甲。兩者相同，就直接返回甲。" },
             { "text": "不設 PendSV，返回後換成丙執行", "misconception": "以為換執行緒不需要經過 PendSV", "why": "這裡的換人要靠 PendSV。沒有設它，返回後就回到被打斷的甲。" }
           ],
-          "evidence": ["只要 ISR 沒有喚醒更高優先級的執行緒，ready_q.cache 就仍等於 current，PENDSVSET 維持 0", "z_arm_exc_exit 只在 ready_q.cache 和 current 不同時設 PendSV"]
+          "evidence": ["只要 ISR 沒有叫醒更重要的執行緒，ready_q.cache 就仍等於 current，PENDSVSET 維持 0", "z_arm_exc_exit 只在 ready_q.cache 和 current 不同時設 PendSV"]
         }
       ],
       "reteach": "想像你桌上疊著幾份急件，最底下是平常的工作。你做完最上面那份急件，發現平常的工作該換一件了。這時不能去抽最底下那份，因為上面還壓著別的急件。你先貼一張便條，等急件都清完再換。急件是 ISR，平常的工作是執行緒，便條就是 PendSV。比喻到這裡為止：真正決定該換成誰的是排程器，不是做急件的人。",

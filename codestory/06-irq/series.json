@@ -2,8 +2,8 @@
   "title": "Ch6：中斷處理與延遲執行",
   "subtitle": "IRQ_CONNECT 寫下的 ISR，最後怎麼變成向量表裡的一格？ISR 做不完的事又交給誰？",
   "gist": "IRQ_CONNECT 只在 ELF 的 .intList 留下一筆紀錄，gen_isr_tables.py 在第二次連結前把它們排成向量表和 _sw_isr_table；中斷來時 _isr_wrapper 用 IPSR 查表呼叫 ISR，direct ISR 則跳過查表；ISR 不能等待，所以做不完的事用 k_work 交給 workqueue 執行緒。",
-  "intro": "<p>本章不用前面幾章的 <code>B1</code>（hello_world）。<code>B1</code> 的 <code>_sw_isr_table</code> 43 格全是 <code>z_irq_spurious</code>，沒有任何驅動呼叫 <code>IRQ_CONNECT</code>；<code>k_work</code> 的程式碼也沒有被連結進去。所以本系列改用兩個 build，board 都是 <code>qemu_cortex_m3</code>：第 1–5 回用 <code>B8</code>（<code>tests/arch/common/gen_isr_table</code>），它在第 39、40 格各放一個 <code>IRQ_CONNECT</code> 的 ISR、第 41、42 格各放一個 direct ISR，並用軟體觸發中斷；第 6 回用 <code>B9</code>（<code>samples/subsys/tracing/basic</code>，關掉 tracing），thread_a 會送出一個 <code>k_work</code>。</p>",
-  "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B8 (qemu_cortex_m3 / tests/arch/common/gen_isr_table)：第 1–5 回 · B9 (qemu_cortex_m3 / samples/subsys/tracing/basic, TRACING=n)：第 6 回 · 第 6 回「從 ISR 送出」用 B10 (apps/lab)",
+  "intro": "<p>本章不用前面幾章的 <code>B1</code>（hello_world）。<code>B1</code> 的 <code>_sw_isr_table</code> 43 格全是 <code>z_irq_spurious</code>，沒有任何驅動呼叫 <code>IRQ_CONNECT</code>；<code>k_work</code> 的程式碼也沒有被連結進去。所以本章改用別的 build，board 都是 <code>qemu_cortex_m3</code>：第 1–5 回用 <code>B8</code>（<code>tests/arch/common/gen_isr_table</code>），它在第 39、40 格各放一個 <code>IRQ_CONNECT</code> 的 ISR、第 41、42 格各放一個 direct ISR，並用軟體觸發中斷；第 6 回用 <code>B9</code>（<code>samples/subsys/tracing/basic</code>，關掉 tracing），thread_a 會送出一個 <code>k_work</code>；第 6 回最後一節（從 ISR 送出工作）用 <code>B10</code>（本教材的 <code>apps/lab</code>）。</p><p><b>想自己驗收</b>：第 1–5 回用 <code>B8</code>，第 6 回用 <code>B9</code>。</p><pre style=\"overflow-x:auto\">cd ~/zephyrproject\n# B8（第 1–5 回）\nwest build -p always -b qemu_cortex_m3 \\\n  zephyr/tests/arch/common/gen_isr_table -d build-isr \\\n  -- -DCONFIG_NULL_POINTER_EXCEPTION_DETECTION_NONE=y\nwest build -d build-isr -t debugserver\n# B9（第 6 回）\nwest build -p always -b qemu_cortex_m3 \\\n  zephyr/samples/subsys/tracing/basic -d build-work \\\n  -- -DCONFIG_TRACING=n -DCONFIG_SEMIHOST=n\nwest build -d build-work -t debugserver</pre><p>一次只開一個 <code>debugserver</code>。另一個終端機也在 <code>~/zephyrproject</code>，用 GDB 打開同一個 build 的 ELF，例如 <code>~/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb build-isr/zephyr/zephyr.elf</code>，再輸入 <code>target remote :1234</code>（和 Ch3 第 1 回相同）。<code>B10</code> 的 build 指令在本頁的「動手改」。不想跑也可以，文中已附輸出。</p>",
+  "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B8 (qemu_cortex_m3 / tests/arch/common/gen_isr_table)：第 1–5 回 · B9 (qemu_cortex_m3 / samples/subsys/tracing/basic, TRACING=n)：第 6 回 · 第 6 回最後一節（從 ISR 送出工作）用 B10 (apps/lab)",
   "map": {
     "type": "flow",
     "id": "map",
@@ -176,7 +176,7 @@
       "goal": "知道 direct ISR 省掉了哪些步驟、要自己補哪些事，以及任何 ISR 都不能做的事。",
       "done": "IRQ_DIRECT_CONNECT 讓向量表那一格直接指向 ISR，ISR_DIRECT_DECLARE 包上 header/footer，由回傳值決定要不要呼叫 z_arm_int_exit；k_is_in_isr 用 IPSR 是否為 0 判斷；ISR 裡不能等待；GDB 在第 42 號中斷看到 isr1 直接被呼叫，IPSR=58，堆疊上沒有 _isr_wrapper。",
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "IRQ_DIRECT_CONNECT 在 .intList 留下 flags = 1、param = NULL 的紀錄；腳本據此把 isr1 的位址直接寫進向量表第 58 格。",
         "ISR_DIRECT_DECLARE 用 interrupt 屬性讓 GCC 補上 SP 對齊，再把使用者的函式本體包在 header 和 footer 之間；CPU 直接跳進 isr1，IPSR = 58，呼叫堆疊上沒有 _isr_wrapper。",
@@ -193,9 +193,9 @@
       "slug": "k-work",
       "title": "把做不完的事交給執行緒（大完結）",
       "goal": "讓 ISR（或任何人）把一件工作排進佇列，由 workqueue 執行緒稍後執行。",
-      "done": "k_work_submit 把 work 接到 k_sys_work_q 的 pending 串列、設 QUEUED、喚醒等在 notifyq 上的 workqueue 執行緒；work_queue_main 取出 work、設 RUNNING、呼叫 handler；B9 的 sysworkq 優先級 -1，所以 thread_a 呼叫 k_work_submit 還沒返回，handler 就已經跑完。",
+      "done": "k_work_submit 把 work 接到 k_sys_work_q 的 pending 串列、設 QUEUED、叫醒等在 notifyq 上的 workqueue 執行緒；work_queue_main 取出 work、設 RUNNING、呼叫 handler；B9 的 sysworkq 優先級 -1，所以 thread_a 呼叫 k_work_submit 還沒返回，handler 就已經跑完。",
       "status": "written",
-      "minutes": 15,
+      "minutes": 16,
       "conclusions": [
         "K_WORK_DEFINE 產生一個 16 B 的 struct k_work，handler 欄位指向 demo_work_handler，其他欄位都是 0。",
         "開機時 sys_work_q_init 建立優先級 -1 的 sysworkq；沒有工作時它在 work_queue_main 裡呼叫 z_sched_wait，睡在 notifyq 上。",
@@ -212,6 +212,6 @@
   "lab": {
     "title": "在 ISR 裡把同一件工作送出兩次",
     "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\"><code>apps/lab</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>把 <code>lab_timer_isr</code> 裡送出工作的那一行換成：</p><pre>submit_ret = k_work_submit(&amp;lab_work);\nsubmit_ret = submit_ret * 10 + k_work_submit(&amp;lab_work);</pre><p>原本輸出 <code>ret=1</code>。現在十位數是第一次的回傳值，個位數是第二次的。會印出多少？</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\nwest build -d build-lab -t run</pre>",
-    "answer": "<p>印出 <code>ret=10</code>：第一次回傳 1（已排入），第二次回傳 0（已經在排隊，不重複加入）。ISR 還沒結束，工作執行緒沒有機會把它取走。</p>"
+    "answer": "<p>印出 <code>ret=10</code>：第一次回傳 1（已排入），第二次回傳 0（已經在排隊，不重複加入）。ISR 還沒結束，工作執行緒沒有機會把它取走。</p><p><b>做完請還原</b>：各章的實驗和量測共用同一份 <code>apps/lab</code> 和 <code>build-lab</code>。在教材 repo 執行 <code>git restore apps/lab</code>（或把剛才的改動改回去），再用上面同一條 <code>west build</code> 重建一次。</p>"
   }
 }

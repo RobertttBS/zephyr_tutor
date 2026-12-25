@@ -14,7 +14,7 @@ const T = trace({
   notes: [
     '數值來源：arm-zephyr-eabi-gdb 連 west build -d build -t debugserver，在 z_arm_reset、z_prep_c、z_cstart、arch_switch_to_main_thread、z_thread_entry、main 停下讀取。',
     '不涵蓋：錯誤路徑（init 失敗只記錄、不中止）、SMP、USERSPACE、MPU、CONFIG_MULTITHREADING=n 的分支。',
-    '文字詳解見 codestory/03-boot/ 第 1～5 回。',
+    '文字詳解見連載第 1～5 回（左上角的連結）。',
   ],
 });
 
@@ -67,13 +67,13 @@ function st(anchor, text, o) {
   for (const [k, x] of Object.entries(v)) if (x !== '') values[k] = (o.hw || []).includes(k) ? [x, 'hw'] : x;
   T.step(anchor, text, {
     lane: o.lane || 0, exec: 'narr', short: o.short, simple: o.simple, deep: o.deep, cite: o.cite,
-    ask: o.ask, answer: o.answer, drill: o.drill,
+    ask: o.ask, answer: o.answer, link: o.link,
     P: { map: { active: o.active || [], focus: o.focus || [], values, label: o.label || {} } },
   });
 }
 
 // ── ① 復位 ──────────────────────────────────────────
-T.phase('① 復位：借堆疊、鎖中斷');
+T.phase('① 復位：借堆疊、架中斷門檻');
 set({ 'core.MSP': '0x20001058', 'core.PSP': '0x0', 'core.CONTROL': '0x0', 'core.BASEPRI': '0x0', 'scb.VTOR': '0x0',
       'ram.mstk': 'MSP 頂端', reset: '執行中' });
 st('vt.msp', 'CPU 復位時從 Flash 位址 0 的向量表讀兩個字：第 0 格放進 <code>MSP</code>，第 1 格是 <code>z_arm_reset</code> 的位址。第 0 格的值是 <code>z_main_stack</code> 的頂端。', {
@@ -82,8 +82,8 @@ st('vt.msp', 'CPU 復位時從 Flash 位址 0 的向量表讀兩個字：第 0 �
   deep: 'GDB：<code>x/2wx 0</code> → <code>0x20001058 0x000006cd</code>；<code>&amp;z_main_stack</code> = 0x20000c58，加 <code>CONFIG_MAIN_STACK_SIZE</code>=1024。',
 });
 set({ 'core.BASEPRI': '0x20' });
-st('reset.bp', '<code>B1</code> 是 ARMv7-M，所以用 <code>BASEPRI</code> 而不是 <code>cpsid i</code> 鎖中斷。寫入的值是 <code>_EXC_IRQ_DEFAULT_PRIO</code>。', {
-  short: '鎖中斷', simple: '先架好擋中斷的門檻，因為核心還沒準備好處理中斷。',
+st('reset.bp', '<code>B1</code> 是 ARMv7-M，所以用 <code>BASEPRI</code> 而不是 <code>cpsid i</code> 來擋中斷。寫入的值是 <code>_EXC_IRQ_DEFAULT_PRIO</code>。這一步只架好門檻；IRQ 的優先級要到「NVIC 優先級」那一步才改到擋得住的數值。', {
+  short: '架中斷門檻', simple: '先架好擋中斷的門檻，因為核心還沒準備好處理它們。',
   active: ['rs-core'], focus: ['core.BASEPRI'], hw: ['core.BASEPRI'],
   deep: '<code>Z_EXC_PRIO(1)</code> = <code>1 &lt;&lt; (8 − 3)</code> = 0x20（lm3s6965 的 NVIC 有 3 個優先級位元）。優先級 0 的 fault 不受影響。',
   cite: [['zephyr/include/zephyr/arch/arm/cortex_m/exception.h', '#define Z_EXC_PRIO(pri) (((pri) << (8 - NUM_IRQ_PRIO_BITS)) & 0xff)'],
@@ -111,7 +111,7 @@ st('prepc.data', '<code>arch_bss_zero</code> 把 <code>.bss</code> 填 0，<code
 });
 set({ 'scb.IPR': '43 × 0x20', prepc: '', cstart: '執行中' });
 st('prepc.nvic', '<code>z_arm_interrupt_init</code> 把 43 個 IRQ 的優先級從復位值 0 改成 1（暫存器值 0x20），然後呼叫 <code>z_cstart</code>。', {
-  short: 'NVIC 優先級', simple: '把每個中斷的優先級調低一格，讓剛才的擋中斷設定真的擋得住它們。',
+  short: 'NVIC 優先級', simple: '把每個中斷的優先級數值從 0 改大一級（數值越大越不優先），剛才架的門檻才擋得住它們。',
   active: ['pc-scb', 'pc-cs'], focus: ['scb.IPR'], hw: ['scb.IPR'],
   ask: '如果少了這一步，第 ① 階段設的 BASEPRI=0x20 還擋得住 IRQ 嗎？',
   answer: '擋不住。BASEPRI 只擋優先級數值 ≥ 0x20 的例外；IRQ 復位後優先級是 0，比 0x20 優先。圖上 NVIC IPR 變成 0x20 之後才等於 BASEPRI。',
@@ -132,7 +132,7 @@ st('akinit.msp', '<code>arch_kernel_init</code> 第一行 <code>z_arm_interrupt_
   deep: 'GDB：<code>z_cstart</code> 開頭 <code>msp 0x20001058</code>、<code>psp 0x20000b50</code>；<code>arch_kernel_init</code> 之後 <code>msp 0x20000b58</code>、<code>psp 0x20000b30</code>。',
 });
 set({ 'scb.SHPR3': 'PendSV 0xe0', 'scb.SHCSR': '0x00070000' });
-st('akinit.exc', '<code>z_arm_exc_setup</code> 把 PendSV 設成最低優先級、SVC 與三種 fault 設成 0，並在 <code>SHCSR</code> 打開 MemManage、BusFault、UsageFault。', {
+st('akinit.exc', '<code>z_arm_exc_setup</code> 把 PendSV 設成最低優先級、SVC 與三種 fault 設成 0（最優先），並在 <code>SHCSR</code> 打開 MemManage、BusFault、UsageFault。', {
   short: '例外設定', simple: '安排各種例外的先後順序，並打開幾種錯誤偵測。',
   active: ['cs-scb'], focus: ['scb.SHPR3', 'scb.SHCSR'], hw: ['scb.SHPR3', 'scb.SHCSR'],
   deep: 'SHPR3 在切到 main 前讀到 0x20e00000：PendSV 位元組 0xe0（0xff 左移 5 位，只留低 8 位），SysTick 位元組 0x20 是後來 PRE_KERNEL_2 的計時器驅動設的。',
@@ -143,12 +143,12 @@ st('cstart.dummy', '<code>z_dummy_thread_init</code> 把 <code>_thread_dummy</co
   active: ['cs-kern'], focus: ['kern.cur'], hw: ['kern.cur'],
 });
 set({ runlvl: 'PRE_KERNEL_1：5 項', drv: 'UART×3、時脈、console' });
-st('cstart.pk1', 'PRE_KERNEL_1 在 <code>B1</code> 有 5 個 <code>init_entry</code>：3 個 UART 裝置（P_50，SUB 是 devicetree 序號）、SoC 的 UART 時脈（P_50_SUB_0）、console（P_60）。', {
+st('cstart.pk1', 'PRE_KERNEL_1 在 <code>B1</code> 有 5 個 <code>init_entry</code>：3 個 UART（序列埠）裝置（P_50，SUB 是建置時替每個裝置排好的序號）、SoC 的 UART 時脈（P_50_SUB_0）、console（P_60）。', {
   short: 'PRE_KERNEL_1', simple: '第一批驅動初始化：只依賴硬體本身、不需要核心服務的那些。',
   active: ['cs-rl', 'rl-init'], focus: ['flash.init', 'runlvl'],
   ask: '三個 UART 裝置和 SoC 的時脈函式優先級都是 50，誰先跑？',
   answer: '裝置先跑。順序在連結時按 section 名字排：<code>SUB_00018_</code> 和 <code>SUB_0_</code> 的第 6 個字元是 <code>0</code>（0x30）對 <code>_</code>（0x5F），所以裝置項目排在前面。',
-  drill: { page: 'init-levels.html', short: 'PRE_KERNEL_1 走訪', label: 'init_entry 陣列的走訪' },
+  link: { href: '../../codestory/03-boot/03-sys-init-levels.html', label: '看連載第 3 回：依序執行每一級的項目' },
 });
 st('runlvl.loop', '<code>z_sys_init_run_level</code> 在 <code>levels[level]</code> 和 <code>levels[level+1]</code> 兩個邊界之間走一個 for 迴圈：<code>dev</code> 不是 NULL 就呼叫 <code>do_device_init</code>，否則呼叫 <code>init_fn</code>。', {
   short: '走訪陣列', simple: '核心沒有註冊表，只是從這一級的起點走到下一級的起點，一項一項呼叫。',
@@ -184,7 +184,7 @@ st('sw.psp', '<code>arch_switch_to_main_thread</code> 把 <code>_current</code> 
   short: '切進 main', simple: '把堆疊換成新執行緒的、打開中斷，然後直接跳進去，開機程式從此消失。',
   active: ['sch-core', 'sch-bg'], focus: ['core.PSP', 'core.BASEPRI', 'kern.cur'], hw: ['core.PSP', 'core.BASEPRI', 'kern.cur', 'ram.isr', 'ram.mstk'],
   deep: '這次切換不經過 PendSV。<code>arch_new_thread</code> 在 0x20001028 做好的初始 frame 沒被用到。GDB 在 <code>z_thread_entry</code>：<code>psp 0x20001048</code>、<code>msp 0x20000b58</code>、<code>basepri 0x0</code>。',
-  drill: { page: 'stack-swap.html', short: 'MSP/PSP 交換', label: '兩塊堆疊的角色交換' },
+  link: { href: '../../codestory/03-boot/04-switch-to-main.html', label: '看連載第 4 回：真正切進 main 執行緒' },
 });
 
 // ── ⑤ main 執行緒 ────────────────────────────────────

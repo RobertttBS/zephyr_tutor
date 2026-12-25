@@ -1,7 +1,8 @@
 // 第 4 回：第一個真正的執行緒怎麼誕生並接手 CPU？
 const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: require('os').homedir() + '/zephyrproject',
-                      config: require('os').homedir() + '/zephyrproject/build/zephyr/.config' });
+                      config: require('os').homedir() + '/zephyrproject/build/zephyr/.config',
+                      flags: { K_HEAP_MEM_POOL_SIZE: 0 } });  // CMake 的 -DK_HEAP_MEM_POOL_SIZE=0
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 const st = (s, h) => `<span data-state="${s}">${h}</span>`;
 
@@ -39,9 +40,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .p(`第一，把 ${r('d-state', '<code>thread_state</code>')} 設成 <code>_THREAD_DUMMY</code>。這是狀態 <b>bitmask</b>（位元遮罩：用一個整數裡的每一個二進位位元各自代表一個獨立開關）的第 0 位元。`)
-  .p(`第二，${r('d-opt', '<code>K_ESSENTIAL</code>')}：標成必要的執行緒。` +
+  .p(`第二，${r('d-opt', '<code>K_ESSENTIAL</code>')}：標成必要的執行緒。這種執行緒如果意外結束，核心會當成嚴重錯誤（第 6 節）。` +
      `第三，${r('d-cur', '<code>z_current_thread_set</code>')} 把它設成目前 CPU 的 <code>current</code>。`)
-  .aside('<code>z_dummy_thread_init</code> 中間那些 <code>#if</code> 在 <code>B1</code> 大多沒開，<code>Z_MUTEX_PI_ENABLED</code> 那段例外。', { kind: 'deep' })
+  .aside('<code>z_dummy_thread_init</code> 中間那些 <code>#if</code> 在 <code>B1</code> 大多沒開，<code>Z_MUTEX_PI_ENABLED</code> 那段例外。<code>K_HEAP_MEM_POOL_SIZE</code> 是 CMake 給的巨集，不在 <code>.config</code> 裡；<code>B1</code> 是 0，所以走 <code>resource_pool = NULL</code>。', { kind: 'deep' })
   .fig({
     type: 'struct', id: 'dummy', name: '_thread_dummy',
     fields: [
@@ -83,7 +84,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p(`第一，<code>z_sched_init()</code> 初始化 ${r('m-rq', 'ready queue')}。<code>B1</code> 用 MULTIQ（每個優先級各有一條串列的 ready queue 實作，Ch5 細看），所以是把每個優先級的串列都清空。`)
   .p(`第二，${r('m-cache', '<code>_kernel.ready_q.cache</code>')} 直接填 <code>&amp;z_main_thread</code>。註解列了理由：cache 不能是 NULL，main 一定是第一個跑的，而其他執行緒還沒初始化。`)
   .p(`第三，${r('m-thread', '<code>z_setup_new_thread</code>')} 用 <b><code>z_main_stack</code></b> 當堆疊，入口是 ${r('m-entry', '<code>bg_thread_main</code>')}，` +
-     `優先級是 ${r('m-prio', '<code>CONFIG_MAIN_THREAD_PRIORITY</code>')}（<code>B1</code> 是 0），選項 <code>K_ESSENTIAL</code>。它回傳這個執行緒的初始堆疊指標。`)
+     `優先級是 ${r('m-prio', '<code>CONFIG_MAIN_THREAD_PRIORITY</code>')}（<code>B1</code> 是 0），選項 <code>K_ESSENTIAL</code>。它回傳這個執行緒的初始堆疊指標。` +
+     '這個 0 是<b>執行緒優先級</b>，由排程器比較，和第 2 回的中斷優先級（NVIC 比較）是兩把不同的尺，0 和 0 不能互比。')
   .p('第四，新執行緒一出生是 SLEEPING 狀態，<code>z_mark_thread_as_not_sleeping</code> 把這個位元清掉，<code>z_ready_thread</code> 把它放進 ready queue。最後 <code>z_init_cpu(0)</code> 處理 idle，第 4 節再看。',
      { cite: [TH, 'z_init_thread_base(&new_thread->base, prio, _THREAD_SLEEPING, options);'] })
   .fig({
@@ -215,7 +217,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { id: 'i-main', cells: ['<code>z_main_thread</code>（prio 0）', '0x80（QUEUED）', '是：bitmask = 0x10000', '<code>ready_q.cache</code> 已經指向它'], cls: 'ok' },
       { id: 'i-idle', cells: ['<code>z_idle_threads[0]</code>（prio 15）', '0x00', '否', 'queue 空時由 <code>next_up</code> 兜底'], cls: 'meta' },
     ],
-    caption: 'MULTIQ 的 bitmask 以「優先級 − K_HIGHEST_THREAD_PRIO」當位元。B1 有 16 個 cooperative 優先級，所以優先級 0 是第 16 位元：0x10000。',
+    caption: 'MULTIQ 的 bitmask 以「優先級 − K_HIGHEST_THREAD_PRIO」當位元。B1 的執行緒優先級從 −16 開始，所以優先級 0 是第 16 位元：0x10000。',
   })
   .aside('bitmask 的換算在 <code>priority_q.h</code>：<code>offset_prio = prio - K_HIGHEST_THREAD_PRIO</code>（出處見本節結果的引用）。<code>B1</code> 的 <code>NUM_COOP_PRIORITIES=16</code>，' +
      '最高優先級是 −16，所以 main 的 0 對應 offset 16。MULTIQ 怎麼用這個 bitmask 選人，留到 Ch5。', { kind: 'deep' })
@@ -254,9 +256,22 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p(`第二，組語先把入口 <code>_main</code>（也就是 <code>bg_thread_main</code>）存進 r4，再 ${st('fin:z_thread_entry 第一行', '<code>msr PSP, stack_ptr</code>')}。` +
      `PSP 直接設成 ${r('z-psp', '<code>stack_ptr</code>')}，<b>不是</b> iframe 的位址。main 的 iframe 這次用不到。但 idle 和之後建立的每個執行緒，第一次被切進來時都靠這個 frame（Ch4 第 6 回會看到 idle 這樣被切進來）。`)
   .p(`第三，<code>r0 = 0</code> 再呼叫 <code>arch_irq_unlock_outlined</code>。在 ARMv7-M 上，它清掉 FAULTMASK 和 PRIMASK，再把 BASEPRI 設成 0。` +
-     '<b>從第 1 回鎖到現在的中斷，這一刻才打開。</b>',
+     '<b>第 1 回架的門檻，這一刻才拿掉；從現在起，一般中斷進得來。</b>',
      { cite: [[ATH, '__enable_fault_irq(); /* alters FAULTMASK */'], ['zephyr/include/zephyr/arch/arm/asm_inline_gcc.h', '__set_BASEPRI(key);']] })
   .p(`第四，r0 = r4（<code>_main</code>）、r1–r3 = 0。接著 <code>ldr r4, =z_thread_entry</code> 把 r4 換成 <code>z_thread_entry</code> 的位址，<code>bx r4</code> 跳進 <code>z_thread_entry</code>。用 <code>bx</code> 不用 <code>bl</code>，因為不打算返回。`)
+  .p('四步排成時間軸，看誰在哪一刻換人：')
+  .fig({
+    type: 'table', id: 'tl', title: '從開機程式到 main 執行緒：四樣東西各在哪一刻換',
+    cols: ['執行完這一步', '_current', 'PSP 指在哪塊堆疊', '一般中斷', '正在跑的程式'],
+    rows: [
+      { cells: ['（進入 <code>arch_switch_to_main_thread</code>）', 'dummy', '<code>z_interrupt_stacks</code>', '擋住（BASEPRI=0x20）', '開機程式'], cls: 'dim' },
+      { cells: ['① <code>z_current_thread_set</code>', '<b>main</b>', '<code>z_interrupt_stacks</code>', '擋住', '開機程式'] },
+      { cells: ['② <code>msr PSP</code>', 'main', '<b><code>z_main_stack</code></b>', '擋住', '開機程式'] },
+      { cells: ['③ <code>arch_irq_unlock_outlined</code>', 'main', '<code>z_main_stack</code>', '<b>放行（BASEPRI=0）</b>', '開機程式'] },
+      { cells: ['④ <code>bx r4</code>', 'main', '<code>z_main_stack</code>', '放行', '<b>main 執行緒</b>（<code>z_thread_entry</code>）'], cls: 'ok' },
+    ],
+    caption: '每一步只換一樣。中斷最後才放行：那時 _current 和 PSP 都已經是 main 的，中斷進來也不會看到換到一半的狀態。',
+  })
   .fig({
     type: 'memory', id: 'fin', title: 'B1 RAM 的三塊堆疊，最後的分工',
     states: [

@@ -7,6 +7,7 @@ const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 const APP = 'apps/lab/src/main.c';
 const SCHR = 'zephyr/kernel/scheduler.c';
 const K = 'zephyr/include/zephyr/kernel.h';
+const TO = 'zephyr/kernel/timeout.c';
 
 P.chapter({ series: __dirname + '/series.json', n: 3 })
   .recall('上回說到，核心用 <code>k_spin_lock</code> 上鎖；單核時它只剩下關中斷，<code>struct k_spinlock</code> 的大小是 0。關中斷很有效，但它一次擋住所有人：不相干的中斷也得等。')
@@ -29,7 +30,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     cols: ['做法', '中斷關多久', '排程器停多久'],
     rows: [
       { id: 's-full', cells: ['<code>irq_lock()</code> … <code>irq_unlock()</code>', '整段 5 ms', '整段 5 ms'], cls: 'bad' },
-      { id: 's-irq', cells: ['<code>k_sched_lock()</code> … <code>k_sched_unlock()</code>', '頭尾各幾條指令', '整段 5 ms'], cls: 'ok' },
+      { id: 's-irq', cells: ['<code>k_sched_lock()</code> … <code>k_sched_unlock()</code>', '只有頭尾各一小段：上鎖約十條指令，解鎖要重新選人，約幾十條', '整段 5 ms'], cls: 'ok' },
     ],
     caption: '兩種做法都能阻止換執行緒。差別在中斷要不要一起等。',
   })
@@ -86,7 +87,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       re:  { has: 'z_sched_lock_reschedule(key);', refs: ['u-3'] },
     },
   })
-  .p(`不需要特別記。更重要的執行緒早就${r('u-1', '排在 ready queue 裡')}，只是沒被選上。${r('u-2', '加回 1')} 之後，${r('u-3', '<code>z_sched_lock_reschedule</code>')} 重新挑一次人（Ch5 第 2 回的 <code>update_cache(0)</code>），這次就會選到它。`)
+  .p(`不需要特別記。更重要的執行緒早就${r('u-1', '排在 ready queue 裡')}，只是沒被選上。${r('u-2', '加回 1')} 之後，${r('u-3', '<code>z_sched_lock_reschedule</code>')} 重新挑一次人（Ch5 第 2 回的 <code>update_cache(0)</code>），這次就會選到它。`,
+     { cite: ['zephyr/kernel/sched.c', 'update_cache(0);', 249] })
   .p('範例的 <code>lab_sched_lock</code> 在上鎖期間啟動一個更重要的執行緒 <code>coop</code>（優先級 -14），比較解鎖前後它跑了沒有：')
   .fig({
     type: 'table', id: 'un', title: '上鎖期間啟動 coop（B10 的輸出）',

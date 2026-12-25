@@ -1,9 +1,9 @@
-// Ch5 選人共用地圖：左 = 執行緒與事件，中 = 程式（加入、拿掉、找最低位、選人），右 = ready queue 與 _kernel 的兩格。
+// Ch5 選人共用地圖：左 = 事件與執行緒（事件的高度蓋過「加入」和「拿掉」，兩條呼叫線都是水平直線），中 = 程式（加入、拿掉、找最低位、選人），右 = ready queue 與 _kernel 的兩格。
 module.exports = {
   boxes: [
-    { id: 'thr', kind: 'struct', label: '四個執行緒（左欄 prio）', at: [0, 0], span: [2.6, 2.7],
+    { id: 'thr', kind: 'struct', label: '四個執行緒（左欄 prio）', at: [0, 3.5], span: [2.6, 2.7],
       fields: [['0', 'main', 'main'], ['7', 'thread_b', 'tb'], ['7', 'thread_a', 'ta'], ['15', 'idle', 'idle']] },
-    { id: 'evt', kind: 'code', label: '事件', at: [0, 3.6], span: [2.6, 1.5], value: true },
+    { id: 'evt', kind: 'code', label: '事件', at: [0, 0.2], span: [2.6, 3.0], value: true },
 
     { id: 'add', kind: 'code', label: 'z_priq_mq_add', at: [3.1, 0.2], span: [2.5, 2.05], value: true },
     { id: 'rem', kind: 'code', label: 'z_priq_mq_remove', at: [3.1, 2.7], span: [2.5, 1.2], value: true },
@@ -17,8 +17,8 @@ module.exports = {
       fields: [['+8', 'cpus[0].current', 'cur'], ['+20', 'ready_q.cache', 'cache']] },
   ],
   links: [
-    { id: 'e-add', from: 'evt', to: 'add', kind: 'call', route: 'hv', off: 0.3 },
-    { id: 'e-rem', from: 'evt', to: 'rem', kind: 'call', route: 'hv', off: 0.3 },
+    { id: 'e-add', from: 'evt', to: 'add', kind: 'call' },
+    { id: 'e-rem', from: 'evt', to: 'rem', kind: 'call' },
     { id: 'a-q16', from: 'add', to: 'runq.q16', kind: 'mem-w', label: '接到尾端' },
     { id: 'a-q', from: 'add', to: 'runq.q23', kind: 'mem-w', label: '接到尾端' },
     { id: 'a-bm', from: 'add', to: 'runq.bm', kind: 'mem-w', label: '位元設 1' },

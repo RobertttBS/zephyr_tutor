@@ -51,13 +51,13 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     items: [
       { id: 'f-wake', fn: 'k_thread_start() → z_impl_k_wakeup()', file: 'kernel/thread.c', depth: 0, note: '清 SLEEPING' },
       { id: 'f-ready', fn: 'ready_thread() → queue_thread()', file: 'kernel/sched.c', depth: 1, note: '設 QUEUED、放進 ready queue' },
-      { id: 'f-uc', fn: 'update_cache(0)', file: 'kernel/sched.c', depth: 1, cls: 'hot', note: '重新決定 ready_q.cache' },
-      { id: 'f-res', fn: 'z_reschedule_locked()', file: 'kernel/sched.c', depth: 0, note: 'cache ≠ current 才換人' },
+      { id: 'f-uc', fn: 'update_cache(0)', file: 'kernel/sched.c', depth: 2, cls: 'hot', note: '重新決定 ready_q.cache' },
+      { id: 'f-res', fn: 'z_reschedule_locked()', file: 'kernel/sched.c', depth: 1, note: '不在中斷裡，而且 cache ≠ current 才換人' },
     ],
-    caption: '由上往下是單次呼叫鏈：先把執行緒放進 ready queue 並重算 ready_q.cache，最後才由 z_reschedule_locked 決定要不要發動換人。',
+    caption: '縮排表示誰呼叫誰，由上往下是執行順序：先把執行緒放進 ready queue 並重算 ready_q.cache，最後才由 z_reschedule_locked 決定要不要發動換人。',
   })
   .conclude('k_thread_start 清掉 thread_a 的 SLEEPING、把它放進 ready queue，並呼叫 update_cache(0) 重新決定下一個執行緒。',
-    { proof: '停在 <code>main.c</code> 的 <code>return 0;</code>：<code>_kernel.ready_q.runq.queues[23]</code> 的 tail → <code>0x20000100 &lt;thread_a_data&gt;</code>；thread_b 入口時 <code>thread_a_data.base.thread_state</code> → <code>0x80</code>（QUEUED）' })
+    { proof: '停在 <code>main.c</code> 的 <code>return 0;</code>：優先級 7 那一格（<code>_kernel.ready_q.runq.queues[23]</code>，格號下一節說明）的 tail → <code>0x20000100 &lt;thread_a_data&gt;</code>；thread_b 入口時 <code>thread_a_data.base.thread_state</code> → <code>0x80</code>（QUEUED）' })
 
   // ── 2 ────────────────────────────────────────────────
   .section('先挑出整個佇列裡最好的人', {
@@ -74,7 +74,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   })
   .p(`${r('u-best', '<code>runq_best()</code>')} 回傳 ready queue 裡優先級最高、排最前面的那一個（第 5 回看它怎麼做到 O(1)）；佇列空了就回傳 NULL，改用 ${r('u-idle', 'idle')}。` +
      '中間的 <code>metairq_preempt_recover</code> 在 <code>B7</code> 什麼都不做，第 5 節再說。')
-  .p('註解回答了第二個問題：在單核設定下，<b>正在跑的執行緒也留在佇列裡</b>。所以 main 在跑的時候仍在 queues[16]，它自己就是候選人之一。這也是為什麼 <code>next_up</code> 不用特別比較「佇列最好的」和「目前的」。')
+  .p('註解回答了第二個問題：在單核設定下，<b>正在跑的執行緒也留在佇列裡</b>。<code>B7</code> 的 ready queue 是每個優先級一格的陣列 <code>queues[]</code>，<b>格號 = 優先級 + 16</b>，所以 main 在第 16 格、thread_a 和 thread_b 在第 23 格（第 3、4 回細看）。main 在跑的時候仍在 queues[16]，它自己就是候選人之一。這也是為什麼 <code>next_up</code> 不用特別比較「佇列最好的」和「目前的」。')
   .fig({
     type: 'table', id: 'cand', title: 'main 呼叫 k_thread_start 時的候選人',
     cols: ['執行緒', 'prio', '在 ready queue？', 'next_up 的結果'],
@@ -104,6 +104,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       set:  { has: '_kernel.ready_q.cache = thread;', refs: ['g-yes'] },
       keep: { has: '_kernel.ready_q.cache = _current;', refs: ['g-no'] },
     },
+    note: '<code>CONFIG_SMP</code> 是 SMP（多核：一顆晶片有好幾個 CPU 同時跑同一個核心）的設定。<code>B7</code> 是單核，編進去的是 <code>#else</code> 那一段。',
   })
   .p(`${r('g-r1', '<code>should_preempt</code>')} 說可以，cache 就寫 ${r('g-yes', 'next_up 的人')}；說不行，cache ${r('g-no', '留在目前的執行緒')}。中間的 <code>z_time_slice_reset</code> 是第 6 回的時間片，先略過。關卡本身：`)
   .code({
@@ -116,8 +117,10 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       no:   { has: 'return false;', refs: ['g-r4'] },
     },
   })
-  .p(`依序四條：${r('g-r1', '① 呼叫者明說可以換')}（例如 <code>k_yield</code> 傳 1）；${r('g-r2', '② 目前的執行緒自己已經不能跑')}（睡了、在等、死了）；` +
+  .p(`依序四條：${r('g-r1', '① 呼叫者明說可以換')}（例如 <code>k_yield</code> 傳 1）；${r('g-r2', '② 目前的執行緒自己已經不能跑')}（在等、在睡、被暫停、已結束，或是假的執行緒）；` +
      `${r('g-r3', '③ 目前的執行緒是 preemptible')}，或新人是 Meta-IRQ；${r('g-r4', '④ 都不是就不換')}。中間略過一段邊界防護：它要 <code>CONFIG_SWAP_NONATOMIC=y</code>（<code>B7</code> 有開）而且候選執行緒掛著倒數計時器才檢查；上面第 ③ 條已先回傳 true，這個例子走不到那一段。`)
+  .p('第 ② 條用到的機會不多。例子是開機放進 main 時，目前的執行緒還是假的 <code>_thread_dummy</code>（Ch3 第 4 回）；或是執行緒已經標成等待、PendSV 還沒換人，這時剛好有中斷叫醒別人。',
+     { cite: [[KT, '_THREAD_DUMMY | _THREAD_SUSPENDED)) != 0U;'], ['zephyr/kernel/init.c', 'z_dummy_thread_init(&_thread_dummy);'], ['zephyr/kernel/timeslicing.c', "/* If z_swap() isn't atomic, then it's possible for a timer interrupt"]] })
   .p('套進 main 啟動 thread_a 的情況：<code>preempt_ok</code> 是 0，main 能跑，但 main 的 <code>preempt</code> 是 <code>0x0000</code>，第 ③ 條成立，回傳 true，cache 寫 next_up 的人。next_up 的人就是 main 自己，所以 <b>cache 不變</b>。')
   .fig({
     type: 'flow', id: 'gate', title: 'should_preempt 的四條規則',
@@ -140,15 +143,16 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     ],
     caption: '由上往下逐條檢查，任何一條成立就走到右邊的 cache = next_up()（虛線是 ①、② 成立時的路）。main 啟動 thread_a 時在第 ③ 條成立。',
   })
-  .p('最後 <code>z_reschedule_locked</code> 只比較 cache 和目前的執行緒：一樣就不換，不一樣才呼叫 Ch4 看過的 <code>z_swap</code>。初學排程器時最容易把四個名字混在一起，這張表先幫它們分好工：',
-     { cite: [SCH, 'return new_thread != _current;'] })
+  .p('最後 <code>z_reschedule_locked</code> 看兩件事：現在能不能當場換（不在中斷裡、中斷也沒有被鎖住），以及 cache 和目前的執行緒是不是不同。兩個都成立才呼叫 Ch4 看過的 <code>z_swap</code>。在中斷裡就不當場換，等中斷返回時再由 PendSV 換（第 6 回；細節在 Ch6 第 5 回）。',
+     { cite: [[SCH, 'return arch_irq_unlocked(key) && !arch_is_in_isr();'], [SCH, 'return new_thread != _current;']] })
+  .p('初學排程器時最容易把四個名字混在一起，這張表先幫它們分好工：')
   .fig({
     type: 'table', id: 'roles', title: '排程器四個角色的分工（單核 B7）',
     cols: ['角色', '存什麼／做什麼', '會看能不能搶嗎？'],
     rows: [
       { id: 'rl-cur', cells: ['<code>_current</code>', '目前在 CPU 上跑的人；單核時<b>仍留在 ready queue 裡</b>當候選人', '—'] },
-      { id: 'rl-ci', cells: ['<code>cached_queue_index</code>', 'ready queue 裡有人的最小格號（第 4、5 回維護）', '不看，只管誰最優先'] },
-      { id: 'rl-nu', cells: ['<code>next_up()</code>', '取出最小格號的排頭；佇列全空時改回傳 <code>idle</code>', '不看，只挑第一名'] },
+      { id: 'rl-ci', cells: ['<code>cached_queue_index</code>', '有人的格子裡，最重要的那一格的編號（第 4、5 回維護）', '不看，只管誰最優先'] },
+      { id: 'rl-nu', cells: ['<code>next_up()</code>', '取出那一格的排頭；佇列全空時改回傳 <code>idle</code>', '不看，只挑第一名'] },
       { id: 'rl-ca', cells: ['<code>should_preempt</code> → <code>ready_q.cache</code>', '檢查目前執行緒能不能被搶，把最終決定寫進 <code>cache</code>（PendSV 只讀這格）', '<b>會看</b>（這一道才決定換不換）'], cls: 'hot' },
     ],
     caption: '前三個角色只負責「找出全場第一名」，最後一道 should_preempt 才決定第一名現在能不能上場。',
@@ -162,7 +166,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     problem: '上一節 main 是 preemptible，關卡第 ③ 條直接放行。如果目前的執行緒 <code>preempt</code> ≥ <code>0x80</code>，第 ③ 條就不成立。' +
       '這時 cache 留在原地，那個被擋下的重要執行緒什麼時候才能上場？' })
   .p(`回到上一節的四條：cooperative 或上鎖的執行緒，只要還能跑，① ② ③ 都不成立（新人不是 Meta-IRQ 時），走到 ${r('k-no', '④ 不換')}，cache 寫回自己。被擋下的執行緒仍在 ready queue 上，只是沒被寫進 cache。`)
-  .p(`它上場的時機有兩種。第一，目前的執行緒自己讓出。不論是 ${r('k-r2', '睡覺、等待、結束')}，還是呼叫 ${r('k-r1', '<code>k_yield</code>')}，核心呼叫 <code>update_cache</code> 時傳的 <code>preempt_ok</code> 都是 1。第 ① 條最先檢查，直接成立。` +
+  .p(`它上場的時機有兩種。第一，目前的執行緒自己讓出：睡覺、等待、結束和 <code>k_yield</code>，核心都用 ${r('k-r1', '<code>preempt_ok = 1</code>')} 呼叫 <code>update_cache</code>，走第 ① 條。` +
      `第二，上鎖的執行緒呼叫 ${r('k-unl', '<code>k_sched_unlock</code>')}：`,
      { cite: [[SCH, 'update_cache(thread == _current);'], [SCH, 'update_cache(1);', 674], [SCH, 'update_cache(1);', 258]] })
   .code({
@@ -176,15 +180,14 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .p('解鎖把 <code>sched_locked</code> 加回 0 之後，馬上重跑一次 <code>update_cache(0)</code>。這時第 ③ 條成立，cache 換成被擋下的那個人，<code>reschedule_locked</code> 接著換人。',
      { cite: ['zephyr/kernel/scheduler.c', 'z_sched_lock_reschedule(key);', 50] })
   .fig({
-    type: 'table', id: 'when', title: '被擋下的執行緒什麼時候上場',
-    cols: ['目前的執行緒做了什麼', 'should_preempt 走哪一條', 'cache'],
+    type: 'table', id: 'when', title: '被擋下的執行緒什麼時候上場：看誰呼叫 update_cache、傳什麼',
+    cols: ['目前的執行緒做了什麼', '誰呼叫 update_cache', 'preempt_ok', '走哪一條', 'cache'],
     rows: [
-      { id: 'k-no', cells: ['還在跑（cooperative 或已上鎖）', '④', '留在自己'], cls: 'bad' },
-      { id: 'k-r2', cells: ['睡覺、等待、結束', '①', '換成被擋下的人'] },
-      { id: 'k-r1', cells: ['<code>k_yield()</code>', '①', '換成被擋下的人'] },
-      { id: 'k-unl', cells: ['<code>k_sched_unlock()</code> 解到 0', '③', '換成被擋下的人'], cls: 'ok' },
+      { id: 'k-no', cells: ['還在跑（cooperative 或已上鎖），別人變成能跑', '<code>ready_thread</code>', '0：要看它肯不肯', '④', '留在自己'], cls: 'bad' },
+      { id: 'k-r1', cells: ['睡覺、等待、結束、<code>k_yield()</code>', '<code>unready_thread</code>、<code>halt_thread</code>、<code>z_sched_yield</code>', '1：它自己要走，不用問', '①', '換成被擋下的人'] },
+      { id: 'k-unl', cells: ['優先級 ≥ 0，<code>k_sched_unlock()</code> 解到 0', '<code>z_sched_lock_reschedule</code>', '0：要看它肯不肯', '③', '換成被擋下的人'], cls: 'ok' },
     ],
-    caption: '被擋下的高優先級執行緒一直待在 ready queue 裡排第一名；只要目前執行緒讓出或解開 sched_lock，重跑 update_cache 就會選中它。',
+    caption: '被擋下的高優先級執行緒一直待在 ready queue 裡排第一名；目前的執行緒讓出或解開鎖時，重跑 update_cache 就會選中它。只要知道是誰在呼叫，就能猜到走哪一條。',
   })
   .conclude('目前的執行緒 preempt ≥ 0x80 而且還能跑時，should_preempt 回傳 false，cache 留在它身上；它讓出或解鎖時，update_cache 才把 cache 換成被擋下的人。',
     { proof: '<code>B10</code>，main 在 <code>k_sched_lock()</code> 之後啟動優先級 -14 的 coop。解鎖前：coop 的 <code>thread_state</code>=<code>0x80</code>（已在佇列）、<code>cached_queue_index</code>=2（它的格號）、main 的 <code>preempt</code>=<code>0xff00</code>，但 <code>ready_q.cache</code> 仍是 main。解鎖後在 coop 入口：cache = current = coop' })
@@ -221,7 +224,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .verify('在 GDB 依序停在 <code>main</code>、<code>main.c</code> 的 <code>return 0;</code>、<code>thread_b_entry_point</code>，讀 <code>_kernel.ready_q.cache</code> 和 <code>current</code>：' +
     '<ol><li>main 開始時 cache = current = main（<code>0x20000250</code>）。</li>' +
     '<li>main 啟動 thread_a 之後，thread_a 排在 queues[23] 尾端，cache 仍是 main：比 main 不重要的人進佇列，不換人。</li>' +
-    '<li>main 結束後到 thread_b 入口，cache = current = thread_b（<code>0x20000060</code>）：目前的執行緒不能跑時，cache 換成 next_up 的人。</li>' +
+    '<li>main 結束後到 thread_b 入口，cache = current = thread_b（<code>0x20000060</code>）：目前的執行緒結束時，<code>update_cache(1)</code> 走第 ① 條，cache 換成 next_up 的人。</li>' +
     '<li>上鎖時 cache 留在 main，解鎖後才換成更重要的執行緒（<code>B10</code>，第 4 節）。Meta-IRQ：<code>B7</code> 沒有編進。</li></ol>',
     { fig: {
       type: 'table', id: 'vt', title: 'ready_q.cache 的變化（GDB，B7）',

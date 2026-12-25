@@ -12,9 +12,9 @@ const T = trace({
   scale: '不是玩具規模：方框上的值是在 QEMU 上用 GDB 讀到的真實值。',
   notes: [
     '數值來源：arm-zephyr-eabi-gdb 停在 run_tracing_workload、work.c:390（z_reschedule 之前）、demo_work_handler、k_sem_take 返回後（main.c:100）。中間幾步（例如 z_sched_wake 剛返回）沒有單獨停下，方框上的值沿用下一個量測點，已在該步說明。',
-    '這裡由 thread_a 送出工作。從 ISR 送出時 z_reschedule 不當場換人，改由 z_arm_exc_exit 設 PendSV（本頁沒有量測這條路）。',
+    '這裡由 thread_a 送出工作。從 ISR 送出時 z_reschedule 不當場換人，改由 z_arm_exc_exit 設 PendSV；這條路見連載第 6 回第 5 節（B10）。',
     '不涵蓋：k_work_delayable、cancel、flush、drain/plug、CONFIG_WORKQUEUE_WORK_TIMEOUT（B9 沒開）。',
-    '文字詳解見 codestory/06-irq/ 第 6 回。',
+    '文字詳解見連載第 6 回（左上角的連結）。',
   ],
 });
 
@@ -101,7 +101,7 @@ st('qsl.app', '<code>queue_submit_locked</code> 確認佇列已啟動、沒有�
   focus: ['wq.pend'], active: [], hw: ['wq.pend'],
   deep: '<code>node</code> 是 <code>struct k_work</code> 的第一個欄位，所以 <code>&amp;demo_work.node</code> 和 <code>&amp;demo_work</code> 是同一個位址。',
 });
-set({ sch: 'z_sched_wake', 'wq.nq': '空', wt: 'QUEUED（0x80）', 'kern.cache': 'sysworkq' });
+set({ sch: 'z_sched_wake', 'wq.nq': '空', wt: '在 ready queue（0x80）', 'kern.cache': 'sysworkq' });
 st('nq.wake', '<code>notify_queue_locked</code> 呼叫 <code>z_sched_wake(&amp;queue-&gt;notifyq)</code>：取出睡在 <code>notifyq</code> 上的 sysworkq，放進 ready queue。它的優先級 -1 比 thread_a 的 7 重要，所以 <code>ready_q.cache</code> 變成 sysworkq（此時還在 <code>work_lock</code> 鎖內，<code>demo_work</code> 的 <code>QUEUED</code> 與 <code>queue</code> 下一步返回後才填上）。這一步沒有單獨停下，值是在 work.c:390 量到的（thread_state 0x80、<code>pended_on</code> 0x0、cache <code>0x20000498</code>）。', {
   short: '叫醒工作執行緒', simple: '把睡著的工作執行緒叫醒；因為它比較重要，它成了下一個該跑的人。',
   focus: ['wq.nq', 'kern.cache'], active: ['w-wk', 'w-c'], hw: ['wq.nq', 'kern.cache'],
@@ -129,8 +129,8 @@ st('main.get', 'sysworkq 從 <code>z_sched_wait</code> 返回，回到迴圈開�
   deep: '<code>CONTAINER_OF(node, struct k_work, node)</code> 從 <code>node</code> 的位址算回整個 <code>struct k_work</code>；偏移是 0，位址不變。',
 });
 set({ hd: '執行中，IPSR = 0' });
-st('main.call', '放開 <code>work_lock</code> 之後呼叫 <code>handler(work)</code>：<code>demo_work_handler</code> 在 sysworkq 這個執行緒裡執行，IPSR = 0，可以等待。<code>bt</code>：<code>demo_work_handler</code> ← <code>work_queue_main</code>（work.c:754）← <code>z_thread_entry</code>。', {
-  lane: 1, short: '呼叫 handler', simple: '工作執行緒呼叫那件工作的函式；這是一般執行緒，不是中斷，所以可以等待。',
+st('main.call', '放開 <code>work_lock</code> 之後呼叫 <code>handler(work)</code>：<code>demo_work_handler</code> 在 sysworkq 這個執行緒裡執行，IPSR = 0，可以等待。但它返回之前，排在後面的工作都不能執行：整個佇列只有這一個執行緒。<code>bt</code>：<code>demo_work_handler</code> ← <code>work_queue_main</code>（work.c:754）← <code>z_thread_entry</code>。', {
+  lane: 1, short: '呼叫 handler', simple: '工作執行緒呼叫那件工作的函式；這是一般執行緒，不是中斷，所以可以等待，但後面的工作會跟著等。',
   focus: ['hd'], active: ['t-h'],
 });
 set({ hd: '', 'wq.f': '0x1', 'work.f': '0x0' });

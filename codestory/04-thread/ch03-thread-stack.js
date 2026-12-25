@@ -12,6 +12,9 @@ const INIT = 'zephyr/kernel/init.c';
 const TAGS = 'zephyr/include/zephyr/linker/section_tags.h';
 const MPUK = 'zephyr/arch/arm/core/mpu/Kconfig';
 const SOCK = 'zephyr/soc/ti/lm3s6965/Kconfig';
+const COMK = 'zephyr/arch/common/Kconfig';
+const ARMK = 'zephyr/arch/arm/Kconfig';
+const ATC = 'zephyr/arch/arm/core/cortex_m/thread.c';
 const ENT = 'zephyr/kernel/sys/thread_entry.c';
 
 // z_main_stack 頂端 48 B（低位址在左）
@@ -67,7 +70,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       { id: 'p-msp', label: 'MSP', at: 's-idle' },
       { id: 'p-top', label: 'main 的頂端', at: 's-main:end' },
     ],
-    caption: 'linker 把三塊堆疊依序排在一起，中間沒有空隙。中斷堆疊（MSP）的頂端，就是 idle 堆疊的底部。',
+    caption: '連結器把三塊堆疊依序排在一起，中間沒有空隙。中斷堆疊（MSP）的頂端，就是 idle 堆疊的底部。',
   })
   .conclude('main 和 idle 的堆疊是 noinit 區段裡的全域陣列，位址和大小在連結期就固定了。',
     { proof: '<code>nm -S</code>：<code>z_idle_stacks</code> <code>0x20000b58</code> 大小 <code>0x100</code>、<code>z_main_stack</code> <code>0x20000c58</code> 大小 <code>0x400</code>（頂端 <code>0x20001058</code>）、<code>z_interrupt_stacks</code> <code>0x20000358</code>；GDB <code>info symbol 0x20000c58</code> → <code>z_main_stack in section noinit</code>' })
@@ -80,7 +83,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .p('Cortex-M 的 <code>arch.h</code> 決定這段保護區的大小。注意上方的註解圖：保護區在堆疊物件的最底部，API 拿到的緩衝區從它上面開始。')
   .code({
     file: AH, fn: '* |        ...          |', near: 196, end: 'that is using the Floating Point services.',
-    to: '#endif', toNear: 213,
+    to: '#endif', toNear: 213, title: 'MPU_GUARD_ALIGN_AND_SIZE 與它的註解圖（arch.h 節錄）',
     focus: {
       guard: { has: '* |  MPU Guard,         |', refs: ['g-guard'] },
       zero:  { has: '#define MPU_GUARD_ALIGN_AND_SIZE 0', near: 212, refs: ['g-guard'] },
@@ -89,8 +92,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .p(`<code>B1</code> 沒有 <code>CONFIG_MPU_STACK_GUARD</code>，所以走最後的 <code>#else</code>：${r('g-guard', '保護區大小是 0')}。` +
      '同一個檔案也只在開了 <code>MPU_STACK_GUARD</code> 時才定義 <code>ARCH_KERNEL_STACK_RESERVED</code>；沒定義時，上一節的 <code>K_KERNEL_STACK_RESERVED</code> 就是 0。',
      { cite: [[AH, '#define ARCH_KERNEL_STACK_RESERVED', 272], [TS, '((size_t)0)', 96]] })
-  .p('這不是 <code>B1</code> 忘了打開。<code>MPU_STACK_GUARD</code> 這個選項包在 <code>if ARM_MPU</code> 裡；而 <code>B1</code> 的 SoC lm3s6965 的 Kconfig 沒有 select <code>CPU_HAS_ARM_MPU</code>，所以這個選項<b>根本無法開啟</b>。',
-     { cite: [[MPUK, 'if ARM_MPU', 22], [SOCK, 'config SOC_TI_LM3S6965']] })
+  .p('這不是 <code>B1</code> 忘了打開。這個選項要先有 <code>ARM_MPU</code> 才會出現，而 <code>ARM_MPU</code> 又要晶片的 Kconfig 先宣告「我有 MPU」（用 <code>select CPU_HAS_ARM_MPU</code>；<code>select</code> 的意思是「選了我，就順便打開它」）。lm3s6965 的 Kconfig 沒有這樣宣告，所以這個選項<b>無法開啟</b>（Kconfig 的規則見 Ch2 第 5 回）。',
+     { cite: [[MPUK, 'if ARM_MPU', 22], [COMK, 'depends on CPU_HAS_MPU', 81], [ARMK, 'config CPU_HAS_ARM_MPU'], [SOCK, 'config SOC_TI_LM3S6965']] })
   .fig({
     type: 'memory', id: 'guard', title: 'z_main_stack 物件（B1）',
     states: [
@@ -105,8 +108,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ],
     caption: '第二個狀態只是對照，B1 不會走到。',
   })
-  .aside('一般資料提到 Zephyr 的執行緒時，常說「堆疊底部有 MPU guard」。這要看硬體：<code>B1</code> 的 lm3s6965 沒有宣告 MPU，所以沒有 guard。Ch10 需要 MPU，所以改用 <code>mps2/an385</code>（<code>soc/arm/mps2/Kconfig</code> 有 select <code>CPU_HAS_ARM_MPU</code>）。', { kind: 'warn', title: '和一般說法不同' })
-  .conclude('B1 的堆疊物件沒有保護區：MPU_GUARD_ALIGN_AND_SIZE 是 0，因為 lm3s6965 沒有 MPU，這個選項根本無法開啟。',
+  .aside('一般資料提到 Zephyr 的執行緒時，常說「堆疊底部有 MPU guard」。這要看 Zephyr 有沒有替那顆晶片宣告 MPU：lm3s6965 的設定沒有宣告，所以 <code>B1</code> 沒有 guard。Ch10 需要 MPU，所以改用 <code>mps2/an385</code>（<code>soc/arm/mps2/Kconfig</code> 有 select <code>CPU_HAS_ARM_MPU</code>）。', { kind: 'warn', title: '和一般說法不同' })
+  .conclude('B1 的堆疊物件沒有保護區：MPU_GUARD_ALIGN_AND_SIZE 是 0，因為 Zephyr 的 lm3s6965 設定沒有宣告 MPU，保護區的選項無法開啟。',
     { proof: '<code>B1</code> 的 <code>.config</code> 沒有 <code>CONFIG_MPU_STACK_GUARD</code>、<code>CONFIG_ARM_MPU</code>；<code>z_main_stack</code> 物件大小 <code>0x400</code> = 1024，正好等於 <code>CONFIG_MAIN_STACK_SIZE</code>，沒有多出保留區' })
 
   // ── 3 ────────────────────────────────────────────────

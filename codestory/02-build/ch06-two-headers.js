@@ -69,8 +69,8 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 
   // ── 3 ────────────────────────────────────────────────
   .section('讓 console 找到 UART0 這個裝置', {
-    goal: '<code>uart_console.c</code> 被編進來，而且它的 <code>uart_console_dev</code> 在編譯期就等於 UART0 的 <code>struct device</code> 位址 <code>0x2124</code>。',
-    problem: 'console 要把字元送到某一個 UART，但哪一個要看板子：<code>B1</code> 的板子檔用 <code>chosen { zephyr,console = &amp;uart0; }</code> 指定。' +
+    goal: '<code>uart_console.c</code> 被編進來，而且它的 <code>uart_console_dev</code> 在編譯期就綁定到 UART0 的 <code>struct device</code>（連結後的位址是 <code>0x2124</code>）。',
+    problem: 'console（接收 <code>printk</code> 的字、再送出去的程式）要把字元送到某一個 UART，但哪一個要看板子：<code>B1</code> 的板子檔用 <code>chosen { zephyr,console = &amp;uart0; }</code> 指定。' +
       '這一個檔案要同時用到兩份產物：<b>Kconfig 決定它要不要編</b>（<code>CONFIG_UART_CONSOLE</code>），<b>DTS 決定它用哪個裝置</b>（<code>zephyr,console</code>）。而裝置物件 <code>struct device</code> 是在 <code>uart_stellaris.c</code> 裡定義的，console 要能用一個名字引用到它。' })
   .code({
     file: UCC, fn: 'zephyr_library_sources_ifdef(CONFIG_UART_CONSOLE uart_console.c)', end: 'zephyr_library_sources_ifdef(CONFIG_UART_CONSOLE uart_console.c)',
@@ -100,7 +100,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ],
     caption: '和第 3 回直接展開成整數不同，DEVICE_DT_GET 展開成外部變數的位址 &__device_dts_ord_18，由連結器填入最終位址 0x2124。',
   })
-  .p(`裝置物件的名字用的是第 2 回 edtlib 排的依賴序號：UART0 是 18 號，所以叫 ${r('c-dev', '<code>__device_dts_ord_18</code>')}。<code>uart_stellaris.c</code> 定義它時用同一套規則（第 3 回 <code>-E</code> 的結果裡就有 <code>struct device __device_dts_ord_18</code>），兩個檔案不必互相認識，連結器把名字對上。<code>uart_console_dev</code> 宣告成 <code>static const struct device *const</code>，指標本身也是常數，所以編譯器直接把 <code>0x2124</code> 放進 <code>console_out</code> 的常數池（一條 Thumb 指令放不下 32 位元常數，編譯器把它放在函式尾巴，用 <code>ldr rX, [pc, #…]</code> 讀進來），執行時不必讀一個指標變數。`,
+  .p(`裝置物件的名字用的是第 2 回 edtlib 排的依賴序號：UART0 是 18 號，所以叫 ${r('c-dev', '<code>__device_dts_ord_18</code>')}。<code>uart_stellaris.c</code> 定義它時用同一套規則（第 3 回 <code>-E</code> 的結果裡就有 <code>struct device __device_dts_ord_18</code>），兩個檔案不必互相認識，連結器把名字對上。<code>uart_console_dev</code> 宣告成 <code>static const struct device *const</code>，指標本身也是常數，所以編譯器不另外讀這個變數，直接在 <code>console_out</code> 的常數池替這個位址留一格（一條 Thumb 指令放不下 32 位元常數，編譯器把它放在函式尾巴，用 <code>ldr rX, [pc, #…]</code> 讀進來）。連結後，這一格的內容就是 <code>0x2124</code>。`,
      { cite: [ORD, '#define DT_DEP_ORD(node_id) DT_CAT(node_id, _ORD)'] })
   .p('同樣是 DT 巨集，第 3 回的位址直接變成整數，這裡卻變成一個外部變數的位址，需要<b>重定位（relocation）</b>：編譯單一 <code>.c</code> 時還不知道外部變數最後排在哪個位址，編譯器先在 <code>.o</code> 留個空位與記號，等連結器排好所有檔案再把真正位址填進去。兩條路線的差別在「值在哪個階段才知道」：')
   .fig({
@@ -117,13 +117,13 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   })
   .aside('<code>Z_DEVICE_DT_DEV_ID</code> 只有在編可載入擴充（<code>LL_EXTENSION_BUILD</code>）且開了 <code>CONFIG_LLEXT_EXPORT_DEV_IDS_BY_HASH</code> 時才改用節點路徑的雜湊值。<code>B1</code> 兩者都沒有，用的是序號，所以第一個分支灰掉。',
      { kind: 'deep' })
-  .conclude('CONFIG_UART_CONSOLE 讓 uart_console.c 被編，DT_CHOSEN(zephyr_console) 經 DEVICE_DT_GET 變成 &__device_dts_ord_18；console_out 裡這個位址是一個寫死的常數 0x2124。',
+  .conclude('CONFIG_UART_CONSOLE 讓 uart_console.c 被編，DT_CHOSEN(zephyr_console) 經 DEVICE_DT_GET 變成 &__device_dts_ord_18；連結後，console_out 裡這個位址是一個寫死的常數 0x2124。',
     { proof: '<code>nm</code>：<code>00002124 R __device_dts_ord_18</code>；<code>objdump -d</code> 的 <code>console_out</code>：<code>95e: ldr r5, [pc, #28]</code>，常數池 <code>97c: .word 0x00002124</code>' })
 
   // ── 4 ────────────────────────────────────────────────
   .section('把一個字元送到 0x4000c000', {
     goal: '開機時印出的第一個字元 <code>*</code>，最後由一條 <code>str</code> 指令寫進位址 <code>0x4000c000</code>。',
-    problem: '前面講的都是「編譯期」：巨集變成數字，數字變成 flash 裡的常數。要確認整條路是真的通的，得在執行期看它：<code>printk</code> 交給 console，console 交給裝置 <code>0x2124</code>，裝置的 config 給出暫存器位址。' +
+    problem: '前面講的都是建置時的事：巨集變成數字，數字變成 flash 裡的常數。要確認整條路是真的通的，得在執行期看它：<code>printk</code> 交給 console，console 交給裝置 <code>0x2124</code>，裝置的 config 給出暫存器位址。' +
       '每一步拿到的值，都應該是前五回算好的那些常數，<b>沒有任何一步在執行期查表或解析</b>。' })
   .code({
     file: US, fn: 'static void uart_stellaris_poll_out(const struct device *dev,',
@@ -133,7 +133,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     },
   })
   .p(`<code>dev</code> 是 <code>0x2124</code>，${r('e-cfg', '<code>dev-&gt;config</code>')} 是第 3 回那 8 個位元組 <code>uart_stellaris_dev_cfg_0</code>（<code>0x22c0</code>），<code>config-&gt;uart</code> 就是 <code>0x4000c000</code>。` +
-     `<code>struct _uart</code> 的第一個欄位是資料暫存器 <code>dr</code>，偏移 0，所以 ${r('e-dr', '寫 <code>dr</code>')} 就是寫 <code>0x4000c000</code>。編譯後只有 7 條指令：`)
+     `<code>struct _uart</code> 的第一個欄位是資料暫存器 <code>dr</code>，偏移 0，所以 ${r('e-dr', '寫 <code>dr</code>')} 就是寫 <code>0x4000c000</code>。這個位址後面不是記憶體，是 UART0 的硬體：CPU 往這裡寫一個數，UART0 就把它當成一個字元送出去。編譯後只有 7 條指令：`)
   .fig({
     type: 'table', id: 'asm',
     cols: ['位址', '指令', '在做什麼', 'GDB 讀到'],
@@ -146,10 +146,23 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ],
     caption: '<code>poll_tx_ready</code> 被內聯進來了（編譯器把它的本體直接貼進呼叫處，不再呼叫）。整個函式沒有任何查表，所有位址都是從 flash 裡的常數一層一層讀出來的。',
   })
+  .fig({
+    type: 'table', id: 'life',
+    title: '0x4000c000 在每個階段的樣子（由上往下是時間）',
+    cols: ['階段', '它在哪裡', '誰做的'],
+    rows: [
+      { cells: ['設定階段', '<code>devicetree_generated.h</code> 的一行 <code>#define</code>', '<code>gen_defines.py</code>（第 3 回）'] },
+      { cells: ['編譯期', '<code>uart_stellaris_dev_cfg_0</code> 的初值，一個整數', '前處理器展開巨集，編譯器寫進 <code>.o</code>'] },
+      { cells: ['連結期', 'flash 的 <code>0x22c0</code>', '連結器決定結構放在哪裡'] },
+      { id: 'l-run', cells: ['執行期', '先讀進 <code>r3</code>，再當成 <code>str</code> 的目的地', 'CPU 執行上面的 7 條指令'], cls: 'hot' },
+      { cells: ['硬體', 'UART0 收到這次寫入，送出一個字元', 'UART0'] },
+    ],
+    caption: '前三列都在你的電腦上做完，板子上只剩最後兩列。',
+  })
   .aside('第一個字元是 <code>*</code>，因為 <code>B1</code> 開了 <code>CONFIG_BOOT_BANNER</code>，開機會先 <code>printk</code> 一行 <code>*** Booting Zephyr OS build … ***</code>，之後 <code>main()</code> 才印 <code>Hello World!</code>。<code>uart_console_init</code> 把 <code>console_out</code> 同時裝成 printk 和 <b>stdout</b>（C 標準輸出的預設出口，例如 <code>printf</code> 送字元去的地方）的出口（<code>CONFIG_PRINTK</code>、<code>CONFIG_STDOUT_CONSOLE</code> 都是 y），所以兩者走同一條路。',
      { kind: 'deep' })
   .conclude('printk 的第一個字元經 console_out → uart_poll_out → uart_stellaris_poll_out，dev 是 0x2124，config 是 0x22c0，最後 str r1, [r3] 把 0x2a 寫進 0x4000c000。',
-    { proof: 'GDB（<code>west build -d build -t debugserver</code>，斷點 <code>*0x1d9a</code>）：<code>uart_stellaris_poll_out (dev=0x2124 &lt;__device_dts_ord_18&gt;, c=42 \'*\')</code>；<code>r3(uart)=0x4000c000</code>；<code>dev-&gt;config=0x22c0</code>；<code>dev-&gt;name=uart@4000c000</code>；<code>x/2wx 0x22c0</code> → <code>0x4000c000 0x00b71b00</code>；呼叫鏈 <code>printk</code> → <code>vprintk</code> → <code>__l_vfprintf</code> → <code>console_out</code> → <code>uart_poll_out</code>',
+    { proof: 'GDB（<code>west build -d build -t debugserver</code>，另一個終端機用 GDB 開 <code>build/zephyr/zephyr.elf</code>，輸入 <code>target remote :1234</code>，斷點 <code>*0x1d9a</code>）：<code>uart_stellaris_poll_out (dev=0x2124 &lt;__device_dts_ord_18&gt;, c=42 \'*\')</code>；<code>r3(uart)=0x4000c000</code>；<code>dev-&gt;config=0x22c0</code>；<code>dev-&gt;name=uart@4000c000</code>；<code>x/2wx 0x22c0</code> → <code>0x4000c000 0x00b71b00</code>；呼叫鏈 <code>printk</code> → <code>vprintk</code> → <code>__l_vfprintf</code> → <code>console_out</code> → <code>uart_poll_out</code>',
       cite: [[UC, '__printk_hook_install(console_out);'], [US, 'return (config->uart->fr & UARTFR_TXFE);']] })
 
   // ── 5 ────────────────────────────────────────────────
@@ -184,13 +197,13 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     caption: 'DT 巨集 .h 指 devicetree_generated.h。兩份標頭檔分別經由 -I 和 -imacros 進入編譯。edt.pickle 同時餵給 C 巨集和 Kconfig，所以它必須最先產生。',
   })
   .p(`從 ${r('w-west', '<code>west build</code>')} 出發，設定階段先造出 ${r('w-pk', '<code>edt.pickle</code>')}，再分流產生 ${r('w-dth', '<code>devicetree_generated.h</code>')} 與 ${r('w-ac', '<code>autoconf.h</code>')}，最後在 ${r('w-cc', '106 次 gcc 編譯')} 匯入成 ${r('w-elf', '<code>zephyr.elf</code>')}。燒進 flash 的內容裡，沒有 DTS 檔、沒有 Kconfig 檔、也沒有 pickle（<code>zephyr.elf</code> 的符號表另外列了 284 個 <code>CONFIG_*</code> 的值，但符號表不會燒進 flash）。留下來的是被編譯器「烤」進去的常數：<code>0x22c0</code> 的 <code>{0x4000c000, 12000000}</code>、<code>console_out</code> 常數池裡的 <code>0x2124</code>、以及因為 <code>CONFIG_UART_STELLARIS=y</code> 才存在的 <code>uart_stellaris_poll_out</code> 這 7 條指令。`)
-  .conclude('Zephyr 的建置在 CMake 設定階段把硬體描述和功能選擇都算成常數：DTS 先變成 edt.pickle，再分流成 DT 巨集和 Kconfig 的依賴；最後 hello_world 的輸出走的每一步都是編譯期決定好的。',
+  .conclude('Zephyr 的建置在 CMake 設定階段把硬體描述和功能選擇都算成常數：DTS 先變成 edt.pickle，再分流成 DT 巨集和 Kconfig 的依賴；最後 hello_world 的輸出走的每一步都是建置時決定好的。',
     { proof: '<code>west build -d build -t run</code> 的 QEMU 輸出：<code>*** Booting Zephyr OS build v4.5.0-5778-gf6d6c71e94a3 ***</code>、<code>Hello World! qemu_cortex_m3/ti_lm3s6965</code>' })
 
   .verify('<ol>' +
     '<li><code>-imacros …/autoconf.h</code> 出現在 106/106 條編譯指令；<code>-I …/include/generated</code> 也是 106/106：兩份產物都進得了每個 .c。</li>' +
     '<li><code>uart_console.c</code> 在 <code>compile_commands.json</code> 裡（<code>CONFIG_UART_CONSOLE=y</code>）；<code>DT_CHOSEN_zephyr_console</code> → <code>DT_N_S_soc_S_uart_4000c000</code>。</li>' +
-    '<li><code>nm</code>：<code>__device_dts_ord_18</code> 在 <code>0x2124</code>；<code>console_out</code> 的常數池是 <code>0x00002124</code>：裝置引用在編譯期就決定了。</li>' +
+    '<li><code>nm</code>：<code>__device_dts_ord_18</code> 在 <code>0x2124</code>；<code>console_out</code> 的常數池是 <code>0x00002124</code>：裝置引用在建置時就決定了（編譯器留記號，連結器填位址）。</li>' +
     '<li>GDB 在 <code>uart_stellaris_poll_out</code> 的 <code>str</code>：<code>dev=0x2124</code>、<code>config=0x22c0</code>、<code>r3=0x4000c000</code>、<code>r1=0x2a</code>：第一個字元寫進 UART0 的資料暫存器。</li>' +
     '<li>QEMU 印出 <code>*** Booting Zephyr OS build …</code> 和 <code>Hello World! qemu_cortex_m3/ti_lm3s6965</code>。</li></ol>')
   .emit();

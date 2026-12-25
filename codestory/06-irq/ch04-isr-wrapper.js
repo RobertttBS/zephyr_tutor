@@ -16,7 +16,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   // ── 1 ────────────────────────────────────────────────
   .section('讓 39 號中斷真的發生一次', {
     goal: '測試程式在執行途中被 IRQ 39 打斷，CPU 存好現場，跳到向量表第 55 格。',
-    problem: 'QEMU 裡沒有真的硬體會送 IRQ 39。要測試，得用軟體讓 NVIC 以為 39 號「有事發生」。NVIC 對每一號中斷有一個 pending 位元，設成 1 就等於硬體送了信號；只要那一號已經打開、優先級夠，CPU 就會接手。' })
+    problem: 'QEMU 裡沒有真的硬體會送 IRQ 39。要測試，得用軟體讓 NVIC 以為 39 號「有事發生」。NVIC 對每一號中斷有一個 pending 位元（Ch4 說的「掛號」，寫的就是 PendSV 的這種位元），設成 1 就等於硬體送了信號；只要那一號已經打開、優先級夠，CPU 就會接手。' })
   .code({
     file: IU, fn: 'static inline void trigger_irq(int irq)', near: 60,
     focus: { pend: { has: 'NVIC_SetPendingIRQ(irq);', refs: ['t-pend'] } },
@@ -38,7 +38,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     caption: '硬體自動把被中斷執行緒的 8 個暫存器存進 PSP，並切到 MSP 跑 _isr_wrapper，LR 則換成返回暗號 0xfffffffd。',
   })
   .conclude('NVIC 的 pending 位元被設起後，CPU 存好 8 個暫存器、改用中斷堆疊，跳到第 55 格的 _isr_wrapper，此時 IPSR = 55。',
-    { proof: '<code>_isr_wrapper</code> 斷點：<code>p/x $xpsr &amp; 0x1ff</code> → <code>0x37</code>；<code>$lr</code> = <code>0xfffffffd</code>；<code>$msp</code> = <code>0x200012d0</code>（<code>z_interrupt_stacks</code> 從 <code>0x20000ad0</code> 起 2048 B）；<code>x/8wx $psp</code> → <code>0xa 0x80 0xe000e100 0x41 0x11d9 0x358d 0x272 0x01000000</code>，第 7 個字 <code>0x272</code> → <code>test_irq + 50</code>' })
+    { proof: '<code>_isr_wrapper</code> 斷點，停第二次時（第一次是 IRQ 40 的 <code>isr3</code>，IPSR = <code>0x38</code>）：<code>p/x $xpsr &amp; 0x1ff</code> → <code>0x37</code>；<code>$lr</code> = <code>0xfffffffd</code>；<code>$msp</code> = <code>0x200012d0</code>（<code>z_interrupt_stacks</code> 從 <code>0x20000ad0</code> 起 2048 B）；<code>x/8wx $psp</code> → <code>0xa 0x80 0xe000e100 0x41 0x11d9 0x358d 0x272 0x01000000</code>，第 7 個字 <code>0x272</code> → <code>test_irq + 50</code>' })
 
   // ── 2 ────────────────────────────────────────────────
   .section('從沒有參數的入口算出自己是第幾號', {
@@ -73,7 +73,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     caption: '從 10dc 到 10f6 共 10 條指令：先由 IPSR 減 16 算出第幾格，左移 3 位（×8）取出 arg 與 isr 呼叫，最後尾端跳轉到 z_arm_exc_exit。',
   })
   .conclude('_isr_wrapper 用一條 mrs 讀出 IPSR，減 16 得到 IRQ 號碼；B8 觸發 IRQ 39 時讀到 55，減 16 是 39。',
-    { proof: '單步到 <code>0x10e4</code>（<code>subs</code> 之前）：<code>p/x $r3</code> → <code>0x37</code>；之後 r0、r1 取到的正是第 39 格的內容（下一節）' })
+    { proof: '接著單步到 <code>0x10e4</code>（<code>subs</code> 之前）：<code>p/x $r3</code> → <code>0x37</code>；之後 r0、r1 取到的正是第 39 格的內容（下一節）' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('查表，帶著參數呼叫真正的 ISR', {
@@ -104,13 +104,13 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     caption: '每格 8 B（arg 在 +0、isr 在 +4），所以第 39 格起點就是表頭加上 39 × 8 = 312 B。',
   })
   .conclude('_isr_wrapper 把 _sw_isr_table[39] 的 arg 放進 r0、isr 放進 r1 再 blx r1；isr4 收到的參數是 0xca55e77e。',
-    { proof: '單步到 <code>blx r1</code> 前：<code>$r0</code> = <code>0xca55e77e</code>、<code>$r1</code> = <code>0x125</code>（<code>isr4 + 1</code>）；表頭在 <code>0x2000003c</code>，第 39 格在 <code>0x20000174</code>；<code>isr4</code> 斷點 <code>bt</code>：<code>#1 0x000010f2 in _isr_wrapper () at isr_wrapper.c:81</code>，<code>#2 &lt;signal handler called&gt;</code>' })
+    { proof: '再單步到 <code>blx r1</code> 前：<code>$r0</code> = <code>0xca55e77e</code>、<code>$r1</code> = <code>0x125</code>（<code>isr4 + 1</code>）；表頭在 <code>0x2000003c</code>，第 39 格在 <code>0x20000174</code>；<code>isr4</code> 斷點 <code>bt</code>：<code>#1 0x000010f2 in _isr_wrapper () at isr_wrapper.c:81</code>，<code>#2 &lt;signal handler called&gt;</code>' })
 
   // ── 4 ────────────────────────────────────────────────
   .section('結束前決定要不要換執行緒', {
     goal: 'ISR 做完後，如果它讓某個更重要的執行緒變成能跑，返回時就換成那個執行緒；否則回到被打斷的地方。',
-    problem: 'ISR 可能喚醒一個等待中的執行緒（例如對信號量 give）。如果那個執行緒比被打斷的更重要，就該換它跑。' +
-      '但現在還在例外處理裡，堆疊是 MSP，而且可能還有別的 ISR 疊在下面（巢狀中斷），不能在這裡直接換。Ch4 用過的辦法是：設 PendSV，讓換人這件事等所有 ISR 都結束後才發生。' })
+    problem: 'ISR 可能叫醒一個等待中的執行緒（例如對 semaphore 做 give）。如果那個執行緒比被打斷的更重要，就該換它跑。' +
+      '但現在 ISR 還沒返回：底下可能還壓著別的 ISR（巢狀中斷），被打斷執行緒的 r4–r11 也要等 ISR 返回才確定還原，不能在這裡直接換。Ch4 用過的辦法是：設 PendSV，讓換人這件事等所有 ISR 都結束後才發生。' })
   .code({
     file: EX, fn: 'Z_GENERIC_SECTION(.text._HandlerModeExit) void z_arm_exc_exit(void)',
     skip: [['/* PENDSVSET is write-one-to-set and writing zero to the', '*/']],
@@ -119,22 +119,22 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       set: { has: 'SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;', refs: ['x-icsr'] },
     },
   })
-  .p(`Ch5 講過，每次有執行緒變成能跑，排程器都會把「下一個該跑的人」寫進 ${r('x-cache', '<code>_kernel.ready_q.cache</code>')}。這裡只比一件事：它是不是${r('x-cur', '目前的執行緒')}。不同，就把 ${r('x-icsr', '<code>ICSR</code> 的 PENDSVSET 位元')}設 1；PendSV 的優先級最低，所以它會等目前和所有疊在下面的 ISR 都返回後才執行，在那裡換人。` +
+  .p(`Ch5 講過，每次有執行緒變成能跑，排程器都會把「下一個該跑的人」寫進 ${r('x-cache', '<code>_kernel.ready_q.cache</code>')}。這裡只比一件事：它是不是${r('x-cur', '目前的執行緒')}。不同，就把 ${r('x-icsr', '<code>ICSR</code> 的 PENDSVSET 位元')}設 1；PendSV 的中斷優先級最低，所以它會等目前和所有疊在下面的 ISR 都返回後才執行，在那裡換人。` +
      '<code>_isr_wrapper</code> 用 <code>b.w</code> 跳過來，不是 <code>bl</code>：<code>z_arm_exc_exit</code> 結束時的 <code>bx lr</code> 直接用 EXC_RETURN 返回執行緒。',
      { cite: [WR, 'z_arm_exc_exit();'] })
   .fig({
     type: 'struct', id: 'exit', name: '進入 z_arm_exc_exit 時（GDB，IRQ 39）',
     fields: [
       { id: 'x-ipsr', name: 'IPSR', val: '0x37', note: '仍在處理 IRQ 39' },
-      { id: 'x-cache', name: '_kernel.ready_q.cache', val: 'ztest_thread' },
-      { id: 'x-cur', name: '_kernel.cpus[0].current', val: 'ztest_thread' },
+      { id: 'x-cache', name: '_kernel.ready_q.cache', val: 'ztest_thread', note: '下一個該跑的還是它' },
+      { id: 'x-cur', name: '_kernel.cpus[0].current', val: 'ztest_thread', note: '執行測試案例的執行緒，也就是被打斷的那一個' },
       { id: 'x-icsr', name: 'ICSR', val: '0x0400f837', note: '第 28 位 PENDSVSET = 0：不換人', cls: 'ok' },
       { id: 'x-lr', name: 'LR', val: '0xfffffffd', note: 'bx lr 時回到 test_irq + 50' },
     ],
-    caption: '只要 ISR 沒有喚醒更高優先級的執行緒，ready_q.cache 就仍等於 current，PENDSVSET 維持 0，bx lr 直接回到被中斷的那一行。',
+    caption: '只要 ISR 沒有叫醒更重要的執行緒，ready_q.cache 就仍等於 current，PENDSVSET 維持 0，bx lr 直接回到被中斷的那一行。',
   })
-  .aside('第一次在 <code>z_arm_exc_exit</code> 停下時，IPSR 是 15 而不是 55，呼叫者是 <code>sys_clock_isr</code>：<code>isr4</code> 正在 <code>printk</code> 時，SysTick 到期並打斷了它。SysTick 的優先級位元組比 IRQ 39 的 <code>0x40</code> 小，比較重要，所以可以插隊，這就是巢狀中斷。' +
-    '這也是 <code>z_arm_exc_exit</code> 只設 PendSV、不直接換人的原因：SysTick 的那一次收尾時，底下還壓著 <code>isr4</code>。',
+  .aside('先停在 <code>isr4</code>，再設 <code>z_arm_exc_exit</code> 斷點。這樣第一次停下時，IPSR 是 15 而不是 55，呼叫者是 <code>sys_clock_isr</code>：<code>isr4</code> 正在 <code>printk</code> 時，SysTick 到期並打斷了它。SysTick 的優先級位元組比 IRQ 39 的 <code>0x40</code> 小，比較重要，所以可以插隊，這就是巢狀中斷。' +
+    '這也是 <code>z_arm_exc_exit</code> 只設 PendSV、不直接換人的原因：SysTick 的那一次收尾時，底下還壓著 <code>isr4</code>。什麼時候被插隊和執行速度有關，你跑的時候不一定會遇到。',
     { kind: 'deep', title: '進階（可跳過）：GDB 看到的巢狀中斷' })
   .conclude('z_arm_exc_exit 只在 ready_q.cache 和 current 不同時設 PendSV；IRQ 39 結束時兩者都是 ztest_thread，不設 PendSV，返回 test_irq 繼續。',
     { proof: '<code>_isr_wrapper+0x16</code>（<code>0x10f2</code>）單步進 <code>z_arm_exc_exit</code>：IPSR <code>0x37</code>、<code>cache</code> = <code>current</code> = <code>0x20000250</code>、<code>ICSR</code> = <code>0x0400f837</code>（bit 28 = 0）' })

@@ -2,7 +2,7 @@
   "title": "Ch5：確定性排程器",
   "subtitle": "next_up() 怎麼在 O(1) 時間內選出下一個執行緒？用 synchronization 範例的三個執行緒，從優先級數字一路追到時間片輪轉",
   "gist": "Zephyr 把每個優先級做成一條佇列，用一個 32 位元的 bitmask 記住哪些佇列有人，再用一條 rbit 加一條 clz 找出最高的那一格；誰能搶走 CPU 由優先級的正負和 sched_locked 決定，同一優先級靠時間片輪流。",
-  "intro": "<p>本章用的 build 是 <code>B7</code>（<code>qemu_cortex_m3</code> / <code>samples/synchronization</code>），不是前面幾章的 <code>B1</code>。兩者的 board 和排程設定完全相同（<code>SCHED_MULTIQ=y</code>、<code>TIMESLICING=y</code>、<code>NUM_METAIRQ_PRIORITIES=0</code>），差別只在執行緒數量：<code>B1</code> 的 hello_world 只有 main 一個執行緒會進 ready queue，bitmask 永遠只有一個位元，看不出「從很多格裡挑一格」。<code>B7</code> 有 main（優先級 0）和 thread_a、thread_b（優先級 7），同一時間有兩格有人、同一格有兩個人，正好用來量測選人和輪流。</p><p>每一個數字都在 QEMU + GDB 上實際量到。<code>B7</code> 看不到兩種情況：重要的執行緒被鎖擋下（第 2 回），以及時間片自然輪轉（第 6 回）。這兩處改用本教材自製的範例 <code>B10</code>（<code>apps/lab</code>）。</p>",
+  "intro": "<p>本章用的 build 是 <code>B7</code>（<code>qemu_cortex_m3</code> / <code>samples/synchronization</code>），就是 Ch1 用的那一個，不是 Ch3、Ch4 的 <code>B1</code>。<code>B7</code> 和 <code>B1</code> 的 board 和排程設定完全相同（<code>SCHED_MULTIQ=y</code>、<code>TIMESLICING=y</code>、<code>NUM_METAIRQ_PRIORITIES=0</code>），差別在執行緒數量：<code>B1</code> 的 hello_world 只有 main 一個執行緒會進 ready queue，bitmask 永遠只有一個位元，看不出「從很多格裡挑一格」。<code>B7</code> 有 main（優先級 0）和 thread_a、thread_b（優先級 7），同一時間有兩格有人、同一格有兩個人，正好用來量測選人和輪流。另外 <code>B7</code> 開了執行緒名稱（<code>CONFIG_THREAD_NAME=y</code>），所以 <code>struct k_thread</code> 是 160 B，不是 Ch4 的 128 B。</p><p>除了標「推算」或「未量測」的，每一個數字都在 QEMU + GDB 上實際量到。<code>B7</code> 看不到兩種情況：重要的執行緒被鎖擋下（第 2 回），以及時間片自然輪轉（第 6 回）。這兩處改用本教材自製的範例 <code>B10</code>（<code>apps/lab</code>）。</p><p><b>想自己驗收</b>：不想跑也可以，文中已附輸出。先產生 <code>B7</code> 並啟動，它會停在開機的地方等 GDB 連線：</p><pre style=\"overflow-x:auto\">cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 zephyr/samples/synchronization -d build-sync\nwest build -d build-sync -t debugserver</pre><p>另一個終端機用 GDB 開同一份 ELF，再連過去（和 Ch3 第 1 回相同）：</p><pre style=\"overflow-x:auto\">cd ~/zephyrproject\n~/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb build-sync/zephyr/zephyr.elf\n(gdb) target remote :1234</pre><p><code>B10</code> 的 build 指令在本章的「動手改」；要用 GDB 看時，把上面的 <code>build-sync</code> 換成 <code>build-lab</code>。</p>",
   "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B7 (qemu_cortex_m3 / samples/synchronization) · 第 2、6 回部分用 B10 (apps/lab)",
   "map": {
     "type": "flow",
@@ -90,7 +90,7 @@
         "kind": "call"
       }
     ],
-    "caption": "點任何一格可直接跳到該回；由左而右再折返讀完優先級、搶佔關卡、MULTIQ 位元圖與時間片輪轉。"
+    "caption": "點任何一格可直接跳到該回；由左而右再折返讀完優先級、搶佔關卡、MULTIQ 的 bitmask 與時間片輪轉。"
   },
   "chapters": [
     {
@@ -100,7 +100,7 @@
       "goal": "讓核心只比較一個小整數，就知道兩個執行緒誰比較重要、誰可以被搶。",
       "done": "B7 的優先級範圍是 -16 到 15，數字越小越重要；負數是 cooperative、0 以上是 preemptible；main 是 0、thread_a 和 thread_b 是 7、idle 是 15；prio 和 sched_locked 合成 16 位元的 preempt，小於 0x80 就能被搶。",
       "status": "written",
-      "minutes": 10,
+      "minutes": 11,
       "conclusions": [
         "每個執行緒的 base.prio 是一個 -16 到 15 的整數，數字越小越重要；B7 的四個執行緒分別是 0、7、7、15。",
         "優先級的正負號決定種類：負數是 cooperative，不會被搶；0 以上是 preemptible；B7 的三個應用執行緒都是 preemptible。",
@@ -119,7 +119,7 @@
       "goal": "每次有執行緒變成能跑時，核心馬上決定下一個要跑的是誰，並寫進 ready_q.cache。",
       "done": "update_cache 用 next_up 挑人、用 should_preempt 決定能不能換；main 啟動 thread_a 之後 cache 仍是 main；cooperative 執行緒和 sched_lock 會讓 cache 留在目前執行緒；Meta-IRQ 是唯一例外，B7 沒有開。",
       "status": "written",
-      "minutes": 15,
+      "minutes": 16,
       "conclusions": [
         "k_thread_start 清掉 thread_a 的 SLEEPING、把它放進 ready queue，並呼叫 update_cache(0) 重新決定下一個執行緒。",
         "next_up 從 ready queue 取最好的執行緒，佇列空時改用 idle；main 在跑時也留在佇列裡，所以 thread_a 加入後 next_up 仍回傳 main。",
@@ -164,7 +164,7 @@
         "z_priq_mq_init 讓 32 條串列都指回自己、bitmask 為 0、cached_queue_index 為 31。",
         "get_prio_info 把優先級加 16 得到格號，除以 32 和取餘數得到字和位元；main 是第 16 格，thread_a、thread_b 是第 23 格。",
         "z_priq_mq_add 把執行緒接到那一格的尾端、點亮位元、必要時更新快取格號；三個執行緒放進後 bitmask 是 0x810000，queues[23] 是 thread_b → thread_a，格號 16。",
-        "z_priq_mq_remove 只在那一格變空時清位元並重算格號：main 結束後 bitmask 0x810000 → 0x800000、格號 16 → 23；thread_b 去等信號量後第 23 格還有 thread_a，bitmask 不變。"
+        "z_priq_mq_remove 只在那一格變空時清位元並重算格號：main 結束後 bitmask 0x810000 → 0x800000、格號 16 → 23；thread_b 去等 semaphore 後第 23 格還有 thread_a，bitmask 不變。"
       ],
       "predict": {
         "q": "同一個優先級的佇列裡有兩個執行緒，走掉一個。代表「這一格有人」的位元會變成 0 嗎？",
@@ -201,7 +201,7 @@
       "conclusions": [
         "B7 的時間片是 2 個 tick（20 ms），只對優先級不高於 0 的執行緒生效。",
         "z_time_slice_size 對 idle、不能跑的和 cooperative 回傳 0，對優先級 ≥ 0 的可搶佔執行緒回傳 2；換人時 slice_reset 替新人從頭計時。",
-        "時間片到期時，slice_timeout 只把 slice_expired[0] 設成 1；同一次 SysTick 中斷的最後，sys_clock_announce 呼叫 z_time_slice 處理它。",
+        "時間片到期時，slice_timeout 只把 slice_expired[0] 設成 1；同一次 SysTick 中斷的最後，sys_clock_announce_locked 呼叫 z_time_slice 處理它。",
         "時間片到期時，z_time_slice 用 z_priq_mq_yield 把 thread_b 從 queues[23] 的排頭移到隊尾，update_cache(1) 把 cache 換成 thread_a；只有自己一個人時不換，只重新計時。",
         "B7 的選人路徑是：事件 → MULTIQ 的 add/remove/yield 更新串列和 bitmask → next_up 讀快取格號取排頭 → should_preempt 決定 cache → cache 和 current 不同時經 PendSV 換人；每一步的步數都和執行緒數量無關。"
       ],
@@ -214,6 +214,6 @@
   "lab": {
     "title": "讓兩個忙迴圈的優先級不同",
     "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\"><code>apps/lab</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>範例裡 <code>spin_a</code> 和 <code>spin_b</code> 都是優先級 7，從不讓出 CPU，輸出是 <code>time_slice: a=1 b=1</code>：兩個都跑到了。把 <code>spin_b</code> 的優先級改成 8，輸出會變成什麼？</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\nwest build -d build-lab -t run</pre>",
-    "answer": "<p>變成 <code>time_slice: a=1 b=0</code>。時間片只在同一個優先級裡輪流，<code>spin_a</code> 不讓出，<code>spin_b</code> 就永遠輪不到。</p>"
+    "answer": "<p>變成 <code>time_slice: a=1 b=0</code>。時間片只在同一個優先級裡輪流，<code>spin_a</code> 不讓出，<code>spin_b</code> 就永遠輪不到。</p><p><b>做完請還原</b>：各章的實驗和量測共用同一份 <code>apps/lab</code> 和 <code>build-lab</code>。在教材 repo 執行 <code>git restore apps/lab</code>（或把剛才的改動改回去），再用上面同一條 <code>west build</code> 重建一次。</p>"
   }
 }

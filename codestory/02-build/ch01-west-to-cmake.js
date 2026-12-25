@@ -10,6 +10,7 @@ const HW = 'zephyr/samples/hello_world/CMakeLists.txt';
 const ZCF = 'zephyr/share/zephyr-package/cmake/ZephyrConfig.cmake';
 const ZD = 'zephyr/cmake/modules/zephyr_default.cmake';
 const KC = 'zephyr/cmake/modules/kernel.cmake';
+const KCF = 'zephyr/cmake/modules/kconfig.cmake';
 
 P.chapter({ series: __dirname + '/series.json', n: 1 })
 
@@ -51,7 +52,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       { id: 'a-g', cells: ['（沒寫）', '<code>-GNinja</code>', 'CMake：寫出 <code>build.ninja</code>'] },
       { id: 'a-x', cells: ['<code>-- -DCMAKE_EXPORT_COMPILE_COMMANDS=ON</code>', '原樣附加', 'CMake'], cls: 'dim' },
     ],
-    caption: '另外 3 個 <code>-DWEST_*</code>（Python 路徑、workspace 頂端、west 版本）是 west 自己加的，讓 CMake 用同一個 Python。',
+    caption: '另外 4 個 <code>-DWEST_*</code>（Python 路徑、Python 版本資訊、workspace 頂端、west 版本）是 west 自己加的，讓 CMake 用同一個 Python。',
   })
   .aside('<code>B1</code> 加的 <code>-DCMAKE_EXPORT_COMPILE_COMMANDS=ON</code> 其實是多餘的：Zephyr 的 <code>kernel.cmake</code> 會用 <code>FORCE</code> 把它設成 <code>TRUE</code>，原因寫在註解裡：<code>gen_app_partitions.py</code> 要靠 <code>compile_commands.json</code> 找 object 檔。' +
      '<br><code>origin</code> 是板子名稱的來源。板子名稱如果是從 <code>CMakeCache.txt</code> 讀回來的（第二次 build 沒寫 <code>-b</code>），west 就不再加 <code>-DBOARD</code>，因為 cache 裡已經有了。',
@@ -61,11 +62,11 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       cite: [KC, 'set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE CACHE BOOL'] })
 
   // ── 2 ────────────────────────────────────────────────
-  .section('只在需要時重跑設定，每次都跑建置', {
-    goal: 'west 每次都執行建置；設定階段只在第一次、要求乾淨重建、或多給了 CMake 參數時才執行。',
+  .section('只在需要時重跑設定，再執行建置', {
+    goal: '除了加 <code>--cmake-only</code>（只設定、不建置），west 每次都執行建置；設定階段只在第一次、要求乾淨重建、指定要重跑（<code>--cmake-only</code>、<code>-c</code>）、或多給了 CMake 參數時才執行。',
     problem: '上一節的 cmake 指令只做「設定」：讀 <code>CMakeLists.txt</code>、跑 DTS 和 Kconfig 的腳本、寫出 <code>build.ninja</code>。<code>B1</code> 重跑一次設定要 3.8 秒。' +
       '改了一個 <code>.c</code> 檔，設定的結果不會變，沒必要重跑；可是 build 目錄還不存在、或你要求乾淨重建時，就一定要跑。' +
-      '所以 west 需要一個開關 <code>run_cmake</code>：<b>先判斷要不要設定，再無條件建置</b>。' })
+      '所以 west 需要一個開關 <code>run_cmake</code>：<b>先判斷要不要設定，再建置</b>。' })
   .code({
     file: BP, fn: 'def do_run(self, args, remainder):',
     end: 'self._run_build(args.target, args.domain)',
@@ -81,9 +82,9 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     },
   })
   .p(`${r('f-q', '<code>is_zephyr_build</code>')} 看 build 目錄裡有沒有一份帶 <code>ZEPHYR_BASE</code> 的 <code>CMakeCache.txt</code>。沒有，就${r('f-q', '一定要設定')}。` +
-     `有的話，只在 ${r('f-q', '<code>-p always</code>')}（先清空 build 目錄）或 ${r('f-q', '多給了 CMake 參數')} 時才重跑設定。` +
-     `<code>_run_cmake</code> 一開頭就檢查 <code>run_cmake</code>，是 <code>False</code> 就直接返回；${r('f-bd', '<code>_run_build</code>')} 則每次都執行。`,
-     { cite: ['zephyr/scripts/west_commands/build_helpers.py', 'def is_zephyr_build(path):'] })
+     `有的話，只在 ${r('f-q', '<code>-p always</code>')}（先清空 build 目錄）、${r('f-q', '<code>--cmake-only</code> 或 <code>-c</code>')}（指定要重跑設定），或 ${r('f-q', '多給了 CMake 參數')}（<code>--</code> 後面的，或 <code>--shield</code> 這類選項）時才重跑設定。` +
+     `<code>_run_cmake</code> 一開頭就檢查 <code>run_cmake</code>，是 <code>False</code> 就直接返回；${r('f-bd', '<code>_run_build</code>')} 則每次都執行，只有加了 <code>--cmake-only</code> 才會在設定完就返回。`,
+     { cite: [['zephyr/scripts/west_commands/build_helpers.py', 'def is_zephyr_build(path):'], [KCF, '# Force CMAKE configure when the Kconfig sources or configuration files changes.']] })
   .code({
     file: ZC, fn: 'def run_build(build_directory, **kwargs):', end: "return run_cmake(['--build', build_directory] + extra_args, env=cmake_env, **kwargs)",
     skip: [['    try:', 'pass # Ignore']],
@@ -103,12 +104,12 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       { from: 'f-cm', to: 'f-bd', kind: 'call' },
       { from: 'f-q', to: 'f-bd', kind: 'pass', label: '否', route: 'vh' },
     ],
-    caption: '不論走哪條路，最後都會到 <code>_run_build</code>。設定被跳過時，Ninja 自己也會在 <code>CMakeLists.txt</code> 或 Kconfig 片段改過時重跑 CMake（第 4 回）。',
+    caption: '沒有加 <code>--cmake-only</code> 時，走哪條路最後都會到 <code>_run_build</code>。判斷那一格省略了 <code>--cmake-only</code> 和 <code>-c</code>：它們也會讓設定重跑。設定被 west 跳過時，Ninja 自己也會在 <code>CMakeLists.txt</code>、DTS 檔、Kconfig 檔或片段改過時先重跑 CMake。',
   })
-  .aside('<code>B1</code> 的建置指令有 <code>-p always</code>，所以 west 會先執行 <code>cmake -P zephyr/cmake/pristine.cmake</code> 把 build 目錄清空，再走「第一次」那條路。乾淨重建的判斷還有 <code>build.pristine=auto</code> 這個設定：換了板子或來源目錄時自動清空，<code>B1</code> 沒用到。',
+  .aside('<code>B1</code> 的建置指令有 <code>-p always</code>，所以 build 目錄已經存在時，west 會先執行 <code>cmake -P zephyr/cmake/pristine.cmake</code> 把它清空，再走「第一次」那條路。乾淨重建的判斷還有 <code>build.pristine=auto</code> 這個設定：換了板子或來源目錄時自動清空，<code>B1</code> 沒用到。',
      { kind: 'deep' })
-  .conclude('west 用 run_cmake 決定要不要重跑 CMake 設定，然後一律執行 cmake --build；B1 的 -p always 讓它依序跑 pristine、設定、建置三條指令。',
-    { proof: '同一條 dry-run 依序印出 3 行：<code>cmake -DBINARY_DIR=…/build -DSOURCE_DIR=…/hello_world -P …/pristine.cmake</code>、上一節的設定指令、<code>cmake --build ~/zephyrproject/build --</code>' })
+  .conclude('west 用 run_cmake 決定要不要重跑 CMake 設定，再執行 cmake --build（加 --cmake-only 才不建置）；build 目錄已存在時，B1 的 -p always 讓它依序跑 pristine、設定、建置三條指令。',
+    { proof: 'build 目錄已存在時，同一條 dry-run 依序印出 3 行（第一次建置沒有 pristine 這一行）：<code>cmake -DBINARY_DIR=…/build -DSOURCE_DIR=…/hello_world -P …/pristine.cmake</code>、上一節的設定指令、<code>cmake --build ~/zephyrproject/build --</code>' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('讓應用程式的 CMakeLists 找到 Zephyr', {
@@ -204,7 +205,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     '<li><code>build/CMakeCache.txt</code>：<code>BOARD:STRING=qemu_cortex_m3</code>、<code>CMAKE_GENERATOR:INTERNAL=Ninja</code>、<code>APPLICATION_SOURCE_DIR:PATH=…/samples/hello_world</code>：設定階段把這次的選擇存進 cache，下次不帶 <code>-b</code> 也找得回來。</li>' +
     '<li><code>build/build_info.yml</code> 記下原始命令 <code>west build -p always -b qemu_cortex_m3 zephyr/samples/hello_world -d build -- -DCMAKE_EXPORT_COMPILE_COMMANDS=ON</code>，以及 DTS 檔 <code>qemu_cortex_m3.dts</code>、Kconfig 片段 <code>qemu_cortex_m3_defconfig</code> 和 <code>prj.conf</code>：下兩回和第 4 回會用到這三個檔案。</li>' +
     '<li>設定階段 log 中，<code>Generated devicetree_generated.h</code> 在 <code>Parsing …/Kconfig</code> 之前：DTS 模組先於 Kconfig 模組執行。</li>' +
-    '<li>重跑一次 <code>--cmake-only</code> 再建置，<code>zephyr.elf</code>、<code>.config</code>、<code>autoconf.h</code>、<code>devicetree_generated.h</code> 的 shasum 都沒變（<code>shasum -c</code> 4 個 OK）：設定階段的產物是可重現的。</li>' +
+    '<li>重跑一次 <code>--cmake-only</code>（一定會重跑設定，第 2 節）再建置，<code>zephyr.elf</code>、<code>.config</code>、<code>autoconf.h</code>、<code>devicetree_generated.h</code> 的 shasum 都沒變（<code>shasum -c</code> 4 個 OK）：設定階段的產物是可重現的。</li>' +
     '</ol>')
   .next('設定階段的第一個主角是 <code>dts</code> 模組。它手上有板子的 <code>qemu_cortex_m3.dts</code>，但 UART0 的位址寫在另一個檔案 <code>lm3s6965.dtsi</code> 裡，而且那裡寫的是 <code>status = "disabled"</code>。下一回，我們把這兩個檔案疊成一棵樹，看 UART0 怎麼被打開。')
   .emit();

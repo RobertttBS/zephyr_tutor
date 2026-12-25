@@ -74,7 +74,7 @@ HTML in text may use `<code>`, `<b>`, and the linking spans below. Escape `<`, `
   to: 'skb = receive_small_build_skb(',
   toNear: 1990,                                     // optional: which "to" line when the text repeats (e.g. a bare `}`)
   skip: [['if (eth_type_vlan(', 'skip_taps:']],     // shown as "⋯ 略過 N 行"; [from, to, fromNear?, toNear?] when a bound repeats (`#else`)
-  focus: {                                           // highlighted lines, tagged with the key
+  focus: {                                           // highlighted lines; the key is for refs only, readers do not see it
     prog: 'xdp_prog = rcu_dereference(rq->xdp_prog);',
     run:  { has: 'sch_ret = tcx_run(entry, skb, true);', refs: ['fig-elem-id'], state: 'figId:stateName', near: 4705 },
   },

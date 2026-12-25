@@ -87,7 +87,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { id: 'l-func', name: 'func', type: 'void *', val: '0x125', note: 'isr4 的位址 0x124 + 1', cls: 'hot' },
       { id: 'l-param', name: 'param', type: 'const void *', val: '0xca55e77e', cls: 'hot' },
       { id: 'l-sec', name: '所在 section', val: '.intList', cls: 'info' },
-      { id: 'l-name', name: '變數名稱', val: '__isr_isr4_irq_3', note: '3 是 __COUNTER__ 當下的值（nm 實測）', cls: 'info' },
+      { id: 'l-name', name: '變數名稱', val: '__isr_isr4_irq_3', note: '3 是 __COUNTER__ 當下的值；nm 印出 __isr_isr4_irq_3.7，尾巴是 GCC 加的', cls: 'info' },
     ],
     caption: '最後兩列是編譯器給這個靜態變數的存放區段與唯一名稱，實際占用的 16 B 只有前四個欄位。',
   })
@@ -118,7 +118,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     },
   })
   .p(`先放 ${r('m-hdr', '<code>.irq_info</code>')}，再放所有 ${r('m-r39', '<code>.intList</code>')}，合成輸出的 <code>.intList</code> section。` +
-     `它被放進一塊叫 <code>IDT_LIST</code> 的記憶體區（位址 <code>0xffff8000</code>）。這個位址不在 lm3s6965 的 flash 或 RAM 範圍內，只是讓資料以固定位置留在 <code>zephyr_pre0.elf</code> 裡給工具讀；燒錄用的是最後一次連結的產物。` +
+     `它被放進一塊叫 <code>IDT_LIST</code> 的記憶體區，section 的起點是 <code>0xffff8000</code>。這個位址不在 lm3s6965 的 flash 或 RAM 範圍內，只是讓資料以固定位置留在 <code>zephyr_pre0.elf</code> 裡給工具讀；燒錄用的是最後一次連結的產物。` +
      `注意 ${r('m-sec', '<code>#else</code> 那一半')}：最後一次連結（<code>LINKER_ZEPHYR_FINAL</code>）時，這兩個 section 被丟掉，最終的 <code>zephyr.elf</code> 沒有這些紀錄。為什麼要分兩次連結，是下一回的主題。`)
   .fig({
     type: 'memory', id: 'il', title: 'B8 的 zephyr_pre0.elf 的 .intList（72 B，objdump 實測）',

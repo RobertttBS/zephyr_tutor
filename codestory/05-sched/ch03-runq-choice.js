@@ -42,7 +42,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       { id: 'i-yld', cells: ['<code>_priq_run_yield</code>', '<code>z_priq_simple_yield</code>', '<code>z_priq_rb_yield</code>', '<code>z_priq_mq_yield</code>'] },
       { id: 'i-best', cells: ['<code>_priq_run_best</code>', '<code>z_priq_simple_best</code>', '<code>z_priq_rb_best</code>', '<code>z_priq_mq_best</code>'], cls: 'hot' },
     ],
-    caption: '另外還有 <code>_priq_run_init</code>，開機時呼叫一次。SMP 加上 CPU mask 時，best 會換成 <code>*_mask_best</code>，<code>B7</code> 不是這種設定。',
+    caption: '另外還有 <code>_priq_run_init</code>，開機時呼叫一次。多核（SMP）加上 CPU mask（限定執行緒能在哪幾個 CPU 上跑）時，best 會換成 <code>*_mask_best</code>，<code>B7</code> 不是這種設定。',
   })
   .conclude('排程器只呼叫 _priq_run_add、remove、yield、best 這組名字，priority_q.h 依 Kconfig 把它們接到三組實作之一；B7 接到 z_priq_mq_*。',
     { proof: 'GDB：<code>p &amp;_kernel.ready_q.runq</code> → <code>(struct _priq_mq *) 0x200003f4 &lt;_kernel+24&gt;</code>' })
@@ -62,7 +62,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   })
   .p(`${r('s-walk', '從頭走')}，遇到第一個「新來的比它重要」（<code>z_sched_prio_cmp</code> 大於 0）的人，就${r('s-ins', '插在它前面')}；走完都沒有，就${r('s-tail', '接在尾端')}。` +
      '注意比較用的是「大於」：一樣重要的人不會被插隊，所以<b>同優先級先來先排</b>。最壞情況要走過整條，O(N)（步數和執行緒數量 N 成正比）。')
-  .p('<code>B7</code> 的 ready queue 不用這一組，但這段程式還是編進去了：<code>B7</code> 的 <code>CONFIG_WAITQ_SIMPLE=y</code>，等信號量的<b>等待佇列</b>就用它（Ch7）。',
+  .p('<code>B7</code> 的 ready queue 不用這一組，但這段程式還是編進去了：<code>B7</code> 的 <code>CONFIG_WAITQ_SIMPLE=y</code>，等 semaphore 的<b>等待佇列</b>就用它（Ch7）。',
      { cite: [PQ, '/* Simple Wait Queue */'] })
   .fig({
     type: 'queue', id: 'sq', title: 'SIMPLE：假設 B7 改用它，thread_a 加入時',
@@ -122,7 +122,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   })
   .p(`${r('m-q', '<code>queues[]</code>')} 就是每個優先級一條的串列。${r('m-bm', '<code>bitmask</code>')} 回答「哪一條有人」：第 i 個位元是 1，表示 queues[i] 不是空的。` +
      `${r('m-ci', '<code>cached_queue_index</code>')} 記住目前最好的那一格，第 5 回會看到它省下了什麼。`)
-  .p('陣列大小來自上回的數線：<code>K_NUM_THREAD_PRIO</code> = 15 + 16 + 1 = 32，<code>PRIQ_BITMAP_SIZE</code> = 32 ÷ 32 = 1。<b>32 個優先級剛好裝進一個 32 位元的字</b>。',
+  .p('陣列大小來自第 1 回的數線：<code>K_NUM_THREAD_PRIO</code> = 15 + 16 + 1 = 32，<code>PRIQ_BITMAP_SIZE</code> = 32 ÷ 32 = 1。<b>32 個優先級剛好裝進一個 32 位元的字</b>。',
      { cite: [KS, '#define K_NUM_THREAD_PRIO (CONFIG_NUM_PREEMPT_PRIORITIES + CONFIG_NUM_COOP_PRIORITIES + 1)'] })
   .fig({
     type: 'memory', id: 'mq', title: '_kernel.ready_q.runq（struct _priq_mq，264 B）',

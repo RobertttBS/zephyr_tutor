@@ -15,11 +15,11 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     '但 <code>main.c</code> 裡沒有任何一行呼叫 <code>k_sem_init</code>，這個 semaphore 的初值是哪來的？')
 
   // ── 1 ────────────────────────────────────────────────
-  .section('讓 semaphore 的初值在編譯期就填好', {
-    goal: 'thread_a_sem 在編譯完成時就有初值：等待佇列是空的、count=1、limit=1。',
+  .section('讓 semaphore 的初值在燒錄前就填好', {
+    goal: 'thread_a_sem 在程式燒進 flash 之前就有初值：等待佇列是空的、count=1、limit=1。',
     problem: '一個 semaphore 要能用，需要三樣東西：一個計數 <code>count</code>、一個上限 <code>limit</code>、一個等待佇列（拿不到的執行緒排在這裡）。' +
       '執行期初始化的做法是呼叫 <code>k_sem_init()</code> 一一填值。可是這三個值在寫程式時就已經知道了，何必等到執行期？' +
-      'C 語言的全域變數可以帶初值，編譯器會把初值直接寫進映像。所以你可以先猜：<code>K_SEM_DEFINE</code> 應該就是<b>宣告一個帶初值的全域 <code>struct k_sem</code></b>。' })
+      'C 語言的全域變數可以帶初值，建置時就會把初值寫進映像。所以你可以先猜：<code>K_SEM_DEFINE</code> 應該就是<b>宣告一個帶初值的全域 <code>struct k_sem</code></b>。' })
   .p('先看 <code>struct k_sem</code> 有哪些欄位：')
   .code({
     file: K, fn: 'struct k_sem {',
@@ -48,20 +48,21 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     },
   })
   .p(`${r('s-cnt', '<code>count</code>')} 和 ${r('s-lim', '<code>limit</code>')} 直接填巨集參數。比較有意思的是 ${r('s-wq', '<code>wait_q</code>')}：<code>B7</code> 的等待佇列是一個雙向串列，<code>Z_WAIT_Q_INIT</code> 把串列的 head 和 tail 都填成<b>串列自己的位址</b>。` +
-     '在 Zephyr 的 <code>sys_dlist</code> 裡，head 和 tail 都指向自己，就代表「空串列」。這個位址 <code>&amp;thread_a_sem.wait_q</code> 是編譯器在連結時就能算出的常數，所以它也能當初值。在 32 位元 ARM 上，一個指標或 <code>unsigned int</code> 各佔 4 B（稱為一個 <b>word</b>），所以整個結構剛好是 4 個 word（16 B）。',
+     '在 Zephyr 的 <code>sys_dlist</code> 裡，head 和 tail 都指向自己，就代表「空串列」。這個位址編譯器還不知道，所以它先在 .o 裡留 0，並記一筆「這裡要填 <code>thread_a_sem</code> 的位址」（這叫<b>重定位</b>，relocation）；連結器排好位置後，才把 <code>0x20000040</code> 填進去。它在燒錄前就固定了，所以能當初值。在 32 位元 ARM 上，一個指標或 <code>unsigned int</code> 各佔 4 B（稱為一個 <b>word</b>），所以整個結構剛好是 4 個 word（16 B）。',
      { cite: [KS, '#define Z_WAIT_Q_INIT(wait_q) { SYS_DLIST_STATIC_INIT(&(wait_q)->waitq) }'] })
   .fig({
-    type: 'struct', id: 'sem', name: 'thread_a_sem 的初值（K_SEM_DEFINE(thread_a_sem, 1, 1)）',
+    type: 'struct', id: 'sem', name: 'thread_a_sem 連結後的初值（K_SEM_DEFINE(thread_a_sem, 1, 1)）',
     fields: [
       { id: 's-wq', name: 'wait_q.waitq.head', type: 'sys_dnode_t *', val: '0x20000040', note: 'offset 0 · 指向自己＝空串列', cls: 'meta' },
       { id: 's-wq2', name: 'wait_q.waitq.tail', type: 'sys_dnode_t *', val: '0x20000040', note: 'offset 4', cls: 'meta' },
       { id: 's-cnt', name: 'count', type: 'unsigned int', val: '1', note: 'offset 8 · 一開始就可以拿', cls: 'hot' },
       { id: 's-lim', name: 'limit', type: 'unsigned int', val: '1', note: 'offset 12', cls: 'hot' },
     ],
-    caption: 'wait_q 在最前面，所以「指向自己」的值就等於 thread_a_sem 本身的位址 0x20000040。',
+    caption: 'wait_q 在最前面，所以「指向自己」的值就等於 thread_a_sem 本身的位址 0x20000040。count 和 limit 由編譯器填，head 和 tail 由連結器填。',
   })
   .aside('等待佇列也可以是紅黑樹：開了 <code>CONFIG_WAITQ_SCALABLE</code> 時，<code>Z_WAIT_Q_INIT</code> 改成填一個比較函式 <code>z_priq_rb_lessthan</code>。<code>B7</code> 沒有開，用的是 <code>sys_dlist_t</code>。' +
-     '<br><code>SYS_DLIST_STATIC_INIT(ptr)</code> 展開成 <code>{ {(ptr)}, {(ptr)} }</code>：第一個大括號是 head／next，第二個是 tail／prev，兩者都填 <code>ptr</code>。',
+     '<br><code>SYS_DLIST_STATIC_INIT(ptr)</code> 展開成 <code>{ {(ptr)}, {(ptr)} }</code>：第一個大括號是 head／next，第二個是 tail／prev，兩者都填 <code>ptr</code>。' +
+     '<br>想看「先留 0、連結時再填」：<code>arm-zephyr-eabi-objdump -s -r -j ._k_sem.static.thread_a_sem_ build-sync/app/libapp.a</code>。四個 word 是 <code>0 0 1 1</code>，前兩個 word 各有一筆 <code>R_ARM_ABS32 thread_a_sem</code>。',
      { kind: 'deep' })
   .conclude('K_SEM_DEFINE 宣告一個帶初值的全域 struct k_sem；thread_a_sem 的四個 word 在燒進 flash 的映像裡就已經是 {0x20000040, 0x20000040, 1, 1}。',
     { proof: 'GDB 停在 <code>z_arm_reset</code>（第一條指令，任何程式都還沒跑），用 <code>x/4wx 0x2e44</code>（印出 4 個 4-byte 十六進位 word）→ <code>0x20000040 0x20000040 0x00000001 0x00000001</code>（flash 裡的初值；為什麼在 <code>0x2e44</code>，下一回講）' })
@@ -69,7 +70,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   // ── 2 ────────────────────────────────────────────────
   .section('讓不合理的初值在編譯時就被擋下', {
     goal: '寫錯初值（例如 count 大於 limit）的 K_SEM_DEFINE 編譯不過。',
-    problem: '<code>k_sem_init()</code> 在執行期會檢查參數，不合理就回傳 <code>-EINVAL</code>。但 <code>K_SEM_DEFINE</code> 沒有執行期，初值直接寫進映像，<b>沒有任何程式會去檢查它</b>。' +
+    problem: '<code>k_sem_init()</code> 在執行期會檢查參數，不合理就回傳 <code>-EINVAL</code>。但 <code>K_SEM_DEFINE</code> 沒有執行期的呼叫，初值直接寫進映像，<b>沒有任何程式會去檢查它</b>。' +
       '如果有人寫 <code>K_SEM_DEFINE(s, 2, 1)</code>，就會造出一個 count 比上限還大的 semaphore。既然參數在編譯期就知道，檢查也應該在編譯期做。' })
   .p('回到 <code>K_SEM_DEFINE</code> 的後半段，宣告完變數之後，緊接著一個 <code>BUILD_ASSERT</code>：')
   .code({
@@ -146,7 +147,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .verify('<p>對照本回的 done：</p><ol>' +
     '<li><b>帶初值的全域變數</b>：<code>gcc -E</code> 展開 <code>main.c</code>，<code>K_SEM_DEFINE(thread_a_sem, 1, 1)</code> 變成 <code>struct k_sem thread_a_sem __attribute__((section(…))) = { .wait_q = …, .count = (1), .limit = (1) };</code>。</li>' +
     '<li><b>專屬區段</b>：<code>objdump -h</code> 在 <code>main.c.obj</code> 裡看到 <code>._k_sem.static.thread_a_sem_</code>（<code>0x10</code> B）。</li>' +
-    '<li><b>初值已在 flash</b>：GDB 停在 <code>z_arm_reset</code>，<code>x/4wx 0x2e44</code> → <code>0x20000040 0x20000040 0x1 0x1</code>；同一時間 RAM 的 <code>x/4wx 0x20000040</code> 還是 <code>0 0 0 0</code>。</li>' +
+    '<li><b>初值已在 flash</b>：GDB 停在 <code>z_arm_reset</code>，<code>x/4wx 0x2e44</code> → <code>0x20000040 0x20000040 0x1 0x1</code>；同一時間 RAM 的 <code>0x20000040</code> 還沒有初值（QEMU 上讀到 <code>0 0 0 0</code>）。</li>' +
     '<li><b>錯的初值編不過</b>：<code>K_SEM_DEFINE(bad_sem, 2, 1)</code> → <code>static assertion failed</code>。</li></ol>')
   .next('現在每個 semaphore 都在自己的 .o 檔裡，有一個寫著 <code>._k_sem.static.&lt;名字&gt;_</code> 的區段，初值也寫好了。可是第 3 點留下一個問題：初值在 flash 的 <code>0x2e44</code>，變數卻在 RAM 的 <code>0x20000040</code>，而且 <code>main.c.obj</code> 裡 thread_b_sem 排在 thread_a_sem 前面，連結後順序卻反過來。下一回，我們看連結器怎麼把這些區段收集起來，排成一個陣列。')
   .emit();

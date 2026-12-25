@@ -39,6 +39,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .p(`<code>B7</code> 的 <code>CONFIG_NUM_COOP_PRIORITIES=16</code>、<code>CONFIG_NUM_PREEMPT_PRIORITIES=15</code>（都是 Kconfig 預設值），所以最高是 ${r('n-m16', '-16')}，最低是 ${r('n-15', '15')}，一共 32 個值。` +
      '最低的 15 保留給 idle；應用程式的執行緒只能用 -16 到 14。',
      { cite: [KSCH, '(prio) <= K_LOWEST_APPLICATION_THREAD_PRIO))'] })
+  .p('這是<b>執行緒優先級</b>，只用來比較執行緒。中斷有自己的一套中斷優先級，由硬體比較（Ch3 第 2 回），兩者不能互比：最重要的執行緒，也會被沒擋住的中斷打斷。')
   .fig({
     type: 'memory', id: 'line', title: 'B7 的優先級數線（左邊最重要）',
     regions: [
@@ -50,7 +51,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       { id: 'n-hi2', label: '8 … 14', sub: '', w: 5, cls: 'free' },
       { id: 'n-15', label: '15', sub: 'idle', w: 3, cls: 'info' },
     ],
-    spans: [ { id: 'n-hi', label: '數字越小越重要 →（往左）', from: 'n-m16', to: 'n-15', side: 'bottom' } ],
+    spans: [ { id: 'n-hi', label: '← 越往左，數字越小，越重要', from: 'n-m16', to: 'n-15', side: 'bottom' } ],
     caption: '同一個數字可以有好幾個執行緒（thread_a 和 thread_b 都是 7）；比數字分不出先後時，誰先排隊誰先跑（第 4 回）。',
   })
   .conclude('每個執行緒的 base.prio 是一個 -16 到 15 的整數，數字越小越重要；B7 的四個執行緒分別是 0、7、7、15。',
@@ -73,9 +74,11 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
      `${r('h-pre', '<b>0 以上是 preemptible</b>')}（可搶佔）：只要有優先級更高的執行緒變成能跑，它就會被換下。`)
   .p('<code>B7</code> 的三個執行緒都是 preemptible：main 用 <code>CONFIG_MAIN_THREAD_PRIORITY</code> 的預設值 0，thread_a 和 thread_b 用範例裡的 <code>PRIORITY</code> 7。',
      { cite: [[KC, 'default 0', 72], [APP, '#define PRIORITY 7']] })
+  .p('這裡說的「搶」只指其他執行緒。<b>中斷仍然會插進來</b>：cooperative 執行緒會先停下，等中斷跑完再繼續。要擋住中斷得用別的方法（Ch7 第 1 回）。',
+     { cite: ['zephyr/arch/arm/core/cortex_m/exc_exit.c', 'if (_kernel.ready_q.cache != _kernel.cpus->current) {'] })
   .fig({
     type: 'table', id: 'half', title: '數線的兩半',
-    cols: ['範圍', '種類', '被更高優先級的執行緒變成能跑時', 'B7 裡的執行緒'],
+    cols: ['範圍', '種類', '更重要的執行緒變成能跑時', 'B7 裡的執行緒'],
     rows: [
       { id: 'h-coop', cells: ['-16 … -1', 'cooperative', '不換人，等它自己讓出', '無'] },
       { id: 'h-pre', cells: ['0 … 14', 'preemptible', '立刻換人', 'main（0）、thread_a、thread_b（7）'], cls: 'hot' },
@@ -99,7 +102,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       lock: { has: 'uint8_t sched_locked;', near: 83, refs: ['u-lock'] },
       all:  { has: 'uint16_t preempt;', refs: ['u-all'] },
     },
-    note: '<code>B7</code>（Cortex-M3）是 little endian（低位元組放在較低的位址），<code>.config</code> 沒有出現 <code>CONFIG_BIG_ENDIAN</code> 字樣（因此兩個分支都保持亮色），實際編譯走 <code>#else</code> 分支。',
+    note: '<code>B7</code>（Cortex-M3）是 little endian（低位元組放在較低的位址，<code>.config</code> 是 <code>CONFIG_LITTLE_ENDIAN=y</code>），編進去的是 <code>#else</code> 分支，所以上面 <code>CONFIG_BIG_ENDIAN</code> 那兩行是灰的。',
   })
   .p(`<code>union</code> 讓三個名字共用同一塊記憶體。${r('u-prio', '<code>prio</code>')} 是低位元組，${r('u-lock', '<code>sched_locked</code>')} 是高位元組，兩個合起來讀就是 16 位元的 ${r('u-all', '<code>preempt</code>')}。` +
      '原始碼的註解說明了這樣排的用意：')
@@ -144,6 +147,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .p(`上鎖是把 ${r('l-lock', '<code>sched_locked</code> <b>減 1</b>')}：0 減 1 變成 <code>0xff</code>（無號數會繞回來）。以 main（prio 0）為例，<code>preempt</code> 立刻變成 <code>0xff00</code>，大於 <code>0x7f</code>；thread_b 上鎖時會是 <code>0xff07</code>。` +
      '再上一次鎖就變 <code>0xfe</code>，仍然不是 0，所以可以巢狀上鎖。<code>k_sched_unlock</code> 加 1，回到 0 才算全部解開，然後重新決定要不要換人（第 2 回）。',
      { cite: [SCH, '++_current->base.sched_locked;'] })
+  .p('上鎖只改了這一個位元組，沒有關掉中斷。所以它擋得住其他執行緒，擋不住中斷；和中斷共用的資料不能只靠它保護（Ch7）。')
   .fig({
     type: 'struct', id: 'lock', name: 'main 的 base.preempt（GDB call k_sched_lock）',
     fields: [

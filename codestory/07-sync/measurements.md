@@ -17,3 +17,4 @@ build：`B10`（`build-lab`，本 repo 的 `apps/lab`）。全部可以重跑：
 - 第 3 回：`k_sched_unlock` 加 1 之後、重新選人之前的中間狀態。
 - 第 6 回：由優先級 7 的執行緒或 ISR 呼叫 give 時會不會換人。
 - 在 ISR 裡呼叫 `z_pend_curr` 會 `k_panic()`。
+- 第 3 回的計時器到期時間（第 10～20 ms 之間、晚 20～30 ms）和第 5 回的睡眠時間（10～20 ms、大約 70～80 ms）：由 `kernel/timeout.c` 多算 1 個 tick 推算，沒有量。

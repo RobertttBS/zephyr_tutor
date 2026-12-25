@@ -124,7 +124,7 @@
         }
       ],
       "reteach": "想像公車上的下車鈴。任何一位乘客按鈴，司機面前的燈就會亮。司機只看那盞燈，不必認識是哪位乘客按的。乘客是各個驅動，按鈴是 `select`，燈是 `SERIAL_HAS_DRIVER`，司機是 console。比喻到這裡為止：公車的燈按了會亮到停車，Kconfig 的值則是依照當下的條件算出來的。",
-      "deeper": {"q":"某個符號自己的 `depends on` 不成立，但有另一個值是 y 的符號 select 它，select 的條件也成立。它會是什麼值？","a":"會是 y。`select` 在最後一步才套用，取 `max(rev_dep, val)`，不看這個符號自己的 `depends on`。kconfiglib 只會發一個警告，不會把值改回 n。`imply` 就不一樣，它要 `depends on` 成立才有效。"}
+      "deeper": {"q":"某個符號自己的 `depends on` 不成立，但有另一個值是 y 的符號 select 它，select 的條件也成立。它會是什麼值？設定會成功嗎？","a":"會是 y。`select` 在最後一步才套用，取 `max(rev_dep, val)`，不看這個符號自己的 `depends on`。值照樣是 y，但 kconfiglib 會記一個警告，`kconfig.py` 看到就中止設定，不會寫出 `.config`。`imply` 就不一樣，它要 `depends on` 成立才有效。"}
     },
     {
       "n": 4,

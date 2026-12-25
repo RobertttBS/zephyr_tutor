@@ -25,9 +25,10 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     skip: [['/**', '*/'], ['#ifdef CONFIG_OBJ_CORE_SEM', '*/']],
     focus: { wq: { has: '_wait_q_t wait_q;', refs: ['e-h', 'e-t'] }, cnt: { has: 'unsigned int count;', refs: ['e-c'] } },
   })
-  .p(`第一個欄位就是名單，型別是 <code>_wait_q_t</code>。mutex、message queue 這些會讓人等待的核心物件，裡面也都有同一種欄位（Ch8）。它的內容：`)
+  .p(`第一個欄位就是名單，型別是 <code>_wait_q_t</code>。mutex、message queue 這些會讓人等待的核心物件，裡面也都有同一種欄位（Ch8）。它的內容：`,
+     { cite: [[K, '/** Mutex wait queue */'], [K, '/** Message queue wait queue */']] })
   .code({
-    file: KS, fn: 'sys_dlist_t waitq;', from: 'sys_dlist_t waitq;', end: '#define Z_WAIT_Q_INIT(wait_q) { SYS_DLIST_STATIC_INIT(&(wait_q)->waitq) }',
+    file: KS, fn: 'typedef struct {', near: 329, end: '#define Z_WAIT_Q_INIT(wait_q) { SYS_DLIST_STATIC_INIT(&(wait_q)->waitq) }',
     title: '_wait_q_t（節錄）',
     focus: { l: { has: 'sys_dlist_t waitq;', refs: ['e-h', 'e-t'] } },
   })
@@ -65,6 +66,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     focus: { n: { has: 'sys_dnode_t qnode_dlist;', refs: ['m-q'] }, on: { has: '_wait_q_t *pended_on;', refs: ['m-on'] } },
   })
   .p('就是 <code>qnode_dlist</code>，和接 ready queue 用的<b>是同一個節點</b>。一個節點不可能同時接在兩條串列上，所以執行緒不會同時在兩個隊伍裡。這也省了記憶體：不管系統有幾個 semaphore，每個執行緒都只需要一組指標。')
+  .aside('原始碼註解說 <code>pended_on</code> 只有樹狀的 wait queue 才需要，但 <code>B10</code> 用串列，一樣會讀它：逾時叫醒時，核心用它判斷執行緒是不是還在隊伍裡（第 6 回第 4 節的程式碼會看到）。', { kind: 'note', title: 'pended_on 的註解和程式不同' })
   .fig({
     type: 'struct', id: 'move', title: 'wait_high（優先級 5）開始等待的前後（GDB，B10）',
     structs: [
@@ -88,7 +90,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   // ── 3 ────────────────────────────────────────────────
   .section('依重要程度插隊', {
     goal: '後到但比較重要的執行緒，排在先到的前面。',
-    problem: '範例讓兩個執行緒等同一個 semaphore：<code>wait_low</code>（優先級 6）先等，20 ms 後 <code>wait_high</code>（優先級 5）才來。如果依先來後到，low 會先被叫醒，比較重要的 high 反而要等它。' +
+    problem: '範例讓兩個執行緒等同一個 semaphore：<code>wait_low</code>（優先級 6）先等，main 睡 20 ms 之後才啟動 <code>wait_high</code>（優先級 5）。如果依先來後到，low 會先被叫醒，比較重要的 high 反而要等它。' +
       '所以加入隊伍時不能直接接在尾端，要先找到正確的位置。' })
   .code({
     file: APP, fn: 'void lab_wait_queue(void)', title: 'lab_wait_queue（節錄）', to: 'k_sem_give(&lab_sem);', toNear: 73,
@@ -102,7 +104,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       app: { has: 'sys_dlist_append(pq, &thread->base.qnode_dlist);' },
     },
   })
-  .p('<code>_priq_wait_add</code> 在 <code>B10</code> 就是這個函式。它從頭走過每個等待者 <code>t</code>。<code>z_sched_prio_cmp(thread, t)</code> 大於 0 表示「新來的比 <code>t</code> 重要」，這時就插在 <code>t</code> 前面。走完都沒有比誰重要，就接在尾端。',
+  .p('<code>_priq_wait_add</code> 在 <code>B10</code> 就是這個函式。Ch5 第 3 回看過它，當時當作 SIMPLE ready queue 的加入函式；規則完全一樣，只是換了一條串列。它從頭走過每個等待者 <code>t</code>。<code>z_sched_prio_cmp(thread, t)</code> 大於 0 表示「新來的比 <code>t</code> 重要」，這時就插在 <code>t</code> 前面。走完都沒有比誰重要，就接在尾端。',
      { cite: [PQ, 'z_priq_simple_add', 55] })
   .fig({
     type: 'memory', id: 'wq', title: 'lab_sem 的 wait queue（左邊是排頭）',

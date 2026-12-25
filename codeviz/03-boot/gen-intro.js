@@ -57,7 +57,7 @@ st('<code>z_sys_init_run_level</code> 讀 Flash 裡的 <code>init_entry</code> �
 st('先猜猜看：硬體復位之後，開機程式最早是在哪一塊堆疊上執行？', {
   short: '問題 1', simple: '最早的堆疊是哪一塊？',
   ask: '復位後第一條指令執行時，堆疊在哪一塊 SRAM？',
-  answer: '在 <code>z_main_stack</code>。硬體從向量表第 0 格載入 MSP，而那一格的值是 <code>z_main_stack</code> 的頂端：看圖上 Flash「向量表」到核心暫存器 MSP 的讀取箭頭。',
+  answer: '在 <code>z_main_stack</code>。硬體從向量表第 0 格載入 MSP，而那一格的值是 <code>z_main_stack</code> 的頂端：看圖上 Cortex-M3 核心指向 Flash「向量表」的箭頭（復位讀前兩格），讀到的第 0 格放進 MSP。',
   focus: ['flash.vt', 'core.MSP', 'ram.mstk'], active: ['vtread'],
 });
 st('再猜：核心怎麼知道要呼叫哪些驅動的初始化函式？', {

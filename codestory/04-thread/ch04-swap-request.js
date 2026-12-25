@@ -15,6 +15,7 @@ const EXIT = 'zephyr/arch/arm/core/cortex_m/exc_exit.c';
 const SVC = 'zephyr/arch/arm/core/cortex_m/svc.S';
 const SWH = 'zephyr/arch/arm/core/cortex_m/swap_helper.S';
 const MK = 'zephyr/arch/arm/core/cortex_m/Kconfig';
+const SWI = 'zephyr/include/zephyr/arch/arm/arm-m-switch.h';
 
 P.chapter({ series: __dirname + '/series.json', n: 4 })
   .recall('上回說到，main 和 idle 的堆疊在連結期就配好：main 1024 B、idle 256 B，頂端各放一塊 TLS，<code>B1</code> 沒有任何溢位保護。' +
@@ -111,9 +112,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       irq: { has: 'return z_swap_irqlock(key.key);', refs: ['k-swap'] },
     },
   })
-  .p(`<code>B1</code> 沒開 <code>USE_SWITCH</code>，用的是這個版本：放掉 spinlock（單核時只是驗證用），再呼叫 ${r('k-swap', '<code>z_swap_irqlock</code>')}，它最後呼叫 <code>arch_swap(key)</code>。` +
+  .p(`<code>B1</code> 沒開 <code>USE_SWITCH</code>，用的是這個版本：放掉保護排程器的鎖（spinlock，Ch7 第 2 回細講；<code>B1</code> 單核，這一步沒有作用），再呼叫 ${r('k-swap', '<code>z_swap_irqlock</code>')}，它最後呼叫 <code>arch_swap(key)</code>。` +
      '<code>key</code> 是鎖中斷之前的 BASEPRI 值，下一節會用到。',
-     { cite: [KSW, 'ret = arch_swap(key);'] })
+     { cite: [[KSW, 'The k_spin_release() call is just for validation'], [KSW, 'ret = arch_swap(key);']] })
   .fig({
     type: 'chain', id: 'down', title: '從 z_thread_halt 到 arch_swap（B1）',
     items: [
@@ -146,7 +147,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       back: { has: 'return _current->arch.swap_return_value;', refs: ['a-ret'] },
     },
   })
-  .p(`一行一行看。第一，把 ${r('a-bp', '<code>key</code>')} 存進 main 的 <code>arch.basepri</code>：記住 main「被換下前，中斷原本是開還是關」。main 在 <code>z_thread_halt</code> 鎖中斷前 BASEPRI 是 0，所以存 0。`)
+  .p(`一行一行看。第一，把 ${r('a-bp', '<code>key</code>')} 存進 main 的 <code>arch.basepri</code>：記住 main「被換下前，中斷原本是開還是關」。main 在 <code>z_thread_abort</code> 上鎖之前 BASEPRI 是 0，這個 <code>key</code> 一路傳進來，所以存 0。`,
+     { cite: [TH, 'z_thread_halt(thread, key, true);'] })
   .p(`第二，先把 ${r('a-ret', '<code>swap_return_value</code>')} 設成 <code>-EAGAIN</code>。這是預設的回傳值；如果之後有人把它叫醒並給了結果，會改寫這一格（第 6 回）。`)
   .p(`第三，寫 ${r('a-icsr', 'ICSR 的 PENDSVSET 位元')}：掛號 PendSV。ICSR 是 SCB 裡的中斷控制暫存器，這個位元只能寫 1，寫 0 的其他位元不受影響。` +
      `但此刻 ${r('a-base', 'BASEPRI 是 0x20')}，而 Ch3 第 2 回把 PendSV 設成最低優先級，所以 PendSV 被擋著，<b>只掛號、還沒進來</b>。`)
@@ -161,6 +163,20 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     ],
     caption: 'ICSR 的低 9 位是 VECTACTIVE：目前正在處理的例外編號。14 就是 PendSV。',
   })
+  .p('把這幾條指令排成時間軸，就看得出「掛號」和「進來」是兩件事。位址來自 objdump：')
+  .fig({
+    type: 'table', id: 'tl', title: '從掛號到進來：每條指令執行完之後的狀態（B1）',
+    cols: ['剛執行完', 'BASEPRI', 'PENDSVSET', '正在跑', 'PSP'],
+    rows: [
+      { cells: ['寫 ICSR 之前（停在 <code>0xfc6</code>）', '<code>0x20</code>', '0', 'main', '<code>0x20001018</code>'] },
+      { cells: ['<code>0xfc6</code> 寫 ICSR：掛號', '<code>0x20</code>', '1', 'main（PendSV 被擋著）', '<code>0x20001018</code>'] },
+      { cells: ['<code>0xfca</code> 寫 BASEPRI：拿掉擋板', '<code>0x0</code>', '1', 'main，下一條是 <code>0xfce</code> <code>isb</code>', '<code>0x20001018</code>'] },
+      { cells: ['硬體進入例外（停在 <code>0x808</code>）', '<code>0x0</code>', '0', 'PendSV', '<code>0x20000ff8</code>'], cls: 'hot' },
+    ],
+    caption: '掛號發生在第 2 列，進來發生在第 4 列。第 3 列沒有停下來量，是由指令和前後兩列推得的。',
+  })
+  .p('接下來要用到一個名詞。Cortex-M 有兩種執行模式：跑一般程式時是<b>執行緒模式</b>（thread mode），處理例外和中斷時是 <b>handler 模式</b>。main 在執行緒模式，PendSV 在 handler 模式。',
+     { cite: ['zephyr/arch/arm/include/cortex_m/exception.h', '#define EXC_RETURN_MODE_HANDLER'] })
   .p(`ICSR 的 3 個值可以一個欄位一個欄位拆開看。寫入前 <code>0x800</code> 只有 bit 11（RETTOBASE），它只在 handler 模式有意義，這裡可以忽略。` +
      `寫入後 <code>0x1000e800</code>：bit 28（PENDSVSET）變 1，VECTPENDING（bit 12–20）= 14，表示 PendSV 在排隊，但 BASEPRI 還擋著。` +
      `進入 PendSV 時 <code>0x80e</code>：VECTACTIVE = 14，bit 28 回到 0。<b>掛號位元是硬體在進入例外時清掉的</b>，第 6 回會再用到這一點。`,
@@ -178,7 +194,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .section('分清楚 PendSV 和 SVC 各管什麼', {
     goal: '知道在 B1 裡，還有誰會掛號 PendSV，而 SVC 例外又用在哪裡。',
     problem: '上一節是執行緒<b>自己</b>讓出 CPU。但更常見的是被搶：一個中斷叫醒了更高優先級的執行緒，中斷結束時就該換人。' +
-      '中斷處理函式不能自己搬暫存器，因為它跑在 MSP 上，而被打斷的執行緒的暫存器在 PSP 那邊。另外，很多 RTOS 用 SVC 例外切換到第一個執行緒，Zephyr 呢？' })
+      '中斷處理函式不適合當場搬暫存器。它是一般 C 函式，執行到一半時，可能已經把被打斷執行緒的 r4–r11 推進自己的堆疊、拿這幾個暫存器做別的事，要等它返回才確定還原；它底下還可能壓著別的中斷處理函式。所以它也只掛號，讓 PendSV 之後再搬。另外，很多 RTOS 用 SVC 例外切換到第一個執行緒，Zephyr 呢？' })
   .p('中斷結束時，核心在 <code>z_arm_exc_exit</code> 做同樣的檢查：')
   .code({
     file: EXIT, fn: 'Z_GENERIC_SECTION(.text._HandlerModeExit) void z_arm_exc_exit(void)',
@@ -190,6 +206,20 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .p(`它比較第 2 節那兩格：${r('v-isr', '<code>cache</code> 和 <code>current</code> 不同，就掛號 PendSV')}。中斷返回後，若沒有其他中斷要處理，PendSV 就接著進來換人。` +
      '所以 PendSV 是<b>唯一</b>搬暫存器的地方，不論換人是執行緒自己讓出，還是被中斷搶走。<code>swap_helper.S</code> 開頭的註解也這樣說。',
      { cite: [SWH, 'The PendSV exception is the only execution context in the system that can'] })
+  .p('「等中斷處理函式返回，r4–r11 才確定還原」這個限制，原始碼的註解也有寫。那段註解屬於另一套換人機制 <code>USE_SWITCH</code> 的函式，<code>B1</code> 不會呼叫它，但限制相同。',
+     { cite: [SWI, 'arm_m_exc_exit().  By running after the ISR return, it'] })
+  .p('被中斷搶走時，暫存器分別在哪裡？和 main 這次比，只有開頭不同：')
+  .fig({
+    type: 'table', id: 'pre', title: '自己讓出 vs 被中斷搶走',
+    cols: ['時間點', '自己讓出（main 這次）', '被中斷搶走'],
+    rows: [
+      { cells: ['誰掛號', '<code>arch_swap</code>，在執行緒模式', '<code>z_arm_exc_exit</code>，在 handler 模式'] },
+      { cells: ['硬體什麼時候推 8 格到執行緒的堆疊', '進入 PendSV 時', '中斷進來時就推了；PendSV 接著進來，用的是同一份'], cls: 'hot' },
+      { cells: ['frame 裡的 pc', '<code>arch_swap</code> 的 <code>isb</code>', '被打斷的位置，可能是任何一條指令'] },
+      { cells: ['PendSV 進來時的 r4–r11', '還在 CPU 裡', '一樣還在 CPU 裡：中斷處理函式返回前已還原'] },
+    ],
+    caption: '後面 PendSV 的存和載完全相同。右欄是依原始碼和 ARMv7-M 的例外規則推得，B1 這次沒有發生。',
+  })
   .p('SVC 呢？<code>svc.S</code> 的註解列出它的三種用途：<code>irq_offload</code>（測試框架把一個函式丟進軟體觸發的中斷環境裡執行的機制）、核心執行期例外（<code>k_panic</code>、<code>k_oops</code>）、userspace 的系統呼叫。換人不在其中。',
      { cite: [SVC, '* The service call (svc) is used in the following occasions:'] })
   .fig({

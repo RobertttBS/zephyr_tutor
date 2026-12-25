@@ -15,7 +15,7 @@ const T = trace({
     '產生頁面時會和 verify/ch07-lab.expected（GDB 實測）比對 6 個時間點，不一致就產生失敗。',
     '第 ⑤ 段把 low 改成優先級 5；輸出 order=LH 已用暫存副本實際執行確認。',
     '不涵蓋：多核、CONFIG_WAITQ_SCALABLE、執行緒在等待中被 abort。',
-    '文字詳解見 codestory/07-sync/ 第 4、5、6 回。',
+    '文字詳解見連載第 4、5、6 回。',
   ],
   up: { href: 'overview.html', label: '回總覽' },
 });
@@ -58,7 +58,7 @@ T.anchors({
 });
 
 T.panel({ id: 'map', type: 'diagram', title: '誰寫了哪一格', layout: LAYOUT,
-  legend: '值由本頁的 port 算出。實線外框 = 這一步寫入，虛線 = 讀取。執行緒那一欄的值是 thread_state。' })
+  legend: '值由本頁的 port 算出。實線外框 = 這一步寫入，虛線 = 讀取。有變但沒有外框的格子，是兩步之間別的程式改的。swap_return_value 的 — 表示這次等待還沒寫。執行緒那一欄的值是 thread_state。' })
  .panel({ id: 'ds', type: 'ds', title: '兩個隊伍', legend: 'lab_sem.wait_q 的排頭在左。ready queue 只畫第 16～23 格（格號 = 優先級 + 16）。' });
 
 // ── port ──────────────────────────────────────────────
@@ -69,15 +69,18 @@ const s = { rq: Array.from({ length: 32 }, () => []), wq: [], count: 0, cur: t.i
 const bitmask = () => s.rq.reduce((m, q, i) => (q.length ? (m | (1 << i)) >>> 0 : m), 0);
 const best = () => (s.rq.find((q) => q.length) || [t.idle])[0];
 const updCache = () => { s.cache = best(); };                       // main 以外沒有 cooperative 執行緒，should_preempt 一律放行
-const ready = (x) => { x.state |= QUEUED; s.rq[x.prio + 16].push(x); updCache(); };
-const unready = (x) => { x.state &= ~QUEUED; s.rq[x.prio + 16] = s.rq[x.prio + 16].filter((y) => y !== x); updCache(); };
+const locked = () => assert.equal(s.bp, 0x20, '改隊伍時 BASEPRI 必須是 0x20');
+const ready = (x) => { locked(); x.state |= QUEUED; s.rq[x.prio + 16].push(x); updCache(); };
+const unready = (x) => { locked(); x.state &= ~QUEUED; s.rq[x.prio + 16] = s.rq[x.prio + 16].filter((y) => y !== x); updCache(); };
 const prioCmp = (a, b) => b.prio - a.prio;                          // z_sched_prio_cmp：> 0 表示 a 比 b 重要
 function simpleAdd(x) {                                             // z_priq_simple_add
+  locked();
   for (let i = 0; i < s.wq.length; i++) if (prioCmp(x, s.wq[i]) > 0) { s.wq.splice(i, 0, x); return 'insert'; }
   s.wq.push(x); return 'append';
 }
-const unpend = (x) => { s.wq = s.wq.filter((y) => y !== x); };
+const unpend = (x) => { locked(); s.wq = s.wq.filter((y) => y !== x); };
 const run = (x) => { s.cur = x; };
+const between = (f) => { const bp = s.bp; s.bp = 0x20; f(); s.bp = bp; };   // 兩步之間別的程式改隊伍，一樣是上鎖後才改
 
 // ── 和 GDB 實測比對 ─────────────────────────────────────
 const exp = fs.readFileSync(path.join(__dirname, '../../verify/ch07-lab.expected'), 'utf8');
@@ -94,7 +97,7 @@ const stTxt = (x) => hex(x.state) + ({ 0x80: ' QUEUED', 0x02: ' PENDING', 0x04: 
 let evt = '', pendV = '', wakeV = '';
 function snap(hl = {}) {
   const raw = {
-    'thr.main': stTxt(t.main), 'thr.hi': stTxt(t.high), 'thr.lo': stTxt(t.low), 'thr.idle': '—',
+    'thr.main': stTxt(t.main), 'thr.hi': stTxt(t.high), 'thr.lo': stTxt(t.low) + (t.low.prio === 6 ? '' : ` prio=${t.low.prio}`), 'thr.idle': '—',
     evt, pend: pendV || '—', wake: wakeV || '—', 'cpu.bp': hex(s.bp), 'cpu.ipsr': String(s.ipsr),
     'sem.wq': nm(s.wq), 'sem.cnt': String(s.count),
     'wtr.ret': `${s.w.name}: ${s.w.ret === null ? '—' : s.w.ret}`, 'wtr.on': s.w.on ? '&lab_sem.wait_q' : 'NULL', 'wtr.to': s.w.to ? '計時中' : '沒有登記',
@@ -119,7 +122,7 @@ function st(anchor, text, o = {}) {
 
 // ── ① low 先等 ───────────────────────────────────────
 T.phase('① low 先等：隊伍原本是空的');
-ready(t.low); run(t.low);
+between(() => ready(t.low)); run(t.low);
 evt = 'low：k_sem_take(K_FOREVER)'; pendV = 'k_sem_take'; s.bp = 0x20;
 st('take.cnt', 'low（優先級 6）呼叫 <code>k_sem_take</code>：先 <code>k_spin_lock</code> 關中斷，再檢查 <code>count</code>。現在是 0，不能直接拿走。', {
   short: 'low：count 是 0', simple: '先把門關上，再檢查還有沒有名額；沒有，所以要等。',
@@ -159,10 +162,10 @@ st('swap.ul', `先掛起 PendSV，再 <code>irq_unlock(0)</code>：BASEPRI 回�
 
 // ── ② high 後到 ──────────────────────────────────────
 T.phase('② high 後到：插到 low 前面');
-t.high.state = 0; ready(t.high); run(t.high); s.w = t.high; s.bp = 0x20;
+t.high.state = 0; between(() => ready(t.high)); run(t.high); s.w = t.high; s.bp = 0x20;
 evt = 'high：k_sem_take(K_FOREVER)'; pendV = 'z_pend_curr';
 check('z_pend_curr', { basepri: hex(s.bp), 'high state': hex(t.high.state), bitmask: hex(bitmask()) });
-st('take.pend', `20 ms 後 high（優先級 5）也來等。進入 <code>z_pend_curr</code> 時中斷關著，high 還在 ready queue：狀態 <code>${hex(t.high.state)}</code>、bitmask <code>${hex(bitmask())}</code>。`, {
+st('take.pend', `main 睡醒後啟動 high（優先級 5），high 也來等。進入 <code>z_pend_curr</code> 時中斷關著，high 還在 ready queue：狀態 <code>${hex(t.high.state)}</code>、bitmask <code>${hex(bitmask())}</code>。`, {
   short: 'high 進入等待', simple: '第二個人也來了，一樣關著門走進來。',
   hl: { r: ['thr.hi', 'cpu.bp', 'runq.bm'], focus: ['pend'], rc: 'high' },
   deep: '這三個值和 GDB 在 <code>z_pend_curr</code> 開頭讀到的相同。',
@@ -170,7 +173,7 @@ st('take.pend', `20 ms 後 high（優先級 5）也來等。進入 <code>z_pend_
 unready(t.high); t.high.state |= PENDING; t.high.on = true;
 st('addq.on', `和 low 一樣：離開 ready queue（bitmask <code>${hex(bitmask())}</code>）、狀態 <code>${hex(t.high.state)}</code>、記下在等誰。`, {
   short: 'high 離開 ready queue', simple: '把自己從能跑的隊伍裡拿掉，貼上「等待中」。',
-  hl: { w: ['thr.hi', 'runq.q21', 'runq.bm', 'wtr.on'], active: ['p-bm', 'p-on'], focus: ['thr.hi'] },
+  hl: { w: ['thr.hi', 'runq.q21', 'runq.bm', 'kern.cache', 'wtr.on'], active: ['p-bm', 'p-on'], focus: ['thr.hi'] },
 });
 how = simpleAdd(t.high); assert.equal(how, 'insert');
 st('sadd.ins', `<code>z_priq_simple_add</code> 從排頭開始比：5 比 6 重要，所以插在 low <b>前面</b>。隊伍變成 ${nm(s.wq)}。`, {
@@ -181,7 +184,7 @@ st('sadd.ins', `<code>z_priq_simple_add</code> 從排頭開始比：5 比 6 重�
 });
 pendV = 'arch_swap'; t.high.ret = -EAGAIN; s.bp = 0; run(s.cache);
 check('PendSV', { basepri: hex(s.bp), 'high state': hex(t.high.state), bitmask: hex(bitmask()) });
-st('swap.ul', '寫好 -11、打開中斷、換人。從這一刻起 ISR 才進得來，而 high 已經在隊伍裡，所以任何一次 give 都找得到它。', {
+st('swap.ul', '寫好 -11、打開中斷、換人。從這一刻起 ISR 才進得來，而 high 已經在隊伍裡，所以之後的 give 都找得到它。', {
   short: 'high 睡著', simple: '全部安排好了才打開門，同時換別人上場。',
   hl: { w: ['wtr.ret', 'cpu.bp', 'kern.cur'], active: ['p-ret'], focus: ['cpu.bp', 'sem.wq'] },
   ask: '如果有一個 ISR 剛好在等中斷打開，並且會呼叫 k_sem_give，它找得到 high 嗎？',
@@ -190,7 +193,7 @@ st('swap.ul', '寫好 -11、打開中斷、換人。從這一刻起 ISR 才進�
 
 // ── ③ main give ─────────────────────────────────────
 T.phase('③ main 呼叫兩次 give');
-t.main.state = 0; ready(t.main); run(t.main); pendV = ''; wakeV = 'k_sem_give'; evt = 'main：k_sem_give'; s.bp = 0x20;
+t.main.state = 0; between(() => ready(t.main)); run(t.main); pendV = ''; wakeV = 'k_sem_give'; evt = 'main：k_sem_give'; s.bp = 0x20;
 check('before give', { count: s.count, 'high swap_ret': t.high.ret });
 st('give.w', `main 醒來，呼叫 <code>k_sem_give</code>。隊伍裡有人，所以走 <code>z_sched_wake</code>，不加 <code>count</code>。`, {
   short: 'main 呼叫 give', simple: '有人在等，名額直接給他，不放回架上。',
@@ -224,40 +227,44 @@ st('res.un', `<code>z_reschedule</code> 比較 cache 和 current：都是 ${s.ca
   short: '不換人', simple: '叫醒了，但現在做事的人更重要，所以他先繼續。',
   hl: { r: ['kern.cur', 'kern.cache'], w: ['cpu.bp'], focus: ['kern'] },
 });
-x = s.wq[0]; s.w = x; unpend(x); x.state &= ~PENDING; x.on = false; x.ret = 0; ready(x); wakeV = 'z_sched_wake'; evt = 'main：第二次 k_sem_give';
-st('wake.rdy', `第二次 give 重做一遍，這次的排頭是 ${x.name}。隊伍空了，bitmask = <code>${hex(bitmask())}</code>。`, {
+s.bp = 0x20; x = s.wq[0]; s.w = x; unpend(x); x.state &= ~PENDING; x.on = false; x.ret = 0; ready(x); wakeV = 'z_sched_wake'; evt = 'main：第二次 k_sem_give';
+st('wake.rdy', `第二次 give 重做一遍：再關中斷，這次的排頭是 ${x.name}。隊伍空了，bitmask = <code>${hex(bitmask())}</code>。`, {
   short: '第二次 give：low', simple: '同樣的步驟再做一次，輪到第二個人。',
-  hl: { w: ['sem.wq', 'thr.lo', 'wtr.ret', 'wtr.on', 'runq.q22', 'runq.bm'], active: ['w-wq', 'w-bm'], focus: ['thr.lo'], rc: 'low' },
+  hl: { w: ['cpu.bp', 'sem.wq', 'thr.lo', 'wtr.ret', 'wtr.on', 'runq.q22', 'runq.bm'], active: ['w-wq', 'w-bm'], focus: ['thr.lo'], rc: 'low' },
 });
-unready(t.main); t.main.state = SLEEPING; run(s.cache); s.w = t.high; wakeV = ''; evt = 'main：k_msleep(20)'; pendV = 'arch_swap 返回';
-st('swap.rv', `main 去睡，輪到 ${s.cur.name}。它從 <code>arch_swap</code> 的最後一行繼續，讀到 ${t.high.ret}，<code>k_sem_take</code> 就回傳 0。`, {
+unready(t.main); t.main.state = SLEEPING; s.bp = 0; run(s.cache); s.w = t.high; wakeV = ''; evt = 'main：k_msleep(20)'; pendV = 'arch_swap 返回';
+st('swap.rv', `main 解鎖後去睡，輪到 ${s.cur.name}。BASEPRI 還原成 high 自己存的 0。它從 <code>arch_swap</code> 的最後一行繼續，讀到 ${t.high.ret}，<code>k_sem_take</code> 就回傳 0。`, {
   short: 'high 醒來', simple: '從睡著的地方接著做，看到答案是「成功」。',
-  hl: { r: ['wtr.ret'], w: ['kern.cur', 'thr.main'], active: [], focus: ['kern.cur', 'wtr.ret'] },
+  hl: { r: ['wtr.ret'], active: [], focus: ['kern.cur', 'wtr.ret'] },
   deep: '接著 high 結束，再輪到 low。序列埠印出 <code>wait_queue: order=HL ret=0,0</code>。',
 });
 
 // ── ④ 逾時 ────────────────────────────────────────────
 T.phase('④ main 等 20 ms：沒有人叫醒');
-for (const y of [t.high, t.low]) { unready(y); y.state = DEAD; }
-t.main.state = 0; ready(t.main); run(t.main); s.w = t.main;
-unready(t.main); t.main.state |= PENDING; t.main.on = true; simpleAdd(t.main); t.main.to = true; t.main.ret = -EAGAIN; run(s.cache);
+between(() => { for (const y of [t.high, t.low]) { unready(y); y.state = DEAD; } t.main.state = 0; ready(t.main); }); run(t.main); s.w = t.main; s.bp = 0x20;
+unready(t.main); t.main.state |= PENDING; t.main.on = true; simpleAdd(t.main); t.main.to = true;
 evt = 'main：k_sem_take(K_MSEC(20))'; pendV = 'z_pend_curr';
 st('pend.pend', 'high 和 low 都結束了。main 自己來等，這次只願意等 20 ms，所以 <code>pend_locked</code> 除了排隊，還<b>登記一個逾時</b>。', {
   short: 'main 登記逾時', simple: '排隊的同時設好鬧鐘。',
-  hl: { w: ['sem.wq', 'thr.main', 'wtr.on', 'wtr.to', 'wtr.ret', 'kern.cur'], active: ['p-wq', 'p-to'], focus: ['wtr.to'], wc: 'main' },
+  hl: { w: ['sem.wq', 'thr.main', 'wtr.on', 'wtr.to', 'cpu.bp', 'runq.bm', 'kern.cache'], active: ['p-wq', 'p-to'], focus: ['wtr.to'], wc: 'main' },
   cite: ['zephyr/kernel/include/timeout_q.h', 'return z_add_timeout(&thread->base.timeout, z_thread_timeout, ticks);'],
 });
-pendV = ''; wakeV = 'z_thread_timeout'; evt = 'SysTick：20 ms 到了'; s.ipsr = 15; t.main.to = false; s.bp = 0x20;
+pendV = 'arch_swap'; t.main.ret = -EAGAIN; s.bp = 0; run(s.cache);
+st('swap.ul', `和前兩次一樣：寫好 ${t.main.ret}、打開中斷、換成 ${s.cur.name}。`, {
+  short: 'main 睡著', simple: '寫好答案「失敗」，打開門，換別人上場。',
+  hl: { w: ['wtr.ret', 'cpu.bp', 'kern.cur'], active: ['p-ret'], focus: ['wtr.ret'] },
+});
+pendV = ''; wakeV = 'z_thread_timeout'; evt = 'SysTick：逾時到了'; s.ipsr = 15; t.main.to = false; s.bp = 0x20;
 check('timeout', { ipsr: s.ipsr, 'main state': hex(t.main.state), swap_ret: t.main.ret });
-st('tout.wk', `沒有人 give。20 ms 後 SysTick（IPSR = ${s.ipsr}）呼叫 <code>z_thread_timeout</code>。main 還在隊伍裡，回傳值是 ${t.main.ret}。`, {
+st('tout.wk', `沒有人 give。時間到了，SysTick（IPSR = ${s.ipsr}）呼叫 <code>z_thread_timeout</code>，先關中斷再改隊伍。main 還在隊伍裡，回傳值是 ${t.main.ret}。`, {
   short: '鬧鐘響了', simple: '沒有人來叫，鬧鐘自己響了。',
-  hl: { r: ['wtr.ret', 'thr.main'], w: ['cpu.ipsr', 'wtr.to'], active: [], focus: ['wake', 'cpu.ipsr'] },
+  hl: { r: ['wtr.ret', 'thr.main'], w: ['cpu.ipsr', 'cpu.bp', 'wtr.to'], active: [], focus: ['wake', 'cpu.ipsr'] },
 });
 unpend(t.main); t.main.state &= ~PENDING; t.main.on = false; ready(t.main);
 check('timeout done', { 'main state': hex(t.main.state), waiters: s.wq.length });
 st('wkl.rdy', `<code>z_sched_wake_thread_locked</code> 一樣把 main 移出隊伍、放回 ready queue。但它<b>沒有寫回傳值</b>，所以仍是 ${t.main.ret}。`, {
   short: '放回，不改回傳值', simple: '一樣搬回能跑的隊伍，但答案還是「失敗」。',
-  hl: { w: ['sem.wq', 'thr.main', 'wtr.on', 'runq.q16', 'runq.bm'], r: ['wtr.ret'], active: ['w-wq', 'w-bm'], focus: ['wtr.ret'], rc: 'main' },
+  hl: { w: ['sem.wq', 'thr.main', 'wtr.on', 'runq.q16', 'runq.bm', 'kern.cache'], r: ['wtr.ret'], active: ['w-wq', 'w-bm'], focus: ['wtr.ret'], rc: 'main' },
   ask: '逾時醒來的執行緒，k_sem_take 會回傳什麼？誰寫的？',
   answer: `${t.main.ret}（<code>-EAGAIN</code>）：睡前 <code>arch_swap</code> 就寫好了，逾時的路徑沒有改它。序列埠印出 <code>wait_timeout: ret=-11</code>。`,
 });
@@ -265,9 +272,10 @@ st('wkl.rdy', `<code>z_sched_wake_thread_locked</code> 一樣把 main 移出隊�
 // ── ⑤ 換一個輸入 ──────────────────────────────────────
 T.phase('⑤ 換一個輸入：low 也是優先級 5');
 unready(t.main); t.main.state = SLEEPING; s.ipsr = 0; s.bp = 0x20; wakeV = ''; pendV = 'z_pend_curr'; evt = '（改過的 app）high 後到';
-t.low.prio = 5; for (const y of [t.low, t.high]) { y.state = PENDING; y.on = true; y.ret = -EAGAIN; }
+t.low.prio = 5; for (const y of [t.low, t.high]) { y.state = PENDING; y.on = true; }
+t.low.ret = -EAGAIN; t.high.ret = null;                             // high 還在排隊，還沒走到 arch_swap
 simpleAdd(t.low); how = simpleAdd(t.high); assert.equal(how, 'append'); s.w = t.high; run(t.high);
-st('sadd.app', `把 low 的優先級也改成 5，重來一次。high 後到，比較結果是 0，不大於 0，所以接在<b>尾端</b>：${nm(s.wq)}。`, {
+st('sadd.app', `把 low 的優先級也改成 5，重來一次。左欄的 6 是原本的值。high 後到，比較結果是 0，不大於 0，所以接在<b>尾端</b>：${nm(s.wq)}。`, {
   short: '同優先級：接在尾端', simple: '一樣重要的人，先到先排。',
   hl: { w: ['sem.wq'], active: ['p-wq'], focus: ['sem.wq'], wc: 'high' },
   ask: '兩個人都是優先級 5，low 先等。誰先被叫醒？',

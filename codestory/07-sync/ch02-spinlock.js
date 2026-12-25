@@ -54,7 +54,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       ret: { has: 'return k;' },
     },
   })
-  .p(`灰色的部分就是被 <code>#ifdef CONFIG_SMP</code> 拿掉的「原地等」。前後兩個 <code>validate</code> 函式是${r('a-val', '除錯用的檢查')}：開了 <code>CONFIG_SPIN_VALIDATE</code> 才有內容，<code>B10</code> 沒有開，所以是空的。真正剩下來的只有 ${r('a-irq', '<code>arch_irq_lock()</code>')}，就是上一回那個函式。`)
+  .p(`灰色的部分就是被 <code>#ifdef CONFIG_SMP</code>（多核才成立）拿掉的「原地等」。前後兩個 <code>validate</code> 函式是${r('a-val', '除錯用的檢查')}：開了 <code>CONFIG_SPIN_VALIDATE</code> 才有內容，<code>B10</code> 沒有開，所以是空的。真正剩下來的只有 ${r('a-irq', '<code>arch_irq_lock()</code>')}，就是上一回那個函式。`)
   .p('反組譯 <code>k_sem_take</code> 的開頭，可以直接看到結果：')
   .fig({
     type: 'table', id: 'asm', title: 'z_impl_k_sem_take 開頭的上鎖指令（objdump，B10）',
@@ -67,7 +67,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     caption: '最前面還有一條 push，用來保存暫存器，和上鎖無關，表中略去。上鎖的三條指令之後就開始讀 count。參數 lock 完全沒有被用到，沒有任何指令去讀或寫那把鎖。',
   })
   .conclude('單核的 k_spin_lock 只剩 arch_irq_lock：讀 BASEPRI、設成 0x20，共三條指令，傳進來的鎖完全沒有被讀寫。',
-    { proof: '<code>objdump -d --disassemble=z_impl_k_sem_take build-lab/zephyr/zephyr.elf</code>：<code>mrs r1, BASEPRI</code>、<code>movs r4, #32</code>、<code>msr BASEPRI_MAX, r4</code>、<code>ldr r4, [r0, #8]</code>；<code>.config</code> 沒有 <code>CONFIG_SPIN_VALIDATE</code>' })
+    { proof: '<code>objdump -d --disassemble=z_impl_k_sem_take build-lab/zephyr/zephyr.elf</code>：開頭的 <code>push</code> 之後依序是 <code>mrs r1, BASEPRI</code>、<code>movs r4, #32</code>、<code>msr BASEPRI_MAX, r4</code>、<code>ldr r4, [r0, #8]</code>；<code>.config</code> 沒有 <code>CONFIG_SPIN_VALIDATE</code>' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('量出一把鎖有多大', {
@@ -79,14 +79,14 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     focus: { smp: { has: '#ifdef CONFIG_SMP', refs: ['s-smp'] }, val: { has: '#ifdef CONFIG_SPIN_VALIDATE', refs: ['s-val'] } },
   })
   .p(`${r('s-smp', '多核才有的欄位')}和${r('s-val', '除錯才有的欄位')}全部變灰，結構裡什麼都不剩。GCC 允許 C 的結構沒有成員，這時 <code>sizeof</code> 是 0。變數還是有名字、有位址，但不佔空間。`)
-  .p('不佔空間會產生一個有趣的結果：連續宣告的幾把鎖，位址會<b>完全相同</b>，因為誰都沒有把下一個人往後推。')
+  .p('不佔空間會產生一個有趣的結果。下面三把鎖寫在三個不同的檔案裡，連結器剛好把它們排在一起。大小是 0 的變數不會把下一個往後推，所以三個位址<b>完全相同</b>：')
   .fig({
     type: 'table', id: 'nm', title: '三把不同用途的鎖（nm，B10）',
-    cols: ['變數', '保護什麼', '大小', '位址'],
+    cols: ['變數（檔案）', '保護什麼', '大小', '位址'],
     rows: [
-      { id: 'k-sched', cells: ['<code>_sched_spinlock</code>', '排程器：ready queue、執行緒狀態', '0 B', '<code>0x2000089d</code>'], cls: 'hot' },
-      { id: 'k-sem', cells: ['<code>sem_lock</code>', '所有 semaphore', '0 B', '<code>0x2000089d</code>'], cls: 'hot' },
-      { id: 'k-work', cells: ['<code>work_lock</code>', 'workqueue（Ch6 第 6 回）', '0 B', '<code>0x2000089d</code>'], cls: 'hot' },
+      { id: 'k-sched', cells: ['<code>_sched_spinlock</code>（<code>sched.c</code>）', '排程器：ready queue、執行緒狀態', '0 B', '<code>0x2000089d</code>'], cls: 'hot' },
+      { id: 'k-sem', cells: ['<code>sem_lock</code>（<code>sem.c</code>）', '所有 semaphore', '0 B', '<code>0x2000089d</code>'], cls: 'hot' },
+      { id: 'k-work', cells: ['<code>work_lock</code>（<code>work.c</code>）', 'workqueue（Ch6 第 6 回）', '0 B', '<code>0x2000089d</code>'], cls: 'hot' },
     ],
     caption: '如果鎖裡面真的存了狀態，三個人共用一個位址就會互相覆蓋。這裡沒有問題，因為根本沒有人讀寫。',
   })
@@ -107,7 +107,8 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .section('學會讀核心裡的四種寫法', {
     goal: '看到核心的上鎖、解鎖寫法時，能立刻說出它在單核做什麼。',
     problem: '後面幾回會一直遇到鎖，而且寫法不只一種。有的在解鎖時不打開中斷，有的看起來上了鎖、其實什麼都沒做。先把它們分清楚，讀第 5、6 回時才不會誤會。' })
-  .p('解鎖有兩種。一般的 <code>k_spin_unlock(lock, key)</code> 在單核就是 <code>arch_irq_unlock(key.key)</code>。另一種叫 release：')
+  .p('解鎖有兩種。一般的 <code>k_spin_unlock(lock, key)</code> 在單核就是 <code>arch_irq_unlock(key.key)</code>。另一種叫 release：',
+     { cite: [SPIN, 'arch_irq_unlock(key.key);', 349] })
   .code({
     file: SPIN, fn: 'static ALWAYS_INLINE void k_spin_release(struct k_spinlock *l)',
     focus: { arg: { has: 'ARG_UNUSED(l);', refs: ['r-rel'] } },

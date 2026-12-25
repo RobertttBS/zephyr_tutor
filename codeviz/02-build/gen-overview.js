@@ -14,8 +14,8 @@ const T = trace({
   notes: [
     '數值來源：build/zephyr/zephyr.dts.pre、zephyr.dts、edt.pickle（用 .venv/bin/python 載入）、include/generated/zephyr/devicetree_generated.h；gcc -E 展開 uart_stellaris.c；objdump -s -j rodata。',
     '跟著的節點是 UART0（/soc/uart@4000c000，標籤 uart0）。UART1、UART2 走同一條路。',
-    '不涵蓋：Kconfig 那一條線（DT_HAS_* 怎麼讀 edt.pickle，見 codestory 第 5 回）、binding 的 include 鏈細節、phandle（clocks）解析、gen_dts_cmake 給 CMake 的 dt_* 函式。',
-    '文字詳解見 codestory/02-build/ 第 2、3 回。',
+    '不涵蓋：Kconfig 那一條線（DT_HAS_* 怎麼讀 edt.pickle，見連載第 5 回）、binding 的 include 鏈細節、phandle（clocks）解析、gen_dts_cmake 給 CMake 的 dt_* 函式。',
+    '文字詳解見連載第 2、3 回（左上角的連結）。',
   ],
 });
 
@@ -149,7 +149,7 @@ st('wid.inst', '驅動不知道路徑，只知道自己是 <code>ti,stellaris-ua
   lane: 2, short: '寫別名', simple: '再寫一個「這種 UART 的第 0 個」的別名，驅動用型號和編號就找得到節點。',
   focus: ['hdr.inst'], active: ['g-write'], hw: ['hdr.inst'],
   ask: '如果用 overlay 把 uart0 設成 disabled，DT_N_INST_0_ti_stellaris_uart 會指向誰？',
-  answer: '指向 UART1（<code>DT_N_S_soc_S_uart_4000d000</code>）。instance 編號讓 okay 的節點排在前面：關掉 uart0 後，uart1、uart2 拿到 0、1，uart0 排到 2（<code>DT_N_INST_2_ti_stellaris_uart</code>）。scratchpad 實驗量到 <code>NUM_OKAY</code> 從 3 變 2，驅動只為 0、1 建裝置。',
+  answer: '指向 UART1（<code>DT_N_S_soc_S_uart_4000d000</code>）。instance 編號讓 okay 的節點排在前面：關掉 uart0 後，uart1、uart2 拿到 0、1，uart0 排到 2（<code>DT_N_INST_2_ti_stellaris_uart</code>）。另開一個 build 目錄做實驗（只設定、不編譯），量到 <code>NUM_OKAY</code> 從 3 變 2，驅動只為 0、1 建裝置。',
 });
 
 // ── 編譯 ──────────────────────────────────────────────

@@ -10,6 +10,9 @@ const KAF = 'zephyr/arch/arm/include/cortex_m/kernel_arch_func.h';
 const SCH = 'zephyr/kernel/sched.c';
 const ATH = 'zephyr/arch/arm/core/cortex_m/thread.c';
 const CPU = 'zephyr/include/zephyr/arch/arm/cortex_m/cpu.h';
+const INIT = 'zephyr/kernel/init.c';
+const KS = 'zephyr/include/zephyr/kernel_structs.h';
+const EXIT = 'zephyr/arch/arm/core/cortex_m/exc_exit.c';
 const PEND = { file: SWH, fn: 'SECTION_FUNC(TEXT, z_arm_pendsv)', end: 'bx lr' };
 
 // idle 堆疊頂端（低位址在左）
@@ -61,12 +64,12 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     caption: '② 和 ④ 是原始碼註解描述的情況。B1 這次換人沒有中斷插隊：停在 bx lr 時 ICSR=0x80e，PENDSVSET=0。',
   })
   .fig({
-    type: 'struct', id: 'sel', name: '前 3 步之後（GDB：停在 bx lr 時讀）',
+    type: 'struct', id: 'sel', name: '前 3 步之後的狀態',
     fields: [
       { id: 'n-cache', name: '_kernel.ready_q.cache', val: 'idle', note: '第 4 回寫的' },
       { id: 'n-cur', name: '_kernel.cpus[0].current', val: 'main → idle', note: 'str r2 寫的', cls: 'hot' },
       { id: 'n-icsr', name: 'ICSR', val: '0x80e', note: 'PENDSVSET（bit 28）是 0：進入時硬體已清；仍在處理 PendSV（14）' },
-      { id: 'n-bp', name: 'BASEPRI', val: '0x20（暫時）', note: '下一節換成 idle 自己的值' },
+      { id: 'n-bp', name: 'BASEPRI', val: '0x20（暫時）', note: '這時的值；下一節換成 idle 自己的 0，所以停在 bx lr 時讀到的是 0x0' },
     ],
     caption: 'objdump：0x826 ldr r2, [r1, #20]、0x828 str r2, [r1, #8]，和第 4 回 _kernel 的兩個 offset 一致。',
   })
@@ -80,7 +83,6 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       '第 4 回 <code>arch_swap</code> 把「換下前的中斷遮罩」存進 <code>arch.basepri</code>；換上時要把它拿回來。' })
   .code({
     ...PEND, from: '#if defined(CONFIG_THREAD_LOCAL_STORAGE)', to: '#endif', toNear: 210,
-    skip: [['/* Doing it this way since the offset to thread->arch.basepri can in', '* immediate offsets.']],
     focus: {
       tls:  { has: 'ldr r0, [r2, #_thread_offset_to_tls]', refs: ['t-tls'] },
       ptr:  { has: 'ldr r4, =z_arm_tls_ptr', refs: ['t-ptr'] },
@@ -89,7 +91,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       clr:  { has: 'str r3, [r2, #_thread_offset_to_basepri]', refs: ['t-bp'] },
     },
   })
-  .p(`前三條（<code>B1</code> 開啟 <code>CONFIG_THREAD_LOCAL_STORAGE=y</code>，走 <code>#else</code> 的 ARMv7-M 分支）：讀 idle 的 ${r('t-tls', '<code>tls</code>')} 欄位，寫進 ${r('t-ptr', '<code>z_arm_tls_ptr</code>')}。註解說明了原因：Cortex-M 沒有可以存執行緒指標的暫存器，所以用一個全域變數代替。`)
+  .p(`前三條（<code>B1</code> 開啟 <code>CONFIG_THREAD_LOCAL_STORAGE=y</code>，走 <code>#else</code> 的 ARMv7-M 分支，灰掉的是 ARMv6-M 用的，<code>B1</code> 不編譯）：讀 idle 的 ${r('t-tls', '<code>tls</code>')} 欄位，寫進 ${r('t-ptr', '<code>z_arm_tls_ptr</code>')}。註解說明了原因：Cortex-M 沒有可以存執行緒指標的暫存器，所以用一個全域變數代替。`)
   .p(`後三條：把 ${r('t-bp', 'idle 的 <code>arch.basepri</code>')} 讀進 r0，然後把那一格清成 0。r0 現在還只是暫存器裡的值，下一節才寫進 BASEPRI。`)
   .fig({
     type: 'struct', id: 'tb', name: 'idle 的兩格與 z_arm_tls_ptr（GDB）',
@@ -108,8 +110,9 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     goal: 'CPU 的 r4–r11 和 PSP 變成 idle 存的值，BASEPRI 變成 idle 的中斷遮罩。',
     problem: '這是上一回 <code>stmia</code> 的反向動作。idle 的 <code>callee_saved</code> 是第 1 回看過的那 9 格：r4–r11 全 0、<code>psp</code> 指向它堆疊上的初始 frame。把這 9 格載回暫存器，PSP 就指到 idle 的堆疊了。' })
   .code({
-    ...PEND, from: '/* restore BASEPRI for the incoming thread */', to: 'msr PSP, ip',
-    skip: [['/* Assess whether switched-in thread had been using the FP registers. */', '/* load callee-saved + psp from thread */']],
+    ...PEND, from: '/* restore BASEPRI for the incoming thread */', to: 'msr PSP, ip', title: 'z_arm_pendsv（節錄）',
+    skip: [['#ifdef CONFIG_FPU_SHARING', '/* load callee-saved + psp from thread */', 272],
+           ['#else', '#endif /* CONFIG_ARMV6_M_ARMV8_M_BASELINE */', 346]],
     focus: {
       bp:  { has: 'msr BASEPRI, r0', refs: ['l-bp'] },
       add: { has: 'add r0, r2, #_thread_offset_to_callee_saved', refs: ['l-r', 'l-psp'] },
@@ -145,31 +148,32 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     problem: '剩下的 r0–r3、r12、lr、pc、xPSR 在 idle 的堆疊上，PSP 已經指著它們。進入例外時是硬體推的，那離開時能不能也讓硬體彈出來？' +
       '可以，只要用「例外返回」的方式離開 PendSV：把 EXC_RETURN 載入 pc。' })
   .code({
-    ...PEND, from: '* Cortex-M: return from PendSV exception', to: 'bx lr',
+    ...PEND, from: 'msr PSP, ip', to: 'bx lr', title: 'z_arm_pendsv 的最後兩條指令（節錄）',
+    skip: [['#ifdef CONFIG_BUILTIN_STACK_GUARD', '#endif /* CONFIG_INSTRUMENT_THREAD_SWITCHING */']],
     focus: {
-      ret: { has: 'bx lr', refs: ['i-pc', 'i-r0'], state: 'pop:after' },
+      ret: { has: 'bx lr', refs: ['i-pc', 'i-r0'], state: 'pop:bx lr 之後' },
     },
   })
-  .aside('<code>bx lr</code> 前面還有 <code>CONFIG_BUILTIN_STACK_GUARD</code>（設定 PSPLIM 暫存器）和 <code>CONFIG_INSTRUMENT_THREAD_SWITCHING</code> 兩段，<code>B1</code> 都沒開，objdump 裡 <code>msr PSP, ip</code> 的下一條就是 <code>bx lr</code>。', { kind: 'deep' })
+  .aside('<code>bx lr</code> 前面略過的是 <code>CONFIG_BUILTIN_STACK_GUARD</code>（設定 PSPLIM 暫存器）和 <code>CONFIG_INSTRUMENT_THREAD_SWITCHING</code> 兩段，<code>B1</code> 都沒開，objdump 裡 <code>msr PSP, ip</code> 的下一條就是 <code>bx lr</code>。', { kind: 'deep' })
   .p(`<code>bx lr</code> 平常是「跳到 lr 指的位址」。但此刻 lr 是 <code>0xfffffffd</code>，這不是一個真正的位址，而是 EXC_RETURN。CPU 看到 pc 被設成這種值，就執行<b>例外返回</b>：` +
-     `依 bit 2 選 PSP，從 PSP 彈出 8 個字到 r0–r3、r12、lr、pc、xPSR，PSP 加 32，回到執行緒模式。按下圖按鈕看 ${st('pop:before', 'bx lr 之前')} 和 ${st('pop:after', '之後')}。`)
+     `依 bit 2 選 PSP，從 PSP 彈出 8 個字到 r0–r3、r12、lr、pc、xPSR，PSP 加 32，回到執行緒模式。按下圖按鈕看 ${st('pop:bx lr 之前', 'bx lr 之前')} 和 ${st('pop:bx lr 之後', 'bx lr 之後')}。`)
   .fig({
     type: 'memory', id: 'pop', title: 'idle 堆疊頂端（低位址在左）',
     states: [
-      { name: 'before', note: 'PSP = 0x20000c28，指著初始 frame', regions: idleRegions(false),
+      { name: 'bx lr 之前', note: 'PSP = 0x20000c28，指著初始 frame', regions: idleRegions(false),
         ptrs: [ { id: 'p-psp', label: 'PSP 0x20000c28', at: 'i-r0' } ] },
-      { name: 'after', note: '硬體彈出 8 格：PSP = 0x20000c48，pc = 0x15c', regions: idleRegions(true),
+      { name: 'bx lr 之後', note: '硬體彈出 8 格：PSP = 0x20000c48，pc = 0x15c', regions: idleRegions(true),
         ptrs: [ { id: 'p-psp', label: 'PSP 0x20000c48', at: 'i-tls' } ] },
     ],
     caption: '這塊 frame 是 Ch3 第 4 回 arch_new_thread 偽造的：pc 是 z_thread_entry，r0 是真正的入口 idle（0x1e0b，最低位元 1 表示 Thumb），r1 是 &_kernel。',
   })
   .p(`彈出之後，pc = ${r('i-pc', '<code>0x15c</code>')}（<code>z_thread_entry</code>），r0 = ${r('i-r0', '<code>0x1e0b</code>')}。依照函式呼叫慣例，r0–r3 是前 4 個參數，所以 CPU 就像執行了 <code>z_thread_entry(idle, &amp;_kernel, NULL, NULL)</code>。` +
-     '<code>z_thread_entry</code> 再呼叫 <code>idle(&amp;_kernel, NULL, NULL)</code>，和 <code>init_idle_thread</code> 建立 idle 時給的參數一致。',
-     { cite: [ATH, 'iframe->a1 = (uint32_t)entry;'] })
-  .p('把 Ch3 第 4 回的「建立新執行緒」和上一回的「存下舊執行緒」放進同一張表，就會發現 PendSV 的精妙之處——<b>同一條 <code>bx lr</code> 同時處理「第一次啟動」與「睡醒恢復」兩種執行緒，組語一行都不用分分支</b>：')
+     '<code>z_thread_entry</code> 再呼叫 <code>idle(&amp;_kernel, NULL, NULL)</code>，和 <code>init_idle_thread</code> 建立 idle 時給的參數一致（建立時寫的是 <code>&amp;_kernel.cpus[0]</code>；<code>cpus</code> 是 <code>_kernel</code> 的第一個成員，所以是同一個位址，GDB 顯示成 <code>_kernel</code>）。',
+     { cite: [[ATH, 'iframe->a1 = (uint32_t)entry;'], [INIT, 'stack_size, idle, &_kernel.cpus[i],'], [KS, 'struct _cpu cpus[CONFIG_MP_MAX_NUM_CPUS];']] })
+  .p('把 Ch3 第 4 回的「建立新執行緒」和上一回的「存下舊執行緒」放進同一張表，就會發現 PendSV 的精妙之處——<b>同一條 <code>bx lr</code> 同時處理「第一次啟動」與「自己讓出後被叫醒」兩種執行緒，組語一行都不用分分支</b>：')
   .fig({
-    type: 'table', id: 'twokinds', title: '同一條 bx lr：首次啟動 vs 睡眠喚醒的堆疊 frame 對照',
-    cols: ['比較項目', '首次被換上的執行緒（如本回的 idle）', '曾被換下再喚醒的執行緒（如呼叫 k_sleep 後醒來）'],
+    type: 'table', id: 'twokinds', title: '同一條 bx lr：首次啟動 vs 被叫醒的堆疊 frame 對照',
+    cols: ['比較項目', '首次被換上的執行緒（如本回的 idle）', '自己讓出、再被叫醒的執行緒（如呼叫 k_sleep 後醒來）'],
     rows: [
       { cells: ['堆疊上的 32 B frame 是誰寫的', '建立時 <code>arch_new_thread</code> <b>軟體事先偽造</b>（Ch3 第 4 回）', '上次被換下進入 PendSV 時 <b>硬體自動推入</b>（本章第 5 回）'] },
       { cells: ['frame 裡的 <code>pc</code> 指哪裡', '共用入口 <code>z_thread_entry</code>（<code>0x15c</code>）', '當初被打斷的位置（<code>arch_swap</code> 裡的 <code>isb</code> <code>0xfce</code>）'], cls: 'hot' },
@@ -178,6 +182,8 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ],
     caption: '因為 arch_new_thread 偽造的格式和硬體推入的格式一模一樣，PendSV 不必知道新執行緒是不是第一次跑。',
   })
+  .p('如果執行緒是<b>被中斷搶走</b>的（第 4 回第 5 節），存和載的動作完全一樣，只是 frame 的 pc 是當時被打斷的位置，換回來就從那裡接著跑。它沒有呼叫 <code>arch_swap</code>，所以不會讀 <code>swap_return_value</code>；它的 <code>arch.basepri</code> 也沒有人寫，保持換上時清成的 0。這是依原始碼推得，<code>B1</code> 沒有發生。',
+     { cite: [EXIT, 'if (_kernel.ready_q.cache != _kernel.cpus->current) {'] })
   .conclude('bx lr 以 EXC_RETURN 觸發例外返回，硬體從 idle 堆疊彈出偽造的 frame，CPU 進入 z_thread_entry(idle)。',
     { proof: '停在 <code>z_thread_entry</code>（第二次）：<code>r0 0x1e0b</code>、<code>r1 0x2000021c</code>、<code>pc 0x15c</code>、<code>psp 0x20000c48</code>、<code>control 0x2</code>（執行緒模式、用 PSP）' })
 
@@ -197,7 +203,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     type: 'table', id: 'rv', title: 'swap_return_value 的一生',
     cols: ['時間點', '誰寫', '值'],
     rows: [
-      { id: 'v-pre', cells: ['換下前', '<code>arch_swap</code>', '<code>-EAGAIN</code>（main 量到 -11）'] },
+      { id: 'v-pre', cells: ['換下前（自己讓出）', '<code>arch_swap</code>', '<code>-EAGAIN</code>（main 量到 -11）'] },
       { id: 'v-ret', cells: ['等待期間被叫醒', '叫醒它的一方，例如 <code>unpend_all</code>', '通常是 0'], cls: 'hot' },
       { id: 'v-get', cells: ['換回來之後', '<code>arch_swap</code> 最後一行讀出', '回傳給呼叫者'] },
     ],
@@ -240,7 +246,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     rows: [
       { id: 'w-cs', cells: ['r4–r11、PSP', '<code>k_thread.callee_saved</code>（offset 48）', 'PendSV <code>stmia</code>', 'PendSV <code>ldmia</code>'], cls: 'hot' },
       { id: 'w-fr', cells: ['r0–r3、r12、lr、pc、xPSR', '執行緒堆疊上的 32 B frame', '硬體（進入例外）', '硬體（<code>bx lr</code> 例外返回）'], cls: 'hot' },
-      { id: 'w-bp', cells: ['中斷遮罩、回傳值', '<code>k_thread.arch</code>（offset 120、124）', '<code>arch_swap</code>', 'PendSV、<code>arch_swap</code>'] },
+      { id: 'w-bp', cells: ['中斷遮罩、回傳值', '<code>k_thread.arch</code>（offset 120、124）', '<code>arch_swap</code>（自己讓出時）', 'PendSV、<code>arch_swap</code>'] },
       { id: 'w-st', cells: ['能不能跑、在不在佇列', '<code>k_thread.base.thread_state</code>', '排程器 C 程式', '排程器 C 程式'] },
     ],
     caption: 'TLS 不算「被存下」：它本來就在執行緒自己的堆疊頂端，換人時只換 z_arm_tls_ptr 這個指標。',

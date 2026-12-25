@@ -104,27 +104,27 @@
           "id": "s3-c1",
           "q": "在單核的 B7，thread_b 的時間片到期，沒有別的計時器到期。`slice_timeout` 剛返回，後面的程式還沒執行。這時是什麼狀況？",
           "options": [
-            { "text": "旗子是 1，thread_b 已移到隊尾", "misconception": "以為到期函式會順便改佇列", "why": "旗子對了。但 `slice_timeout` 裡沒有任何動到 ready queue 的程式，thread_b 的位置沒變。" },
-            { "text": "旗子是 1，ready queue 還沒有改", "correct": true, "why": "在單核上，`slice_timeout` 只把 `slice_expired[0]` 設成 1，佇列還是原來的樣子。" },
-            { "text": "旗子是 0，ready queue 還沒有改", "misconception": "以為旗子要等真正處理時才會設", "why": "佇列確實沒改。但立旗子正是 `slice_timeout` 的工作，它返回時旗子已經是 1。" },
-            { "text": "旗子是 0，thread_b 已移到隊尾", "misconception": "以為到期函式會處理完並清掉旗子", "why": "這是整件事都做完的樣子。`slice_timeout` 只負責記錄，真正的處理還沒開始。" }
+            { "text": "旗標是 1，thread_b 已移到隊尾", "misconception": "以為到期函式會順便改佇列", "why": "旗標對了。但 `slice_timeout` 裡沒有任何動到 ready queue 的程式，thread_b 的位置沒變。" },
+            { "text": "旗標是 1，ready queue 還沒有改", "correct": true, "why": "在單核上，`slice_timeout` 只把 `slice_expired[0]` 設成 1，佇列還是原來的樣子。" },
+            { "text": "旗標是 0，ready queue 還沒有改", "misconception": "以為旗標要等真正處理時才會設", "why": "佇列確實沒改。但立旗標正是 `slice_timeout` 的工作，它返回時旗標已經是 1。" },
+            { "text": "旗標是 0，thread_b 已移到隊尾", "misconception": "以為到期函式會處理完並清掉旗標", "why": "這是整件事都做完的樣子。`slice_timeout` 只負責記錄，真正的處理還沒開始。" }
           ],
-          "evidence": ["slice_timeout 只把 slice_expired[0] 設成 1", "到期時只立一個旗子"]
+          "evidence": ["slice_timeout 只把 slice_expired[0] 設成 1", "到期只把 slice_expired[0] 設成 1"]
         },
         {
           "id": "s3-c2",
           "q": "單核系統的同一個 tick 有兩個計時器到期：先輪到時間片，再輪到叫醒 thread_a 的那個。`z_time_slice` 會在什麼時候執行？",
           "options": [
-            { "text": "時間片的到期函式一返回，叫醒之前", "misconception": "以為立了旗子就會馬上處理", "why": "旗子立好之後，核心會繼續處理下一個到期的計時器，也就是叫醒 thread_a。" },
-            { "text": "下一個 tick 的中斷，一開始的時候", "misconception": "以為旗子要留到下一次中斷才看", "why": "不用再等一個 tick。同一次中斷的最後就會呼叫 `z_time_slice`。" },
-            { "text": "中斷結束之後，由 thread_a 來執行", "misconception": "以為要由被叫醒的執行緒來處理", "why": "`z_time_slice` 由 SysTick 中斷裡的 `sys_clock_announce` 呼叫，不靠執行緒來做。" },
-            { "text": "叫醒也做完之後，在同一次中斷裡", "correct": true, "why": "所有到期的計時器都處理完，`sys_clock_announce` 的最後才呼叫 `z_time_slice`。" }
+            { "text": "時間片的到期函式一返回，叫醒之前", "misconception": "以為立了旗標就會馬上處理", "why": "旗標立好之後，核心會繼續處理下一個到期的計時器，也就是叫醒 thread_a。" },
+            { "text": "下一個 tick 的中斷，一開始的時候", "misconception": "以為旗標要留到下一次中斷才看", "why": "不用再等一個 tick。同一次中斷的最後就會呼叫 `z_time_slice`。" },
+            { "text": "中斷結束之後，由 thread_a 來執行", "misconception": "以為要由被叫醒的執行緒來處理", "why": "`z_time_slice` 由 SysTick 中斷裡的 `sys_clock_announce_locked` 呼叫，不靠執行緒來做。" },
+            { "text": "叫醒也做完之後，在同一次中斷裡", "correct": true, "why": "所有到期的計時器都處理完，`sys_clock_announce_locked` 的最後才呼叫 `z_time_slice`。" }
           ],
-          "evidence": ["所有到期的計時器都處理完、計時器重新設定之後，sys_clock_announce 的最後才呼叫 z_time_slice()", "真正的處理留給同一個中斷的最後"]
+          "evidence": ["所有到期的計時器都處理完、硬體計時器重新設定之後，sys_clock_announce_locked 的最後才呼叫 z_time_slice()", "真正的處理留給同一個中斷的最後"]
         }
       ],
       "reteach": "想像你在櫃台收件。貨到時，你只在白板上打一個勾，表示「有貨要整理」，手邊的箱子先不拆。打勾和拆箱是兩個動作，由不同的步驟負責。`slice_timeout` 是打勾，`slice_expired[0]` 是白板，`z_time_slice` 是拆箱。看到勾，只能知道貨到了，不能推論箱子已經拆好。什麼時候拆箱，可以回去看這一節的第二段程式碼和它前面的說明。比喻到這裡為止：白板上只記有或沒有，不記數量。",
-      "deeper": { "q": "如果 `slice_timeout` 當場就去改 ready queue，會有什麼壞處？", "a": "同一個 tick 可能還有別的計時器到期，例如 `k_msleep` 的叫醒，它也會動 ready queue。每個到期函式都各自去改，順序會很難預測。先立旗子，等全部處理完再統一看，順序就清楚了。" }
+      "deeper": { "q": "如果 `slice_timeout` 當場就去改 ready queue，會有什麼壞處？", "a": "同一次中斷可能還有別的計時器到期，例如 `k_msleep` 的叫醒，它會直接把執行緒放進 ready queue。輪替要移動排頭、重新選人，等到期的計時器都處理完才做，看到的就是最後的佇列。" }
     },
     {
       "n": 4,

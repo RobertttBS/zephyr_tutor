@@ -2,7 +2,7 @@
   "title": "Ch7：核心同步與鎖機制",
   "subtitle": "一個執行緒要等別人時，怎麼安全地睡著，又怎麼被正確地叫醒？",
   "gist": "核心用關中斷保護很短的一段程式；等待的人從 ready queue 移到 wait queue，依優先級排隊；叫醒就是取排頭、寫好回傳值、放回 ready queue。",
-  "intro": "<p>前面幾章的執行緒幾乎不等別人。這一章用本教材的範例 <code>B10</code>（<code>apps/lab</code>）：兩個優先級不同的執行緒等同一個 semaphore，main 再依序叫醒它們。semaphore 在這裡只是「會等待的例子」，它自己的規則留到 Ch8。多核的情況留到 Ch14。</p>",
+  "intro": "<p>前面幾章的執行緒幾乎不等別人。這一章用本教材的範例 <code>B10</code>（<code>apps/lab</code>）：兩個優先級不同的執行緒等同一個 semaphore，main 再依序叫醒它們。semaphore 在這裡只是「會等待的例子」，它自己的規則留到 Ch8。多核的情況留到 Ch14。</p><p><b>想自己驗收</b>：<code>&lt;repo&gt;</code> 是本教材 repo 在你電腦上的路徑。先建置，再讓 QEMU 停在開頭等 GDB：</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\nwest build -d build-lab -t debugserver</pre><p>另一個終端機也在 <code>~/zephyrproject</code>，執行 <code>~/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb build-lab/zephyr/zephyr.elf</code>，再輸入 <code>target remote :1234</code>（和 Ch3 第 1 回相同）。文中的停點都寫在教材 repo 的 <code>verify/ch07-*.gdb</code>。<code>verify/run.sh ch07-lock ch07-wait ch07-lab</code> 會自己啟動 QEMU 和 GDB，重跑全部停點；<code>verify/serial.sh</code> 只印程式的輸出。不想跑也可以，文中已附輸出。</p>",
   "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B10 (qemu_cortex_m3 / apps/lab)",
   "map": {
     "type": "flow",
@@ -161,7 +161,7 @@
         "q": "優先級 6 的執行緒先開始等，優先級 5 的後到。誰會先被叫醒？",
         "a": "優先級 5 的。隊伍依優先級排，不是依先來後到；數字越小越優先。"
       },
-      "minutes": 8,
+      "minutes": 9,
       "conclusions": [
         "每個 semaphore 的第一個欄位 wait_q 是 8 B 的雙向串列，只記等這個 semaphore 的執行緒；沒有人等時 head 和 tail 指回自己。",
         "add_to_waitq_locked 把執行緒從 ready queue 移到 wait queue，用的是同一個節點 qnode_dlist；狀態從 0x80 變成 0x02，排程器不會再選到它。",
@@ -180,7 +180,7 @@
         "q": "執行緒看到 count 是 0，決定去睡。如果它先開中斷再睡，中間剛好有人 give，會發生什麼事？",
         "a": "give 找不到等待者，只把 count 加 1。執行緒接著睡著，沒有人會再叫它，這就是遺失的喚醒。"
       },
-      "minutes": 8,
+      "minutes": 9,
       "conclusions": [
         "ISR 在「檢查」和「睡著」之間執行時，叫醒會落空：旗標已經是 1，main 仍然把 50 ms 睡滿。",
         "k_sem_take 要等待時不自己解鎖，而是把鎖和 key 交給 z_pend_curr；進入時 BASEPRI 仍是 0x20，count 不可能在這段期間被改。",
@@ -199,7 +199,7 @@
         "q": "有人在等時呼叫 k_sem_give，count 會先變成 1 再變回 0 嗎？",
         "a": "不會，count 一直是 0。give 直接叫醒等待者，不經過計數。"
       },
-      "minutes": 8,
+      "minutes": 9,
       "conclusions": [
         "有人在等時，k_sem_give 直接叫醒排頭，count 維持 0；沒有人在等，才把 count 加 1。",
         "z_sched_wake 取出排頭、把回傳值從 -11 改成 0、放回 ready queue；high 之後醒來，k_sem_take 就回傳 0。",
@@ -211,7 +211,7 @@
   ],
   "lab": {
     "title": "讓兩個等待者的優先級相同",
-    "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\"><code>apps/lab</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>範例裡 <code>wait_low</code>（優先級 6）先開始等，<code>wait_high</code>（優先級 5）後到，輸出是 <code>wait_queue: order=HL</code>。在 <code>src/main.c</code> 找到 <code>K_THREAD_DEFINE(wait_low, …)</code>，把 6 改成 5，輸出會變成什麼？</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\nwest build -d build-lab -t run</pre>",
-    "answer": "<p>變成 <code>wait_queue: order=LH ret=0,0</code>。新來的只有「比較重要」才會插到前面；優先級相同時接在尾端，所以先到的 low 先被叫醒。</p>"
+    "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\"><code>apps/lab</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>範例裡 <code>wait_low</code>（優先級 6）先開始等，<code>wait_high</code>（優先級 5）後到，輸出是 <code>wait_queue: order=HL</code>。在 <code>src/main.c</code> 找到 <code>K_THREAD_DEFINE(wait_low, …)</code>，把 6 改成 5，輸出會變成什麼？下面的 <code>&lt;repo&gt;</code> 是教材 repo 在你電腦上的路徑。</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\nwest build -d build-lab -t run</pre>",
+    "answer": "<p>變成 <code>wait_queue: order=LH ret=0,0</code>。新來的只有「比較重要」才會插到前面；優先級相同時接在尾端，所以先到的 low 先被叫醒。</p><p><b>做完請還原</b>：各章的實驗和量測共用同一份 <code>apps/lab</code> 和 <code>build-lab</code>。在教材 repo 執行 <code>git restore apps/lab</code>（或把剛才的改動改回去），再用上面同一條 <code>west build</code> 重建一次。</p>"
   }
 }

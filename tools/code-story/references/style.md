@@ -41,7 +41,7 @@ section  title = goal in plain words           「確保堆疊是我們指定的
   goal     the world after this step          「不管 CPU 怎麼被啟動，MSP 都指向 z_main_stack 頂端」
   problem  have / missing / so we need …      「向量表設過 MSP 了，但 bootloader 可能直接跳進 z_arm_reset …」
 p        one line leading into the code
-code     the few real lines that do it, with focus tags
+code     the few real lines that do it, with the lines that matter highlighted
 p        each focused line → which part of the problem it solves
 fig      the picture of what changed
 aside    deep: 進階（可跳過）— everything the main line does not need

@@ -3,7 +3,7 @@
 module.exports = {
   boxes: [
     { id: 'ta', kind: 'code', label: 'thread_a（prio 7）', at: [0, 0], span: [3.6, 1.0], value: true },
-    { id: 'sub', kind: 'code', label: 'k_work_submit 與 submit_to_queue_locked', at: [0, 1.4], span: [3.6, 1.1], value: true },
+    { id: 'sub', kind: 'code', label: 'k_work_submit 的呼叫鏈', at: [0, 1.4], span: [3.6, 1.1], value: true },
     { id: 'sch', kind: 'code', label: 'z_sched_wake / z_reschedule', at: [0, 3.3], span: [3.6, 1.1], value: true },
     { id: 'kern', kind: 'struct', label: '_kernel', at: [0, 5.7], span: [3.6, 1.6],
       fields: [['+8', 'cpus[0].current', 'cur'], ['+20', 'ready_q.cache', 'cache']] },
@@ -13,7 +13,7 @@ module.exports = {
 
     { id: 'wq', kind: 'struct', label: 'k_sys_work_q @ 0x20000498', at: [8.6, 0], span: [3.4, 2.6],
       fields: [['+184', 'thread_id', 'tid'], ['+188', 'pending', 'pend'], ['+196', 'notifyq', 'nq'], ['+212', 'flags', 'f']] },
-    { id: 'wt', kind: 'code', label: 'sysworkq：work_queue_main（prio -1）', at: [8.6, 3.3], span: [3.4, 1.3], value: true },
+    { id: 'wt', kind: 'code', label: 'sysworkq（prio -1）', at: [8.6, 3.3], span: [3.4, 1.3], value: true },
     { id: 'hd', kind: 'code', label: 'demo_work_handler', at: [8.6, 5.7], span: [3.4, 1.1], value: true },
   ],
   links: [
