@@ -33,9 +33,8 @@
 - 載入 `.claude/skills/chapter-review/SKILL.md`，依 `SPEC.md` §6 的 5 個評估維度審查。
 
 ### 原始碼
-- source root 是 `~/zephyrproject`，commit 固定為 `f6d6c71e94a`（`SPEC.md` §1）。
+- source root 是 `~/zephyrproject`（Zephyr 原始碼在 `~/zephyrproject/zephyr`），commit 固定為 `f6d6c71e94a`（`SPEC.md` §1）。
 - 教材只引用 source root 裡的檔案，路徑寫成相對路徑，例如 `zephyr/kernel/sched.c`。唯一例外是本 repo 的 `apps/`（`SPEC.md` §1）。
-- `~/Desktop/ZephyrStudy/zephyr` 是閱讀用的副本，教材不引用它。
 - 原始碼樹只讀不寫。generator 和 HTML 都放在這個 repo 裡。
 - 每一章只能用 `OUTLINE.md` 指定的 build ID，對應的 `.config` 在 `SPEC.md` §2。
 - 需要新的 build 時，先把它加進 `SPEC.md` §2 的表格，再執行 build。

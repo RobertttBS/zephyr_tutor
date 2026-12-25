@@ -13,7 +13,7 @@ Current blocking issue: 無
 - 首頁 `README.md` 已補 Gemini 語音的啟動步驟；步驟未實際照做。
 - 未驗證：真的語音通話換章。只有使用者能試。
 - 2026-12-26：`fix/voice-latency`（減少語音上課的停頓）和 `tutor-claude-voice`（repo 搬家紀錄）合併到 `main`，全部頁面已重建，163 項測試通過。
-- 2026-12-26：閱讀用副本在 `~/Desktop/ZephyrStudy/zephyr` 和 `~/orca/projects/zephyr` 都找不到；`AGENTS.md`、`SPEC.md` 仍寫舊路徑。教材不引用它，不影響建置。
+- 2026-12-26：使用者決定不再保留閱讀用副本，`AGENTS.md`、`SPEC.md` 已移除它的路徑。閱讀和引用都用 `~/zephyrproject/zephyr`（實測在 `f6d6c71e94a`）。
 
 ## Active goals
 
@@ -142,7 +142,7 @@ Verification: `tools/build-all.sh` 回傳 0，`verify/run.sh` 59 組 ok，`node 
 
 Status: Accepted
 Context: 有兩份同一個 commit 的原始碼。
-Decision: 教材只引用 `~/zephyrproject`。`ZephyrStudy/zephyr` 是閱讀用的副本。
+Decision: 教材只引用 `~/zephyrproject`。`ZephyrStudy/zephyr` 是閱讀用的副本（2026-12-26 起不再保留）。
 Reason: 一個 root 就能涵蓋 `zephyr/`、`modules/`、`build*/`，路徑也跟 compile_commands、clangd、GDB 一致。
 Impact: 執行 `west update` 之後，必須對所有 topic 跑 `check.js`（`SPEC.md` §1）。
 Verification: 使用者決定。
