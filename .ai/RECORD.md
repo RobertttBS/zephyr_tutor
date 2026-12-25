@@ -5,7 +5,7 @@
 - 2026-12-25：Ch1–Ch15 都做完了。Ch8–Ch15 由一章一個 subagent 製作，各經一次 `SPEC.md` §6 審查，P1 全部修掉。`tools/build-all.sh` 回傳 0，`verify/run.sh` 59 組全部 ok（含 `ch14-run.sh`）。Ch8–Ch15 每頁在 1100 與 500 寬看過截圖；圖解頁在最後一輪只看第 1、中、末步，淺色模式、收合區塊和互動沒有全部走過。
 Status: 全部頁面做完並走查過；2026-12-25 push 到 `main`
 Current blocking issue: 無
-蘇格拉底家教原型（`tutor/`，只有 Ch5 第 5 回）已在 2026-12-25 合併到 `main`（使用者決定未試用就公開），仍待試用。Claude 語音版在 `tutor-claude-voice` branch，2026-12-25 上過 2 堂，停頓已修改，待下一堂驗證。
+蘇格拉底家教原型（`tutor/`，只有 Ch5 第 5 回）已在 2026-12-25 合併到 `main`（使用者決定未試用就公開），仍待試用。Claude 語音版也在 2026-12-25 合併到 `main`（使用者同意），首頁 README 有說明；上過 2 堂，停頓已修改，待下一堂驗證。
 
 ## Active goals
 
@@ -314,6 +314,6 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - Ch8 起各章有自己的 app（`apps/<名稱>`），build ID 見 `SPEC.md` §2。A53 的量測用 `verify/ch14-run.sh`。
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 在 `tutor-claude-voice` branch 再試一次 Claude 語音上課（`tutor/README.md`），看標號是否跟得上講解、作答後的回應是否還會交錯。使用者打算合併回 `main`（2026-12-25），合併前先問。branch 已在 2026-12-25 push 到 `origin`，push 前掃過沒有金鑰、筆記或家目錄路徑。`fix/local-paths` 已於 2026-12-25 合併並 push。
+Current priority: 在 `main` 再試一次 Claude 語音上課（`tutor/README.md`），看標號是否跟得上講解、作答後的回應是否還會交錯。`tutor-claude-voice` 已於 2026-12-25 合併並 push，push 前掃過沒有金鑰、筆記或家目錄路徑。`fix/local-paths` 已於 2026-12-25 合併並 push。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；圖解產生器讀原始碼的預設編碼是 `utf8`；`.config` 沒列出的 `CONFIG_*` 一律視為沒定義，會反灰，不能當 focus。

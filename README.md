@@ -29,4 +29,18 @@ Zephyr RTOS 核心導讀教材，原始碼固定在 commit `f6d6c71e94a`。
 | Ch14 對稱多處理 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/14-smp/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/14-smp/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/14-smp/overview.html) · [換手細看](https://robertttbs.github.io/zephyr_tutor/codeviz/14-smp/handoff.html) |
 | Ch15 核心追蹤與除錯基礎設施 | [目錄](https://robertttbs.github.io/zephyr_tutor/codestory/15-debug/index.html) | [intro](https://robertttbs.github.io/zephyr_tutor/codeviz/15-debug/intro.html) · [overview](https://robertttbs.github.io/zephyr_tutor/codeviz/15-debug/overview.html) |
 
+## 用 Claude 語音上課（實驗版）
+
+Claude 會用說的講解，同時在頁面標出正在講的地方，並出選擇題。目前只有 Ch5 第 5 回。
+
+需要 Claude 桌面版（有「Talk to Claude」語音功能）和 Node 22 以上，不需要其他金鑰。
+
+1. 把這個 repo clone 到自己的電腦。
+2. 在 Claude 桌面版開一個 Claude Code session，選這個資料夾。
+3. 按「Talk to Claude」，說「開始上課」。
+
+作答、跳節和筆記的說明見 [tutor/README.md](https://github.com/RobertttBS/zephyr_tutor/blob/main/tutor/README.md)。
+
+## 章節規劃與重跑量測
+
 全部章節的規劃見 [OUTLINE.md](OUTLINE.md)。教材裡的 GDB 數值可以用 `verify/run.sh` 重跑核對，各 build 的建置方式見 [SPEC.md](SPEC.md) §2。
