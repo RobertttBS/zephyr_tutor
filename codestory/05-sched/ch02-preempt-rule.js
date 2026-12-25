@@ -162,8 +162,9 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     problem: '上一節 main 是 preemptible，關卡第 ③ 條直接放行。如果目前的執行緒 <code>preempt</code> ≥ <code>0x80</code>，第 ③ 條就不成立。' +
       '這時 cache 留在原地，那個被擋下的重要執行緒什麼時候才能上場？' })
   .p(`回到上一節的四條：cooperative 或上鎖的執行緒，只要還能跑，① ② ③ 都不成立（新人不是 Meta-IRQ 時），走到 ${r('k-no', '④ 不換')}，cache 寫回自己。被擋下的執行緒仍在 ready queue 上，只是沒被寫進 cache。`)
-  .p(`它上場的時機有兩種。第一，目前的執行緒自己讓出：睡覺或等待會讓 ${r('k-r2', '第 ② 條')} 成立；<code>k_yield</code> 會用 ${r('k-r1', 'preempt_ok = 1')} 走第 ① 條。` +
-     `第二，上鎖的執行緒呼叫 ${r('k-unl', '<code>k_sched_unlock</code>')}：`)
+  .p(`它上場的時機有兩種。第一，目前的執行緒自己讓出。不論是 ${r('k-r2', '睡覺、等待、結束')}，還是呼叫 ${r('k-r1', '<code>k_yield</code>')}，核心呼叫 <code>update_cache</code> 時傳的 <code>preempt_ok</code> 都是 1。第 ① 條最先檢查，直接成立。` +
+     `第二，上鎖的執行緒呼叫 ${r('k-unl', '<code>k_sched_unlock</code>')}：`,
+     { cite: [[SCH, 'update_cache(thread == _current);'], [SCH, 'update_cache(1);', 674], [SCH, 'update_cache(1);', 258]] })
   .code({
     file: SCH, fn: 'void z_sched_lock_reschedule(k_spinlock_key_t key)',
     focus: {
@@ -179,7 +180,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     cols: ['目前的執行緒做了什麼', 'should_preempt 走哪一條', 'cache'],
     rows: [
       { id: 'k-no', cells: ['還在跑（cooperative 或已上鎖）', '④', '留在自己'], cls: 'bad' },
-      { id: 'k-r2', cells: ['睡覺、等待、結束', '②', '換成被擋下的人'] },
+      { id: 'k-r2', cells: ['睡覺、等待、結束', '①', '換成被擋下的人'] },
       { id: 'k-r1', cells: ['<code>k_yield()</code>', '①', '換成被擋下的人'] },
       { id: 'k-unl', cells: ['<code>k_sched_unlock()</code> 解到 0', '③', '換成被擋下的人'], cls: 'ok' },
     ],

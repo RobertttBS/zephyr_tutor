@@ -18,7 +18,8 @@ P.chapter({ series, n: 2 })
              b: { has: 'min-residency-us = <100000>;', refs: ['s-doze'] },
              c: { has: 'min-residency-us = <500000>;', refs: ['s-deep'] },
              o: { has: 'cpu-power-states = <&nap &doze &deep>;' } } })
-  .p('<b>overlay</b> 是疊加在板子 devicetree 上的修改檔。<code>min-residency-us</code> 是「進去之後至少要待多久才划算」，<code>exit-latency-us</code> 是「醒來要花多久」。最後一行把 3 個狀態依<b>淺到深</b>掛到 CPU 上。狀態名稱是 Zephyr 定義的固定字串，時間數字是範例為了實驗選的。')
+  .p('<b>overlay</b> 是疊加在板子 devicetree 上的修改檔。<code>min-residency-us</code> 是「至少要待多久才划算」，進入狀態花的時間也算在內。<code>exit-latency-us</code> 是「醒來要花多久」。最後一行把 3 個狀態依<b>淺到深</b>掛到 CPU 上。狀態名稱是 Zephyr 定義的固定字串，時間數字是範例為了實驗選的。',
+     { cite: ['zephyr/dts/bindings/power/zephyr,power-state.yaml', 'to be worthwhile energywise. It includes the time to enter into this state'] })
   .p('逐行看其中一個節點：<code>nap: nap</code> 的前一個 <code>nap</code> 是標籤（讓別處用 <code>&amp;nap</code> 指到它），後一個是節點名稱。<code>compatible = "zephyr,power-state"</code> 說明這個節點的格式。<code>&amp;{/cpus/cpu@0}</code> 是用路徑指到板子已經定義好的 CPU 節點，只替它補一個屬性。')
   .aside('<p><b>runtime-idle</b>、<b>suspend-to-idle</b>、<b>standby</b> 依序是越來越深的睡眠。名稱只告訴系統「這大概是哪一級」，實際關掉哪些時脈和電源，由各晶片的 <code>pm_state_set</code> 決定。</p>', { kind: 'note', title: '三個名稱代表什麼' })
   .fig(TBL)
@@ -47,7 +48,7 @@ P.chapter({ series, n: 2 })
             { id: 'r31', cells: ['31', '過', '過', '不夠', 'suspend-to-idle'], cls: 'ok' },
             { id: 'r81', cells: ['81', '過', '過', '過', 'standby'], cls: 'ok' } ] })
   .aside('<p>這段 <code>break</code> 依賴清單由淺到深。把深的狀態寫在前面，剩下時間較短時會在第一個就跳出，淺狀態永遠看不到。</p>', { kind: 'warn', title: '順序寫反會怎樣' })
-  .p('拿 C 行（睡 300 ms）走一次：剩 31 個 tick。第 1 圈比 <code>nap</code>，31 不小於 3，<code>out_state = nap</code>。第 2 圈比 <code>doze</code>，31 不小於 11，<code>out_state</code> 改成 <code>doze</code>。第 3 圈比 <code>deep</code>，31 小於 52，跳出。回傳 <code>doze</code>。這裡的 100 ms 加 10 ms 是 110 ms，每個 tick 10 ms，所以是 11 個 tick。')
+  .p('拿範例睡 300 ms 的那一次（輸出是 C 開頭的那一行）走一遍：剩 31 個 tick。第 1 圈比 <code>nap</code>，31 不小於 3，<code>out_state = nap</code>。第 2 圈比 <code>doze</code>，31 不小於 11，<code>out_state</code> 改成 <code>doze</code>。第 3 圈比 <code>deep</code>，31 小於 52，跳出。回傳 <code>doze</code>。這裡的 100 ms 加 10 ms 是 110 ms，每個 tick 10 ms，所以是 11 個 tick。')
   .conclude('門檻是最短停留加醒來延遲；policy 由淺到深走訪，回傳最後一個通過的狀態。',
     { proof: 'GDB：<code>ticks=6</code> 後 <code>state=1</code>、<code>ticks=31</code> 後 <code>state=2</code>、<code>ticks=81</code> 後 <code>state=3</code>（<code>verify/ch12-policy.gdb</code>）。<code>enum pm_state</code> 的 1、2、3 是 runtime-idle、suspend-to-idle、standby' })
 

@@ -83,7 +83,7 @@ st('vt.msp', 'CPU 復位時從 Flash 位址 0 的向量表讀兩個字：第 0 �
 });
 set({ 'core.BASEPRI': '0x20' });
 st('reset.bp', '<code>B1</code> 是 ARMv7-M，所以用 <code>BASEPRI</code> 而不是 <code>cpsid i</code> 鎖中斷。寫入的值是 <code>_EXC_IRQ_DEFAULT_PRIO</code>。', {
-  short: '鎖中斷', simple: '先把一般中斷擋住，因為核心還沒準備好處理它們。',
+  short: '鎖中斷', simple: '先架好擋中斷的門檻，因為核心還沒準備好處理中斷。',
   active: ['rs-core'], focus: ['core.BASEPRI'], hw: ['core.BASEPRI'],
   deep: '<code>Z_EXC_PRIO(1)</code> = <code>1 &lt;&lt; (8 − 3)</code> = 0x20（lm3s6965 的 NVIC 有 3 個優先級位元）。優先級 0 的 fault 不受影響。',
   cite: [['zephyr/include/zephyr/arch/arm/cortex_m/exception.h', '#define Z_EXC_PRIO(pri) (((pri) << (8 - NUM_IRQ_PRIO_BITS)) & 0xff)'],
@@ -135,7 +135,7 @@ set({ 'scb.SHPR3': 'PendSV 0xe0', 'scb.SHCSR': '0x00070000' });
 st('akinit.exc', '<code>z_arm_exc_setup</code> 把 PendSV 設成最低優先級、SVC 與三種 fault 設成 0，並在 <code>SHCSR</code> 打開 MemManage、BusFault、UsageFault。', {
   short: '例外設定', simple: '安排各種例外的先後順序，並打開幾種錯誤偵測。',
   active: ['cs-scb'], focus: ['scb.SHPR3', 'scb.SHCSR'], hw: ['scb.SHPR3', 'scb.SHCSR'],
-  deep: 'SHPR3 在切到 main 前讀到 0x20e00000：PendSV 位元組 0xe0（0xff 只留高 3 位），SysTick 位元組 0x20 是後來 PRE_KERNEL_2 的計時器驅動設的。',
+  deep: 'SHPR3 在切到 main 前讀到 0x20e00000：PendSV 位元組 0xe0（0xff 左移 5 位，只留低 8 位），SysTick 位元組 0x20 是後來 PRE_KERNEL_2 的計時器驅動設的。',
 });
 set({ 'kern.cur': '_thread_dummy' });
 st('cstart.dummy', '<code>z_dummy_thread_init</code> 把 <code>_thread_dummy</code> 設成 <code>_current</code>。它的狀態是 <code>_THREAD_DUMMY</code>，永遠不會被排程。', {

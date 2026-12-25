@@ -3,7 +3,7 @@ const { P, r, APP, KS, SMP, INIT, INL, PREP, ASMP } = require('./lib');
 
 P.chapter({ series: __dirname + '/series.json', n: 1 })
   // ── 1 ────────────────────────────────────────────────
-  .section('確認兩個 CPU 真的同時在跑', {
+  .section('確認兩個 CPU 都在工作', {
     goal: '看到同一個程式裡，兩個執行緒分別由兩個 CPU 執行。',
     problem: '前面各章的板子只有一個 CPU，任何時刻只有一個執行緒在跑。<b>SMP</b>（symmetric multiprocessing，對稱多處理）是指幾個相同的 CPU 共用同一份記憶體、跑同一個核心。先確認手上的 build 真的有兩個 CPU 在工作，後面的問題才有意義。' })
   .p('Zephyr 內建的 <code>samples/synchronization</code> 有兩個執行緒輪流印招呼。用雙核的板子名稱建置（<code>qemu_cortex_a53/qemu_cortex_a53/smp</code>，本教材叫 <code>B4</code>），輸出多了「哪個 CPU」：')

@@ -54,9 +54,9 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 
   // ── 2 ────────────────────────────────────────────────
   .section('讓每次登記在 ELF 裡留下一筆紀錄', {
-    goal: '每呼叫一次 IRQ_CONNECT，編譯器就在一個特殊的 section 裡放一筆 16 B 的 {irq, flags, func, param}。',
+    goal: '原始碼裡每寫一行 IRQ_CONNECT，編譯器就在一個特殊的 section 裡放一筆 16 B 的 {irq, flags, func, param}。',
     problem: '我們要的是資料，不是程式：一筆「39 號 → isr4、參數 0xca55e77e」的紀錄，存在編譯出來的檔案裡，讓之後的工具讀。' +
-      '它還必須滿足三個條件：每次登記一筆、名字不能重複（同一個檔案可能登記好幾次）、沒有程式用到它也不能被編譯器丟掉。' })
+      '它還必須滿足兩個條件：每寫一行登記就有一筆、沒有程式用到它也不能被編譯器丟掉。' })
   .code({
     file: SWT, fn: '#define Z_ISR_DECLARE(irq, flags, func, param) \\', near: 286, end: '{irq, flags, (void *)&func, (const void *)param}',
     focus: {
@@ -65,10 +65,10 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       val: { has: '{irq, flags, (void *)&func, (const void *)param}', refs: ['l-irq', 'l-flags', 'l-func', 'l-param'] },
     },
   })
-  .p(`這一行宣告了一個 <code>static</code> 的 <code>struct _isr_list</code> 變數，並用初始值${r('l-irq', '把四個參數填進去')}。幾個關鍵字各解決一個條件：`)
+  .p(`這一行宣告了一個 <code>static</code> 的 <code>struct _isr_list</code> 變數，並用初始值${r('l-irq', '把四個參數填進去')}。幾個關鍵字各有用處：`)
   .p(`<code>static</code> 變數就算寫在函式裡，也不是執行時才建立：它和全域變數一樣，在編譯時就有固定的存放位置和初始值，所以「記下來」這件事不需要跑任何程式。` +
      `${r('l-sec', '<code>Z_GENERIC_SECTION(.intList)</code>')} 把它放進名為 <code>.intList</code> 的 section，所有登記集中在一起。` +
-     `${r('l-name', '<code>__COUNTER__</code>')} 是編譯器內建的計數器，每用一次加 1，所以變數名稱像 <code>__isr_isr4_irq_3</code> 這樣不會重複。<code>__used</code> 告訴編譯器「就算沒人讀它，也要保留」。`,
+     `${r('l-name', '<code>__COUNTER__</code>')} 是編譯器內建的計數器，每用一次加 1，所以每筆紀錄的變數名稱都不同，例如 <code>__isr_isr4_irq_3</code>。<code>__used</code> 告訴編譯器「就算沒人讀它，也要保留」。`,
      { cite: [SWT, '#define __MK_ISR_NAME(x, y) __isr_ ## x ## _irq_ ## y'] })
   .code({
     file: SWT, fn: 'struct _isr_list {',

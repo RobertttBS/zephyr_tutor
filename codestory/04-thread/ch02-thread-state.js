@@ -174,7 +174,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       wake:  { has: 'z_mark_thread_as_not_sleeping(thread);', refs: ['r-run'] },
     },
   })
-  .p(`和 main 一樣，建立後是 SLEEPING，接著 ${r('r-born', '清掉 SLEEPING')}。差別在於：這裡<b>沒有呼叫 <code>z_ready_thread</code></b>，所以 idle 永遠不會有 QUEUED 位元，它的 <code>thread_state</code> 一直是 0。`)
+  .p(`和 main 一樣，建立後是 SLEEPING，接著 ${r('r-born', '清掉 SLEEPING')}。差別在於：這裡<b>沒有呼叫 <code>z_ready_thread</code></b>，所以 idle 永遠不會有 QUEUED 位元，從這裡開始，它的 <code>thread_state</code> 一直是 0。`)
   .p('那 idle 怎麼被選上？<code>z_init_cpu</code> 把它記在 <code>_kernel.cpus[0].idle_thread</code>；選下一個執行緒的 <code>next_up</code> 最後一行是：佇列裡有就用佇列的，沒有就回傳 <code>idle_thread</code>。',
      { cite: [[INIT, '_kernel.cpus[id].idle_thread = &z_idle_threads[id];'], [SCH, 'return (thread != NULL) ? thread : _current_cpu->idle_thread;']] })
   .fig({
@@ -188,7 +188,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     ],
     caption: '兩者都「能跑」（阻擋位元都是 0），差別只在 QUEUED。',
   })
-  .conclude('idle 能跑但永遠不進 ready queue，thread_state 一直是 0x00；佇列空時 next_up 直接回傳它。',
+  .conclude('idle 能跑但永遠不進 ready queue，清掉 SLEEPING 之後 thread_state 就一直是 0x00；佇列空時 next_up 直接回傳它。',
     { proof: '<code>init_idle_thread</code> 清 SLEEPING 前 <code>0x4</code>；停在 <code>main</code> 時 <code>p/x z_idle_threads[0].base.thread_state</code> → <code>0x0</code>，<code>p z_idle_threads[0].base.prio</code> → <code>15</code>' })
 
   .verify('<p>在 QEMU 用 GDB 依序停在 5 個位置，讀 <code>thread_state</code>：</p>' +
@@ -197,7 +197,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     '<li><code>z_init_cpu</code> 第一行 → <code>0x80</code>（QUEUED）。這時 idle 還沒初始化，是 <code>.bss</code> 的 <code>0x0</code>。</li>' +
     '<li>進入 <code>init_idle_thread</code>：<code>z_setup_new_thread</code> 返回後讀 <code>z_idle_threads[0].base.thread_state</code> → <code>0x4</code>，<code>z_mark_thread_as_not_sleeping</code> 之後 → <code>0x0</code>。</li>' +
     '<li><code>arch_swap</code> 寫 ICSR 前（<code>0xfc6</code>）→ <code>0x8</code>（DEAD），<code>_kernel.ready_q.cache</code> → <code>0x20000050</code>（idle）。</li></ol>' +
-    '<p>（第 4 項量的是 idle，其餘量的是 main。）對照完成狀態：沒有 READY 位元；main 走過 SLEEPING → QUEUED → DEAD；idle 一直是 <code>0x00</code>。<b>一個位元組就說清楚了執行緒能不能跑。</b></p>')
+    '<p>（第 4 項量的是 idle，其餘量的是 main。）對照完成狀態：沒有 READY 位元；main 走過 SLEEPING → QUEUED → DEAD；idle 從 SLEEPING 變成 <code>0x00</code>，之後不再改變。<b>一個位元組就說清楚了執行緒能不能跑。</b></p>')
   .next('main 和 idle 都有了身分和狀態，但它們的暫存器真正要存到哪裡？上一回說另一半暫存器會被推進「執行緒自己的堆疊」。' +
         '下一回看這兩塊堆疊怎麼配置、頂端放了什麼，以及 <code>B1</code> 在堆疊溢位時有沒有任何保護。')
   .emit();

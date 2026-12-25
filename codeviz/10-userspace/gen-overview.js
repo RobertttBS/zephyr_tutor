@@ -127,8 +127,8 @@ T.phase('⑤ 沒有鑰匙的那一次');
 st('val.perm', 'alice 接著 <code>k_sem_give(&amp;other_sem)</code>，走同一條路。這次 <code>perms</code> 是 <code>0x0000</code>，<code>validate</code> 回 -1（<code>-EPERM</code>）。', {
   short: '權限是 0', simple: '名冊上沒有你的名字。',
   lane: 2, set: { user: 'k_sem_give(&other_sem)', svc: 'z_arm_do_syscall', ustk: '停在 svc', pstk: '處理函式的堆疊', chk: 'validate = -1', 'obj.name': '0x20000948', 'obj.perms': '0x0000', 'sem.cnt': 'other_sem: 0', 'cpu.psp': '特權堆疊', 'cpu.ctl': '0x2' }, r: ['obj.perms'], active: ['chk-obj'], focus: ['obj.perms'],
-  ask: 'k_sem_give 沒有回傳值。沒通過時，alice 會收到什麼？',
-  answer: '什麼都收不到。<code>K_OOPS</code> 讓核心中止 alice；畫面上 <code>perms</code> 是 <code>0x0000</code>。',
+  ask: 'k_sem_give 沒通過檢查時，alice 會收到錯誤碼嗎？',
+  answer: '不會。<code>K_OOPS</code> 讓核心中止 alice；畫面上 <code>perms</code> 是 <code>0x0000</code>。',
 });
 st('oops.z', '<code>K_OOPS</code> 呼叫 <code>arch_syscall_oops</code>，變成 Kernel oops。alice 被中止，<code>other_sem</code> 的 <code>count</code> 仍是 0。', {
   short: '中止 alice', simple: '不代做，直接請出去。',

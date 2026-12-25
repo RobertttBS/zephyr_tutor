@@ -65,10 +65,12 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     rows: [
       { id: 'r-s', cells: ['<code>k_sched_lock</code> 期間，空轉 40 ms 後', '<b>1</b>', '準時執行，打斷了上鎖的 main'], cls: 'ok' },
       { id: 'r-i', cells: ['<code>irq_lock</code> 期間，空轉 40 ms 後', '<b>0</b>', '被 BASEPRI 擋住'], cls: 'bad' },
-      { id: 'r-a', cells: ['<code>irq_unlock</code> 之後', '1', '晚了大約 30 ms 才執行'] },
+      { id: 'r-a', cells: ['<code>irq_unlock</code> 之後', '1', '晚了大約 20～30 ms 才執行'] },
     ],
-    caption: '計時器在第 10 ms 到期，而 main 到第 40 ms 才解鎖，所以第三列晚了大約 30 ms。',
+    caption: '從啟動計時器算起，它在 10～20 ms 之間到期，而 main 到第 40 ms 才解鎖，所以第三列晚了大約 20～30 ms。',
   })
+  .p('設定 10 ms，為什麼到期時間是一個範圍？核心在這裡以 10 ms 為一格計時（<code>CONFIG_SYS_CLOCK_TICKS_PER_SEC=100</code>）。計時器可能在一格的中間才啟動，所以核心會多算一格，保證至少等滿 10 ms。',
+     { cite: ['zephyr/kernel/timeout.c', 'the current tick. Rounding up by one tick guarantees'] })
   .p('ISR 打斷上鎖的 main，跑完之後回到哪裡？還是 main。中斷返回時會檢查要不要換人（Ch6 第 4 回），但 <code>sched_locked</code> 不是 0，<code>ready_q.cache</code> 仍然是 main。')
   .conclude('同一個 10 ms 計時器，在 k_sched_lock 期間 ISR 準時執行 1 次，在 irq_lock 期間是 0 次，解鎖後才補上。',
     { proof: '<code>verify/serial.sh</code>：<code>irq_lock: in_sched_lock=1 in_irq_lock=0 after=1</code>；GDB 在第一次 <code>lock_timer_isr</code>：<code>ipsr=15</code>、<code>current</code> 是 main' })

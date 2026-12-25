@@ -2,7 +2,7 @@
 
 build：`B15`（`build-pm-app`，本 repo 的 `apps/pm`，`qemu_cortex_m3`）。SoC hook（`src/soc_pm.c`）和 3 個電源狀態（`app.overlay`）是教材自製，不代表真實晶片。
 
-重跑：`PORT=<port> verify/run.sh ch12-idle ch12-policy ch12-lock ch12-sleep ch12-device ch12-async`（腳本用 `-icount shift=6`）。
+重跑：`PORT=<port> verify/run.sh ch12-idle ch12-policy ch12-lock ch12-sleep ch12-device ch12-async ch12-basepri`（腳本用 `-icount shift=6`）。
 
 ## 2026-12-25 實測
 
@@ -36,3 +36,9 @@ build：`B15`（`build-pm-app`，本 repo 的 `apps/pm`，`qemu_cortex_m3`）。
 - 補充：真實晶片的深睡可能停掉 SysTick（第 4 回和兩個圖解頁）。
 - 「動手改」重跑：暫存副本改 900000 後，只有 D 行變成 `suspend-to-idle`。
 - 未解：500 px 寬度下，圖解頁的關係圖右欄（policy、狀態清單、SysTick）要左右滑動才看得到，即使該步的重點就在右欄。原因是共用 viewer 的 `.dwrap svg{min-width:600px}`。
+
+## 2026-12-25 QEMU 的 WFI 不受 BASEPRI 影響
+
+- 做法：`B15` 用 `-icount shift=6` 執行，GDB 停在 `arch_pm_state_set_prepare` 的 `msr BASEPRI, r3`，把 `r3` 改成 `0x20`，再看 `pm_state_set` 的 `WFI` 前後。
+- `WFI` 前：`basepri=0x20 primask=1 systick_pending=0`。`WFI` 後：`basepri=0x20 primask=1 systick_pending=1`。SysTick 的優先級是 `0x20`（`SHPR3=0x20e00000`），被 `BASEPRI` 擋住，CPU 仍然醒來。
+- 真實 Cortex-M3 不會醒（`cpu_idle.c` 的註解）；沒有在實體板上量過。

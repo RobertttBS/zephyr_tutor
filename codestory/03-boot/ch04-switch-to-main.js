@@ -248,9 +248,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .p('一行一行看：')
-  .p(`第一，<code>z_current_thread_set(main_thread)</code>：_current 從 dummy 換成 main（程式開頭的 <code>CONFIG_INSTRUMENT_THREAD_SWITCHING</code> 不在 <code>B1</code> 的 <code>.config</code> 裡，沒有被編譯）。原始碼註解提醒：ready queue 的 cache 已經是 main。` +
+  .p(`第一，<code>z_current_thread_set(main_thread)</code>：_current 從 dummy 換成 main。原始碼註解提醒：ready queue 的 cache 已經是 main。` +
      '<code>B1</code> 開了 <code>THREAD_LOCAL_STORAGE</code>，所以接著還會執行一行被省略的 <code>z_arm_tls_ptr = main_thread->tls;</code>：Cortex-M 用這個全域指標指向目前執行緒的 TLS 區。',
-     { cite: [ATH, 'z_arm_tls_ptr = main_thread->tls;'] })
+     { cite: [[ATH, '/* the ready queue cache already contains the main thread */'], [ATH, 'z_arm_tls_ptr = main_thread->tls;']] })
   .p(`第二，組語先把入口 <code>_main</code>（也就是 <code>bg_thread_main</code>）存進 r4，再 ${st('fin:z_thread_entry 第一行', '<code>msr PSP, stack_ptr</code>')}。` +
      `PSP 直接設成 ${r('z-psp', '<code>stack_ptr</code>')}，<b>不是</b> iframe 的位址。main 的 iframe 這次用不到。但 idle 和之後建立的每個執行緒，第一次被切進來時都靠這個 frame（Ch4 第 6 回會看到 idle 這樣被切進來）。`)
   .p(`第三，<code>r0 = 0</code> 再呼叫 <code>arch_irq_unlock_outlined</code>。在 ARMv7-M 上，它清掉 FAULTMASK 和 PRIMASK，再把 BASEPRI 設成 0。` +
@@ -266,7 +266,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
           { id: 'z-idle', label: 'z_idle_stacks', sub: '256 B', w: 3, cls: 'meta' },
           { id: 'z-main', label: 'z_main_stack', sub: '1024 B', w: 5, cls: 'meta' } ],
         ptrs: [ { id: 'z-msp', label: 'MSP', at: 'z-isr:end' }, { id: 'z-psp', label: 'PSP（開機程式）', at: 'z-isr:end' } ] },
-      { name: 'z_thread_entry 第一行', note: 'PSP 在 main 的堆疊，MSP 在中斷堆疊，BASEPRI=0。',
+      { name: 'z_thread_entry 第一行', note: 'PSP 在 main 的堆疊，比頂端低 16 B（那 16 B 留給 TLS）。MSP 在中斷堆疊頂端，BASEPRI=0。',
         regions: [
           { id: 'z-isr', label: 'z_interrupt_stacks', sub: '只給 MSP 用', w: 8, cls: 'info' },
           { id: 'z-idle', label: 'z_idle_stacks', sub: 'idle 的 frame 等著', w: 3, cls: 'meta' },

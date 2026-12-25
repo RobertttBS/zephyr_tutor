@@ -62,6 +62,7 @@ P.chapter({ series, n: 6 })
   .code({ file: PM, fn: 'bool pm_system_suspend(int32_t kernel_ticks)', from: '#ifdef CONFIG_PM_DEVICE_SYSTEM_MANAGED', to: 'exit_latency_ticks = EXIT_LATENCY_US_TO_TICKS', title: '睡前順便暫停全部裝置（這個 build 沒有打開）', })
   .p('反灰的這一段是第三種做法，叫 <b>System-Managed Device PM</b>：睡之前由系統暫停所有裝置（進 runtime-idle 時除外）。打開 <code>CONFIG_PM_DEVICE_RUNTIME</code> 時它預設關閉，所以這個 build 裡，idle 選狀態的過程不看任何裝置的 <code>usage</code>。',
      { cite: ['zephyr/subsys/pm/Kconfig', 'default y if !PM_DEVICE_RUNTIME'] })
+  .p('兩套機制仍有一個地方會碰到：<code>put_async</code> 預約的暫停是一個 timeout，idle 算剩下的 tick 時會算進去（第 3 節），所以可能選到較淺的狀態。')
   .fig({ type: 'table', id: 'two', title: '兩套機制',
     cols: ['', 'System PM', 'Device Runtime PM'],
     rows: [ { cells: ['誰觸發', 'idle thread', '驅動或應用程式呼叫 get／put'] },
@@ -70,7 +71,7 @@ P.chapter({ series, n: 6 })
             { cells: ['範圍', '整個 CPU／系統', '一個裝置'] } ] })
   .p('讀表時抓住一個分別：System PM 是核心<b>主動</b>做的，應用程式什麼都不呼叫也會發生；Device Runtime PM 是<b>被動</b>的，沒有人呼叫 get 和 put，裝置就一直停在啟用時的狀態。所以驅動若要支援後者，得在每個開始和結束使用硬體的地方自己成對呼叫。序列埠 console 就是一個例子：送字元前 get，送完 put_async。', { cite: ['zephyr/drivers/console/uart_console.c', 'static int console_out(int c)'] })
   .aside('<p>要讓「裝置在忙時不要深睡」，可以由驅動呼叫第 3 回的 state lock。Zephyr 另有 <code>CONFIG_PM_POLICY_DEVICE_CONSTRAINTS</code> 把它寫進 devicetree；這個 build 沒有打開，本章沒有實測。</p>', { kind: 'deep', title: '進階（可跳過）：讓裝置影響系統' })
-  .conclude('idle 依剩下的時間和限制決定系統睡多深；裝置另外依自己的使用計數開關，在這個 build 裡兩者各自獨立。',
+  .conclude('idle 依剩下的時間和限制決定系統睡多深，不看裝置的 usage；裝置另外依自己的使用計數開關。',
     { proof: '<code>.config</code> 有 <code># CONFIG_PM_DEVICE_SYSTEM_MANAGED is not set</code>；序列埠前 6 行是系統狀態、後面是裝置狀態' })
 
   .verify('<p>回到本章的問題：idle thread 怎麼決定電源狀態？</p>', { fig: { type: 'chain', id: 'all', items: [

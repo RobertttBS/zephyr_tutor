@@ -87,8 +87,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     file: SOC, fn: 'SYS_INIT(uart_stellaris_init, PRE_KERNEL_1, CONFIG_KERNEL_INIT_PRIORITY_DEVICE);', end: 'SYS_INIT(uart_stellaris_init,',
     focus: { p: { has: 'SYS_INIT(uart_stellaris_init, PRE_KERNEL_1, CONFIG_KERNEL_INIT_PRIORITY_DEVICE);', refs: ['o-4'] } },
   })
-  .p('它的優先級是 <code>CONFIG_KERNEL_INIT_PRIORITY_DEVICE</code>，也是 50。<code>SYS_INIT</code> 是把一個普通函式登記到開機清單的巨集，它的子順序固定是 <code>0</code>，裝置的子順序是 <code>00018</code> 這種 5 位數。linker 比的是字串：',
-     { cite: [['build/zephyr/.config', 'CONFIG_KERNEL_INIT_PRIORITY_DEVICE=50'], [LD, 'KEEP(*(SORT(.z_##object##_##level##_P_??_*)));']] })
+  .p('它的優先級是 <code>CONFIG_KERNEL_INIT_PRIORITY_DEVICE</code>，也是 50。<code>SYS_INIT</code> 是把一個普通函式登記到開機清單的巨集，它的子順序固定是 <code>0</code>，裝置的子順序是 <code>00018</code> 這種 5 位數。linker script 先放優先級是 1 位數的項目，再放 2 位數，最後放 3 位數，所以 9 在 10 前面。位數相同的項目之間，linker 比的是字串：',
+     { cite: [['build/zephyr/.config', 'CONFIG_KERNEL_INIT_PRIORITY_DEVICE=50'], [LD, 'KEEP(*(SORT(.z_##object##_##level##_P_?_*)));'], [LD, 'KEEP(*(SORT(.z_##object##_##level##_P_??_*)));']] })
   .fig({
     type: 'table', id: 'o', title: '清單前 5 筆（位址由低到高）',
     cols: ['順位', '分區名稱結尾', '做什麼'],

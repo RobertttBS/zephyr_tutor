@@ -45,8 +45,8 @@ P.chapter({ series, n: 5 })
     cols: ['呼叫', 'usage', 'state', 'callback'],
     rows: [ { id: 'g-1', cells: ['第 1 次 get', '0 → <b>1</b>', 'suspended → active', 'resume'], cls: 'hot' },
             { id: 'g-2', cells: ['第 2 次 get', '1 → <b>2</b>', 'active', '沒有呼叫'] } ] })
-  .p('<code>usage</code> 的修改都包在一把全域 spinlock 裡，因為中斷服務程式也可能呼叫 get。semaphore 保護的是另一件事：恢復裝置可能很久、可能睡覺，不能拿著 spinlock 做。所以快速路徑只用 spinlock，需要呼叫 callback 時才拿 semaphore。', { cite: [DR, '* Serializes all pm->base.usage updates'] })
-  .conclude('只有讓 usage 從 0 變 1 的 get 會呼叫恢復；之後的 get 只加計數。',
+  .p('這個感測器的 get 和 put 修改 <code>usage</code> 時，都包在一把全域 spinlock 裡，因為中斷服務程式也可能呼叫 get。semaphore 保護的是另一件事：恢復裝置可能很久、可能睡覺，不能拿著 spinlock 做。所以快速路徑只用 spinlock，需要呼叫 callback 時才拿 semaphore。', { cite: [DR, '* Serializes all pm->base.usage updates'] })
+  .conclude('裝置暫停時，第一個 get 會呼叫恢復，usage 從 0 變 1；裝置已經開著時，get 只加計數。',
     { proof: '<code>get#1: usage=1 state=0</code>、<code>get#2: usage=2 state=0</code>；序列埠只出現一次 <code>sensor: resume</code>（<code>verify/ch12-device.gdb</code>）' })
 
   // ── 3 ──

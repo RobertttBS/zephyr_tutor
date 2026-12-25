@@ -1,0 +1,2 @@
+ch12 before wfi: insn=0xbf30 basepri=0x20 primask=1 systick_pending=0
+ch12 after wfi: basepri=0x20 primask=1 systick_pending=1

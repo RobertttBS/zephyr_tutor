@@ -100,7 +100,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     file: TO, fn: 'static void reprogram_next(uint32_t ticks_elapsed)',
     focus: { s: { has: 'sys_clock_set_timeout(next_timeout(ticks_elapsed), false);', refs: ['q-1', 'q-2', 'q-3', 'q-4'] } },
   })
-  .p('迴圈結束後呼叫 <code>reprogram_next(0)</code>（剛通報完，沒有已經走掉的格數），沿用第 3 回的 <code>next_timeout</code>。', { cite: [TO, 'reprogram_next(0);'] })
+  .p('迴圈結束後呼叫 <code>reprogram_next(0)</code>，沿用第 3 回的 <code>next_timeout</code>。已過格數填 0，是因為排頭的 <code>dticks</code> 就從這次通報的時刻算起。通報之後，回呼可能又花掉一些時間。這些時間在寫硬體時，由第 3 回的 <code>done</code> 扣掉。', { cite: [TO, 'reprogram_next(0);'] })
   .fig({
     type: 'table', id: 'four', title: '四次中斷（GDB，B12）',
     cols: ['中斷', '通報', 'curr_tick', '取下', '取下後的串列', '下一次'],

@@ -74,7 +74,7 @@ P.chapter({ series: SER, n: 5 })
   // ── 3 ────────────────────────────────────────────────
   .section('沒過的下場是中止', {
     goal: '看到 alice 用沒權限的 semaphore 時，發生什麼事。',
-    problem: '<code>k_sem_give</code> 回傳 <code>void</code>，沒有地方放錯誤碼。alice 傳了一個自己不該用的物件，代表程式有錯或有惡意，核心不讓它繼續。' })
+    problem: 'alice 傳了一個自己不該用的物件，代表程式有錯或有惡意。核心不回傳錯誤碼，也不讓它繼續。' })
   .p('alice 先用 <code>k_object_access_check</code> 問過一次。這是專門用來查詢的系統呼叫，沒權限只回傳 -1：')
   .code({
     file: F.APP, fn: 'static void alice_entry(void *p1, void *p2, void *p3)', title: 'alice 的最後兩步（節錄）',
@@ -90,6 +90,7 @@ P.chapter({ series: SER, n: 5 })
     file: 'zephyr/arch/arm/core/fatal.c', fn: 'FUNC_NORETURN void arch_syscall_oops(void *ssf_ptr)', title: '變成一個 Kernel oops',
     focus: { z: { has: 'z_arm_fatal_error(K_ERR_KERNEL_OOPS, &oops_esf);', refs: ['o-g'] } },
   })
+  .p('中止和函式有沒有回傳值無關。<code>k_sem_take</code> 會回傳 <code>int</code>，沒有權限時也一樣被中止。', { cite: [F.SEM, 'K_OOPS(K_SYSCALL_OBJ(sem, K_OBJ_SEM));', 207] })
   .p('接下來和第 1 回 bob 的路一樣：呼叫範例的處理函式，返回後中止 alice。')
   .fig({
     type: 'table', id: 'o', title: '查詢和使用（B14 輸出）',

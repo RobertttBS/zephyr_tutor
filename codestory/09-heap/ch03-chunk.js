@@ -17,7 +17,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     skip: [28, 31, 34].map(n => ['print_sys_memory_stats(&heap);', 'print_sys_memory_stats(&heap);', n, n]),
     note: '<code>HEAP_SIZE</code> 是 256。<code>realloc</code> 是「把借到的這塊改成別的大小」。',
   })
-  .p('<code>struct sys_heap</code> 本身幾乎是空的：真正有用的只有一個指向陣列內部的指標。所有管理資料（<code>struct z_heap</code>）就<b>放在陣列的最前面</b>。')
+  .p('<code>struct sys_heap</code> 本身幾乎是空的：真正有用的只有一個指向陣列內部的指標。整個 heap 的管理資料（<code>struct z_heap</code>）就<b>放在陣列的最前面</b>。每塊空間自己的大小和「有沒有借出去」不在這裡，而是寫在那塊空間的開頭（本回第 3 節）。', { cite: [F.heaph, 'SIZE_AND_USED: the total size (including header) of the chunk in'] })
   .code({
     file: F.sysh, fn: 'struct sys_heap {',
     focus: { h: { has: 'struct z_heap *heap;', refs: ['z-h'] } },

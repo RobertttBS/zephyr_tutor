@@ -200,7 +200,7 @@
       "minutes": 13,
       "conclusions": [
         "B7 的時間片是 2 個 tick（20 ms），只對優先級不高於 0 的執行緒生效。",
-        "z_time_slice_size 對 idle、不能跑的和 cooperative 回傳 0，對優先級 ≥ 0 的可搶佔執行緒回傳 2；換人時 slice_reset 重新排一個 2 tick 的計時器。",
+        "z_time_slice_size 對 idle、不能跑的和 cooperative 回傳 0，對優先級 ≥ 0 的可搶佔執行緒回傳 2；換人時 slice_reset 替新人從頭計時。",
         "時間片到期時，slice_timeout 只把 slice_expired[0] 設成 1；同一次 SysTick 中斷的最後，sys_clock_announce 呼叫 z_time_slice 處理它。",
         "時間片到期時，z_time_slice 用 z_priq_mq_yield 把 thread_b 從 queues[23] 的排頭移到隊尾，update_cache(1) 把 cache 換成 thread_a；只有自己一個人時不換，只重新計時。",
         "B7 的選人路徑是：事件 → MULTIQ 的 add/remove/yield 更新串列和 bitmask → next_up 讀快取格號取排頭 → should_preempt 決定 cache → cache 和 current 不同時經 PendSV 換人；每一步的步數都和執行緒數量無關。"

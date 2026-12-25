@@ -79,7 +79,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       { id: 'c-bl', cells: ['<code>B7</code>：沒有 <code>CONFIG_USERSPACE</code>', '<code>bl z_impl_k_sem_take</code>', '不經過'], cls: 'hot' },
       { id: 'c-svc', cells: ['開了 <code>CONFIG_USERSPACE</code>（Ch10）', '使用者執行緒：<code>svc</code> 陷入核心，由核心檢查參數再呼叫 <code>z_impl_k_sem_take</code>', '經過 SVC'], cls: 'dim' },
     ],
-    caption: 'B7 走第一列。第二列只是說明同一份 main.c 在 Ch10 會變成什麼。',
+    caption: 'B7 走第一列。第二列是對照：要開 CONFIG_USERSPACE，而且由使用者執行緒來呼叫，才會走這條路（Ch10）。',
   })
   .aside('使用者模式下的 SVC 路徑（<code>z_syscall_trap</code>、<code>arch_syscall_invoke3</code>）要等 Ch10 的 <code>B3</code> 才編得到；<code>B7</code> 的 objdump 裡，<code>hello_loop</code> 從頭到尾沒有任何 <code>svc</code> 指令。', { kind: 'deep' })
   .conclude('B7 沒有使用者模式，k_sem_take 的包裝被展開成一條 bl z_impl_k_sem_take，和呼叫 printk 沒有差別。',

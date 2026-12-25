@@ -34,3 +34,7 @@ Impact: 第 2–6 回直接引用以上數值；腳本在 scratchpad 的 g1.gdb�
   Outcome: Ch4 完成。code-story `codestory/04-thread/`（6 回：struct k_thread、thread_state、堆疊、arch_swap、PendSV 存、PendSV 載＋全景）；code-walkthrough `codeviz/04-thread/`（intro 9 步 concept、overview 15 步 narr、pendsv.html detail 20 步：run 18、model 2）。OUTLINE Ch4 補 ⚠ 3（無 MPU guard）、⚠ 4（SVC 只用於 panic/oops）。
   Verification: SPEC §5：回目表（使用者以 /goal 指示直接製作）；code-story build 0 fail、check.js 6 頁 0 fail 0 warn；每回 headless Chrome 截圖並修正截斷標籤（ch01 圖、ch03 §5、ch05 §1/§4、ch06 §6、目錄地圖）；GDB 實跑 4 次（g1–g4）；code-walkthrough build ok、check 3 頁 ok、無 ladder 警告。detail 頁的移植程式結束時與 GDB 實測比對 9 項（main.callee_saved v2/v6/psp、current、z_arm_tls_ptr、z_thread_entry 的 PSP/r0/r1/pc），全部一致。
   Correction: 進入 PendSV 時硬體已清掉 PENDSVSET（GDB 入口 ICSR=0x80e），PendSV 裡寫 PENDSVCLR 是取消「之後又被掛上的舊請求」；detail 頁已照此描述。
+
+- Date: 2026-12-25
+  Outcome: 重跑溢位實驗（停在 main，把 `0x20000c40` 改成 0），量出 UsageFault 真正發生的位置。有沒有帶 west 的 `-icount` 參數，結果相同。
+  Verification: 換到 idle 後停在 pc=0，xpsr=0x01000000（T=1），CFSR=0，沒有出錯。CPU 把向量表當指令執行，走到 `0xec`（`_vector_end`，也是 `main`），lr=0、PSP=0x20000c48、current=idle，Hello World 印第二次。`main` 用 `pop {r3, pc}` 返回到 0，xpsr=0x60000000（T=0），接著進 `z_arm_fault`，CFSR=0x20000，frame 的 pc=0、lr=0xf7。重跑：`verify/run.sh ch04-overflow`。

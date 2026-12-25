@@ -179,7 +179,7 @@
         "q": "執行緒 A 拿著 mutex，執行緒 B 呼叫 k_mutex_unlock。mutex 會被解開嗎？",
         "a": "不會。B 拿到錯誤碼 -EPERM（-1），mutex 仍然是 A 的。semaphore 沒有主人，所以沒有這種檢查。"
       },
-      "minutes": 8,
+      "minutes": 9,
       "conclusions": [
         "mutex 是 wait_q 加上 owner 和 lock_count，B11 上共 20 B。",
         "主人重複上鎖只讓 lock_count 加 1；要解同樣多次才真的放開。",

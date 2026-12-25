@@ -66,8 +66,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     },
   })
   .p(`第 <code>i</code> 段 reg 的位址叫 ${r('v-ad', '<code>…_REG_IDX_&lt;i&gt;_VAL_ADDRESS</code>')}，值是上一回 edtlib 算好的 <code>reg.addr</code>，寫成十進位，後面附十六進位的註解；大小叫 ${r('v-sz', '<code>…_REG_IDX_&lt;i&gt;_VAL_SIZE</code>')}。` +
-     `一般屬性由 <code>write_vanilla_props</code> 處理，名字是 <code>…_P_&lt;屬性名&gt;</code>，例如 ${r('v-cs', '<code>current-speed</code>')} 變成 <code>_P_current_speed</code>。它只走 binding 宣告過的屬性（上一回的 <code>node.props</code>），沒有 binding 的值不會產生巨集。`,
-     { cite: [GD, '        macro = f"{node.z_path_id}_P_{prop_id}"'] })
+     `一般屬性由 <code>write_vanilla_props</code> 處理，名字是 <code>…_P_&lt;屬性名&gt;</code>，例如 ${r('v-cs', '<code>current-speed</code>')} 變成 <code>_P_current_speed</code>。它只走上一回的 <code>node.props</code>。節點有 binding 時，裡面是 binding 宣告過的屬性。節點沒有 binding 時，只有 <code>compatible</code>、<code>reg</code>、<code>status</code> 這類標準屬性，其他屬性不會產生巨集。`,
+     { cite: [[GD, '        macro = f"{node.z_path_id}_P_{prop_id}"'], [EDT, '_DEFAULT_PROP_TYPES: dict[str, str] = {']] })
   .fig({
     type: 'table', id: 'vals',
     cols: ['值', '巨集名稱（省略 DT_N_S_soc_S_uart_4000c000 前綴）', '寫進 .h 的值'],
@@ -79,7 +79,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       { id: 'v-cs', cells: ['current-speed', '<code>_P_current_speed</code>', '<code>115200</code>'], cls: 'hot' },
       { id: 'v-st', cells: ['status', '<code>_STATUS_okay</code>', '<code>1</code>'], cls: 'meta' },
     ],
-    caption: '每個值一行，名字可以從「節點 + 位置」推出來。status 不寫成字串比較，而是寫成「_STATUS_okay 這個巨集存在、值為 1」，C 前處理器就能用它做判斷。',
+    caption: '每個值一行，名字可以從「節點 + 位置」推出來。status 也有字串版 _P_status，值是 "okay"，但 C 前處理器不能比較字串。所以判斷時用的是表中的 _STATUS_okay：這個巨集存在、值為 1，就代表 okay。',
   })
   .aside('中斷的兩個名字 <code>irq</code>、<code>priority</code> 來自上一回 NVIC binding 的 <code>interrupt-cells</code>，所以換一顆中斷控制器，巨集名稱裡的欄位名也會跟著換。<br>' +
      '<code>gen_defines.py</code> 也是先寫到 <code>devicetree_generated.h.new</code>，再用 <code>ONLY_IF_DIFFERENT</code> 蓋過去：沒變就不動修改時間，整個專案不必重編。',

@@ -259,13 +259,13 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { from: 'o-pk', to: 'o-gd', kind: 'data', route: 'vh' },
       { from: 'o-pk', to: 'o-kc', kind: 'data' },
     ],
-    caption: 'zephyr.dts 只是除錯用的副本（原始碼註解：as a debugging aid）；後面的步驟都讀 edt.pickle。',
+    caption: 'zephyr.dts 主要給人除錯時看（原始碼註解：as a debugging aid）。電腦裡有裝 dtc 這個 DTS 檢查工具時，CMake 也會讓它讀 zephyr.dts，但只為了印出警告和錯誤。圖下方的兩個步驟讀的都是 edt.pickle。',
   })
   .aside('<code>dts.cmake</code> 先寫到 <code>zephyr.dts.new</code>、<code>edt.pickle.new</code>，再用 <code>file(COPY_FILE … ONLY_IF_DIFFERENT)</code> 覆蓋正式檔。內容沒變時檔案的修改時間也不變，依賴它的建置步驟就不會重跑。第 1 回重跑 <code>--cmake-only</code> 之後 4 個產物 shasum 都沒變，原因之一就是這個。',
      { kind: 'deep' })
-  .conclude('gen_edt.py 建好 EDT 之後寫出 zephyr.dts（附來源行號）和 edt.pickle；UART0 在依賴順序裡排第 18 號，後面的步驟都從 edt.pickle 讀這棵樹。',
+  .conclude('gen_edt.py 建好 EDT 之後寫出 zephyr.dts（附來源行號）和 edt.pickle；UART0 在依賴順序裡排第 18 號。之後產生 C 巨集和計算 Kconfig，都從 edt.pickle 讀這棵樹。',
     { proof: '設定階段 log：<code>-- Generated zephyr.dts: …/build/zephyr/zephyr.dts</code>、<code>-- Generated pickled edt: …/build/zephyr/edt.pickle</code>；pickle 裡 <code>len(edt.nodes)</code> → 24、<code>n.dep_ordinal</code> → 18',
-      cite: [DC, 'file(COPY_FILE ${EDT_PICKLE}.new ${EDT_PICKLE} ONLY_IF_DIFFERENT)'] })
+      cite: [[DC, 'file(COPY_FILE ${EDT_PICKLE}.new ${EDT_PICKLE} ONLY_IF_DIFFERENT)'], [DC, '# This is just to generate warnings and errors; we discard the output.']] })
 
   .verify('用 <code>.venv/bin/python</code>（<code>PYTHONPATH=zephyr/scripts/dts/python-devicetree/src</code>）載入 <code>build/zephyr/edt.pickle</code>，取 <code>/soc/uart@4000c000</code>：<ol>' +
     '<li><code>n.status</code> → <code>okay</code>：板子檔的 <code>&amp;uart0</code> 蓋過了晶片檔的 <code>disabled</code>。</li>' +

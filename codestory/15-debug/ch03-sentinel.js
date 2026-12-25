@@ -30,7 +30,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ptrs: [{ id: 'p-s', label: 'stack_info.start', at: 'm-s' }],
     caption: '寬度只是示意。' })
   .p('為什麼選 <code>0xF0F0F0F0</code> 這種值：程式很少剛好寫出它。原始碼沒有保證不會撞到，所以萬一寫入的值恰好相同，檢查會看不出來。')
-  .p('它和上面的塗料不同。塗料是整塊 <code>0xAA</code>，用來事後量用量（下一回）；記號只有最低 4 byte，用來在執行中抓事故。兩個功能可以分開開。')
+  .p('堆疊裡還會放另一種固定值，本章叫它<b>塗料</b>：建立執行緒時，把整塊堆疊填滿 <code>0xAA</code>，用來事後量用量（下一回）。記號只有最低 4 byte，用來在執行中抓事故。兩個功能可以分開開。')
   .fig({ type: 'table', id: 'two', title: '兩個放在堆疊裡的值', cols: ['', '記號', '塗料'],
     rows: [
       { cells: ['值', '<code>0xF0F0F0F0</code>', '<code>0xAA</code>'] },
@@ -88,7 +88,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .code({ file: APP, fn: 'void k_sys_fatal_error_handler(unsigned int reason, const struct arch_esf *esf)',
     focus: { k: { has: 'if (reason != K_ERR_STACK_CHK_FAIL) {', refs: ['k-abort'] } } })
   .p(`只有堆疊檢查失敗時${r('k-abort', '才返回')}；其他原因一律停住。這是範例的選擇，產品要自己決定。`)
-  .p('<code>z_fatal_error</code> 在呼叫處理函式前後做的事完整版在第 5 回。這裡只需要知道：處理函式返回，就代表「這個執行緒不要了，其他照舊」。如果出事的是中斷處理程式（不屬於任何執行緒），就沒有東西可以單獨丟掉。')
+  .p('<code>z_fatal_error</code> 在呼叫處理函式前後做的事完整版在第 5 回。這裡只需要知道：處理函式返回，就代表「這個執行緒不要了，其他照舊」。')
+  .p('出事的如果是中斷處理程式，處理函式就不該返回。中斷處理程式不屬於任何執行緒，核心還是會對目前的執行緒呼叫 <code>k_thread_abort</code>，結束的是剛好被打斷的那一個。這個 build 要打開 <code>CONFIG_ASSERT</code>，核心才會先擋下來。', { cite: [[FAT, '"Attempted to recover from a fatal error in ISR"'], [FAT, 'k_thread_abort(thread);']] })
   .fig({ type: 'flow', id: 'fork', title: '處理函式的兩種結局',
     nodes: [
       { id: 'k-halt', label: '不返回', sub: '停住整個系統', kind: 'bad', col: 0, row: 0 },

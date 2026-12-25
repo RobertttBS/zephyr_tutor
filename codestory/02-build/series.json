@@ -146,7 +146,7 @@
         "dtlib 用 &uart0 找回晶片檔建好的節點，同名屬性清掉舊值再寫新值；UART0 最後只有一個 status = \"okay\"，排在屬性清單最後。",
         "edtlib 用 compatible 找到 ti,stellaris-uart.yaml，只為 binding 宣告的屬性建型別化的值；current-speed 是 int 115200，沒寫的 parity 補成 \"none\"。",
         "edtlib 依 /soc 的 #address-cells=1、#size-cells=1 把 reg 切成 addr=0x4000c000、size=0x4c，再依 NVIC binding 把 interrupts 命名成 irq=5、priority=3。",
-        "gen_edt.py 建好 EDT 之後寫出 zephyr.dts（附來源行號）和 edt.pickle；UART0 在依賴順序裡排第 18 號，後面的步驟都從 edt.pickle 讀這棵樹。"
+        "gen_edt.py 建好 EDT 之後寫出 zephyr.dts（附來源行號）和 edt.pickle；UART0 在依賴順序裡排第 18 號。之後產生 C 巨集和計算 Kconfig，都從 edt.pickle 讀這棵樹。"
       ],
       "predict": {
         "q": "晶片檔把 UART0 寫成 <code>disabled</code>，板子檔又把同一個節點寫成 <code>okay</code>。合併後留下哪一個？",

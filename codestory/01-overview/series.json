@@ -170,7 +170,7 @@
       ],
       "predict": {
         "q": "動態配置的原始檔 <code>kheap.c</code> 和 <code>dynamic.c</code> 都在 Zephyr 裡。它們的配置函式會出現在 <code>B7</code> 的映像裡嗎？",
-        "a": "不會。<code>B7</code> 沒有人用到它們，相關設定也沒開，所以沒有編進來，或被連結器丟掉。"
+        "a": "不會。<code>dynamic.c</code> 的設定沒開，所以沒有編譯。<code>kheap.c</code> 有編譯，但沒有人用到它，連結器就不會把它放進映像。"
       }
     }
   ],

@@ -76,7 +76,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     file: H, fn: '#define Z_DEVICE_INIT(name_, init_fn_, deinit_fn_, flags_, pm_, data_, config_, api_,   \\', end: '.flags = (flags_),', title: 'Z_DEVICE_INIT（節錄）',
     focus: { c: { has: '.config = (config_),', refs: ['e-d'] }, s: { has: '.state = (state_),', refs: ['e-s'] } },
   })
-  .conclude('一行 DEVICE_DT_INST_DEFINE 生出 state、struct device 和開機清單的一筆 init_entry，三者都在編譯時填好值。',
+  .conclude('一行 DEVICE_DT_INST_DEFINE 生出 state、struct device 和開機清單的一筆 init_entry；後兩者的值在編譯時填好，state 一開始是 0。',
     { proof: '<code>nm zephyr.elf</code> 看到 <code>__device_dts_ord_18</code>（28 B）和 <code>__init___device_dts_ord_18</code>（8 B）；開機清單第一筆 <code>init_fn=0x0 dev=0x2124</code>（<code>verify/ch13-struct.gdb</code>）' })
 
   .section('讓開機清單帶著排序的資訊', {
@@ -103,8 +103,8 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { id: 'n-d', name: 'dev', val: '&__device_dts_ord_18', note: '要初始化的裝置' },
     ],
   })
-  .p('<code>PRE_KERNEL_1</code> 是核心啟動很早的一個階段，那時還沒有執行緒。<code>50</code> 是 <code>CONFIG_SERIAL_INIT_PRIORITY</code>。<b>linker</b> 是把各個編譯好的檔案接成一個程式的工具，<b>linker script</b> 是告訴它怎麼擺放的設定檔。它依名稱排序，數字小的排前面。第 4 回看這個順序實際執行出來的樣子。',
-     { cite: ['build/zephyr/.config', 'CONFIG_SERIAL_INIT_PRIORITY=50'] })
+  .p('<code>PRE_KERNEL_1</code> 是核心啟動很早的一個階段，那時還沒有執行緒。<code>50</code> 是 <code>CONFIG_SERIAL_INIT_PRIORITY</code>。<b>linker</b> 是把各個編譯好的檔案接成一個程式的工具，<b>linker script</b> 是告訴它怎麼擺放的設定檔。它依名稱排序：優先級的數字小的排前面；優先級相同時，再用字串比後面的部分。第 4 回看這個順序實際執行出來的樣子。',
+     { cite: [['build/zephyr/.config', 'CONFIG_SERIAL_INIT_PRIORITY=50'], ['zephyr/include/zephyr/linker/linker-defs.h', 'KEEP(*(SORT(.z_##object##_##level##_P_??_*)));']] })
   .conclude('清單項目的分區名稱帶著階段、優先級和 ordinal，linker 只要依名稱排序，就排出開機順序。',
     { proof: '<code>zephyr_final.map</code> 依序列出 <code>.z_init_PRE_KERNEL_1_P_50_SUB_00018_</code>、<code>_00019_</code>、<code>_00022_</code>', cite: ['zephyr/include/zephyr/linker/linker-defs.h', 'KEEP(*(SORT(.z_##object##_##level##_P_??_*)));'] })
 

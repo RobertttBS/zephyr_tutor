@@ -161,7 +161,7 @@
       "status": "written",
       "predict": {
         "q": "沒有權限時呼叫 k_sem_give，它會回傳一個錯誤碼嗎？",
-        "a": "不會，也沒辦法：它的回傳型別是 void。核心直接中止這個執行緒。"
+        "a": "不會。核心直接中止這個執行緒。這和 k_sem_give 的回傳型別是 void 無關：k_sem_take 會回傳 int，沒有權限時也一樣被中止。"
       },
       "minutes": 6,
       "conclusions": [

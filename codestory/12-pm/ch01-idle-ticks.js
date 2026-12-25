@@ -43,7 +43,8 @@ P.chapter({ series, n: 1 })
             { id: 't-c', cells: ['<code>k_msleep(300)</code>', '30 tick', '<b>31</b>'] },
             { id: 't-d', cells: ['<code>k_msleep(800)</code>', '80 tick', '<b>81</b>'] },
             { id: 't-f', cells: ['<code>k_sleep(K_FOREVER)</code>', '沒有期限', '<b>2147483647</b>'], cls: 'hot' } ] })
-  .p('換算很直接：每秒 100 個 tick，毫秒數除以 10 就是 tick 數。<code>k_msleep</code> 要求的時間不到 1 個 tick 時，也至少算 1 個。')
+  .p('換算很直接：每秒 100 個 tick，毫秒數除以 10 就是 tick 數。除不盡時無條件進位：15 ms 算 2 個 tick，1 ms 也算 1 個。',
+     { cite: ['zephyr/include/zephyr/sys/clock.h', '#define Z_TIMEOUT_MS(t)       Z_TIMEOUT_TICKS((k_ticks_t)k_ms_to_ticks_ceil64(MAX(t, 0)))'] })
   .p('最後一列值得注意。沒有任何 timeout 在排隊時，這個 build 回傳的不是「永遠」，而是一個很大的上限 <code>0x7fffffff</code>，讓計時器偶爾仍叫醒 CPU，系統時間才不會走掉。只有打開 <code>CONFIG_SYSTEM_CLOCK_SLOPPY_IDLE</code>（容許系統時間失準）才回傳 <code>K_TICKS_FOREVER</code>，這個 build 沒有打開。',
      { cite: [[TO, 'if (IS_ENABLED(CONFIG_SYSTEM_CLOCK_SLOPPY_IDLE) &&', 349], [TO, 'return SYS_CLOCK_MAX_WAIT - ticks_elapsed;']] })
   .aside('<p>可以把 timeout 串列想成手機裡排好的鬧鐘，睡前只看最近的那一個。</p>', { kind: 'analogy', title: '像睡前看鬧鐘', limit: '鬧鐘只叫醒你一次；核心裡任何中斷（例如某個周邊收到資料）都能提早叫醒 CPU，所以這個數字是「最多」，不是「一定」。' })

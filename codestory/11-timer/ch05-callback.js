@@ -92,7 +92,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       pd: { has: '(void)z_pend_curr(&timer_lock, key, &timer->wait_q, K_FOREVER);', refs: ['w-1'] },
     },
   })
-  .p(`還沒到期過（次數 0）而且還在計時，就用 Ch7 第 5 回的 <code>z_pend_curr</code> 睡到 <code>wait_q</code> 上，${r('w-1', '狀態變成 PENDING')}。叫醒的一方在到期函式的後半：`)
+  .p(`次數是 0（啟動或上次讀取之後還沒到期過），而且還在計時，就用 Ch7 第 5 回的 <code>z_pend_curr</code> 睡到 <code>wait_q</code> 上，${r('w-1', '狀態變成 PENDING')}。叫醒的一方在到期函式的後半：`, { cite: [TM, '/* Arm the timer and reset its expiry count. */'] })
   .code({
     file: TM, fn: 'void z_timer_expiration_handler(struct _timeout *t)',
     from: 'LOCK_SCHED_SPINLOCK {', to: 'z_sched_ready_locked(thread);',

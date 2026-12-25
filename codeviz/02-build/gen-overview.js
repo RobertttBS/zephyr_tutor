@@ -125,7 +125,7 @@ st('regs.addr', '<code>reg = &lt;0x4000c000 0x4c&gt;</code> 是 8 個位元組�
   cite: ['zephyr/dts/arm/armv7-m.dtsi', '#size-cells = <1>;'],
 });
 set({ edtlib: '寫 pickle', 'node.ord': '18' });
-st('gedt.pk', '<code>gen_edt.py</code> 建好整個 EDT 物件之後（24 個節點，依賴圖排出 UART0 是第 18 號），寫出給人看的 <code>zephyr.dts</code>（每個屬性附上來源檔案與行號），再用 <code>pickle</code> 把整個物件存成 <code>edt.pickle</code>。後面的步驟都讀這個檔，不再重新解析。', {
+st('gedt.pk', '<code>gen_edt.py</code> 建好整個 EDT 物件之後（24 個節點，依賴圖排出 UART0 是第 18 號），寫出給人看的 <code>zephyr.dts</code>（每個屬性附上來源檔案與行號），再用 <code>pickle</code> 把整個物件存成 <code>edt.pickle</code>。之後產生 C 巨集和計算 Kconfig 都讀這個檔，不再重新解析。', {
   lane: 1, short: '存成 pickle', simple: '整棵樹解析一次就存起來，後面要用的人直接讀存好的結果。',
   focus: ['node'], hw: ['node.ord'],
   deep: '依賴圖的規則：子節點依賴父節點，用 phandle 引用別人（例如 <code>clocks = &lt;&amp;sysclk&gt;</code>）就依賴被引用者。UART0 直接依賴 6 <code>/soc</code>、7 NVIC、17 <code>/system-clock</code>，所以排在它們後面。',

@@ -98,16 +98,16 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     caption: '三個條件都是編譯期常數運算。初值寫在巨集參數裡，編譯器就能算出結果。',
   })
   .aside('第二個條件寫成 <code>a &lt; b || a == b</code> 而不是 <code>a &lt;= b</code>，原始碼沒有說明原因，本教材不推測。' +
-     '<br>不支援 C11 的編譯器，<code>BUILD_ASSERT</code> 會退回 <code>toolchain/common.h</code> 的寫法：宣告一個 enum，值是 <code>1 / !!(EXPR)</code>；條件為假時變成除以 0，一樣編譯失敗。',
+     '<br>這個檢查要靠編譯器支援。GCC 比 4.6 舊、又沒有 C11 時，<code>gcc.h</code> 把 <code>BUILD_ASSERT</code> 定義成空的：什麼都不檢查，錯的初值也編得過。',
      { kind: 'deep' })
   .conclude('K_SEM_DEFINE 用 BUILD_ASSERT 在編譯期檢查三個條件；寫成 K_SEM_DEFINE(bad_sem, 2, 1) 會直接編譯失敗。',
     { proof: '用 <code>main.c</code> 的同一組編譯參數編一個只有 <code>K_SEM_DEFINE(bad_sem, 2, 1);</code> 的檔案：<code>error: static assertion failed: ""</code>，<code>note: in expansion of macro \'K_SEM_DEFINE\'</code>',
-      cite: ['zephyr/include/zephyr/toolchain/common.h', '#define BUILD_ASSERT(EXPR, MSG...) \\'] })
+      cite: [GCC, '#undef BUILD_ASSERT /* clear out common version */'] })
 
   // ── 3 ────────────────────────────────────────────────
   .section('給每個 semaphore 貼上同一類的標籤', {
-    goal: 'thread_a_sem 在 main.c.obj 裡不是放在一般的 .data，而是放在一個名字標明「我是 k_sem」的專屬區段。',
-    problem: '一般的全域變數，編譯器會把它放進 <code>.data</code> 區段，和其他變數混在一起。核心如果之後想<b>找出所有的 semaphore</b>（例如核心物件追蹤框架要登記每一個 semaphore，下一回會看到），就沒辦法從一堆變數裡挑出來。' +
+    goal: 'thread_a_sem 在 main.c.obj 裡不是和一般變數放在一起，而是放在一個名字標明「我是 k_sem」的專屬區段。',
+    problem: '有初值的一般全域變數，編譯器會放進 <code>.data.變數名</code> 區段（<code>B7</code> 用 <code>-fdata-sections</code> 編譯，每個變數一個區段）。名字裡沒有型別，連結後又和其他變數混在一起。核心如果之後想<b>找出所有的 semaphore</b>（例如核心物件追蹤框架要登記每一個 semaphore，下一回會看到），就沒辦法從一堆變數裡挑出來。' +
       '解法是讓編譯器把每個 semaphore 放進一個名字固定的區段，名字裡帶著型別。這樣，連結器之後就能按名字把它們收集在一起（下一回）。' })
   .p('先說一個名詞。<b>區段（section）</b>是 .o 檔裡的一塊有名字的資料，例如 <code>.text</code> 放程式碼、<code>.data</code> 放有初值的變數。GCC 的 <code>__attribute__((section("名字")))</code> 可以指定一個變數要放進哪個區段。它不是一條 CPU 指令，只是告訴編譯器「把這個變數寫進叫這個名字的區段」。')
   .p('<code>K_SEM_DEFINE</code> 用的 <code>STRUCT_SECTION_ITERABLE(k_sem, name)</code> 經過兩層轉手，最後到這裡：')

@@ -138,7 +138,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   // ── 5 ────────────────────────────────────────────────
   .section('不讓別的 CPU 拿到存到一半的執行緒', {
     goal: '知道 switch_handle 這個欄位保護什麼。',
-    problem: '上一節把 <code>low</code> 放回清單的時候，CPU0 還踩在 <code>low</code> 上面：它的暫存器一個都還沒存。如果 CPU1 立刻從清單挑走 <code>low</code>，就會用舊的暫存器值開始跑。' })
+    problem: '上一節把 <code>low</code> 放回清單的時候，CPU0 還踩在 <code>low</code> 上面：它的暫存器只存了一部分。進中斷時存了 <code>x0</code>–<code>x18</code> 和返回位址，<code>x19</code>–<code>x29</code> 和堆疊指標還沒存。如果 CPU1 立刻從清單挑走 <code>low</code>，就會用舊的暫存器值開始跑。' })
   .p('解法是一個「存好了」的旗標，就是 <code>switch_handle</code>：放回清單前它是 <code>NULL</code>，組語把暫存器存完，才把它寫成非零：')
   .code({
     file: SW, fn: 'SECTION_FUNC(TEXT, z_arm64_context_switch)', from: 'stp	x19, x20, [x1, #_thread_offset_to_callee_saved_x19_x20]', to: 'str	x1, [x1, #___thread_t_switch_handle_OFFSET]', end: 'ldp	x19, x20, [x0, #_thread_offset_to_callee_saved_x19_x20]',

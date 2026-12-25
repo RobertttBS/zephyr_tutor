@@ -27,7 +27,7 @@
             { "text": "`struct sys_heap` 裡的那個指標", "misconception": "以為外面的 `struct sys_heap` 也放在陣列裡", "why": "`struct sys_heap` 是另一個變數，不在 `heap_mem` 裡。它的指標沒有被改到，被改的是指標指到的內容。" },
             { "text": "準備借給第一個使用者的空間", "misconception": "以為可以借出的空間從陣列的開頭算起", "why": "陣列最前面已經被 heap 自己用掉。能借出的空間在 48 B 之後。" }
           ],
-          "evidence": ["所有管理資料（struct z_heap）就放在陣列的最前面", "共 48 B"]
+          "evidence": ["整個 heap 的管理資料（struct z_heap）就放在陣列的最前面", "共 48 B"]
         },
         {
           "id": "s1-c2",

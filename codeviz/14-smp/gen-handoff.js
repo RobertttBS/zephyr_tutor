@@ -158,7 +158,7 @@ st('handle.cur', '<code>z_sched_set_current</code>：<code>cpus[0].current</code
   cite: ['zephyr/kernel/include/run_q.h', 'if (should_queue_thread(thread)) {', 89],
   hl: { w: ['kern.cur0'], active: ['s0-cur'] },
 });
-curr.handle = 'NULL（暫存器還沒存）'; runqAdd(curr);
+curr.handle = 'NULL（暫存器還沒存完）'; runqAdd(curr);
 st('handle.add', '<code>runq_add(old_thread)</code>：<code>low</code> 進清單。注意 <code>switch_handle</code> 是 <code>NULL</code>。', {
   lane: 1, short: '放回 low', simple: '原本那位回到隊伍，但手上的東西還沒收好。',
   hl: { w: ['rq.head', 'thr.sh'], active: ['s0-rq'], wq: 'low' },
