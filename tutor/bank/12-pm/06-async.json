@@ -1,0 +1,171 @@
+{
+  "page": "codestory/12-pm/06-async.html",
+  "title": "晚一點再關，以及整章回顧（大完結）",
+  "vocab": ["Zephyr", "put_async", "get", "usage", "active", "suspending", "suspended", "callback", "system workqueue", "k_work_schedule", "k_work_cancel_delayable", "k_event_set", "timeout", "tick", "idle", "state lock", "latency", "System PM", "Device Runtime PM", "standby", "工作佇列", "預約", "取消", "暫停", "恢復"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "放手時只預約暫停",
+      "probe": {
+        "id": "s1-probe",
+        "q": "有一顆感測器，關掉和打開都很花時間。你的程式常常用完它之後，過幾毫秒又要再用。用完的當下，你會怎麼安排？",
+        "options": [
+          { "text": "馬上關掉，用完就關最省電", "level": "misconception", "reply": "關著確實省電。但過幾毫秒又要打開，開關本身也要花時間。算一算，這樣划算嗎？" },
+          { "text": "先等一段時間，沒人用再關", "level": "solid", "reply": "這就是這一節的想法。往下看：等的這段時間，核心把裝置記成什麼狀態？" },
+          { "text": "讓它開著，反正很快又要用", "level": "partial", "reply": "連續使用時這樣最快。但如果這次之後，很久都沒有人再用呢？" },
+          { "text": "不確定", "level": "unsure", "reply": "先想像你離開房間拿個東西，等一下可能就回來。你會馬上關掉冷氣嗎？" }
+        ],
+        "evidence": ["暫停和恢復可能很慢，裝置又常常被連續使用"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "感測器是 active，只有一個使用者。它呼叫 `pm_device_runtime_put_async`，延遲設 100 ms。函式剛返回時，情況是什麼？",
+          "options": [
+            { "text": "狀態是 suspended，callback 已經跑完", "misconception": "把 put_async 當成立刻暫停的 put", "why": "這是立刻暫停的結果。`put_async` 走到最後是排一個延後的工作，沒有呼叫 callback。" },
+            { "text": "狀態是 suspending，callback 還沒被呼叫", "correct": true, "why": "它把狀態改成 suspending，再排一個 100 ms 後的工作。暫停這件事還沒開始做。" },
+            { "text": "狀態是 active，callback 還沒被呼叫", "misconception": "以為時間到之前，狀態都不會改", "why": "callback 的部分對了。但排工作之前，狀態就先改成 suspending，表示已經有預約。" },
+            { "text": "狀態是 suspending，callback 正在執行", "misconception": "以為 suspending 表示硬體正在關閉", "why": "狀態對了。但這時的 suspending 只代表已經預約，callback 要等時間到才會被呼叫。" }
+          ],
+          "evidence": ["狀態改成 suspending（正在暫停），再排一個延後執行的工作到 system workqueue", "callback 這時沒有被呼叫"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "某裝置的暫停 callback 要跑 5 ms。它的最後一個使用者可以用立刻暫停的 `put`，或延遲 100 ms 的 `put_async`。呼叫者各要在函式裡等多久？",
+          "options": [
+            { "text": "`put` 約 5 ms，`put_async` 約 100 ms", "misconception": "以為延遲的時間是呼叫者在等", "why": "`put` 的部分對了。但 100 ms 是登記成一個 timeout，不是讓呼叫者停在函式裡。" },
+            { "text": "`put` 約 5 ms，`put_async` 約 105 ms", "misconception": "以為呼叫者要等到延遲結束，再等 callback 跑完", "why": "`put` 的部分對了。但延遲和 callback 都發生在 `put_async` 返回之後。" },
+            { "text": "`put` 和 `put_async` 都幾乎不用等", "misconception": "以為兩種 put 都把暫停交給別人做", "why": "`put_async` 的部分對了。但立刻暫停的 `put` 會自己呼叫 callback，要等它跑完。" },
+            { "text": "`put` 約 5 ms，`put_async` 幾乎不用等", "correct": true, "why": "`put` 自己跑完 callback 才返回。`put_async` 只排好工作就返回，時間到了由別的執行緒去做。" }
+          ],
+          "evidence": ["put_async 把狀態改成 suspending 並排一個延後工作，呼叫者立刻返回，裝置還沒被暫停", "跟立刻暫停走同一個函式，差別在最後"]
+        }
+      ],
+      "reteach": "把這一節會看到的三個裝置狀態想成房間門口的牌子。active 是「使用中」，suspended 是「已關閉」，suspending 是「預約關閉」。最後一個人放手時，只是把牌子從「使用中」翻成「預約關閉」，房裡的燈還亮著。看到牌子時，要分清楚它說的是「打算做」，還是「已經做完」。比喻到這裡為止：它說的是 `put_async` 剛返回的時候。工作開始執行之後，牌子什麼時候再翻，第 3 節再看。",
+      "deeper": { "q": "`k_work_schedule` 呼叫之後，那個工作是馬上進到 workqueue 的待辦清單嗎？", "a": "不是。它先登記一個 timeout，時間到了，工作才排進待辦清單，再由 workqueue 的執行緒執行。所以在這 100 ms 裡，清單上還看不到它。" }
+    },
+    {
+      "n": 2,
+      "title": "趕在工作執行前又要用",
+      "probe": {
+        "id": "s2-probe",
+        "q": "最後一個使用者呼叫 `put_async`，預約 100 ms 後暫停。現在才過了 30 ms，狀態寫著 suspending。你覺得感測器的硬體現在怎樣？",
+        "options": [
+          { "text": "還開著，和之前一樣", "level": "solid", "reply": "對，還沒有人去動硬體。那如果這時有人想用它，核心最少需要做哪些事？往下看。" },
+          { "text": "已經關了，因為狀態改了", "level": "misconception", "reply": "狀態只是核心記下的一個欄位。回想上一節：真正會去動硬體的是哪個函式？它被呼叫了嗎？" },
+          { "text": "正在關，已經關到一半", "level": "partial", "reply": "suspending 這個名字確實像在說關到一半。回想上一節：`put_async` 返回時，有誰碰過硬體？" },
+          { "text": "不確定", "level": "unsure", "reply": "先回想上一節：`put_async` 做了兩件事，一件是改狀態，另一件是排工作。哪一件會碰到硬體？" }
+        ],
+        "evidence": ["裝置實際上還開著，只是狀態寫著 suspending"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "最後一個使用者呼叫 `put_async`，預約第 100 ms 暫停。第 30 ms 時有執行緒 get，之後一直沒有放手。到了第 100 ms 會怎樣？",
+          "options": [
+            { "text": "沒有動作，那個工作已經被取消", "correct": true, "why": "第 30 ms 的 get 看到 suspending，就取消了還沒跑的工作，並把狀態改回 active。" },
+            { "text": "工作照跑，發現有人在用就跳過", "misconception": "以為工作會留著，等執行時才檢查有沒有人用", "why": "不會走到檢查這一步。get 的時候就把工作取消了，不會等到第 100 ms 才處理。" },
+            { "text": "callback 暫停裝置，get 的人要重借", "misconception": "以為預約送出之後就收不回來", "why": "工作還沒開始跑之前可以取消。get 就是靠取消它，讓裝置繼續開著。" },
+            { "text": "callback 先暫停裝置，再恢復它", "misconception": "以為暫停和恢復都要照順序做完", "why": "裝置本來就還開著。取消預約之後，暫停和恢復都不需要做。" }
+          ],
+          "evidence": ["狀態是 suspending 時，取消那個工作", "把狀態改回 active 就完成，不呼叫任何 callback"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "感測器是 suspended，沒人用。一個執行緒每 20 ms 用它一次：get，馬上 `put_async`，延遲 100 ms。用 5 次後就停。等 1 秒後，callback 各跑了幾次？",
+          "options": [
+            { "text": "恢復 5 次，暫停 5 次", "misconception": "以為每用一次，就會開關一次", "why": "每次間隔 20 ms，比延遲 100 ms 短。下一次 get 來時，暫停的工作還沒跑就被取消。" },
+            { "text": "恢復 1 次，暫停 5 次", "misconception": "以為每次 put_async 最後都會真的暫停", "why": "恢復的次數對了。但前 4 次預約都被下一次 get 取消，只有最後一次會執行。" },
+            { "text": "恢復 1 次，暫停 1 次", "correct": true, "why": "第一次 get 要恢復。後面 4 次 get 只取消預約。最後一次預約沒有人取消，時間到就暫停。" },
+            { "text": "恢復 5 次，暫停 1 次", "misconception": "以為每次 get 都要恢復裝置", "why": "暫停的次數對了。但後面 4 次 get 來時裝置還開著，把狀態改回 active 就好。" }
+          ],
+          "evidence": ["取消還沒跑的暫停，裝置不用關了再開", "工作還沒執行時 get 只要取消它並把狀態改回 active，裝置的 callback 一次都不用呼叫"]
+        }
+      ],
+      "reteach": "想像你在管理室留了一張便條：「中午幫我關會議室的燈」。早上十點你又想用會議室，燈其實還亮著。你要做的是把便條拿回來，再把門口的牌子從「預約關閉」翻回「使用中」。便條就是那個延後的工作，牌子就是 `state`。比喻到這裡為止：這只適用於便條還沒有人動手處理的時候。如果工作已經開始跑，程式會走另一條路。",
+      "deeper": { "q": "如果把緩衝時間從 100 ms 改得很短，短到比兩次使用的間隔還短，會發生什麼事？", "a": "下一次 get 還沒來，工作就已經執行，裝置真的被暫停了。那次 get 就得再恢復一次。原本能省下的一次暫停和一次恢復，就省不到了。所以要看裝置開關一次要多久，以及通常多快又會被用到。" }
+    },
+    {
+      "n": 3,
+      "title": "時間到了才真的暫停",
+      "probe": {
+        "id": "s3-probe",
+        "q": "main 是最後一個使用者。它預約好 100 ms 後暫停感測器，就去睡 200 ms。時間到了也沒有人再要用。你覺得是誰去關感測器？",
+        "options": [
+          { "text": "main 提早醒來，自己去關", "level": "misconception", "reply": "main 說好要睡 200 ms。回想第 1 節：預約的時候，工作交給了誰？" },
+          { "text": "時鐘中斷，到期就當場關掉", "level": "partial", "reply": "到期確實是由時鐘那邊發現的。但關裝置可能很慢，適合放在中斷裡做嗎？" },
+          { "text": "另一個執行緒，替 main 去關", "level": "solid", "reply": "方向對了。往下看程式碼，它依序做了哪幾件事。" },
+          { "text": "不確定", "level": "unsure", "reply": "先回想第 1 節：`put_async` 把工作排到哪裡去了？那裡由誰負責處理？" }
+        ],
+        "evidence": ["100 ms 到期，要有人呼叫 callback、更新狀態，並叫醒可能正在等結果的人"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "在這個 build，main 呼叫 `put_async` 後去睡 200 ms。延遲在第 100 ms 到期，暫停 callback 開始執行，20 ms 後才會成功做完。沒有人再 get。第 110 ms 時是什麼情況？",
+          "options": [
+            { "text": "main 在執行 callback，狀態是 suspending", "misconception": "以為誰預約的工作，就由誰來執行", "why": "狀態對了。但 main 還在睡，它呼叫 `put_async` 時就把工作交出去了。" },
+            { "text": "main 在執行 callback，狀態是 suspended", "misconception": "以為 main 會醒來處理，而且一開始就改好狀態", "why": "main 還在睡，callback 不是它執行的。而且 callback 還沒做完，狀態也還沒改。" },
+            { "text": "工作執行緒在執行 callback，狀態是 suspended", "misconception": "以為延遲一到期，狀態就先改成 suspended", "why": "執行的人對了。但程式先呼叫 callback，等它返回，確定成功之後才改狀態。" },
+            { "text": "工作執行緒在執行 callback，狀態是 suspending", "correct": true, "why": "callback 由 system workqueue 的執行緒呼叫，要到第 120 ms 才做完。做完並且成功，狀態才會改成 suspended。" }
+          ],
+          "evidence": ["ret = pm->base.action_cb(pm->dev, PM_DEVICE_ACTION_SUSPEND);", "在工作執行緒裡呼叫暫停，成功後狀態改成 suspended"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "在這個 build，某驅動的暫停 callback 會睡 30 ms。`put_async` 的延遲到期，callback 開始執行。main 在做別的事，也不用這個裝置。誰會被這 30 ms 拖慢？",
+          "options": [
+            { "text": "main，因為是它呼叫 `put_async` 的", "misconception": "以為呼叫者要等延後的工作做完", "why": "main 呼叫 `put_async` 時早就返回了。callback 在別的執行緒裡睡，main 可以繼續跑。" },
+            { "text": "system workqueue 裡排在後面的工作", "correct": true, "why": "system workqueue 是一個執行緒加一條清單。這個執行緒在 callback 裡睡，後面的工作就要等。" },
+            { "text": "時鐘中斷，因為是它發現到期的", "misconception": "以為 callback 在時鐘中斷裡執行", "why": "到期時只是把工作放進 system workqueue。callback 在執行緒裡執行，中斷照常進來。" },
+            { "text": "沒有誰，每個工作各有自己的執行緒", "misconception": "以為每排一個工作就會多一個執行緒", "why": "system workqueue 是大家共用的，只有一個執行緒。所有工作都排在同一條清單上。" }
+          ],
+          "evidence": ["timeout 到期 工作放進 system workqueue", "在工作執行緒裡呼叫暫停"]
+        }
+      ],
+      "reteach": "把這件事想成兩個人接力。你離開會議室前，請大樓管理處晚一點來關燈。第一棒是時鐘，它只負責說「時間到了」，並把工作交出去。第二棒是值班人員，他依序做三件事：真的去關燈，把門口的牌子翻成「已關閉」，再按鈴通知正在等結果的人。你自己兩棒都沒有參與。值班人員就是 system workqueue 的執行緒，牌子就是 `state`，按鈴就是 `k_event_set`。比喻只適用於燈順利關掉的時候。如果 callback 失敗，程式會把計數加回 1，狀態改回 active。",
+      "deeper": { "q": "main 睡 200 ms，為什麼 idle 第一次只算到 11 個 tick，而不是大約 200 ms 的長度？", "a": "因為 100 ms 後的預約也是一個 timeout，它比 main 醒來的時間更早。idle 算的是離最近一個 timeout 還有多久，所以看到的是這個預約，不是 main 的 200 ms。" }
+    },
+    {
+      "n": 4,
+      "title": "把兩套省電機制放在一起看",
+      "probe": {
+        "id": "s4-probe",
+        "q": "這一章有兩套省電機制：一套決定 CPU 睡多深，一套開關單一裝置。如果應用程式和所有驅動都沒呼叫任何 PM 函式，你覺得哪一套還會動作？",
+        "options": [
+          { "text": "決定 CPU 睡多深的那一套", "level": "solid", "reply": "對。往下看表格時，把兩套的「誰觸發」和「看什麼」放在一起比一比。" },
+          { "text": "兩套都會，核心會自動處理", "level": "misconception", "reply": "核心確實會自動做其中一套。但另一套靠的是計數，沒有人借也沒有人還，計數會變嗎？" },
+          { "text": "兩套都不會，都要有人呼叫", "level": "partial", "reply": "有一套確實要有人呼叫。但回想前幾回：沒有人要跑的時候，是誰在選省電狀態？" },
+          { "text": "不確定", "level": "unsure", "reply": "先回想兩件事：沒有人要跑時，會輪到哪個執行緒？裝置的計數又是誰去加減的？" }
+        ],
+        "evidence": ["System PM 是核心主動做的，應用程式什麼都不呼叫也會發生"]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "在這個 build，感測器的 `usage` 是 2，狀態是 active。所有執行緒都在睡，輪到 idle 選系統的省電狀態。idle 會怎麼處理這顆感測器？",
+          "options": [
+            { "text": "看到有人在用，就改選較淺的狀態", "misconception": "以為裝置在用時，系統會自動避免深睡", "why": "idle 不會去讀感測器的 `usage`。它看的是剩下的 tick、lock 和 latency。" },
+            { "text": "先把它暫停，再進入選好的狀態", "misconception": "把 System-Managed Device PM 當成這個 build 的行為", "why": "睡前暫停所有裝置是第三種做法，由另一個設定控制。這個 build 沒有打開它。" },
+            { "text": "不看它，照剩下的時間和限制來選", "correct": true, "why": "idle 看的是剩下的 tick、lock 和 latency。感測器的 `usage` 不在它的判斷裡。" },
+            { "text": "等它的 `usage` 變成 0，再選狀態", "misconception": "以為系統要等裝置都沒人用才能睡", "why": "idle 不會等裝置。它算完剩下的時間和限制，就直接選狀態。" }
+          ],
+          "evidence": ["idle 選狀態的過程不看任何裝置的 usage", "idle 依剩下的時間和限制決定系統睡多深"]
+        },
+        {
+          "id": "s4-c2",
+          "q": "在這個 build，程式用 state lock 禁止系統進 standby。接著感測器的最後一個使用者呼叫立刻暫停的 `put`，callback 會成功。感測器會怎樣？",
+          "options": [
+            { "text": "馬上暫停，因為沒有人在用它了", "correct": true, "why": "裝置開或關只看自己的 `usage`。state lock 限制的是 idle 能選哪些系統狀態。" },
+            { "text": "保持開著，等 lock 解除後才暫停", "misconception": "以為 state lock 也會擋住裝置的暫停", "why": "state lock 是給 idle 選系統狀態時看的。`put` 的流程沒有檢查它。" },
+            { "text": "保持開著，等系統睡著時一起暫停", "misconception": "以為裝置要跟著系統一起睡", "why": "這個 build 沒有打開睡前暫停裝置的功能。裝置由自己的 `put` 來關。" },
+            { "text": "先記成 suspending，由 idle 來暫停", "misconception": "把 idle 當成執行裝置暫停的人", "why": "idle 處理的是系統狀態。暫停裝置的是驅動的 callback，立刻暫停的 `put` 會直接呼叫它。" }
+          ],
+          "evidence": ["裝置另外依自己的使用計數開關，在這個 build 裡兩者各自獨立", "驅動的 action callback"]
+        }
+      ],
+      "reteach": "遇到省電的問題，先問兩句話：「現在是誰在做決定？」「它手上有哪些資料？」像一棟大樓，夜班警衛只決定大樓的公共照明要熄到什麼程度，他手上是時間表和禁止事項。每台投影機旁邊有自己的借用登記表，由借的人和還的人填寫。警衛就是 idle，登記表就是 `usage`。比喻到這裡為止：這裡說的是這個 build，打開別的設定後，警衛睡前可能會多做事。",
+      "deeper": { "q": "如果你希望「感測器忙的時候，系統不要睡太深」，在這個 build 要怎麼做？", "a": "核心不會自動幫你做，因為 idle 不看裝置的 `usage`。可以由驅動在裝置忙的期間拿第 3 回的 state lock，忙完再放掉。idle 選狀態時會看 lock，就會避開被鎖住的狀態。" }
+    }
+  ]
+}

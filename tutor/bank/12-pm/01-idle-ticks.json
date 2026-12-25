@@ -1,0 +1,130 @@
+{
+  "page": "codestory/12-pm/01-idle-ticks.html",
+  "title": "沒事做的時候，先算能睡多久",
+  "vocab": ["Zephyr", "idle thread", "tick", "timeout", "k_msleep", "k_cpu_idle", "pm_system_suspend", "arch_irq_lock", "arch_irq_unlock", "WFI", "ISR", "K_FOREVER", "CONFIG_PM", "System PM", "SysTick", "閒置執行緒", "執行緒", "排程器", "關中斷", "中斷", "待命", "電源狀態", "毫秒", "到期時間", "計時器"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "認識沒事做時執行的那個執行緒",
+      "probe": {
+        "id": "s1-probe",
+        "q": "所有執行緒都在等東西，沒有一個需要用 CPU。你覺得這時候 CPU 在做什麼？",
+        "options": [
+          { "text": "自己停下來，不執行任何指令", "level": "misconception", "reply": "CPU 確實可以停住，但它不會自己決定要停。往下看：是誰叫它停的？" },
+          { "text": "一直重複檢查有沒有人等到東西", "level": "partial", "reply": "你想到了 CPU 還是要執行某段指令。往下看那段指令是誰的，還有它是不是在檢查別人。" },
+          { "text": "執行一個專門墊底的執行緒", "level": "solid", "reply": "方向對了。往下看這個執行緒的迴圈，留意它每一圈最先做哪件事，再想想為什麼。" },
+          { "text": "不確定", "level": "unsure", "reply": "先想一個問題：CPU 通電之後就會一條接一條執行指令。沒有工作時，下一條指令從哪裡來？" }
+        ],
+        "evidence": ["CPU 不會自己停下來", "核心為此準備一個優先級最低的執行緒"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "單核系統。假設 idle 沒有先關中斷，就算出「還能睡 80 個 tick」。這時中斷進來，加了一個 5 個 tick 後到期的計時器，然後回到 idle。接下來會怎樣？",
+          "options": [
+            { "text": "手上的 80 會自動改成 5，再接著用", "misconception": "以為算好的數字會跟著計時器更新", "why": "80 是先前算好存下來的結果。後來加了計時器，不會回頭改掉這個數字。" },
+            { "text": "手上的 80 過時了，可能打算睡太久", "correct": true, "why": "新計時器 5 個 tick 後就到期，80 卻是它加入之前算的。照著 80 做決定，就會用錯的時間挑睡法。" },
+            { "text": "兩個時間會相加，變成要睡 85 個 tick", "misconception": "以為多個計時器的時間要加起來", "why": "兩個計時器各自到期，不會排成一前一後。idle 要知道的是離下一件事還有多久。" },
+            { "text": "新計時器會被拒絕，因為 idle 正在跑", "misconception": "以為 idle 執行時不能加入新的計時器", "why": "idle 是一般執行緒，擋不住 ISR 加計時器。題目裡沒有關中斷，所以計時器加得進去。" }
+          ],
+          "evidence": ["如果中途有中斷進來加了新的計時器，算出來的數字就舊了"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "單核系統。idle 已經關中斷，正在算能睡多久。這時某個周邊發出一般的中斷訊號。接下來會怎樣？",
+          "options": [
+            { "text": "訊號被丟掉，周邊要再發一次", "misconception": "以為關中斷會讓訊號消失", "why": "CPU 只是暫時不理，訊號會掛著等，沒有被丟掉。" },
+            { "text": "CPU 先去跑 ISR，再回來接著算", "misconception": "以為關中斷之後 ISR 還是能插進來", "why": "這是沒有關中斷時的情況。idle 先關中斷，就是不想讓 ISR 在計算途中插進來。" },
+            { "text": "周邊發不出訊號，等 idle 算完才發", "misconception": "以為關中斷是叫硬體不要發訊號", "why": "關中斷管的是 CPU 要不要理，不是硬體能不能發。訊號已經發出來了。" },
+            { "text": "訊號先掛著，ISR 等中斷打開後才跑", "correct": true, "why": "關中斷是 CPU 暫時不理，訊號會掛著等。這樣 ISR 就不會在計算途中加入新的計時器。" }
+          ],
+          "evidence": ["「關中斷」不是讓硬體不發出訊號，而是讓 CPU 暫時不理；訊號會掛著等"]
+        }
+      ],
+      "reteach": "想像你在數盒子裡的糖果，旁邊的人隨時可以往裡面丟。你剛數到 20，他又丟進一顆，你記下的 20 就錯了。所以要先蓋上蓋子，再開始數。糖果是排隊中的計時器，蓋上蓋子是關中斷，數糖果是算還能睡多久。比喻到這裡為止：被蓋子擋住的人接下來怎麼辦，盒子說不清楚，請回頭看「先補兩個詞」那一段。",
+      "deeper": { "q": "為什麼 idle thread 不可以去等信號量或其他東西？", "a": "它是沒有別人能跑時的墊底。它如果也去等，而其他執行緒都在等，排程器就找不到能跑的執行緒了。所以它從不等待，排程器任何時候都有一個選擇。" }
+    },
+    {
+      "n": 2,
+      "title": "算出離下一件事還有多久",
+      "probe": {
+        "id": "s2-probe",
+        "q": "好幾個執行緒都在睡，各自約好不同的時間要醒來。CPU 想知道自己最多可以睡多久，你覺得該看什麼？",
+        "options": [
+          { "text": "最早要醒來的那一個時間", "level": "solid", "reply": "對。往下看這個時間用什麼單位表示，也比一比：程式要求的時間和 idle 算到的數字一樣嗎？" },
+          { "text": "最晚要醒來的那一個時間", "level": "misconception", "reply": "如果 CPU 睡到那時候，其他約好時間的執行緒會怎樣？帶著這個問題往下讀。" },
+          { "text": "每一個時間都要，再全部比一次", "level": "partial", "reply": "全部比一次可以得到答案。但核心的串列已經照到期時間排好了，還需要每個都看嗎？" },
+          { "text": "不確定", "level": "unsure", "reply": "先想你自己的手機：明天排了好幾個鬧鐘，睡前想知道能睡多久，你會看哪一個？" }
+        ],
+        "evidence": ["核心裡有一條依到期時間排序的 timeout 串列（Ch11），下一個到期的時間就是答案"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "這個 build 每個 tick 是 10 ms。main 呼叫 `k_msleep(200)`，系統裡沒有其他 timeout。照這一節表格的規律，idle 會算到多少？",
+          "options": [
+            { "text": "20", "misconception": "以為毫秒換成 tick 之後就是答案", "why": "200 ms 換算是 20 個 tick，這一步對了。但核心登記時會再多加 1 個，免得睡不滿。" },
+            { "text": "201", "misconception": "把毫秒數直接當成 tick 數", "why": "有想到要加 1，但 200 是毫秒。要先除以 10 換成 tick。" },
+            { "text": "21", "correct": true, "why": "200 除以 10 是 20 個 tick。登記相對時間時多加 1 個，所以是 21。" },
+            { "text": "19", "misconception": "以為正在進行的 tick 要扣掉", "why": "方向相反。現在可能在 tick 的中間，少算會睡不滿，所以核心是多加 1 個。" }
+          ],
+          "evidence": ["每秒 100 個 tick，毫秒數除以 10 就是 tick 數", "核心多加 1 個 tick：現在可能正在某個 tick 的中間，不加就會睡不滿"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "每個 tick 是 10 ms。執行緒甲呼叫 `k_msleep(400)`，乙在同一個 tick 內呼叫 `k_msleep(120)`。沒有其他 timeout，接著馬上輪到 idle。它會算到多少？",
+          "options": [
+            { "text": "13", "correct": true, "why": "乙比較早到期，所以看乙。120 ms 是 12 個 tick，登記時多加 1 個，得到 13。" },
+            { "text": "41", "misconception": "以為要看最晚到期的那一個", "why": "41 是甲的數字。睡到那時候，乙早就該醒了，所以要看最早到期的。" },
+            { "text": "54", "misconception": "以為要把每個人的時間加起來", "why": "54 是 41 加 13。甲和乙的時間是同時在走的，不用相加。" },
+            { "text": "12", "misconception": "忘了登記時會多加 1 個 tick", "why": "選對了人，也換算對了。但乙登記時也會多加 1 個 tick。" }
+          ],
+          "evidence": ["下一個到期的時間就是答案", "登記相對時間的 timeout 時，核心多加 1 個 tick"]
+        }
+      ],
+      "reteach": "想像一個只會每分鐘跳一次的時鐘，你答應人家至少等滿 1 分鐘。現在可能是上次跳動後的第 50 秒，只等下一次跳動，實際才等了 10 秒。所以要等到第二次跳動才保險。時鐘跳一次就是一個 tick，多等的那一次就是核心多加的 1。比喻到這裡為止：核心登記的是 tick 數，毫秒要先換算，這個 build 的一個 tick 是 10 ms。",
+      "deeper": { "q": "沒有任何 timeout 在排隊時，這個 build 為什麼不直接回傳「永遠」？", "a": "因為計時器偶爾還是要叫醒 CPU，系統時間才不會走掉。所以它回傳一個很大的上限 `0x7fffffff`。打開 `CONFIG_SYSTEM_CLOCK_SLOPPY_IDLE`，表示容許時間失準，才會回傳 `K_TICKS_FOREVER`。" }
+    },
+    {
+      "n": 3,
+      "title": "PM 不接手時照常待命",
+      "probe": {
+        "id": "s3-probe",
+        "q": "再過 10 ms 就有工作要做，但進出深度睡眠要花的時間可能比 10 ms 還長。你覺得現在該怎麼做？",
+        "options": [
+          { "text": "還是進深度睡眠，睡得深比較省電", "level": "misconception", "reply": "先算一下時間：還沒完全睡著就得醒來，這樣還省得到電嗎？" },
+          { "text": "不要睡了，讓 CPU 空轉到時間到", "level": "partial", "reply": "避開深度睡眠是合理的。往下看：在空轉和深度睡眠之間，還有沒有別的做法？" },
+          { "text": "跳過深度睡眠，用簡單的方式待命", "level": "solid", "reply": "想法對了。往下看 idle 怎麼知道這次該走哪一條路，並留意每條路上是誰打開中斷。" },
+          { "text": "不確定", "level": "unsure", "reply": "先想像你只有 10 分鐘空檔，回家一趟就要 15 分鐘。你會怎麼休息？" }
+        ],
+        "evidence": ["只剩 10 ms 時，進出深度睡眠的時間可能比睡到的還長"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "看這一節的第一段程式碼。這一次 `pm_system_suspend` 回傳 true。idle 緊接著做什麼？",
+          "options": [
+            { "text": "讓 CPU 停住，開始這次的睡眠", "misconception": "把 true 當成「可以開始睡了」", "why": "true 表示 PM 已經讓 CPU 睡過一次，而且已經醒來。這時不需要再睡。" },
+            { "text": "打開中斷，這次睡眠已經結束", "correct": true, "why": "true 表示 PM 已經睡過也醒了。idle 剩下的工作只有用 `arch_irq_unlock` 打開中斷。" },
+            { "text": "維持關中斷，直接回到迴圈開頭", "misconception": "以為 PM 處理完之後，中斷可以繼續關著進下一圈", "why": "true 這條路上，idle 會先用 `arch_irq_unlock` 打開中斷，才進下一圈。不打開的話，掛著的 ISR 就不能馬上跑。" },
+            { "text": "等 PM 在背景把 CPU 叫醒", "misconception": "以為 PM 是另外在旁邊執行的程式", "why": "`pm_system_suspend` 是 idle 呼叫的函式。它回傳時，睡眠和醒來都已經發生過了。" }
+          ],
+          "evidence": ["true 代表 PM 已經睡過一次、也醒來了，idle 只要打開中斷"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "main 睡 10 ms，這次 `pm_system_suspend` 回傳 false。從它回傳到 main 醒來之前，CPU 有停下來嗎？",
+          "options": [
+            { "text": "沒有，idle 會一直空轉等時間到", "misconception": "以為 PM 沒接手，CPU 就只能空轉", "why": "PM 沒做事，不代表 CPU 不能停。idle 自己會呼叫 `k_cpu_idle`，讓 CPU 停下來等中斷。" },
+            { "text": "有，PM 讓它進了最淺的電源狀態", "misconception": "把 false 當成「只進了淺的狀態」", "why": "false 表示 PM 什麼都沒做，這次沒有進任何電源狀態。" },
+            { "text": "沒有，CPU 會馬上回去執行 main", "misconception": "以為 PM 沒接手，main 就會提早醒來", "why": "main 的 timeout 還沒到，它還在睡。PM 的回傳值不會改變這件事。" },
+            { "text": "有，idle 自己讓它停住等中斷", "correct": true, "why": "false 表示 PM 沒做事，idle 就呼叫 `k_cpu_idle`。它執行 WFI，CPU 會停住，直到有中斷。" }
+          ],
+          "evidence": ["false 代表 PM 什麼都沒做，idle 呼叫 k_cpu_idle", "停住 CPU 直到有中斷"]
+        }
+      ],
+      "reteach": "想像你問室友：「垃圾倒了嗎？」他說「倒了」，意思是事情做完了，不是「你可以去倒了」。他說「沒有」，只是告訴你他沒動手，不是垃圾桶壞了。`pm_system_suspend` 的 true 和 false 就是這種回答，問的是「這次睡眠你處理掉了嗎」。比喻到這裡為止：聽到「沒有」之後 idle 怎麼收尾，要看程式碼的 `else` 那一支。",
+      "deeper": { "q": "走 false 那條路時，idle 沒有呼叫 `arch_irq_unlock`。中斷會一直關著嗎？", "a": "不會。`k_cpu_idle` 返回時，中斷已經是打開的。所以兩條路最後都會打開中斷，只是動手的人不同：true 由 idle 打開，false 由 `k_cpu_idle` 自己打開。" }
+    }
+  ]
+}
