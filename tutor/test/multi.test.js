@@ -137,7 +137,7 @@ test('讀不到課堂狀態時報錯，不會當成沒有課堂而重開', async
   const seen = [];
   const mute = require('http').createServer((req, res) => {
     seen.push(req.url);
-    if (req.url.endsWith('/status')) return res.end(JSON.stringify({ tutor: true, remote: 3 }));
+    if (req.url.endsWith('/status')) return res.end(JSON.stringify({ tutor: true, remote: 4 }));
     res.writeHead(200, { 'content-type': 'text/event-stream' }); res.flushHeaders();
   });
   await new Promise(x => mute.listen(0, '127.0.0.1', x));
@@ -168,7 +168,7 @@ test('API：previous 只在存了舊課堂時出現；非 remote 課堂不影響
   assert.deepEqual(s2.previous, { bank: A, file: r.notes()[0] });
   await r.post('end', { id: s2.id });
   assert.equal((await r.post('start', { bank: A, remote: true })).body.previous, undefined);
-  assert.equal((await (await fetch(`${r.base}/api/tutor/status`)).json()).remote, 3);
+  assert.equal((await (await fetch(`${r.base}/api/tutor/status`)).json()).remote, 4);
 });
 
 test('上完一回會印下一回：同章、跨章、最後一回', async t => {
@@ -196,6 +196,26 @@ test('沒走完就下課：提示從哪一節接著上，不算這堂課範圍�
   assert.equal(out[1], '這一回還沒走完，要接著上就執行 node tutor/claude.js start 5-5 2');
   assert.match(out[2], /^下一回：第 5 章第 6 回/);
   assert.match(ok(await r.cli('start')), /^還沒有開課/); // 下課後不會自己接回去
+});
+
+test('ask --wait 一次完成出題和等待；start、next、goto 先印出下一題', async t => {
+  const r = await rig(t, ['05-sched/05-mq-best']);
+  const start = await r.cli('start', '5-5');
+  assert.match(start.stdout, /\[probe\] s1-probe/);
+  const id = start.stdout.match(/課堂 ID：(\S+)/)[1];
+  const waiting = r.called('wait'), asked = r.cli('ask', 'probe', '--wait');
+  await waiting;
+  await r.post('answer', { id, question_id: 's1-probe', choice: 'A' });
+  const { code, stdout } = await asked, got = JSON.parse(stdout);
+  assert.equal(code, 0);
+  assert.equal(got.choice, 'A');
+  assert.equal(got.next_question.question_id, 's1-c1');
+  assert.match(got.next_step, /最多先跑一次 point/); // 這份題庫的依據是標題，沒有區塊可標
+  const bad = await r.cli('ask', 'probe', '--wait');
+  assert.equal(bad.code, 1);
+  assert.match(bad.stderr, /已經探底過/);
+  assert.match((await r.cli('next', '--skip')).stdout, /\[probe\] s2-probe/);
+  assert.match((await r.cli('goto', '3')).stdout, /\[probe\] s3-probe/);
 });
 
 test('首頁依章分組並 escape；只有一回時直接打開', async t => {

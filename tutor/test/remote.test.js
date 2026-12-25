@@ -6,9 +6,10 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const { createServer } = require('../server');
-const { loadBank } = require('../lib/bank');
+const { loadBank, listLessons } = require('../lib/bank');
+const { loadPage, pointTarget, evidencePoints } = require('../lib/page');
 
-const BANK = '05-sched/05-mq-best', bank = loadBank(BANK);
+const BANK = '05-sched/05-mq-best', bank = loadBank(BANK), page = loadPage(bank.page);
 
 async function rig(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-remote-'));
@@ -166,6 +167,72 @@ test('wait 在作答後立刻回傳完整結果；已作答立即回傳；逾時
   assert.ok(confirmRes.why);
 });
 
+test('作答後自動標示依據並附下一題；答對不標；非 remote 課堂不變；重送不再標', async t => {
+  const r = await rig(t);
+  const [sec] = bank.sections, key = (q, ok) => 'ABCD'[q.options.findIndex(o => !!o.correct === ok)];
+  const snap = await r.api('start', { bank: BANK, section: 1, remote: true });
+  assert.equal(snap.upcoming.question_id, sec.probe.id);
+  const sub = await r.openEvents();
+  const run = async (kind, choice) => {
+    const { result: q, lesson } = await r.api('tool', { id: snap.id, name: 'show_question', args: { kind } });
+    assert.equal(lesson.upcoming, null);
+    const w = r.api('wait', { id: snap.id, question_id: q.question_id, timeout_ms: 5000 });
+    await r.api('answer', { id: snap.id, question_id: q.question_id, choice });
+    return w;
+  };
+  const autos = () => sub.events.filter(e => e.name === 'point_at' && e.result.auto);
+
+  const a = await run('probe', 'B');
+  assert.deepEqual(a.pointed, evidencePoints(page.sections[0], sec.confirm[0].evidence));
+  assert.equal(a.next_question.question_id, sec.confirm[0].id);
+  assert.doesNotMatch(JSON.stringify(a.next_question), /"(correct|why|misconception)"/);
+  const ev = await sub.next(e => e.name === 'point_at' && e.result.auto, 'auto point');
+  assert.equal(ev.result.targets.length, a.pointed.length);
+  assert.ok(sub.events.findIndex(e => e.type === 'answer') < sub.events.indexOf(ev));
+
+  const b = await run('confirm', key(sec.confirm[0], false));
+  assert.deepEqual(b.pointed, evidencePoints(page.sections[0], sec.confirm[0].evidence));
+  assert.equal(b.next_question.question_id, sec.confirm[1].id);
+  const c = await run('confirm', key(sec.confirm[1], true));
+  assert.equal(c.pointed, undefined);
+  assert.equal(c.next_question, undefined);
+  const again = await r.api('answer', { id: snap.id, question_id: sec.confirm[0].id, choice: 'A' });
+  assert.equal(again.result.already_answered, true);
+  await new Promise(ok => setTimeout(ok, 40));
+  assert.equal(autos().length, 2);
+  await sub.close();
+
+  const plain = await r.api('start', { bank: BANK, section: 1 });
+  await r.api('tool', { id: plain.id, name: 'show_question', args: { kind: 'probe' } });
+  const { result } = await r.api('tool', { id: plain.id, name: 'submit_answer', args: { question_id: sec.probe.id, choice: 'A' } });
+  assert.equal(result.pointed, undefined);
+  assert.equal(result.next_question, undefined);
+});
+
+test('evidencePoints：依教材順序、程式碼標到行、最多 3 處、找不到就略過', () => {
+  const s = { blocks: [
+    { type: 'p', html: '第一段 <code>abc</code> 說明' },
+    { type: 'code', file: 'a.c', lines: [{ n: 10, t: 'int x;' }, { gap: 3 }, { n: 14, t: 'x = 1;' }, { n: 15, t: 'dup' }, { n: 16, t: 'dup' }] },
+    { type: 'p', html: '第三段' }, { type: 'p', html: '第四段' },
+  ] };
+  assert.deepEqual(evidencePoints(s, ['x = 1;', 'int x;', '第一段 abc']), [{ block: 1 }, { block: 2, from: 10, to: 14 }]);
+  assert.deepEqual(evidencePoints(s, ['dup']), [{ block: 2 }]);
+  assert.equal(evidencePoints(s, ['第四段', '第三段', 'int x;', '第一段']).length, 3);
+  assert.deepEqual(evidencePoints(s, ['沒有這句']), []);
+});
+
+test('每一份題庫作答後的標示都標得到', () => {
+  for (const { id } of listLessons()) {
+    const b = loadBank(id), p = loadPage(b.page);
+    b.sections.forEach((s, i) => s.confirm.forEach(q => {
+      for (const { block, from, to } of evidencePoints(p.sections[i], q.evidence)) {
+        const target = pointTarget(p.sections[i], block, from, to);
+        assert.ok(target && (from == null || target.lines), `${id} ${q.id}`);
+      }
+    }));
+  }
+});
+
 test('events 擋掉非 localhost Host；wait 提早斷線不會讓服務出錯', async t => {
   const r = await rig(t);
   const u = new URL(r.base);
@@ -203,10 +270,10 @@ test('比 wait 早點選，wait 仍拿得到含 directive 的完整結果', asyn
   assert.ok(got.reply);
 });
 
-test('status 回傳 remote: 3；goto_section 會換節並清掉 lastPoint', async t => {
+test('status 回傳 remote: 4；goto_section 會換節並清掉 lastPoint', async t => {
   const r = await rig(t);
   const st = await (await fetch(`${r.base}/api/tutor/status`)).json();
-  assert.equal(st.remote, 3);
+  assert.equal(st.remote, 4);
 
   const snap = await r.api('start', { bank: BANK, section: 1, remote: true });
   await r.api('tool', { id: snap.id, name: 'point_at', args: { block: 1 } });

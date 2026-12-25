@@ -7,7 +7,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { REPO, loadPage, pointTarget } = require('./lib/page');
+const { REPO, loadPage, pointTarget, evidencePoints } = require('./lib/page');
 const { listBanks, loadBank, checkBank, listLessons } = require('./lib/bank');
 const { Lesson, ToolError } = require('./lib/engine');
 const { buildSetup } = require('./lib/prompt');
@@ -46,7 +46,8 @@ function createServer(cfg) {
     const at = x.answeredAt.get(question_id);
     const age_seconds = at != null ? Math.max(0, Math.floor((Date.now() - at) / 1000)) : 0;
     if (!x.delivered.has(question_id)) return { ...base, age_seconds };
-    return { ...base, already_delivered: true, age_seconds, directive: ALREADY_DELIVERED_DIRECTIVE };
+    const { pointed, next_question, ...rest } = base; // 已經回應過，不再附上下一步要用的資料
+    return { ...rest, already_delivered: true, age_seconds, directive: ALREADY_DELIVERED_DIRECTIVE };
   };
   const notifyWaiters = (id, question_id, result) => {
     const key = `${id}:${question_id}`;
@@ -153,6 +154,17 @@ function createServer(cfg) {
     },
   };
 
+  // Claude 上課：作答後立刻標出接下來要講的地方，並先給下一題，讓 Claude 不用再跑指令就能開口
+  function prepareReply(x, result, snap) {
+    if (!x.remote || result.already_answered) return result;
+    const points = evidencePoints(x.page.sections[x.lesson.section.n - 1], x.lesson.evidenceAfter(result));
+    if (points.length) {
+      x.lastPoint = { ...TOOL.point_at(x, { points }), auto: true };
+      broadcast(x, 'tool', 'point_at', x.lastPoint, snap);
+    }
+    return { ...result, ...(points.length && { pointed: points }), ...(snap.upcoming && { next_question: snap.upcoming }) };
+  }
+
   const API = {
     // 開一堂課
     start({ bank: id, section = 1, remote = false }) {
@@ -212,7 +224,11 @@ function createServer(cfg) {
           else if (((name === 'next_section' || name === 'goto_section') && result.moved) || name === 'end_session') x.lastPoint = null;
           broadcast(x, 'tool', name, result, snap);
         }
-        if (name === 'submit_answer') resolveWaiters(id, result.question_id, result, { deliverFirst: true });
+        if (name === 'submit_answer') {
+          const full = prepareReply(x, result, snap);
+          resolveWaiters(id, result.question_id, full, { deliverFirst: true });
+          return { result: full, lesson: snap };
+        }
         return { result, lesson: snap };
       } catch (e) {
         if (!(e instanceof ToolError)) throw e;
@@ -225,7 +241,7 @@ function createServer(cfg) {
       const result = x.lesson.submitAnswer({ question_id, choice, source: 'click' });
       const snap = x.lesson.snapshot();
       broadcast(x, 'answer', 'answer', result, snap);
-      resolveWaiters(id, result.question_id, result);
+      resolveWaiters(id, result.question_id, prepareReply(x, result, snap));
       return { result, lesson: snap };
     },
     // 對話全文只留在記憶體，下課時寫進筆記資料夾
@@ -254,7 +270,7 @@ function createServer(cfg) {
       const { pathname } = new URL(req.url, 'http://localhost');
       if (pathname.startsWith('/api/tutor/')) {
         const name = pathname.slice('/api/tutor/'.length);
-        if (name === 'status' && req.method === 'GET') return json(200, { tutor: true, hasKey: !!cfg.key, model: cfg.model, mock: !!cfg.mock, remote: 3 });
+        if (name === 'status' && req.method === 'GET') return json(200, { tutor: true, hasKey: !!cfg.key, model: cfg.model, mock: !!cfg.mock, remote: 4 });
         if (name === 'events' && req.method === 'GET') {
           res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
           res.flushHeaders?.();

@@ -150,6 +150,8 @@ back.addEventListener('click', () => { if (focusEl) scrollToEl(focusEl); back.hi
 
 let card = null, where = null, claudeLessonId = null;
 let finishClaudeLesson = null;
+let autoPointed = false; // 這一題作答後，服務已經標好接下來要講的地方
+const receivedText = () => (autoPointed ? '已收到，看標示的地方聽講解' : '已收到，等 Claude 接話');
 function dismissCard() {
   if (!card) return;
   const { el } = card;
@@ -168,7 +170,7 @@ function dismissCard() {
 function showQuestion(q) {
   if ((card && card.q.question_id === q.question_id) || body.querySelector(`[data-qid="${q.question_id}"]`)) return;
   if (isClaude && card) dismissCard();
-  talk = null;
+  talk = null; autoPointed = false;
   const el = document.createElement('div'); el.className = 'tq'; el.dataset.qid = q.question_id; el.setAttribute('role', 'group');
   el.innerHTML = `<div class="tq-h"><b>${q.kind === 'probe' ? '先想一想' : '確認一下'}</b><span>${isClaude ? '點選，或在通話裡說出答案' : '點選，或直接說出答案'}</span></div><p class="tq-q">${fmt(q.question)}</p>
     <div class="tq-opts">${q.options.map(o => `<button type="button" class="tq-opt" data-k="${o.key}"><span class="k">${o.key}</span><span>${fmt(o.text)}</span></button>`).join('')}</div><div class="tq-out"></div>`;
@@ -178,7 +180,7 @@ function showQuestion(q) {
       if (isClaude) {
         const res = await api('answer', { id: claudeLessonId, question_id: q.question_id, choice: b.dataset.k });
         showGrade(res.result);
-        $('.tv-st').textContent = '已收到，等 Claude 接話';
+        $('.tv-st').textContent = receivedText();
       } else {
         await client.pick(q.question_id, b.dataset.k);
       }
@@ -376,12 +378,13 @@ if (isClaude) {
       if (ev.name === 'point_at') {
         const targets = ev.result?.targets?.length ? ev.result.targets : ev.result?.target;
         pointAt(targets);
-        if (!claudeEnded) st.textContent = card ? '等你作答' : '上課中';
+        autoPointed = !!ev.result?.auto && !ev.replay;
+        if (!claudeEnded) st.textContent = card ? '等你作答' : autoPointed ? receivedText() : '上課中';
       } else if (ev.name === 'show_question') {
         if (!claudeEnded) { showQuestion(ev.result); st.textContent = '等你作答'; }
       } else if (ev.name === 'submit_answer') {
         showGrade(ev.result);
-        if (!claudeEnded) st.textContent = '已收到，等 Claude 接話';
+        if (!claudeEnded) st.textContent = receivedText();
       } else if (ev.name === 'next_section' || ev.name === 'goto_section') {
         if (ev.result?.moved) { dismissCard(); if (!claudeEnded) st.textContent = '上課中'; }
         else if (ev.result?.finished) note('這是最後一節。');
@@ -391,7 +394,7 @@ if (isClaude) {
     } else if (ev.type === 'answer') {
       if (l?.section) setClaudeSection(l.section, !!ev.replay);
       showGrade(ev.result);
-      if (!claudeEnded) st.textContent = '已收到，等 Claude 接話';
+      if (!claudeEnded) st.textContent = receivedText();
     }
   });
   opener.click();
