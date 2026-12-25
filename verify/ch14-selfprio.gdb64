@@ -13,4 +13,4 @@ set $x1 = 5
 set $pc = &z_impl_k_thread_priority_set
 break *$ret
 continue
-printf "ch14 after: global_lock=%ld count=%d cpu0 is holder=%d irq masked=%d\n", (long)global_lock, holder_thread.base.global_lock_count, _kernel.cpus[0].current == &holder_thread, ((long)$cpsr >> 7) & 1
+printf "ch14 after: global_lock=%ld count=%d cpu0 is holder=%d irq masked=%d\n", (long)global_lock, holder_thread.base.global_lock_count, _kernel.cpus[0].current == &holder_thread, ($cpsr >> 7) & 1
