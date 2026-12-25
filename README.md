@@ -41,6 +41,18 @@ Claude 會用說的講解，同時在頁面標出正在講的地方，並出選�
 
 作答、跳節和筆記的說明見 [tutor/README.md](https://github.com/RobertttBS/zephyr_tutor/blob/main/tutor/README.md)。
 
+## 用 Gemini 語音上課
+
+不用 Claude，直接在網頁上和 Gemini 對話。需要 Node 22 以上和自己的 Gemini 金鑰。
+
+1. 把這個 repo clone 到自己的電腦。
+2. 到 https://aistudio.google.com/apikey 申請金鑰。
+3. 執行 `cp tutor/.env.example tutor/.env`，把金鑰填在 `tutor/.env` 的 `GEMINI_API_KEY=` 後面。
+4. 執行 `node tutor/server.js`。
+5. 用 Chrome 打開 http://localhost:4173/ ，選一回，按「開始」，允許使用麥克風。
+
+免費層的對話內容，Google 可能拿去改進產品。示範模式、打斷方式和筆記位置見 [tutor/README.md](https://github.com/RobertttBS/zephyr_tutor/blob/main/tutor/README.md)。
+
 ## 章節規劃與重跑量測
 
 全部章節的規劃見 [OUTLINE.md](OUTLINE.md)。教材裡的 GDB 數值可以用 `verify/run.sh` 重跑核對，各 build 的建置方式見 [SPEC.md](SPEC.md) §2。
