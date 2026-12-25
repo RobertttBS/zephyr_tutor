@@ -7,7 +7,7 @@ module.exports = {
     { id: 'copy', kind: 'code', label: 'arch_data_copy（開機）', at: [0, 6.0], span: [3.4, 1.1], value: true },
     { id: 'task', kind: 'code', label: 'thread_a：hello_loop', at: [0, 8.1], span: [3.4, 1.1], value: true },
 
-    { id: 'obj', kind: 'mem', label: 'main.c.obj 的區段', at: [4.5, 0], span: [4.3, 2.2],
+    { id: 'obj', kind: 'mem', label: 'main.c.obj 的區段', at: [4.1, 0], span: [4.7, 2.2],
       fields: [['#18', '._k_sem.static.thread_b_sem_', 'b'], ['#19', '._k_sem.static.thread_a_sem_', 'a']] },
     { id: 'flash', kind: 'mem', label: 'flash（LMA）', at: [4.5, 3.6], span: [3.4, 2.2],
       fields: [['2e44', 'thread_a_sem 初值', 'a'], ['2e54', 'thread_b_sem 初值', 'b']] },
@@ -19,9 +19,9 @@ module.exports = {
   links: [
     { id: 'c-read', from: 'src', to: 'cc', kind: 'signal', label: '展開巨集' },
     { id: 'c-sec', from: 'cc', to: 'obj.a', kind: 'signal', label: 'section(...)' },
-    { id: 'l-read', from: 'ld', to: 'obj', kind: 'signal', label: 'SORT_BY_NAME', route: 'hv', off: 0.2 },
+    { id: 'l-read', from: 'ld', to: 'obj', kind: 'signal', label: 'SORT_BY_NAME', route: 'hv', off: 0.2, offTo: 0.04 },
     { id: 'l-lma', from: 'ld', to: 'flash', kind: 'signal', label: 'AT > FLASH' },
-    { id: 'd-r', from: 'copy', to: 'flash', kind: 'mem-r', label: '讀初值', route: 'hv', off: 0.5, offTo: 0.9 },
+    { id: 'd-r', from: 'copy', to: 'flash', kind: 'mem-r', kindText: 'CPU 讀 Flash', label: '讀初值', route: 'hv', off: 0.5, offTo: 0.9 },
     { id: 'd-w', from: 'flash', to: 'ram', kind: 'mem-w', label: '複製', off: 0.6, offTo: 0.6 },
     { id: 't-take', from: 'task', to: 'sem.count', kind: 'mem-w', label: 'k_sem_take：count--' },
   ],

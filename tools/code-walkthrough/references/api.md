@@ -107,6 +107,8 @@ module.exports = {
   column). A child is placed inside its parent's inner area, in units of the parent's `span`. Fractions are allowed.
 - **box**: `value: true` gives it a value line (`—` until a snapshot sets one); a string is a static default.
 - **ring**: `size` cells drawn as a donut, cell 0 at the top, clockwise; pointers sit outside, phase in the middle.
+- **link `kindText`** (optional) replaces the kind's words on the line and is added to the legend, e.g. a `mem-r` link into
+  Flash: `kindText: 'CPU 讀 Flash'`.
 - **link**: the arrow points from the initiator to the target (a DMA read is device → RAM). Routing: a straight line
   when the two boxes overlap vertically or horizontally, otherwise one bend. Parallel links between the same pair
   spread out automatically. Optional: `off` (0–1, position along the overlap / along `from`'s side), `offTo` (0–1,
@@ -175,6 +177,7 @@ P.heap = {
   items: [
     { id: 'fifo', shape: 'array', label: 'tx_buf[]', cells: [['A', 'good'], ['B', 'good hw'], null, null],
       ptrs: { head: 0, tail: 2 },           // arrows under the cells; -1 and cells.length (one past an end) are allowed
+      cw: 60,                              // optional minimum cell width, so cells keep their width between steps
       index: true },                        // index row: true (0..n-1, default), false, or an array of labels
     { id: 'sram', shape: 'memory', label: 'SRAM map', base: 0x20000000,          // base optional: rows show +offset
       rows: [ { id: 'vec', at: 0, size: 0x400, label: 'vector table', val: '', cls: 'good' },

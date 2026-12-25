@@ -48,13 +48,13 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .p(`8 個暫存器、共 32 B，由低位址往高位址依序是 ${r('f-r0', 'r0')}–r3、${r('f-r12', 'r12')}、${r('f-lr', 'lr')}、${r('f-pc', '返回位址（pc）')}、${r('f-psr', 'xPSR')}。` +
      'Zephyr 在 <code>exception.h</code> 用 <code>struct __basic_sf</code> 描述同一個格式，fault 處理程式就是用它讀這塊 frame。',
      { cite: [EXC, 'struct __basic_sf {', 125] })
-  .p(`推到哪一個堆疊？main 是執行緒，用的是 PSP，所以 frame 推進 <b>main 自己的堆疊</b>，PSP 跟著往下移 32 B。按下圖的按鈕看 ${st('fr:before', '進 PendSV 前')} 和 ${st('fr:after', '進 PendSV 後')}。`)
+  .p(`推到哪一個堆疊？main 是執行緒，用的是 PSP，所以 frame 推進 <b>main 自己的堆疊</b>，PSP 跟著往下移 32 B。按下圖的按鈕看 ${st('fr:進 PendSV 前', '進 PendSV 前')} 和 ${st('fr:進 PendSV 後', '進 PendSV 後')}。`)
   .fig({
     type: 'memory', id: 'fr', title: 'main 堆疊（低位址在左）',
     states: [
-      { name: 'before', note: 'arch_swap 正在執行：PSP = 0x20001018', regions: stackBefore,
+      { name: '進 PendSV 前', note: 'arch_swap 正在執行：PSP = 0x20001018', regions: stackBefore,
         ptrs: [ { id: 'p-psp', label: 'PSP 0x20001018', at: 'f-used' } ] },
-      { name: 'after', note: '進入 z_arm_pendsv：PSP = 0x20000ff8，硬體推了 8 格', regions: stackAfter,
+      { name: '進 PendSV 後', note: '進入 z_arm_pendsv：PSP = 0x20000ff8，硬體推了 8 格', regions: stackAfter,
         ptrs: [ { id: 'p-psp', label: 'PSP 0x20000ff8', at: 'f-r0' } ] },
     ],
     caption: 'pc 那一格是 0xfce：上一回看到的 isb 指令。lr 那一格是 0x12c9：arch_swap 返回後要回到 z_thread_halt 的位址。',
@@ -64,10 +64,10 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     type: 'table', id: 'spmap', title: 'PendSV 換人時的 MSP vs PSP 分工',
     cols: ['時間點', '用哪支堆疊指標', '指在哪裡', '為什麼不會踩到對方'],
     rows: [
-      { cells: ['① 被打斷前（Thread mode）', '<b>PSP</b>', '舊執行緒（main）的堆疊', '一般執行緒固定用 PSP'] },
+      { cells: ['① 被打斷前（執行緒模式）', '<b>PSP</b>', '舊執行緒（main）的堆疊', '一般執行緒固定用 PSP'] },
       { cells: ['② 硬體進入 PendSV', '硬體推入 <b>PSP</b>，再切去 <b>MSP</b>', 'PSP 降低 32 B；MSP 在中斷堆疊頂端', '8 個暫存器留在舊執行緒自己的堆疊頂'], cls: 'hot' },
-      { cells: ['③ PendSV 執行期間（Handler mode）', '<b>MSP</b>（<code>z_interrupt_stacks</code>）', 'MSP 供例外或巢狀中斷使用', '<b>PSP 完全靜止不動</b>：第 3 節讀出的 PSP 必是 ② 剛推完的位置'] },
-      { cells: ['④ <code>msr PSP, ip</code> → <code>bx lr</code>', '硬體從新 <b>PSP</b> 彈出，切回 Thread mode', '新執行緒（idle）的堆疊，PSP 升高 32 B', '依 <code>EXC_RETURN</code> bit 2 = 1 選新 PSP 彈出 8 格'] },
+      { cells: ['③ PendSV 執行期間（handler 模式）', '<b>MSP</b>（<code>z_interrupt_stacks</code>）', 'MSP 供例外或巢狀中斷使用', '<b>PSP 完全靜止不動</b>：第 3 節讀出的 PSP 必是 ② 剛推完的位置'] },
+      { cells: ['④ <code>msr PSP, ip</code> → <code>bx lr</code>', '硬體從新 <b>PSP</b> 彈出，切回執行緒模式', '新執行緒（idle）的堆疊，PSP 升高 32 B', '依 <code>EXC_RETURN</code> bit 2 = 1 選新 PSP 彈出 8 格'] },
     ],
     caption: '口訣：PendSV 自己站在 MSP 上工作，把 PSP 當成純粹的資料指標——先讀出舊執行緒的 PSP 存好，再換成新執行緒的 PSP。',
   })
@@ -80,7 +80,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     rows: [
       { cells: ['bit 31–24', '<code>0xff</code>', '前綴：表示「這是 EXC_RETURN」'] },
       { cells: ['bit 4', '1', '標準 frame（8 個字，沒有浮點暫存器）'] },
-      { cells: ['bit 3', '1', '返回 Thread mode（執行緒模式）'] },
+      { cells: ['bit 3', '1', '返回執行緒模式'] },
       { cells: ['bit 2', '1', '返回後用 PSP：frame 在執行緒的堆疊上'], cls: 'hot' },
     ],
     caption: '各位元的定義見 exception.h 的 EXC_RETURN_* 註解。其他位元本章用不到。',

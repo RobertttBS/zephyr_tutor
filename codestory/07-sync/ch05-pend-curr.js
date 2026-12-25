@@ -121,7 +121,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       ul:  { has: 'irq_unlock(0);', refs: ['e-1'] },
     },
   })
-  .p('這是 Ch4 第 4 回看過的 <code>arch_swap</code>。當時只說它「請求 PendSV」，現在可以看懂順序：先掛起 PendSV，再 <code>irq_unlock(0)</code>。最壞的情況是，剛好有一個計時器中斷也在等。它的優先級比 PendSV 高，會<b>搶在換人之前</b>執行。')
+  .p('這是 Ch4 第 4 回逐行看過的 <code>arch_swap</code>：先掛起 PendSV，再 <code>irq_unlock(0)</code>。當時只有 PendSV 在等。這裡多想一步：如果剛好也有一個計時器中斷在等，會怎樣？它的中斷優先級比 PendSV 高，會<b>搶在換人之前</b>執行。')
   .p('我們用 GDB 製造這個情況：high 一進入 <code>z_pend_curr</code>，就手動掛起一次 SysTick，然後看它什麼時候進來、進來時看到什麼。')
   .fig({
     type: 'table', id: 'exc', title: '手動掛起 SysTick 之後（GDB，B10）',
@@ -131,9 +131,22 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'e-1', cells: ['<code>irq_unlock(0)</code> 後第一個例外：SysTick（15）', '<code>0</code>', '<code>0x02</code> PENDING', '<b>high</b>'], cls: 'ok' },
       { id: 'e-2', cells: ['第二個例外：PendSV（14）', '<code>0</code>', '<code>0x02</code> PENDING', 'high'] },
     ],
-    caption: '第二列是關鍵：就算這個 ISR 呼叫 k_sem_give，它也找得到 high。排頭實測於第二列；第一、三列是同一段期間沒有人改過隊伍。',
+    caption: '第二列是關鍵：就算這個 ISR 呼叫 k_sem_give，它也找得到 high。排頭實測於第二列；第一、三列是同一段期間沒有人改過隊伍。第二列的 BASEPRI 依 irq_unlock(0) 推得。',
   })
-  .p('和第 1 節的錯誤版本對照：那裡的 ISR 進來時，main 還沒睡，叫醒就落空了。這裡的 ISR 最早也要等到 high 排好隊才進得來，所以每一次 give 都找得到人。')
+  .p('和第 1 節的錯誤版本對照：那裡的 ISR 進來時，main 還沒睡，叫醒就落空了。這裡的 give 只剩兩種時機。在上鎖<b>之前</b>來：如果沒有別人在等，<code>count</code> 加成 1，high 檢查時直接拿走，不用睡。在打開中斷<b>之後</b>來：high 已經在隊伍裡，找得到人。中間沒有第三種。',
+     { cite: [SEM, 'sem->count += (sem->count != sem->limit) ? 1U : 0U;'] })
+  .fig({
+    type: 'table', id: 'when', title: 'ISR 在每個時機 give，會怎樣（單核）',
+    cols: ['ISR 想 give 的時機', 'BASEPRI', 'high 在哪裡', '結果'],
+    rows: [
+      { id: 'g-1', cells: ['上鎖之前', '<code>0x0</code>', '在跑，還沒檢查 count', '沒有別人在等時，count 變成 1，high 檢查時直接拿走，不睡'], cls: 'ok' },
+      { id: 'g-2', cells: ['上鎖到 <code>irq_unlock(0)</code> 之間', '<code>0x20</code>', '檢查 → 排隊', 'ISR 進不來，先掛號，等到下一列'] },
+      { id: 'g-3', cells: ['<code>irq_unlock(0)</code> 之後、PendSV 之前', '<code>0x0</code>', '已在隊伍裡，但還沒被換下', '找得到 high'], cls: 'hot' },
+      { id: 'g-4', cells: ['換成 idle 之後', '<code>0x0</code>', '已在隊伍裡，睡著了', '找得到 high'], cls: 'ok' },
+    ],
+    caption: '第三列最違反直覺：high 還沒被換下，就已經可以被叫醒。這一列的狀態就是上一張表的第二列（實測），其他列依原始碼的順序寫出。',
+  })
+  .aside('不會。<code>arch_swap</code> 的第一行把 key（high 上鎖前的 BASEPRI，也就是 0）存進 high 自己的 <code>arch.basepri</code>。PendSV 換人時，寫進 BASEPRI 的是<b>下一個</b>執行緒自己存的值（Ch4 第 6 回）。所以中斷的開關跟著執行緒走，high 的關中斷不會留給 idle。', { kind: 'note', title: 'high 關了中斷去睡，idle 也會關著中斷嗎？' })
   .conclude('中斷直到 arch_swap 的 irq_unlock(0) 才打開；最早進來的 ISR 看到 high 已經是 PENDING、排在隊伍裡，叫醒不會落空。',
     { proof: 'GDB：<code>arch_swap: basepri=0x20 … SysTick pending=1</code>；<code>first exception after unlock: ipsr=15 high state=0x2 head is high=1</code>；<code>second exception: ipsr=14</code>（<code>verify/ch07-wait.gdb</code>）' })
 
@@ -146,5 +159,5 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: '第一列來自 verify/ch07-lock.gdb 和序列埠輸出，第二列來自 verify/ch07-wait.gdb。',
   } })
-  .next('執行緒安全地睡著了。<code>arch_swap</code> 睡前先把回傳值寫成 <code>-EAGAIN</code>，聽起來像是失敗。為什麼還沒開始等，就先寫好失敗？下一回從叫醒的一方來看答案。')
+  .next('執行緒安全地睡著了。<code>arch_swap</code> 睡前先把回傳值寫成 <code>-EAGAIN</code>（Ch4 第 6 回）。在一次真正的等待裡，這個值由誰改掉？沒有人改時又會怎樣？下一回從叫醒的一方來看。')
   .emit();

@@ -1,7 +1,9 @@
 // 第 5 回：確認整個系統預設不需要動態配置（大完結）
+// K_HEAP_MEM_POOL_SIZE 不在 .config：由 kernel/CMakeLists.txt 用 -D 傳入，B7 的 compile_commands.json 是 0。
 const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: require('os').homedir() + '/zephyrproject',
-                      config: require('os').homedir() + '/zephyrproject/build-sync/zephyr/.config' });
+                      config: require('os').homedir() + '/zephyrproject/build-sync/zephyr/.config',
+                      flags: { K_HEAP_MEM_POOL_SIZE: 0 } });  // CMake 的 -DK_HEAP_MEM_POOL_SIZE=0
 const r = (id, h) => `<span data-ref="${id}">${h}</span>`;
 
 const INIT = 'zephyr/kernel/init.c';
@@ -17,7 +19,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .section('列出整個系統所有核心物件的位址', {
     goal: '一張表列出 B7 的每一個執行緒、堆疊和 semaphore，全部在 .map 裡有固定位址。',
     problem: '前四回只看了 sample 自己定義的四個物件。核心自己也有物件：main 執行緒、idle 執行緒、核心的全域狀態 <code>_kernel</code>，還有中斷用的堆疊。' +
-      '如果「預設靜態配置」是真的，那這些物件也該在連結期就有位址，<b>整個 RAM 的用量在編譯完就能算出來</b>。最直接的檢查方式是把符號表按位址排一遍。' })
+      '如果「預設靜態配置」是真的，那這些物件也該在連結期就有位址，<b>整個 RAM 的用量在建置完就能算出來</b>。最直接的檢查方式是把符號表按位址排一遍。' })
   .p('核心自己的物件，用的是跟 sample 一樣的寫法：普通的全域變數加上堆疊巨集。<code>init.c</code> 開頭就是：')
   .code({
     file: INIT, fn: 'K_THREAD_STACK_DEFINE(z_main_stack, CONFIG_MAIN_STACK_SIZE);', title: 'z_main_stack 與 z_idle_stacks（節錄）', end: 'CONFIG_IDLE_STACK_SIZE);',
@@ -29,7 +31,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     },
   })
   .p(`${r('c-mt', '<code>z_main_thread</code>')} 和 ${r('c-it', '<code>z_idle_threads</code>')} 就是普通的 <code>struct k_thread</code> 全域變數（<code>B7</code> 開啟 <code>CONFIG_MULTITHREADING=y</code>，所以這段條件編譯生效、不會灰掉），跟上一回的 <code>thread_a_data</code> 沒有兩樣；陣列大小 <code>CONFIG_MP_MAX_NUM_CPUS</code> 在 <code>B7</code> 是 1。` +
-     `${r('c-ms', '<code>z_main_stack</code>')} 和 ${r('c-is', '<code>z_idle_stacks</code>')} 也是編譯期定好大小的陣列。另外，Cortex-M 硬體把堆疊指標分成兩個：一般執行緒有各自的堆疊，中斷與例外則共用另一支<b>主堆疊指標</b>（<code>MSP</code>，Main Stack Pointer，Ch3 第 1 回會細講），指向 ${r('c-isr', '<code>z_interrupt_stacks</code>')}。把 <code>B7</code> 的符號表按位址排序，所有核心物件如下：`)
+     `${r('c-ms', '<code>z_main_stack</code>')} 和 ${r('c-is', '<code>z_idle_stacks</code>')} 也是編譯期定好大小的陣列。另外，Cortex-M 硬體把堆疊指標分成兩個：一般執行緒有各自的堆疊，例外（包含中斷）則共用另一支<b>主堆疊指標</b>（<code>MSP</code>，Main Stack Pointer，Ch3 第 1 回會細講），指向 ${r('c-isr', '<code>z_interrupt_stacks</code>')}。把 <code>B7</code> 的符號表按位址排序，所有核心物件如下：`)
   .fig({
     type: 'table', id: 'census',
     cols: ['位址', '符號', '大小', '是什麼', '誰定義'],
@@ -48,7 +50,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'c-ms', cells: ['<code>0x20001618</code>', '<code>z_main_stack</code>', '1024 B', 'main 堆疊', '<code>init.c</code>'], cls: 'data' },
       { id: 'c-end', cells: ['<code>0x20001a18</code>', '<code>_end</code>', '—', '映像用到的 RAM 到此為止', '連結器'], cls: 'hot' },
     ],
-    caption: '沒有一個核心物件需要在執行期才決定位址。映像用到的 RAM 是 0x20000000–0x20001a18，共 6680 B，編譯完就印出來了。',
+    caption: '沒有一個核心物件需要在執行期才決定位址。映像用到的 RAM 是 0x20000000–0x20001a18，共 6680 B，建置完就印出來了。',
   })
   .aside('表裡只列執行緒、堆疊、semaphore 和 <code>_kernel</code>。其餘 32 個小變數（timeout 佇列、時間片計數、UART 驅動資料）同樣在 <code>0x20000000</code>–<code>0x20000511</code> 之間，大小都在 32 B 以下。' +
      '<br><code>z_interrupt_stacks</code> 也定義在 <code>init.c</code>。Ch3 第 1、2 回會講它怎麼變成 MSP。',
@@ -60,7 +62,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .section('找出動態配置的程式，並確認它沒有被編進來', {
     goal: '指出 Zephyr 裡負責動態配置的三個檔案，並證明 B7 的映像裡沒有 k_malloc、k_heap_alloc 和動態堆疊配置。',
     problem: '一般說法講 Zephyr「零動態配置」，可是 <code>zephyr/kernel/</code> 底下明明有 <code>kheap.c</code>（核心 heap）、<code>mempool.c</code>（<code>k_malloc</code>）、<code>dynamic.c</code>（執行期配置執行緒堆疊）。' +
-      '所以正確的問題不是「有沒有」，而是「<b>預設有沒有被編進映像</b>」。第 1 回說過，沒被用到的 .o 不會被連結進來；再加上 Kconfig 可以決定一個檔案編不編。我們逐個檢查。' })
+      '所以正確的問題不是「有沒有」，而是「<b>預設有沒有被編進映像</b>」。第 1 回說過，<code>libkernel.a</code> 裡沒被用到的 .o 不會被連結進來；再加上 Kconfig 可以決定一個檔案編不編。我們逐個檢查。' })
   .p('先看 <code>dynamic.c</code>。<code>kernel/CMakeLists.txt</code> 用 <code>CONFIG_DYNAMIC_THREAD</code> 二選一：')
   .code({
     file: KCM, fn: 'if(${CONFIG_DYNAMIC_THREAD})', end: 'endif()', near: 183,
@@ -77,9 +79,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     title: 'zephyr/kernel/mempool.c（系統 heap 開頭）',
     focus: {
       c: { has: '#if (K_HEAP_MEM_POOL_SIZE > 0)', refs: ['h-mp'] },
-      d: { has: 'K_HEAP_DEFINE(_system_heap, Z_HEAP_MIN_SIZE_FOR(K_HEAP_MEM_POOL_SIZE));', refs: ['h-mp'] },
     },
-    note: '這個 <code>#if</code> 一直延伸到 <code>k_malloc</code> 之後；條件不成立時只剩 <code>#define _SYSTEM_HEAP NULL</code>。<code>K_HEAP_MEM_POOL_SIZE</code> 不在 <code>.config</code> 裡，所以這個區塊沒有被反灰。',
+    note: '這個 <code>#if</code> 一直延伸到 <code>k_malloc</code> 之後；條件不成立時只剩 <code>#define _SYSTEM_HEAP NULL</code>。<code>K_HEAP_MEM_POOL_SIZE</code> 在 <code>B7</code> 是 0，所以這個區塊是灰色的。',
   })
   .p(`${r('h-mp', '<code>K_HEAP_MEM_POOL_SIZE</code>')} 不是 Kconfig 符號，而是 <code>kernel/CMakeLists.txt</code> 算出來，再用 <code>-D</code> 傳給編譯器的。它先把各子系統用 <code>CONFIG_HEAP_MEM_POOL_ADD_SIZE_*</code> 要求的大小加總，再和 <code>CONFIG_HEAP_MEM_POOL_SIZE</code> 比，取比較大的那個。<code>B7</code> 兩者都是 0，所以 <b><code>k_malloc</code> 根本沒有被編譯</b>。`,
      { cite: [[KCM, 'if(CONFIG_HEAP_MEM_POOL_SIZE LESS "${add_size_sum}")'], [KCM, 'zephyr_compile_definitions(K_HEAP_MEM_POOL_SIZE=${final_heap_size})']] })
@@ -95,7 +96,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: '三個檔案都存在，所以不是「零動態配置」；三條路在 B7 都沒有進入映像，所以是「預設靜態配置」。',
   })
-  .aside('「預設」的意思要說清楚：任何子系統只要在 Kconfig 設了 <code>HEAP_MEM_POOL_ADD_SIZE_*</code>，系統 heap 就會自動出現，不需要應用程式知道。<code>B7</code> 剛好沒有這樣的子系統。' +
+  .aside('「預設」的意思要說清楚：任何子系統只要在 Kconfig 設了 <code>HEAP_MEM_POOL_ADD_SIZE_*</code>，系統 heap 就會自動出現，不需要應用程式知道。<code>B7</code> 剛好沒有這樣的子系統。例外是開了 <code>CONFIG_HEAP_MEM_POOL_IGNORE_MIN</code>：這時不加總，直接用 <code>CONFIG_HEAP_MEM_POOL_SIZE</code>。<code>B7</code> 沒開。' +
      '<br><code>dynamic_disabled.c</code> 的 <code>z_impl_k_thread_stack_alloc</code> 本身也沒人呼叫，所以同樣不在 <code>B7</code> 的符號表裡。',
      { kind: 'deep' })
   .conclude('三個動態配置的檔案都存在，但 B7 沒有開 DYNAMIC_THREAD、系統 heap 大小是 0、k_heap 沒人用，所以映像裡沒有任何核心的動態配置函式。',
@@ -116,9 +117,22 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       avail: { has: 'HEAP_OFFSET < (size_t)DT_CHOSEN_SRAM_SIZE', refs: ['r-heap'] },
     },
   })
-  .p(`${r('r-base', '起點是 <code>_end</code>')}，也就是映像用到的最後一個位元組之後；${r('r-heap', '大小是從起點到 SRAM 結尾')}（devicetree 的 <code>zephyr,sram</code>，64 KB）。<code>malloc_prepare</code> 用 <code>SYS_INIT(…, POST_KERNEL, …)</code> 登記，開機的 <code>POST_KERNEL</code> 階段一定會跑，把這塊記憶體初始化成 <code>z_malloc_heap</code>。`,
+  .p(`${r('r-base', '起點是 <code>_end</code>')}，也就是映像用到的最後一個位元組之後；${r('r-heap', '大小是從起點到 SRAM 結尾')}（硬體描述檔 devicetree 裡寫的 64 KB，Ch2 細講）。<code>malloc_prepare</code> 用 <code>SYS_INIT(…, POST_KERNEL, …)</code> 登記，開機的 <code>POST_KERNEL</code> 階段一定會跑，把這塊記憶體初始化成 <code>z_malloc_heap</code>。`,
      { cite: [MALLOC, 'SYS_INIT(malloc_prepare, POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_LIBC);'] })
-  .p('可是 <code>B7</code> 沒有任何程式呼叫 <code>malloc</code>。<code>malloc_prepare</code> 透過 init level 清單被找到（Ch3 第 3 回），所以會留下；<code>malloc</code> 沒有人引用，所以被連結器丟掉。結果是：<b>heap 準備好了，但沒有一個函式能從裡面拿記憶體</b>。')
+  .p('可是 <code>B7</code> 沒有任何程式呼叫 <code>malloc</code>。<code>malloc.c</code> 所在的函式庫和 <code>libkernel.a</code> 不同：它連結時帶 <code>--whole-archive</code>，不管有沒有人用，每個 .o 都拉進來。拉進來之後，<code>malloc_prepare</code> 登記在 init level 清單裡（Ch3 第 3 回），所以留下；<code>malloc</code> 和它在同一個 .o 裡，但沒有人引用，所以被連結參數 <code>--gc-sections</code>（丟掉沒人引用的區段）丟掉。結果是：<b>heap 準備好了，但沒有一個函式能從裡面拿記憶體</b>。',
+     { cite: ['zephyr/CMakeLists.txt', 'set(WHOLE_ARCHIVE_LIBS ${ZEPHYR_LIBS_PROPERTY})'] })
+  .p('到這裡，「原始碼裡有、映像裡沒有」出現了三種不同的原因：')
+  .fig({
+    type: 'table', id: 'gone',
+    cols: ['原因', '<code>B7</code> 的例子', '怎麼看出來'],
+    rows: [
+      { id: 'g-nc', cells: ['<b>沒有編譯</b>：設定沒開，或 <code>#if</code> 不成立', '<code>dynamic.c</code>、<code>k_malloc</code>', '<code>libkernel.a</code> 裡就沒有'] },
+      { id: 'g-np', cells: ['有編譯，但<b>整個 .o 沒有從 .a 拉進來</b>', '<code>kheap.c</code>、<code>k_free</code>', '<code>libkernel.a</code> 裡有，<code>zephyr.map</code> 裡沒有'] },
+      { id: 'g-gc', cells: ['.o 有拉進來，但<b>沒人引用的區段被丟掉</b>', '<code>malloc</code>', '列在 <code>zephyr.map</code> 的 <code>Discarded input sections</code>'] },
+    ],
+    caption: '三種原因發生在不同時候：第一種在編譯，後兩種在連結。',
+  })
+
   .fig({
     type: 'memory', id: 'ram',
     title: 'B7 的 64 KB RAM（寬度示意）',
@@ -144,14 +158,14 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 
   // ── 4 ────────────────────────────────────────────────
   .section('和 Linux 建立程式的方式對照', {
-    goal: '用一張表說清楚：Zephyr 在執行期不建立行程、不載入程式，「新的執行」只是把一個靜態的 struct k_thread 填好。',
+    goal: '用一張表說清楚：B7 在執行期不建立行程、不載入程式，「新的執行」只是把一個靜態的 struct k_thread 填好。',
     problem: '讀到這裡，你可能會拿 Linux 來比：Linux 用 <code>fork()</code> 複製一個行程，再用 <code>exec()</code> 從檔案載入新程式。這兩步都需要在執行期配置大量記憶體。' +
       'Zephyr 有沒有對應的東西？前四回其實已經給了答案，只是還沒放在一起比。' })
   .fig({
     type: 'table', id: 'linux',
-    cols: ['問題', 'Linux（一般資料）', 'Zephyr（<code>B7</code>，本系列實測）'],
+    cols: ['問題', 'Linux（一般資料）', 'Zephyr（<code>B7</code>，本章實測）'],
     rows: [
-      { id: 'x-img', cells: ['程式從哪裡來', '執行期 <code>exec()</code> 從檔案系統載入 ELF', '編譯時和核心連成一個 <code>zephyr.elf</code>，燒進 flash（第 1 回）'] },
+      { id: 'x-img', cells: ['程式從哪裡來', '執行期 <code>exec()</code> 從檔案系統載入 ELF', '建置時和核心連成一個 <code>zephyr.elf</code>，燒進 flash（第 1 回）'] },
       { id: 'x-as', cells: ['位址空間', '每個行程一個，MMU 轉換', '整個系統一個，<code>&amp;thread_a_sem</code> 就是 <code>0x20000040</code>（第 1 回）'] },
       { id: 'x-call', cells: ['呼叫核心', '系統呼叫陷入核心', '<code>bl z_impl_k_sem_take</code>，一次函式呼叫（第 1 回）'] },
       { id: 'x-new', cells: ['開一條新的執行', '<code>fork()</code> 複製行程，核心配置 task 結構', '填好一個靜態的 <code>struct k_thread</code>：<code>z_setup_new_thread</code>（第 4 回）'], cls: 'hot' },
@@ -159,14 +173,16 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: 'Linux 欄是一般資料，本教材沒有引用 Linux 原始碼驗證；Zephyr 欄每一格都對應前面某一回的實測。',
   })
-  .p(`最關鍵的是第 4 列 ${r('x-new', '「開一條新的執行」')}。因為 ${r('x-img', '程式在編譯時就連成單一映像')}、${r('x-as', '所有執行緒共用同一個位址空間')}，${r('x-call', '呼叫核心只是一條普通函式呼叫')}，${r('x-obj', '核心物件也在編譯期就排好位址')}——所以開一條新的執行緒不需要複製行程，也不需要從檔案載入任何東西，<b>只要給核心一塊已經存在的 <code>struct k_thread</code> 和一塊已經存在的堆疊</b>。不管是開機時的 <code>z_init_static_threads</code>，還是執行期的 <code>k_thread_create</code>，最後都是呼叫同一個 <code>z_setup_new_thread</code>。`,
+  .p(`最關鍵的是第 4 列 ${r('x-new', '「開一條新的執行」')}。因為 ${r('x-img', '程式在建置時就連成單一映像')}、${r('x-as', '所有執行緒共用同一個位址空間')}，${r('x-call', '呼叫核心只是一條普通函式呼叫')}，${r('x-obj', '核心物件的位址也在連結期就排好')}——所以開一條新的執行緒不需要複製行程，也不需要從檔案載入任何東西，<b>只要給核心一塊已經存在的 <code>struct k_thread</code> 和一塊已經存在的堆疊</b>。不管是開機時的 <code>z_init_static_threads</code>，還是執行期的 <code>k_thread_create</code>，最後都是呼叫同一個 <code>z_setup_new_thread</code>。`,
      { cite: ['zephyr/kernel/thread.c', 'z_setup_new_thread(new_thread, stack, stack_size, entry, p1, p2, p3,', 1062] })
-  .conclude('Zephyr 沒有 fork/exec 的對應物：程式在編譯時就和核心連在一起，新執行緒只是填好一個已經有位址的 struct k_thread，所以不需要執行期配置。',
+  .aside('Zephyr 有一個選用的功能叫 LLEXT（<code>CONFIG_LLEXT</code>，原始碼在 <code>zephyr/subsys/llext/</code>），可以在執行期載入一段編好的程式，再和主映像連結。<code>B7</code> 的 <code>.config</code> 沒有開。載入的程式仍然和核心在同一個系統裡，不是 Linux 的行程。',
+     { kind: 'note', title: '選用功能：執行期載入' })
+  .conclude('B7 沒有 fork/exec 的對應物：程式在建置時就和核心連在一起，新執行緒只是填好一個已經有位址的 struct k_thread，所以不需要執行期配置。',
     { proof: '第 4 回實測：thread_b 由 <code>z_init_static_threads</code>、thread_a 由 <code>z_impl_k_thread_create</code> 呼叫 <code>z_setup_new_thread</code>，兩者的 <code>new_thread</code> 參數（<code>0x20000060</code>、<code>0x20000100</code>）都是 <code>nm</code> 裡已有的位址' })
 
   // ── 5 ────────────────────────────────────────────────
   .section('把一個 semaphore 從巨集到位址的路串起來', {
-    goal: '用一張圖重走 thread_a_sem 和 thread_b 從原始碼到開機可用的每一站，每一站都附本系列量到的值。',
+    goal: '用一張圖重走 thread_a_sem 和 thread_b 從原始碼到開機可用的每一站，每一站都附本章量到的值。',
     problem: '五回下來，每回只看一段。現在把整條路接起來：一行巨集，經過編譯器、連結器、開機程式，最後變成執行緒可以直接用的物件。' +
       '這條路上有<b>哪幾站在編譯期、哪幾站在開機時</b>？執行期有沒有任何一站？' })
   .fig({
@@ -190,16 +206,17 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: '每格標出它發生的階段。數值：區段 16 B → VMA 0x20000040 / LMA 0x2e44 → 開機複製；thread_b 0x00 → 0x04 → 0x80。只有 k_sem_take 那一格在執行期，而它只是使用。',
   })
-  .p(`從圖上看得出整個設計的取捨。${r('p-def', '定義')}在編譯期，${r('p-link', '位址')}在連結期，${r('p-copy', '初值的搬移')}和${r('p-init', '執行緒的啟動')}在開機時，各自只做一次。` +
-     `到了 ${r('p-use', '<code>hello_loop</code>')} 真正開始工作時，所有物件都已經就位，執行緒只是拿著一個編譯期就知道的位址去用它。` +
-     '這就是本章開頭問題的答案：Zephyr 的核心物件在編譯期就決定好，是因為在只有一個映像、一個位址空間的系統裡，<b>這些事情本來就都能在編譯期知道</b>，沒有理由留到執行期。')
+  .p(`從圖上看得出整條路的分工。${r('p-def', '定義')}在編譯期，${r('p-link', '位址')}在連結期，${r('p-copy', '初值的搬移')}和${r('p-init', '執行緒的啟動')}在開機時，各自只做一次。` +
+     `到了 ${r('p-use', '<code>hello_loop</code>')} 真正開始工作時，所有物件都已經就位，執行緒只是拿著一個連結期就固定的位址去用它。` +
+     '這就是本章開頭問題的答案：物件的數量、大小和初值都寫在原始碼裡，又只有一個映像，所以連結器就能把位址全部排完，<b>開機後只剩複製初值和啟動執行緒</b>。Zephyr 也提供執行期的做法（<code>k_sem_init</code>、<code>k_thread_create</code>），但記憶體同樣可以是事先宣告的全域變數（第 4 回）。')
   .conclude('thread_a_sem 和 thread_b 從巨集到可用，只經過編譯、連結和開機三個階段；執行期的 hello_loop 只使用物件，不配置物件。',
-    { proof: '本系列實測串成一列：<code>objdump -h</code> 區段 <code>0x10</code> → <code>.map</code> VMA <code>0x20000040</code> / LMA <code>0x2e44</code> → 復位時 RAM 為 0、<code>main</code> 時為 <code>{0x20000040, 0x20000040, 1, 1}</code> → thread_b 狀態 <code>0x0</code>→<code>0x4</code>→<code>0x80</code> → <code>hello_loop</code> 裡 <code>other_sem</code>=<code>0x20000040</code>' })
+    { proof: '本章實測串成一列：<code>objdump -h</code> 區段 <code>0x10</code> → <code>.map</code> VMA <code>0x20000040</code> / LMA <code>0x2e44</code> → 復位時 RAM 還沒有初值（QEMU 上是 0）、<code>main</code> 時為 <code>{0x20000040, 0x20000040, 1, 1}</code> → thread_b 狀態 <code>0x0</code>→<code>0x4</code>→<code>0x80</code> → <code>hello_loop</code> 裡 <code>other_sem</code>=<code>0x20000040</code>' })
 
   .verify('<p>對照本回的 done：</p><ol>' +
     '<li><b>全部有固定位址</b>：<code>nm -S -n</code> 列出 5 個執行緒結構、5 塊堆疊、2 個 semaphore 和 <code>_kernel</code>，都在 <code>0x20000040</code>–<code>0x20001a18</code> 之間。</li>' +
     '<li><b>核心沒有動態配置函式</b>：<code>nm</code> 找不到 <code>k_malloc</code>、<code>k_heap_alloc</code>、<code>k_thread_stack_alloc</code>；編譯參數 <code>-DK_HEAP_MEM_POOL_SIZE=0</code>。</li>' +
     '<li><b>libc heap 有準備、沒人用</b>：<code>z_malloc_heap.heap</code>=<code>0x20001a18</code>（等於 <code>_end</code>）、結尾 <code>0x20010000</code>；<code>malloc</code> 不在符號表裡。</li>' +
-    '<li><b>整條路</b>：上一節的每一站都有本系列量到的值，沒有一站發生在 <code>main()</code> 之後。</li></ol>' +
-    '<p>QEMU 上兩個執行緒持續輪流印出 Hello World，表示這套「全部靜態」的系統確實能正常運作。</p>')
+    '<li><b>整條路</b>：上一節的每一站都有本章量到的值。造物件的每一站都在 <code>main()</code> 之前；<code>main()</code> 之後只剩 <code>k_sem_take</code>，它只使用物件。</li></ol>' +
+    '<p>QEMU 上兩個執行緒持續輪流印出 Hello World，表示這套「全部靜態」的系統確實能正常運作。</p>' +
+    '<p><b>接下來讀哪一章</b>：只想先懂執行緒怎麼跑，建議接著讀 Ch3，Ch2 留到最後。Ch2 講設定檔怎麼變成 C 巨集，先跳過不影響讀後面各章。要改板子設定的人，照順序讀 Ch2。</p>')
   .emit();

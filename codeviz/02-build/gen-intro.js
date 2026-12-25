@@ -28,7 +28,7 @@ function st(text, o) {
 
 st('右上兩個方框是兩個 <b>DTS</b> 檔：左邊是晶片 LM3S6965 的描述，右邊是 qemu_cortex_m3 這塊板子的描述。DTS 是描述硬體的文字，一棵由節點組成的樹，它不是程式，不會被執行。', {
   short: '兩個描述檔', simple: '硬體長什麼樣子寫在文字檔裡：晶片一份，板子一份。',
-  focus: ['dtsi', 'board'], add: { 'DTS（devicetree）': '描述硬體的文字格式，一棵由節點和屬性組成的樹', '節點': '樹上的一個硬體，例如 UART0', '.dtsi': '被別人 include 的 DTS，通常描述晶片' },
+  focus: ['dtsi', 'board'], add: { 'DTS（devicetree）': '描述硬體的文字格式，一棵由節點和屬性組成的樹', '節點': '樹上的一個硬體，例如 UART0', 'UART': '序列埠：一次送一個字元的週邊，printk 的字就從它出去', '.dtsi': '被別人 include 的 DTS，通常描述晶片' },
 });
 st('晶片檔宣告 UART0 存在，但把它關著；板子檔回頭指向同一個 UART0，把它打開。左上的 <b>C 前處理器</b>把兩個檔案拼成一個 <code>zephyr.dts.pre</code>。', {
   short: '拼起來', simple: '晶片說「有，但關著」，板子說「打開」，兩份先被接成一份。',
@@ -60,7 +60,7 @@ st('再猜一個：程式跑起來之後，驅動要知道 UART0 的位址，會
   short: '問題 2', simple: '程式執行時，硬體描述還在嗎？',
   focus: ['cfg', 'node'],
   ask: '執行期驅動要 UART0 的位址，會去讀 edt.pickle 或 DTS 嗎？',
-  answer: '不會。<code>edt.pickle</code> 只活在建置的設定階段；位址在編譯時已經被巨集展開成 <code>0x4000c000</code>，存在 flash 的 <code>uart_stellaris_dev_cfg_0</code>（<code>0x22c0</code>）。執行期只讀這個常數。',
+  answer: '不會。<code>edt.pickle</code> 只活在建置的設定階段；位址在編譯期已經由巨集展開成 <code>0x4000c000</code>，連結後存在 flash 的 <code>uart_stellaris_dev_cfg_0</code>（<code>0x22c0</code>）。執行期只讀這個常數。',
   link: { href: stepOf(path.join(__dirname, 'overview.html'), '板子檔'), label: '去總覽：跟著 UART0 走一遍' },
 });
 

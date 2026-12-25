@@ -2,8 +2,8 @@
   "title": "Ch4：執行緒模型與上下文切換",
   "subtitle": "一個執行緒被換下 CPU 時，它的狀態存在哪裡？用 hello_world 唯一的一次切換，從 struct k_thread 一路追到 PendSV",
   "gist": "Zephyr 把一個執行緒的身分、狀態位元和一半暫存器放在 struct k_thread，另一半暫存器由硬體推進執行緒自己的堆疊；換人時先由 C 程式選好下一個、請求 PendSV，再由 PendSV 存舊的、載新的，最後用例外返回跳進新執行緒。",
-  "intro": "<p>本系列沿用 <code>B1</code>（<code>qemu_cortex_m3</code> / <code>samples/hello_world</code>，不加額外設定）。<code>B1</code> 只有 main 和 idle 兩個執行緒，整個執行期間<b>只發生一次上下文切換</b>：<code>main()</code> 返回之後，main 執行緒結束自己，CPU 交給 idle。這一次切換走的是 Cortex-M 完整的 PendSV 路徑，所以我們用它當例子，每一步都在 QEMU + GDB 上實際量到。</p><p>這個例子有一個限制要先說清楚：main 被換下之後就結束了，它存下的暫存器不會再被載回；而 idle 是第一次執行，它被載回的是建立時偽造的 frame（Ch3 第 4 回）。所以「存」和「載」我們各量一個執行緒。PendSV 的程式不分這兩種情況，同一段組語既負責存、也負責載。</p><p><code>B1</code> 沒有開 <code>USE_SWITCH</code>，也沒有 MPU，這兩點會讓它和一般資料的說法不同，遇到時會在文中說明。</p>",
-  "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B1 (qemu_cortex_m3 / samples/hello_world)",
+  "intro": "<p>本章用的 build 是 <code>B1</code>（<code>qemu_cortex_m3</code> / <code>samples/hello_world</code>，不加額外設定），和 Ch3 一樣。<code>B1</code> 只有 main 和 idle 兩個執行緒，整個執行期間<b>只發生一次上下文切換</b>（context switch，本教材簡稱<b>換人</b>）：<code>main()</code> 返回之後，main 執行緒結束自己，CPU 交給 idle。這一次換人走的是 Cortex-M 完整的 PendSV 路徑，所以我們用它當例子，每一步都在 QEMU + GDB 上實際量到。</p><p>這個例子有一個限制要先說清楚：main 被換下之後就結束了，它存下的暫存器不會再被載回；而 idle 是第一次執行，它被載回的是建立時偽造的 frame（Ch3 第 4 回）。所以「存」和「載」我們各量一個執行緒。PendSV 的程式不分這兩種情況，同一段組語既負責存、也負責載。</p><p><code>B1</code> 沒有開 <code>USE_SWITCH</code>；Zephyr 的 lm3s6965 設定也沒有宣告 MPU（記憶體保護單元），所以 <code>B1</code> 沒有啟用它。這兩點會讓它和一般資料的說法不同，遇到時會在文中說明。</p>",
+  "variant": "Zephyr 4.5.99 (commit f6d6c71e94a) · B1 (qemu_cortex_m3 / samples/hello_world) · 第 6 回部分用 B10 (apps/lab)",
   "map": {
     "type": "flow",
     "id": "map",
@@ -143,7 +143,7 @@
       "minutes": 16,
       "conclusions": [
         "main 和 idle 的堆疊是 noinit 區段裡的全域陣列，位址和大小在連結期就固定了。",
-        "B1 的堆疊物件沒有保護區：MPU_GUARD_ALIGN_AND_SIZE 是 0，因為 lm3s6965 沒有 MPU，這個選項根本無法開啟。",
+        "B1 的堆疊物件沒有保護區：MPU_GUARD_ALIGN_AND_SIZE 是 0，因為 Zephyr 的 lm3s6965 設定沒有宣告 MPU，保護區的選項無法開啟。",
         "新執行緒的第一個堆疊指標是物件頂端減去 TLS 預留量；main 是 0x20001058 − 16 = 0x20001048。",
         "TLS 區放在每個執行緒堆疊的最頂端，位址記在 k_thread.tls；main 和 idle 各有一塊。",
         "B1 沒有任何堆疊溢位檢查；main 溢位會先蓋掉 idle 的 TLS 和初始 frame，等到換上 idle 之後才出錯。"
@@ -160,7 +160,7 @@
       "goal": "讓正在跑的執行緒在需要換人時，選好下一個並請求 PendSV。",
       "done": "main 被標成 DEAD、ready_q.cache 改指 idle；arch_swap 把 BASEPRI key 0 和 -EAGAIN 存進 z_main_thread.arch，設定 ICSR.PENDSVSET，BASEPRI 歸 0 之後 PendSV 立刻進來。",
       "status": "written",
-      "minutes": 17,
+      "minutes": 18,
       "conclusions": [
         "B1 唯一的一次換人發生在 main() 返回之後：z_thread_entry 呼叫 k_thread_abort 結束 main 執行緒，一路走到 z_thread_halt。",
         "update_cache 把下一個要跑的執行緒寫進 _kernel.ready_q.cache；main 結束時，它從 main 變成 idle，current 仍是 main。",
@@ -199,7 +199,7 @@
       "goal": "讓下一個執行緒從它的堆疊上接著跑。",
       "done": "current 換成 idle、根據舊狀態的 PendSV 掛號被取消、z_arm_tls_ptr 換成 idle 的 TLS、r4–r11 和 PSP 從 idle 的 callee_saved 載入；bx lr 觸發例外返回，硬體從 idle 堆疊彈出 frame，CPU 進入 z_thread_entry(idle)。",
       "status": "written",
-      "minutes": 17,
+      "minutes": 18,
       "conclusions": [
         "PendSV 在 BASEPRI=0x20 的保護下讀 ready_q.cache、寫進 current，再寫 PENDSVCLR 取消根據舊狀態的掛號；current 從 main 變成 idle。",
         "PendSV 把 idle 的 tls 寫進 z_arm_tls_ptr，並取出 idle 存的 BASEPRI（0）放在 r0，同時把那一格清成 0。",
@@ -217,6 +217,6 @@
   "lab": {
     "title": "關掉執行緒名稱，量結構大小",
     "html": "<p>這個實驗改的是本教材的範例 app：<a href=\"https://github.com/RobertttBS/zephyr_tutor/tree/main/apps/lab\"><code>apps/lab</code></a>。先猜結果，再執行。QEMU 按 <kbd>Ctrl</kbd>+<kbd>A</kbd> 再按 <kbd>X</kbd> 離開。</p><p>把 <code>prj.conf</code> 的 <code>CONFIG_THREAD_NAME=y</code> 改成 <code>n</code>。<code>struct k_thread</code> 會變小嗎？改之前是 160 B。</p><pre>cd ~/zephyrproject\nwest build -p always -b qemu_cortex_m3 &lt;repo&gt;/apps/lab -d build-lab\n~/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb -batch -ex 'p sizeof(struct k_thread)' build-lab/zephyr/zephyr.elf</pre>",
-    "answer": "<p>變成 128 B，少了 32 B。每個執行緒都省 32 B，因為這個欄位直接嵌在結構裡。</p>"
+    "answer": "<p>變成 128 B，少了 32 B。每個執行緒都省 32 B，因為這個欄位直接嵌在結構裡。</p><p><b>做完請還原</b>：各章的實驗和量測共用同一份 <code>apps/lab</code> 和 <code>build-lab</code>。在教材 repo 執行 <code>git restore apps/lab</code>（或把剛才的改動改回去），再用上面同一條 <code>west build</code> 重建一次。</p>"
   }
 }

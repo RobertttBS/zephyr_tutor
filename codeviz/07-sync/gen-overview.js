@@ -1,4 +1,4 @@
-// overview：B10 的 lab_wait_queue 與 lab_wait_timeout。所有步驟為 narr；數值是 GDB 實測（verify/ch07-lab、ch07-wait）。
+// overview：B10 的 lab_wait_queue 與 lab_wait_timeout。所有步驟為 narr；關鍵停點的值是 GDB 實測（verify/ch07-lab、ch07-wait），其餘依原始碼推出，見 notes。
 'use strict';
 const { trace } = require('./project');
 const LAYOUT = require('./layout');
@@ -9,12 +9,13 @@ const T = trace({
   gist: '等的人關著門排進隊伍才睡，叫醒的人請出排頭並寫好答案；沒有人叫，鬧鐘會響。',
   lanes: ['main', 'wait_high / wait_low', 'SysTick'],
   variant: 'B10：qemu_cortex_m3 / 本 repo 的 apps/lab，Zephyr 4.5.99（commit f6d6c71e94a），#if 依 build-lab/zephyr/.config 灰化；單核、WAITQ_SIMPLE=y',
-  scale: '不是玩具規模：方框上的值是在 QEMU 上用 GDB 讀到的真實值。',
+  scale: '不是玩具規模：關鍵停點的值由 GDB 在 QEMU 上讀到，其餘依原始碼推出（見下方說明）。',
   notes: [
     '數值來源：verify/ch07-lab.expected 與 verify/ch07-wait.expected，可以用 verify/run.sh 重跑。',
-    '兩個停點之間沒有另外量的欄位，沿用前一個停點的值。第二次 give 之後的 bitmask 由細看頁的 port 算出。',
+    '兩個停點之間沒有另外量的欄位，沿用前一個停點的值。',
+    '依原始碼推出、沒有另外量的值：low 開始等時的 BASEPRI、狀態、bitmask 0x400000 和 -11；main 睡著時的 SLEEPING；high、low 結束後的 DEAD；第二次 give 之後的狀態與 bitmask；逾時醒來時的 BASEPRI。',
     '不涵蓋：多核、mutex 與 message queue 各自的規則（Ch8）。',
-    '文字詳解見 codestory/07-sync/ 第 1～6 回。',
+    '文字詳解見連載第 1～6 回。',
   ],
 });
 
@@ -40,7 +41,7 @@ T.anchors({
   'tout.wk': ['tout', 342, 'z_sched_wake_thread_locked(thread);'],
 });
 T.panel({ id: 'map', type: 'diagram', title: '誰寫了哪一格', layout: LAYOUT,
-  legend: '方框上的值是 GDB 在 B10 上讀到的值。實線外框 = 這一步寫入，虛線 = 讀取。執行緒那一欄的值是 thread_state。' });
+  legend: '關鍵停點的值由 GDB 在 B10 上讀到，其餘依原始碼推出。實線外框 = 和上一步不同的值，虛線 = 這一步讀取。執行緒那一欄的值是 thread_state。' });
 
 const D = 'pend-wake.html';
 const v = {
@@ -63,7 +64,7 @@ st('take.cnt', 'main 啟動 low（優先級 6）後去睡。low 呼叫 <code>k_s
   set: { evt: 'low：k_sem_take(K_FOREVER)', pend: 'k_sem_take', 'cpu.bp': '0x20' }, r: ['sem.cnt'], active: ['p-cnt'], focus: ['sem.cnt'],
   drill: { page: D, short: 'low：count 是 0', label: '第一個等待者，一步一步看' },
 });
-st('pend.pend', '<code>z_pend_curr</code> 把 low 從 ready queue 移到 <code>lab_sem</code> 的 wait queue，再換人。沒有人能跑，換成 idle。', {
+st('pend.pend', '<code>z_pend_curr</code> 把 low 從 ready queue 移到 <code>lab_sem</code> 的 wait queue，再換人。沒有人能跑，換成 idle。（方框是排好隊、寫好 -11、換成 idle 之後的樣子。）', {
   short: 'low 排隊後睡著', lane: 1, simple: '把自己從能跑的隊伍搬到等待的隊伍，然後睡著。',
   set: { pend: 'z_pend_curr', 'thr.lo': '0x2 PENDING', 'runq.q22': '空', 'runq.bm': '0x0', 'sem.wq': 'low', 'wtr.on': '&lab_sem.wait_q', 'wtr.ret': 'low: -11', 'cpu.bp': '0x0', 'kern.cur': 'idle', 'kern.cache': 'idle' },
   active: ['p-wq', 'p-bm'], focus: ['sem.wq'],
@@ -71,7 +72,7 @@ st('pend.pend', '<code>z_pend_curr</code> 把 low 從 ready queue 移到 <code>l
 });
 
 T.phase('② high 後到，排在前面');
-st('take.pend', '20 ms 後 high（優先級 5）也來等。它帶著鎖進入 <code>z_pend_curr</code>：BASEPRI 是 <code>0x20</code>，high 還在 ready queue。', {
+st('take.pend', 'main 睡醒後啟動 high（優先級 5），high 也來等。它帶著鎖進入 <code>z_pend_curr</code>：BASEPRI 是 <code>0x20</code>，high 還在 ready queue。', {
   short: 'high 帶著鎖進來', lane: 1, simple: '第二個人也來了，一樣關著門走進來。',
   set: { evt: 'high：k_sem_take(K_FOREVER)', 'thr.hi': '0x80 QUEUED', 'runq.q21': 'high', 'runq.bm': '0x200000', 'cpu.bp': '0x20', 'kern.cur': 'high', 'kern.cache': 'high', 'wtr.ret': 'high: —', 'wtr.on': 'NULL' },
   focus: ['cpu.bp', 'thr.hi'],
@@ -85,7 +86,7 @@ st('addq.add', '加入時依優先級比較：5 比 6 重要，所以 high 插�
   answer: 'high：wait queue 依優先級排，不是依先來後到。GDB 讀到 head 是 high、tail 是 low。',
   drill: { page: D, short: 'high 插到前面', label: '插入時怎麼比較' },
 });
-st('swap.ul', '直到 <code>arch_swap</code> 的 <code>irq_unlock(0)</code>，中斷才打開。這時 high 已經在隊伍裡，任何 ISR 呼叫 give 都找得到它。', {
+st('swap.ul', '直到 <code>arch_swap</code> 的 <code>irq_unlock(0)</code>，中斷才打開。這時 high 已經在隊伍裡，從現在起進來的 ISR 呼叫 give，都找得到它。', {
   short: '換人時才開中斷', lane: 1, simple: '全部安排好了才打開門，同時換別人上場。',
   set: { pend: 'arch_swap', 'cpu.bp': '0x0', 'wtr.ret': 'high: -11', 'kern.cur': 'idle' }, active: ['p-ret'], focus: ['cpu.bp'],
   deep: 'GDB：在 <code>z_pend_curr</code> 開頭手動掛起 SysTick。它是中斷打開後第一個進來的例外（IPSR = 15），當時 high 的狀態是 <code>0x2</code>、在排頭。接著才是 PendSV（14）。',
@@ -119,15 +120,15 @@ st('swap.rv', 'main 去睡，high 先跑，再輪到 low。各自從 <code>arch_
 });
 
 T.phase('④ 沒有人叫，等到逾時');
-st('pend.pend', '兩個等待者都結束了。main 用 <code>K_MSEC(20)</code> 等同一個 semaphore，除了排隊，還登記一個逾時。', {
+st('pend.pend', '兩個等待者都結束了。main 用 <code>K_MSEC(20)</code> 等同一個 semaphore，除了排隊，還登記一個逾時。（方框是排好隊、寫好 -11、換成 idle 之後的樣子。）', {
   short: 'main 只等 20 ms', simple: '排隊的同時設好鬧鐘。',
   set: { evt: 'main：k_sem_take(K_MSEC(20))', pend: 'z_pend_curr', 'thr.main': '0x2 PENDING', 'thr.hi': '0x8 DEAD', 'thr.lo': '0x8 DEAD', 'sem.wq': 'main', 'wtr.ret': 'main: -11', 'wtr.on': '&lab_sem.wait_q', 'wtr.to': '計時中', 'runq.q21': '空', 'runq.q22': '空', 'runq.bm': '0x0', 'kern.cur': 'idle', 'kern.cache': 'idle' },
   active: ['p-wq', 'p-to'], focus: ['wtr.to'],
   drill: { page: D, short: 'main 登記逾時', label: '登記逾時' },
 });
-st('tout.wk', '20 ms 到了，SysTick 呼叫 <code>z_thread_timeout</code>，把 main 放回 ready queue。它不改回傳值，所以 <code>k_sem_take</code> 回傳 -11（<code>-EAGAIN</code>）。', {
+st('tout.wk', '時間到了，SysTick 呼叫 <code>z_thread_timeout</code>，把 main 放回 ready queue。它不改回傳值，所以 <code>k_sem_take</code> 回傳 -11（<code>-EAGAIN</code>）。', {
   short: '逾時醒來', lane: 2, simple: '沒有人來叫，鬧鐘自己響了，答案還是「失敗」。',
-  set: { evt: 'SysTick：20 ms 到了', pend: '—', wake: 'z_thread_timeout', 'cpu.ipsr': '15', 'thr.main': '0x80 QUEUED', 'sem.wq': '空', 'wtr.on': 'NULL', 'wtr.to': '沒有登記', 'runq.q16': 'main', 'runq.bm': '0x10000', 'kern.cache': 'main' },
+  set: { evt: 'SysTick：逾時到了', pend: '—', wake: 'z_thread_timeout', 'cpu.bp': '0x20', 'cpu.ipsr': '15', 'thr.main': '0x80 QUEUED', 'sem.wq': '空', 'wtr.on': 'NULL', 'wtr.to': '沒有登記', 'runq.q16': 'main', 'runq.bm': '0x10000', 'kern.cache': 'main' },
   r: ['wtr.ret'], active: ['w-wq', 'w-bm'], focus: ['wtr.ret'],
   ask: '沒有人 give，main 醒來後 k_sem_take 回傳什麼？',
   answer: '-11：睡前 <code>arch_swap</code> 就寫好了，逾時的路徑沒有改它。',

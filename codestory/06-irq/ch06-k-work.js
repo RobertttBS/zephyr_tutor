@@ -9,6 +9,9 @@ const KH = 'zephyr/include/zephyr/kernel.h';
 const WORK = 'zephyr/kernel/work.c';
 const SWQ = 'zephyr/kernel/system_work_q.c';
 const SCHED = 'zephyr/kernel/sched.c';
+const TRC = 'zephyr/include/zephyr/tracing/tracing.h';
+const WQD = 'zephyr/doc/kernel/services/threads/workqueue.rst';
+const TICK = 'zephyr/drivers/timer/cortex_m_systick.c';
 
 P.chapter({ series: __dirname + '/series.json', n: 6 })
   .recall('上回說到，direct ISR 讓向量表那一格直接指向 ISR，由回傳值決定要不要呼叫 <code>z_arm_int_exit</code>。不管哪一種 ISR 都不能等待：<code>k_sem_take</code> 在 ISR 裡只能用 <code>K_NO_WAIT</code>，<code>z_pend_curr</code> 在 ISR 裡直接 <code>k_panic</code>。' +
@@ -26,8 +29,8 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       d: { has: 'K_WORK_DEFINE(demo_work, demo_work_handler);', refs: ['w-h'] },
     },
   })
-  .p(`範例的 handler 只做一件事：給一個信號量，讓等待的 <code>thread_a</code> 知道工作做完了。${r('w-h', '<code>K_WORK_DEFINE</code>')} 定義一個全域的 <code>struct k_work</code>，把 handler 填進去：`,
-     { cite: [KH, 'struct k_work work = Z_WORK_INITIALIZER(work_handler)'] })
+  .p(`範例的 handler 只做一件事：對一個 semaphore 做 give，讓等待的 <code>thread_a</code> 知道工作做完了（<code>sys_trace_named_event</code> 是空的，因為 <code>B9</code> 關掉了 tracing）。${r('w-h', '<code>K_WORK_DEFINE</code>')} 定義一個全域的 <code>struct k_work</code>，把 handler 填進去：`,
+     { cite: [[KH, 'struct k_work work = Z_WORK_INITIALIZER(work_handler)'], [TRC, '#define sys_trace_named_event(name, arg0, arg1)']] })
   .code({
     file: KH, fn: 'struct k_work {', near: 4926,
     skip: [['/* State of the work item.', '*/']],
@@ -137,7 +140,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 's-c', name: '_kernel.ready_q.cache', val: 'sysworkq' },
       { id: 's-cur', name: '_kernel.cpus[0].current', val: 'thread_a（prio 7）' },
     ],
-    caption: '這是呼叫 z_reschedule 前一刻的快照：sysworkq 已被喚醒並寫進 ready_q.cache，但處理器還在低優先級的 thread_a 手上。',
+    caption: '這是呼叫 z_reschedule 前一刻的快照：sysworkq 已被叫醒並寫進 ready_q.cache，但處理器還在低優先級的 thread_a 手上。',
   })
   .conclude('submit_to_queue_locked 設 QUEUED、queue_submit_locked 把 demo_work 接到 pending 尾端並叫醒 sysworkq；這時 sysworkq 已在 ready queue，cache 指向它，但 CPU 還在 thread_a。',
     { proof: '<code>work.c:390</code> 斷點：<code>demo_work.flags</code> = <code>0x4</code>、<code>pending</code> = <code>{0x20000008, 0x20000008}</code>、sysworkq <code>thread_state</code> = <code>0x80</code>、<code>pended_on</code> = <code>0x0</code>、<code>cache</code> = <code>0x20000498</code>、<code>current</code> = <code>0x200000d0</code>' })
@@ -168,7 +171,8 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     file: WORK, fn: 'static void work_queue_main(void *workq_ptr, void *p2, void *p3)', from: '__ASSERT_NO_MSG(handler != NULL);', to: 'SYS_PORT_TRACING_OBJ_FUNC_EXIT(k_work, handler, work);',
     focus: { c: { has: 'handler(work);', refs: ['h-bt'] } },
   })
-  .p(`${r('h-bt', '<code>handler(work)</code>')} 是在 sysworkq 這個執行緒裡執行的：IPSR 是 0，這裡可以等待、可以拿 mutex（互斥鎖，一次只讓一個執行緒持有，Ch7 詳講）。handler 返回後，迴圈清掉 <code>RUNNING</code> 和 <code>BUSY</code>，再回去看 <code>pending</code>；空了就又睡回 <code>notifyq</code>。`)
+  .p(`${r('h-bt', '<code>handler(work)</code>')} 是在 sysworkq 這個執行緒裡執行的：IPSR 是 0，這裡可以等待、可以拿 mutex（互斥鎖，一次只讓一個執行緒持有，Ch8 詳講）。<b>但等待有代價</b>：整個佇列只有 sysworkq 這一個執行緒，handler 返回之前，排在後面的工作都不能執行，而所有用 <code>k_work_submit</code> 的程式都共用這個佇列。handler 返回後，迴圈清掉 <code>RUNNING</code> 和 <code>BUSY</code>，再回去看 <code>pending</code>；空了就又睡回 <code>notifyq</code>。`,
+     { cite: [WQD, 'its queue until the handler function finishes executing.'] })
   .fig({
     type: 'struct', id: 'h1', name: 'demo_work_handler 斷點（GDB，B9）',
     fields: [
@@ -178,7 +182,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { id: 'h-qf', name: 'k_sys_work_q.flags', val: '0x3', note: 'STARTED | BUSY' },
       { id: 'h-bt', name: 'IPSR', val: '0', note: '執行緒模式，不是 ISR' },
     ],
-    caption: '換上 sysworkq 後，IPSR 為 0（一般執行緒模式），demo_work 已從 pending 取下並改標 RUNNING，handler 內可以安全呼叫會等待的 API。',
+    caption: '換上 sysworkq 後，IPSR 為 0（一般執行緒模式），demo_work 已從 pending 取下並改標 RUNNING。handler 內可以呼叫會等待的 API，但後面的工作會跟著一起等。',
   })
   .conclude('z_reschedule 讓優先級 -1 的 sysworkq 搶到 CPU；work_queue_main 取出 demo_work、設 RUNNING、清 QUEUED，在執行緒模式呼叫 demo_work_handler。',
     { proof: '<code>demo_work_handler</code> 斷點：<code>demo_work.flags</code> = <code>0x1</code>、<code>pending</code> 為空、<code>k_sys_work_q.flags</code> = <code>0x3</code>、IPSR = 0、<code>current</code> = <code>0x20000498</code>；<code>bt</code>：<code>demo_work_handler</code> ← <code>work_queue_main (work.c:754)</code> ← <code>z_thread_entry</code>' })
@@ -197,9 +201,11 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   })
   .p(`工作佇列的程式碼本身就考慮到 ISR：判斷「是不是工作執行緒自己送的」時，要先排除 ${r('f-isr', '<code>k_is_in_isr()</code>')}，因為${r('f-hw', '硬體中斷')}經${r('f-vt', '向量表')}與 ${r('f-wr', '<code>_isr_wrapper</code>')} 進來執行 ISR 時，<code>_current</code> 是被打斷的執行緒，可能剛好就是工作執行緒。` +
      `<code>k_work_submit</code> 這條路上只有 spinlock（一種很短的鎖：拿鎖時關中斷，拿不到也不會睡著），沒有任何等待，所以 ISR 可以呼叫它。上回看過，<code>resched</code> 在 ISR 裡回傳 false，<code>z_reschedule</code> 不當場換人；ISR 結束時 ${r('f-ex', '<code>z_arm_exc_exit</code>')} 看到 cache ≠ current，設 PendSV，等所有 ISR 返回後才換成 ${r('f-wq', '<code>sysworkq</code>')} 呼叫 ${r('f-h', '<code>handler(work)</code>')}。`)
+  .p('<code>B10</code> 的入口和上面說的有一點不同。它用的是 SysTick（例外 15），不是外部中斷：向量表第 15 格直接放 <code>sys_clock_isr</code>，不經過 <code>_isr_wrapper</code>。<code>sys_clock_isr</code> 呼叫計時器的到期函式 <code>lab_timer_isr</code>，最後自己呼叫 <code>z_arm_int_exit</code>（上回說過，就是 <code>z_arm_exc_exit</code>）。從 <code>k_work_submit</code> 開始，兩種入口走的路完全相同。',
+     { cite: [TICK, '__attribute__((interrupt("IRQ"))) void sys_clock_isr(void)'] })
   .fig({
     type: 'table', id: 'cmp', title: '同一個 k_work_submit，從執行緒送和從 ISR 送',
-    cols: ['', 'thread_a 送出（B9 實測）', '計時器 ISR 送出（B10 實測）'],
+    cols: ['', 'thread_a 送出（B9）', '計時器 ISR 送出（B10）'],
     rows: [
       { cells: ['<code>k_is_in_isr()</code>', '0（IPSR = 0）', '1（IPSR = 15，SysTick）'] },
       { cells: ['<code>resched()</code>', 'true', 'false'] },
@@ -207,7 +213,19 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { cells: ['誰讓工作執行緒上場', '<code>z_swap</code>', 'ISR 收尾的 <code>z_arm_exc_exit</code>：cache ≠ current 時設 PendSV'], cls: 'hot' },
       { cells: ['handler 什麼時候跑', '<code>k_work_submit</code> 返回之前', '所有 ISR 都返回之後'] },
     ],
-    caption: '執行緒送出時當場透過 z_swap 讓位；ISR 送出時只改好 ready_q.cache，把真正的換人留給中斷收尾的 PendSV。',
+    caption: '執行緒送出時當場透過 z_swap 讓位；ISR 送出時只改好 ready_q.cache，把真正的換人留給中斷收尾的 PendSV。B10 的 IPSR、cache、current 是 GDB 讀到的，其他由原始碼得出。',
+  })
+  .p('從 ISR 送出時，事情分散在三個地方發生。照時間排開，每一列是 <code>B10</code> 上一個 GDB 停點：')
+  .fig({
+    type: 'table', id: 'when', title: '從 ISR 送出一件工作的時間順序（B10，GDB）',
+    cols: ['停在哪裡', 'CPU 正在處理', 'current', '接下來發生的事'],
+    rows: [
+      { cells: ['① <code>lab_timer_isr</code>', '例外 15（SysTick）', 'idle', '呼叫 <code>k_work_submit</code>：工作排進佇列、叫醒 sysworkq'] },
+      { cells: ['② <code>z_arm_exc_exit</code>', '還在同一個 ISR', 'idle；<code>cache</code> 已是 sysworkq', '<code>lab_work.flags</code> 已是 <code>0x4</code>（QUEUED）。cache ≠ current，所以設 PendSV'], cls: 'hot' },
+      { cells: ['③ <code>z_arm_pendsv</code>', '例外 14（PendSV）', 'idle，正要換掉', '存下 idle 的暫存器，換成 sysworkq（Ch4）'], cls: 'hot' },
+      { cells: ['④ <code>lab_work_handler</code>', '沒有例外（IPSR = 0）', 'sysworkq', '在執行緒模式做剩下的事'] },
+    ],
+    caption: '①② 是同一個 ISR，③ 換人，④ 才是執行緒。工作在 ① 就送出了，卻要到 ④ 才開始做。③ 的 current 沒有單獨量，由 ② 和 Ch4 的程式碼推得。',
   })
   .fig({
     type: 'flow', id: 'all', title: '一個中斷的後續工作怎麼被執行（第 1–6 回）',
@@ -239,7 +257,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       cols: ['時間點', 'demo_work.flags', 'pending', 'sysworkq', '誰在跑'],
       rows: [
         { cells: ['送出之前', '<code>0x0</code>', '空', 'PENDING（<code>0x2</code>）睡在 notifyq', 'thread_a'] },
-        { cells: ['<code>z_reschedule</code> 之前', '<code>0x4</code> QUEUED', '<code>demo_work</code>', 'QUEUED（<code>0x80</code>），cache 指向它', 'thread_a'], cls: 'hot' },
+        { cells: ['<code>z_reschedule</code> 之前', '<code>0x4</code> QUEUED', '<code>demo_work</code>', '在 ready queue（<code>0x80</code>），cache 指向它', 'thread_a'], cls: 'hot' },
         { cells: ['handler 裡', '<code>0x1</code> RUNNING', '空', '執行中，IPSR = 0', 'sysworkq'], cls: 'hot' },
         { cells: ['<code>k_sem_take</code> 返回後', '<code>0x0</code>', '空', 'PENDING（<code>0x2</code>）又睡回 notifyq', 'thread_a'] },
       ],

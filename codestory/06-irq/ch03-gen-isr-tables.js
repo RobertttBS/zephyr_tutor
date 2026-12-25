@@ -134,7 +134,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ],
     caption: 'flags 的第 0 位（ISR_FLAG_DIRECT）決定去向：1 進硬體向量表陣列 vt，0 進軟體查表陣列 swt。',
   })
-  .aside('腳本怎麼知道 <code>B8</code> 開了哪些 Kconfig？它讀 <code>zephyr_pre0.elf</code> 的符號表：Zephyr 把每個 <code>CONFIG_*</code> 都放成一個絕對位址符號，值就是設定值（<code>nm</code> 看到 <code>00000001 A CONFIG_GEN_SW_ISR_TABLE</code>）。<code>gen_isr_config</code> 的 <code>check_sym</code> 就是查這張符號表。',
+  .aside('腳本怎麼知道 <code>B8</code> 開了哪些 Kconfig？它讀 <code>zephyr_pre0.elf</code> 的符號表：Zephyr 把每個 <code>CONFIG_*</code> 都放成一個絕對位址符號，值就是設定值（字串設定只記成 1；<code>nm</code> 看到 <code>00000001 A CONFIG_GEN_SW_ISR_TABLE</code>）。<code>gen_isr_config</code> 的 <code>check_sym</code> 就是查這張符號表。',
     { kind: 'deep', title: '進階（可跳過）：腳本從哪裡讀 Kconfig' })
   .conclude('parser 依 flags 把 direct 紀錄放進 vt[irq]、一般紀錄放進 swt[irq]，swt 同一格重複登記會報錯；B8 得到 vt[41]、vt[42] 和 swt[39]、swt[40] 四格有內容。',
     { proof: '產生的 <code>isr_tables.c</code>：向量表最後兩格是 <code>493</code>、<code>537</code>（<code>0x1ed</code>、<code>0x219</code>）；<code>_sw_isr_table</code> 的 <code>/* 39 */</code>、<code>/* 40 */</code> 兩行是 <code>{0xca55e77e, 0x125}</code>、<code>{0xb01dface, 0x101}</code>' })

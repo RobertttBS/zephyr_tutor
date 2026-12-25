@@ -37,13 +37,15 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     title: 'vector_table.S：向量表的開頭',
   })
   .p('先看 <code>.word</code>：它是組譯器指令，不是 CPU 指令，不會被執行。意思是「在這個位置放一個 32 位元（4 bytes）的值」，' +
-     '像 <code>z_arm_reset</code> 這種符號會由組譯器和 linker 換成真實位址。所以向量表只是一張<b>位址表</b>，不是程式。')
+     '像 <code>z_arm_reset</code> 這種符號會由組譯器和 linker（連結器）換成真實位址。所以向量表只是一張<b>位址表</b>，不是程式。')
   .p('一行一行看：')
   .p(`第一，${r('v-msp', '<code>.word z_main_stack + CONFIG_MAIN_STACK_SIZE</code>')} 是第 0 格。` +
      '<code>z_main_stack</code> 是 <code>kernel/init.c</code> 定義的一塊陣列，加上它的大小就是<b>這塊陣列的頂端</b>。' +
      'ARM 的堆疊往低位址長，所以頂端就是空堆疊的起點。', { cite: [INIT, 'K_THREAD_STACK_DEFINE(z_main_stack, CONFIG_MAIN_STACK_SIZE);'] })
-  .p(`第二，${r('v-reset', '<code>.word z_arm_reset</code>')} 是第 1 格，也就是 Reset 向量。CPU 讀完它就跳過去執行。` +
-     '後面的格子是 <b>NMI</b>（不可遮罩的緊急中斷）、<b>HardFault</b>（嚴重硬體錯誤例外）、其他系統例外和各個 <b>IRQ</b>（外部週邊裝置發出的中斷請求）的入口，要等例外發生才會用到。')
+  .p(`第二，${r('v-reset', '<code>.word z_arm_reset</code>')} 是第 1 格，也就是 Reset 向量。CPU 讀完它就跳過去執行。`)
+  .p('第 2 格以後是<b>例外</b>的入口。CPU 暫停目前的程式、改去執行另一段處理程式，這件事叫<b>例外</b>。依來源分成三類：' +
+     '硬體（週邊或計時器）送來的叫<b>中斷</b>，其中週邊送來、有編號的叫外部中斷（<b>IRQ</b>）；程式自己出錯引起的叫 <b>fault</b>；還有幾種是軟體自己要求的（例如 SVC 和 PendSV，第 2 回會看到）。' +
+     '這些格子依序放 <b>NMI</b>（不可遮罩的緊急中斷）、<b>HardFault</b>（嚴重錯誤的 fault）、其他系統例外和各個 IRQ 的入口，要等例外發生才會用到。')
   .fig({
     type: 'memory', id: 'vt', title: 'Flash 位址 0x00000000 起的向量表（B1）',
     regions: [
@@ -124,15 +126,18 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     title: 'reset.S：鎖中斷',
   })
   .p(`${r('t-v6', 'ARMv6-M / ARMv8-M Baseline')} 沒有 BASEPRI 暫存器，只能用 <code>cpsid i</code> 把 <b>PRIMASK</b>（1 位元的總中斷遮罩暫存器，設成 1 就一刀切擋掉所有可設定優先級的中斷）設成 1。` +
-     `${r('t-v7', 'ARMv7-M / ARMv8-M Mainline')} 走另一條路：把 <code>_EXC_IRQ_DEFAULT_PRIO</code> 寫進 <b>BASEPRI</b>，只擋低於門檻的中斷，配合 <b>NVIC</b>（Nested Vectored Interrupt Controller，Cortex-M 內建的中斷控制器，管理每個外部 IRQ 的開關與優先級）分級控管。` +
+     `${r('t-v7', 'ARMv7-M / ARMv8-M Mainline')} 走另一條路：把 <code>_EXC_IRQ_DEFAULT_PRIO</code> 寫進 <b>BASEPRI</b>，只擋優先級數值大於或等於門檻的例外，配合 <b>NVIC</b>（Nested Vectored Interrupt Controller，Cortex-M 內建的中斷控制器，管理每個外部 IRQ 的開關與優先級）分級控管。` +
      '<code>B1</code> 是 Cortex-M3，<code>.config</code> 裡是 <code>CONFIG_ARMV7_M_ARMV8_M_MAINLINE=y</code>，所以走 BASEPRI。')
-  .p('BASEPRI 的意思是「寫入非零值時，優先級數值大於或等於這個值的例外全部擋住」（寫 0 代表關閉遮罩、全部放行）。B1 寫進去的值是 <b>0x20</b>（最小的非零門檻）。這一步只架好門檻：下一回把每個 IRQ 的優先級設成 0x20 之後，一般中斷才真的被擋住。' +
+  .p('IRQ 和大多數例外都有一個可以設定的優先級，<b>數值越小越優先</b>。BASEPRI 的意思是「寫入非零值時，優先級數值大於或等於這個值的例外全部擋住」（寫 0 代表關閉遮罩、全部放行）。B1 寫進去的值是 <b>0x20</b>（最小的非零門檻）。' +
      '可設定優先級的 fault 放在優先級 0，不受影響。',
      { cite: [[EXC, 'assign the highest interrupt priority level (level 0) to processor faults'],
               [EXC, '#define _EXC_IRQ_DEFAULT_PRIO Z_EXC_PRIO(_IRQ_PRIO_OFFSET)'],
               [EXC, '(_EXCEPTION_RESERVED_PRIO + _EXC_SVC_PRIO)'],
               [EXC, '#define Z_EXC_PRIO(pri) (((pri) << (8 - NUM_IRQ_PRIO_BITS)) & 0xff)'],
               ['zephyr/dts/arm/ti/lm3s6965.dtsi', 'arm,num-irq-priority-bits = <3>;']] })
+  .p('這一步<b>只架好門檻</b>。此刻每個 IRQ 的優先級還是復位值 0，比 0x20 更優先，門檻擋不住它們；下一回把 IRQ 的優先級改成 0x20，門檻才有效。' +
+     '在那之前沒有中斷進來，是因為 NVIC 裡還沒有任何 IRQ 被打開。',
+     { cite: ['zephyr/arch/arm/core/cortex_m/irq_init.c', '* not 0, which they have it set to when coming out of reset. This ensures that'] })
   .fig({
     type: 'table', id: 'lock', title: '兩種鎖中斷的方式',
     cols: ['架構', '指令', '擋住什麼', 'B1'],
@@ -140,7 +145,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       { id: 't-v6', cells: ['ARMv6-M / v8-M Baseline', '<code>cpsid i</code>', 'PRIMASK=1：所有可設定優先級的例外', '不適用'], cls: 'dim' },
       { id: 't-v7', cells: ['ARMv7-M / v8-M Mainline', '<code>msr BASEPRI, 0x20</code>', '優先級數值 ≥ 0x20 的例外；優先級 0 的 fault 仍能進來', '<b>使用這條</b>'], cls: 'hot' },
     ],
-    caption: 'exception.h 的註解說明：可設定優先級的 fault 放在最高的優先級 0，一般 IRQ 永遠排在它後面。所以 BASEPRI=0x20 擋不到 fault。',
+    caption: 'exception.h 的註解說明：可設定優先級的 fault 放在最優先的 0，Zephyr 把一般 IRQ 排在它後面（第 2 回設定）。所以 BASEPRI=0x20 擋不到 fault。',
   })
   .aside('0x20 是怎麼來的？<code>_EXC_IRQ_DEFAULT_PRIO</code> = <code>Z_EXC_PRIO(_IRQ_PRIO_OFFSET)</code>。B1 的 <code>_IRQ_PRIO_OFFSET</code> = 1，' +
      'lm3s6965 的 NVIC 只有 3 個優先級位元，所以 <code>1 &lt;&lt; (8-3)</code> = 0x20。',

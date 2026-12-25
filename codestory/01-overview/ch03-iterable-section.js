@@ -70,7 +70,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   // ── 2 ────────────────────────────────────────────────
   .section('讓 semaphore 可以被改寫，初值又不會在斷電後消失', {
     goal: 'k_sem_area 在執行時位於 RAM，初值存在 flash，開機時從 flash 複製到 RAM。',
-    problem: 'semaphore 的 <code>count</code> 每次 take、give 都會變，所以它必須在 RAM 裡。可是 RAM 斷電就清空，初值只能存在 flash。' +
+    problem: 'semaphore 的 <code>count</code> 每次 take、give 都會變，所以它必須在 RAM 裡。可是 RAM 斷電內容就消失，初值只能存在 flash。' +
       '一個變數因此需要<b>兩個位址</b>：一個是執行時的位址（在 RAM），一個是初值的存放位址（在 flash）。而且開機時，要有人在任何程式用到它之前，把初值從 flash 搬到 RAM。' })
   .p('<code>k_sem</code> 這一區是用 <code>ITERABLE_SECTION_RAM_GC_ALLOWED</code> 產生的：')
   .code({
@@ -89,12 +89,13 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .aside('可以把 flash 裡的 <b>LMA</b> 想成「出廠唯讀備份格」，把 RAM 裡的 <b>VMA</b> 想成「開機後真正讀寫的工作桌」。程式裡寫 <code>&amp;thread_a_sem</code> 拿到的永遠是工作桌位址 VMA（<code>0x20000040</code>）；備份格位址 LMA（<code>0x2e44</code>）只有燒錄器和開機搬運程式會看。',
      { kind: 'analogy', title: '雙位址直覺：出廠備份格 vs 開機工作桌',
        limit: '不像一般備份可以隨時還原：開機複製完不會自動同步回 flash，斷電重開機才會再從 flash 搬一次初值；而且沒有 MMU 時，「Virtual」只是 ELF 沿用的欄位名稱，實際就是實體 RAM 位址。' })
-  .p('搬家的工作在開機時做（Ch3 第 2 回會細講）：<code>z_prep_c</code> 呼叫 <code>arch_data_copy()</code>，把整段 data 區從 <code>__data_region_load_start</code>（flash）複製到 <code>__data_region_start</code>（RAM）。<code>k_sem_area</code> 就在這段 data 區裡，所以它跟著被複製，不需要任何 semaphore 專用的程式。',
-     { cite: ['zephyr/arch/common/xip.c', 'arch_early_memcpy(&__data_region_start, &__data_region_load_start,'] })
+  .p('搬家的工作在開機時做（Ch3 第 2 回會細講）：<code>z_prep_c</code> 呼叫 <code>arch_data_copy()</code>，把整段 data 區從 <code>__data_region_load_start</code>（flash）複製到 <code>__data_region_start</code>（RAM）。<code>k_sem_area</code> 就在這段 data 區裡，所以它跟著被複製，不需要任何 semaphore 專用的程式。' +
+     '複製之前，RAM 裡的值不能用：QEMU 上剛好是 0，真實晶片上電時內容不確定。沒有初值的全域變數（<code>.bss</code>）也一樣，由 <code>z_prep_c</code> 呼叫 <code>arch_bss_zero()</code> 清成 0。',
+     { cite: [['zephyr/arch/common/xip.c', 'arch_early_memcpy(&__data_region_start, &__data_region_load_start,'], ['zephyr/arch/arm/core/cortex_m/prep_c.c', 'arch_bss_zero();']] })
   .fig({
     type: 'memory', id: 'lma', title: 'thread_a_sem 的兩個位址',
     states: [
-      { name: '復位時', note: 'flash 裡已經有初值；RAM 還是 0。',
+      { name: '復位時', note: 'flash 裡已經有初值；RAM 還沒有（QEMU 上讀到 0，真實晶片不保證）。',
         regions: [
           { id: 'v-rom', label: 'flash 0x2e44', sub: '40 00 00 20 · 40 00 00 20 · 1 · 1', w: 10, cls: 'info' },
           { id: 'v-gap', label: '⋯', w: 2, cls: 'dim' },
@@ -109,11 +110,23 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ],
     caption: 'flash 那份只在開機時被讀一次；之後程式用的都是 RAM 那份，flash 那份不再被讀。',
   })
+  .p('把上一回和這一節接起來，<code>thread_a_sem</code> 的 4 個 word 是分三次填好的：')
+  .fig({
+    type: 'table', id: 'when',
+    cols: ['時刻', '誰做的', 'head / tail', 'count / limit', '內容在哪裡'],
+    rows: [
+      { id: 'wh-cc', cells: ['編譯完 <code>main.c.obj</code>', '編譯器', '0 / 0，附兩筆「待填位址」', '1 / 1', '.o 的區段'] },
+      { id: 'wh-ld', cells: ['連結完 <code>zephyr.elf</code>', '連結器', '<code>0x20000040</code> / <code>0x20000040</code>', '1 / 1', 'flash <code>0x2e44</code>'], cls: 'info' },
+      { id: 'wh-rst', cells: ['復位', '—', '還沒有初值', '還沒有初值', 'RAM <code>0x20000040</code>'], cls: 'dim' },
+      { id: 'wh-cp', cells: ['<code>arch_data_copy</code> 之後', '開機程式', '<code>0x20000040</code> / <code>0x20000040</code>', '1 / 1', 'RAM <code>0x20000040</code>'], cls: 'hot' },
+    ],
+    caption: '編譯器填得出 1 / 1，填不出位址；連結器補上位址，但只寫進 flash 那一份；開機程式才把整份搬到 RAM。',
+  })
   .aside('data 區的 LMA 從 <code>0x2e04</code> 開始，對應 VMA <code>0x20000000</code>。<code>k_sem_area</code> 在 VMA <code>0x20000040</code>，偏移 0x40，所以 LMA 是 <code>0x2e04 + 0x40 = 0x2e44</code>。' +
      '<br>「flash 那份不再被讀」用 GDB 量過：對 <code>0x2e44</code> 起的 32 B 設 <code>rwatch</code>，第一次觸發在 <code>arch_data_copy</code> 呼叫的 <code>memcpy</code>。從 <code>z_cstart</code> 到第 20 次 <code>k_sem_take</code>，沒有再觸發（<code>verify/ch01-flash.gdb</code>）。',
      { kind: 'deep' })
   .conclude('k_sem_area 的 VMA 在 RAM 0x20000040、LMA 在 flash 0x2e44；開機時 arch_data_copy 把它連同整段 data 區一起從 flash 複製到 RAM。',
-    { proof: '<code>.map</code>：<code>k_sem_area 0x20000040 0x20 load address 0x00002e44</code>。GDB：<code>z_arm_reset</code> 時 <code>x/4wx 0x20000040</code> → <code>0 0 0 0</code>；停在 <code>main</code> 時 → <code>0x20000040 0x20000040 0x1 0x1</code>，和 <code>x/4wx 0x2e44</code> 相同' })
+    { proof: '<code>.map</code>：<code>k_sem_area 0x20000040 0x20 load address 0x00002e44</code>。GDB：<code>z_arm_reset</code> 時 <code>x/4wx 0x20000040</code> → <code>0 0 0 0</code>（QEMU）；停在 <code>main</code> 時 → <code>0x20000040 0x20000040 0x1 0x1</code>，和 <code>x/4wx 0x2e44</code> 相同' })
 
   // ── 3 ────────────────────────────────────────────────
   .section('用頭尾兩個符號走訪整排物件', {
@@ -130,8 +143,10 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     },
   })
   .p(`前兩行用 <code>extern</code> 宣告頭尾兩個符號，型別是「這種結構的陣列」。連結器定義的符號沒有型別，C 這邊宣告成什麼，編譯器就怎麼用它。` +
-     `接著是一個普通的 for 迴圈：${r('w-start', '從 <code>_k_sem_list_start</code> 開始')}，${r('w-end', '小於 <code>_k_sem_list_end</code> 就繼續')}，每次 <code>iterator++</code> 前進一個 <code>sizeof(type)</code>。` +
-     '這要成立，有一個前提：<b>陣列裡的元素之間沒有空隙</b>。上一回的 <code>Z_DECL_ALIGN(type)</code> 讓每個變數按結構本身的對齊方式對齊，<code>struct k_sem</code> 是 16 B、對齊 4，所以頭尾相接剛好沒有空隙。')
+     `接著是一個 for 迴圈：${r('w-start', '從 <code>_k_sem_list_start</code> 開始')}，${r('w-end', '小於 <code>_k_sem_list_end</code> 就繼續')}，每次 <code>iterator++</code> 前進一個 <code>sizeof(type)</code>。`)
+  .p('中間那個 <code>({ … })</code> 是 GCC 的擴充語法（statement expression）：把幾行程式包成一個運算式，值是最後一行的結果。這裡先用 <code>__ASSERT</code> 檢查指標沒有超過尾端，再回傳「<code>iterator</code> 小於尾端嗎」。<code>B7</code> 沒開 <code>CONFIG_ASSERT</code>，那個檢查展開成 <code>((void)0)</code>。拿掉它，就是 <code>for (it = start; it &lt; end; it++)</code>。',
+     { cite: ['zephyr/include/zephyr/sys/__assert.h', '#define __ASSERT(test, ...)   ((void)0)'] })
+  .p('這要成立，有一個前提：<b>陣列裡的元素之間沒有空隙</b>。上一回的 <code>Z_DECL_ALIGN(type)</code> 讓每個變數按結構本身的對齊方式對齊，<code>struct k_sem</code> 是 16 B、對齊 4，所以頭尾相接剛好沒有空隙。')
   .fig({
     type: 'queue', id: 'walk',
     slots: [
@@ -160,7 +175,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .verify('<p>對照本回的 done：</p><ol>' +
     '<li><b>按名字排序</b>：.o 檔裡 thread_b_sem_ 在前；<code>.map</code> 裡 thread_a_sem 在 <code>0x20000040</code>、thread_b_sem 在 <code>0x20000050</code>。</li>' +
     '<li><b>兩個 16 B</b>：<code>k_sem_area</code> 大小 <code>0x20</code>；GDB 算出元素個數 2。</li>' +
-    '<li><b>flash 到 RAM</b>：<code>load address 0x00002e44</code>；復位時 RAM 為 0，進 <code>main</code> 時 RAM 等於 flash 那份。</li>' +
+    '<li><b>flash 到 RAM</b>：<code>load address 0x00002e44</code>；復位時 RAM 還沒有初值（QEMU 上是 0），進 <code>main</code> 時 RAM 等於 flash 那份。</li>' +
     '<li><b>頭尾符號</b>：<code>nm</code> → <code>20000040 D _k_sem_list_start</code>、<code>20000060 D _k_sem_list_end</code>。</li></ol>')
   .next('semaphore 只是被動的資料：初值填好、位置排好，就能用了。執行緒不一樣，它要有堆疊、要被放進 ready queue，還要有人讓它開始跑。下一回，我們看 <code>K_THREAD_DEFINE</code> 怎麼用同一套 iterable section，讓 thread_b 在沒有任何人呼叫建立函式的情況下，開機後自己開始跑。')
   .emit();

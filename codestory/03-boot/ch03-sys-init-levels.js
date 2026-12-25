@@ -61,7 +61,11 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     focus: { name: { has: '".z_init_" #level "_P_" STRINGIFY(prio) "_SUB_" STRINGIFY(sub_prio)"_")))', refs: ['e-sec'] } },
   })
   .p('section 名字是把三個參數直接拼成字串。<code>SYS_INIT(uart_stellaris_init, PRE_KERNEL_1, 50)</code> 會得到 ' +
-     '<code>.z_init_PRE_KERNEL_1_P_50_SUB_0_</code>。<b>等級和優先級就寫在 section 名字裡。</b>')
+     '<code>.z_init_PRE_KERNEL_1_P_50_SUB_0_</code>。<b>等級和優先級就寫在 section 名字裡。</b>' +
+     '這裡的 50 是 init 優先級，只決定初始化的先後，和中斷優先級、執行緒優先級無關。')
+  .p('這個例子的 <code>uart_stellaris_init</code> 在 <code>soc_config.c</code>，工作是打開 UART 的時脈（週邊要有時脈訊號才會運作）。' +
+     '<b>UART</b>（序列埠）是晶片上一次送一個字元的週邊，<code>printk</code> 的字就從它出去；console（主控台）就是印字用的那一個 UART。',
+     { cite: [SOC, 'SYS_INIT(uart_stellaris_init, PRE_KERNEL_1, CONFIG_KERNEL_INIT_PRIORITY_DEVICE);'] })
   .fig({
     type: 'struct', id: 'ent', name: 'struct init_entry（init.h）',
     fields: [
@@ -82,6 +86,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .section('讓驅動裝置也能被初始化', {
     goal: '確認驅動裝置用同一套機制登記。',
     problem: 'SYS_INIT 只涵蓋單純函式，裝置有自己的資料結構，要看它怎麼接上同一個機制。' })
+  .p('先認識一個詞。<b>devicetree</b> 是描述硬體的文字檔，列出這塊板子有哪些週邊、位址是多少；每個週邊是一個<b>節點</b>。' +
+     '建置時，工具會把它換成 C 巨集。細節在 Ch2，現在只要知道每個節點都有一個編號就夠了。')
   .p('<code>B1</code> 的 UART 驅動沒有寫 <code>SYS_INIT</code>，而是用 <code>DEVICE_DT_INST_DEFINE</code> 宣告裝置。這個巨集最後會展開到這裡：')
   .code({
     file: DH, fn: '#define Z_DEVICE_INIT_ENTRY_DEFINE(node_id, dev_id, level, prio)', title: 'Z_DEVICE_INIT_ENTRY_DEFINE（節錄）',
@@ -101,8 +107,10 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     file: UART, fn: 'DEVICE_DT_INST_DEFINE(n, uart_stellaris_init, NULL, &uart_stellaris_dev_data_##n,',
     end: 'CONFIG_SERIAL_INIT_PRIORITY, (void *)&uart_stellaris_driver_api);',
     focus: { lvl: { has: '&uart_stellaris_dev_cfg_##n, PRE_KERNEL_1,', refs: ['d-row'] } },
-    title: 'uart_stellaris.c：每個 UART 實例的裝置定義',
+    title: 'uart_stellaris.c：每一個 UART 各定義一個裝置',
   })
+  .p('注意這裡的 <code>uart_stellaris_init</code> 是驅動檔案 <code>uart_stellaris.c</code> 裡的另一個 <code>static</code> 函式，工作是設定 UART。它只是和 <code>soc_config.c</code> 的那一個同名。',
+     { cite: [UART, 'static int uart_stellaris_init(const struct device *dev)'] })
   .fig({
     type: 'table', id: 'b1', title: 'B1 的三個 UART 裝置變成哪三個 section',
     cols: ['devicetree 節點', '相依序號', 'section 名字'],
@@ -113,7 +121,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ],
     caption: '優先級 50 來自 CONFIG_SERIAL_INIT_PRIORITY=50。序號來自 build/zephyr/include/generated/zephyr/devicetree_generated.h 開頭的相依順序表。',
   })
-  .aside('<code>B1</code> 開了 <code>UART_STELLARIS_PORT_0/1/2</code> 三個埠，所以有三個 UART 實例。' +
+  .aside('<code>B1</code> 開了 <code>UART_STELLARIS_PORT_0/1/2</code> 三個埠，所以有三個 UART 裝置。' +
      '查法：在 <code>build/zephyr/zephyr.map</code> 搜尋 <code>.z_init_</code>，每一行就是一個 init_entry。', { kind: 'note', title: '小提醒' })
   .conclude('裝置也產生 init_entry，但 init_fn 為 NULL、dev 指向裝置，sub_prio 用 devicetree 相依序號，讓被依賴的裝置排在前面。',
     { proof: '<code>zephyr.map</code> 有 <code>.z_init_PRE_KERNEL_1_P_50_SUB_00018_</code>、<code>_00019_</code>、<code>_00022_</code> 三個裝置項目；<code>x/16wx &amp;__init_start</code> 前三組都是 init_fn=0、dev≠0' })
@@ -155,7 +163,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     caption: '8 個 init_entry 緊緊排成一個陣列（格子名稱是簡稱，完整名稱見本回驗收的表）。EARLY 是空的，所以 __init_EARLY_start 和 __init_PRE_KERNEL_1_start 是同一個位址。',
   })
   .p('結果就是上圖：所有等級的 init_entry 在 Flash 裡排成<b>一個連續的陣列</b>，等級之間用符號隔開。' +
-     '<code>B1</code> 的 SMP 等級也是空的，<code>__init_SMP_start</code> 和 <code>__init_end</code> 也是同一個位址。')
+     '<code>B1</code> 的 SMP 等級也是空的（SMP 就是多核：一顆晶片有好幾個 CPU 同時跑同一個核心，<code>B1</code> 只有一個），<code>__init_SMP_start</code> 和 <code>__init_end</code> 也是同一個位址。')
   .aside('用 nm 看符號：<code>arm-zephyr-eabi-nm -n build/zephyr/zephyr.elf | grep __init_</code> → ' +
      '<code>20ac __init_EARLY_start</code>、<code>20ac __init_PRE_KERNEL_1_start</code>、<code>20d4 __init_PRE_KERNEL_2_start</code>、' +
      '<code>20dc __init_POST_KERNEL_start</code>、<code>20e4 __init_APPLICATION_start</code>、<code>20ec __init_end</code>。' +
@@ -203,8 +211,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     { proof: '<code>x/16wx &amp;__init_start</code>：前三組 <code>{0, 0x2124…}</code> 是裝置，第四組 <code>{0x901, 0}</code> 是函式，與 dev 判斷的兩條路一致' })
 
   // ── 5 ────────────────────────────────────────────────
-  .section('讓同一優先級也有固定順序', {
-    goal: '同一等級、同一優先級的項目，也有固定的先後順序。',
+  .section('同一優先級時，讓裝置排在前面', {
+    goal: '同一等級、同一優先級時，知道裝置和 <code>SYS_INIT</code> 誰先跑。',
     problem: '第 3 節的 <code>SORT</code> 讓優先級小的排前面。但 <code>B1</code> 的 PRE_KERNEL_1 有 4 個項目優先級都是 50：' +
       '3 個 UART 裝置和 1 個 SYS_INIT。它們的名字只差在 <code>SUB_</code> 後面，誰先跑？' })
   .p('這 4 個項目的 section 名字，照 linker 排好的順序列出來：')
@@ -248,7 +256,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
         { id: 'o1', cells: ['1', 'PRE_KERNEL_1', '<code>P_50_SUB_00018_</code>', 'UART0 裝置 init'], cls: 'meta' },
         { id: 'o2', cells: ['2', 'PRE_KERNEL_1', '<code>P_50_SUB_00019_</code>', 'UART1 裝置 init'], cls: 'meta' },
         { id: 'o3', cells: ['3', 'PRE_KERNEL_1', '<code>P_50_SUB_00022_</code>', 'UART2 裝置 init'], cls: 'meta' },
-        { id: 'o4', cells: ['4', 'PRE_KERNEL_1', '<code>P_50_SUB_0_</code>', '<code>uart_stellaris_init</code>（打開 UART 時脈）'], cls: 'hot' },
+        { id: 'o4', cells: ['4', 'PRE_KERNEL_1', '<code>P_50_SUB_0_</code>', '<code>uart_stellaris_init</code>（soc_config.c：打開 UART 時脈）'], cls: 'hot' },
         { id: 'o5', cells: ['5', 'PRE_KERNEL_1', '<code>P_60_SUB_0_</code>', '<code>uart_console_init</code>'] },
         { id: 'o6', cells: ['6', 'PRE_KERNEL_2', '<code>P_0_SUB_0_</code>', '<code>sys_clock_driver_init</code>（SysTick）'] },
       ],

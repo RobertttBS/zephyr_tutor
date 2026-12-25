@@ -161,11 +161,11 @@
             { "text": "先做 give，但它找不到 high", "misconception": "以為要換人完成，high 才算排進隊伍", "why": "high 在進入 `arch_swap` 之前就排好隊了，狀態已經是 PENDING。換人還沒做，give 也找得到它。" },
             { "text": "先做 give，而且它找得到 high", "correct": true, "why": "SysTick 優先級比 PendSV 高，會先執行。這時 high 已經是 PENDING，排在隊伍裡，叫醒不會落空。" }
           ],
-          "evidence": ["它的優先級比 PendSV 高，會搶在換人之前執行", "就算這個 ISR 呼叫 k_sem_give，它也找得到 high"]
+          "evidence": ["它的中斷優先級比 PendSV 高，會搶在換人之前執行", "就算這個 ISR 呼叫 k_sem_give，它也找得到 high"]
         }
       ],
       "reteach": "想像你在關著門的辦公室裡準備交班。你先把名字寫上候補名單，再按鈴請人來接班，最後才開門。門不開，連來接班的人也進不來，所以開門這一步不能省。門也不能提早開，要等名單寫好。可以想一想：開門後第一個走進來的人，會看到名單上有什麼？比喻到這裡為止：真正的門是 BASEPRI，按鈴是掛起 PendSV。",
-      "deeper": { "q": "第 1 節的 main 會錯過叫醒，這一節的 high 不會。兩者差在哪裡？", "a": "差在 ISR 最早能進來的時間。main 在檢查和睡著之間中斷是開著的，ISR 進來時它還沒睡。high 從檢查 count 到排好隊，中斷都關著，ISR 最早也要等它排好隊才進得來，所以 give 找得到人。" }
+      "deeper": { "q": "第 1 節的 main 會錯過叫醒，這一節的 high 不會。兩者差在哪裡？", "a": "差在 ISR 最早能進來的時間。main 在檢查和睡著之間中斷是開著的，ISR 進來時它還沒睡。high 從檢查 count 到排好隊，中斷都關著，ISR 最早也要等它排好隊才進得來，這時的 give 找得到人。在上鎖之前就來的 give，沒有別人在等時只把 count 加 1，high 檢查時直接拿走，不用睡。" }
     }
   ]
 }

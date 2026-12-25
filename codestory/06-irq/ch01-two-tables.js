@@ -10,6 +10,7 @@ const LCMD = 'build-isr/zephyr/linker.cmd';
 const SWT = 'zephyr/include/zephyr/sw_isr_table.h';
 const TAGS = 'zephyr/include/zephyr/linker/section_tags.h';
 const SECT = 'zephyr/include/zephyr/linker/sections.h';
+const TEST = 'zephyr/tests/arch/common/gen_isr_table/src/main.c';
 
 // 0x0 起的整張向量表（GDB 在 main 讀到的值）
 const VEC = [
@@ -30,7 +31,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     goal: 'CPU 收到第 n 號例外時，自己去向量表第 n 格拿一個位址，跳過去執行。',
     problem: '<b>中斷</b>是硬體送給 CPU 的「有事發生了」信號，例如計時器到期、UART 收到一個字元。CPU 必須立刻放下手上的程式，去跑處理這件事的函式，這個函式叫 <b>ISR</b>（interrupt service routine）。' +
       '可是硬體不認得 C 的函式名稱，它只知道「第幾號例外來了」。所以需要一張以號碼為索引、內容是函式位址的陣列，而且放在 CPU 找得到的地方。' })
-  .p('Cortex-M 把所有會打斷程式的事件統稱為<b>例外</b>（exception），每一種有一個號碼：1 是復位、14 是 PendSV、15 是 SysTick，16 以後是外部中斷。Ch3 第 1 回看過這張表的前兩格；這裡把前 16 格一次看完：')
+  .p('Cortex-M 把所有會打斷程式的事件統稱為<b>例外</b>（exception），每一種有一個號碼：1 是復位、14 是 PendSV、15 是 SysTick，16 以後是外部中斷。Ch3 第 1 回看過這張表的前兩格；這裡把前 16 格一次看完（灰色的行在 <code>B8</code> 沒有編譯，不佔格子）：')
   .code({
     file: VT, fn: 'SECTION_SUBSEC_FUNC(exc_vector_table,_vector_table_section,_vector_table)', end: '#endif /* CONFIG_CPU_CORTEX_M_HAS_SYSTICK */',
     from: '.word z_main_stack + CONFIG_MAIN_STACK_SIZE',
@@ -93,7 +94,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   .p(`43 格裡，前 41 格都是 ${r('q-0', '<code>_isr_wrapper</code>')}，最後兩格是兩個數字：${r('q-41', '493')}（<code>0x1ed</code>）和 ${r('q-42', '537')}（<code>0x219</code>），正好是 <code>isr2</code>、<code>isr1</code> 的位址 +1。` +
      `宣告裡的 ${r('q-all', '<code>__irq_vector_table</code>')} 是一個屬性巨集，把這個陣列放進名為 <code>.gnu.linkonce.irq_vector_table</code> 的 section。`,
      { cite: [[TAGS, '#define __irq_vector_table'], [SECT, '#define _IRQ_VECTOR_TABLE_SECTION_SYMS']] })
-  .p('接著由 linker script 決定位置。下面是 <code>B8</code> 實際用的 linker script：先放 <code>vector_table.S</code> 的 16 格，緊接著放這個 section。')
+  .p('接著由 linker script（寫給連結器 linker 看的排列規則）決定位置。下面是 <code>B8</code> 實際用的 linker script：先放 <code>vector_table.S</code> 的 16 格，緊接著放這個 section。')
   .code({
     file: LCMD, fn: '_vector_start = .;', end: ' _vector_end = .;',
     focus: {
@@ -156,7 +157,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
      `注意第 ${r('e-41', '41、42 格')} 也是 spurious：這兩個中斷的向量直接指向 ISR，根本不會來查這張表。`,
      { cite: [SWT, 'void z_irq_spurious(const void *unused);'] })
   .aside('<code>B1</code> 的 <code>_sw_isr_table</code> 是 <code>const</code>，放在 flash（<code>nm</code> 標 <code>R</code>，<code>0x2140</code>）。<code>B8</code> 的測試程式開了 <code>CONFIG_DYNAMIC_INTERRUPTS</code>（執行期也能登記 ISR），它會 select <code>CONFIG_SRAM_SW_ISR_TABLE</code>，表就改放 RAM（<code>0x2000003c</code>），' +
-    '開機時和其他 <code>.data</code> 一起從 flash 的 <code>0x56c4</code> 複製過來。所以在 <code>z_arm_reset</code> 讀這張表是全 0，到 <code>main</code> 才有內容。第 37、38 格就是 dynamic 測試在執行期填的，本系列不追。',
+    '開機時和其他 <code>.data</code> 一起從 flash 的 <code>0x56c4</code> 複製過來。所以在 <code>z_arm_reset</code> 讀這張表是全 0，到 <code>main</code> 才有內容。第 37、38 格就是 dynamic 測試在執行期填的，本章不追。',
     { kind: 'deep', title: '進階（可跳過）：為什麼 B8 的這張表在 RAM' })
   .conclude('_sw_isr_table 每格 8 B 的 {arg, isr}，以 IRQ 號碼為索引；B8 第 39、40 格是 isr4、isr3 和它們的參數，其他都是 z_irq_spurious。',
     { proof: '<code>p/x _sw_isr_table[39]</code> → <code>{arg = 0xca55e77e, isr = 0x125}</code>；<code>[40]</code> → <code>{0xb01dface, 0x101}</code>；<code>[41]</code> → <code>{0x0, 0x34e1}</code>；<code>sizeof(_sw_isr_table)</code> = 344 = 43 × 8' })
@@ -185,6 +186,19 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     caption: '上面那條路多跑一個共用入口和一次查表，換來每個 ISR 都能帶參數；下面那條路少了這些步驟，ISR 沒有參數（第 5 回）。',
   })
   .p(`<b>NVIC</b>（Nested Vectored Interrupt Controller）是 Cortex-M 內建的中斷控制器，負責記錄哪些${r('hw', '外部中斷')}開著、優先級多少、目前有沒有在等。它決定讓哪個中斷進 CPU；進來之後先讀${r('vec', '向量表第 16 + n 格')}，再分流走 ${r('wrap', '<code>_isr_wrapper</code>')} → ${r('swt', '<code>_sw_isr_table[n]</code>')} → ${r('reg', '帶參數的 ISR')}，或直接跳進 ${r('dir', 'direct ISR')}。`)
+  .p('到這裡，同一個中斷有好幾個數字：IRQ 號碼、例外號碼、兩張表的格子。後面幾回會一直用到 <code>B8</code> 的這 4 個 ISR，先把它們排在一起。注意順序是反的：測試程式從最後一號往回分配，所以 <code>isr1</code> 拿到最大的 42 號，<code>isr2</code> 是 41 號，依此類推：',
+     { cite: [TEST, '(TEST_NUM_IRQS - ((offset) + 1))'] })
+  .fig({
+    type: 'table', id: 'four', title: 'B8 的 4 個 ISR，各自的號碼和格子',
+    cols: ['ISR', 'IRQ 號碼 n', '例外號碼 16 + n', '向量表第 16 + n 格', '<code>_sw_isr_table</code> 第 n 格'],
+    rows: [
+      { cells: ['<code>isr1</code>（direct）', '42', '58', '<code>isr1</code>', '<code>z_irq_spurious</code>，用不到'] },
+      { cells: ['<code>isr2</code>（direct）', '41', '57', '<code>isr2</code>', '<code>z_irq_spurious</code>，用不到'] },
+      { cells: ['<code>isr3</code>', '40', '56', '<code>_isr_wrapper</code>', '{<code>0xb01dface</code>, <code>isr3</code>}'], cls: 'hot' },
+      { cells: ['<code>isr4</code>', '39', '55', '<code>_isr_wrapper</code>', '{<code>0xca55e77e</code>, <code>isr4</code>}'], cls: 'hot' },
+    ],
+    caption: '查向量表要加 16，查 _sw_isr_table 不加。看到 55 就想到 IRQ 39、isr4；看到 58 就想到 IRQ 42、isr1。',
+  })
   .conclude('外部中斷有兩條路：向量指向 _isr_wrapper 的，查 _sw_isr_table 呼叫帶參數的 ISR；向量直接指向 ISR 的，跳過查表。B8 的 IRQ 39、40 走前者，41、42 走後者。',
     { proof: '<code>_irq_vector_table[39]</code> = <code>0x10dd</code>（<code>_isr_wrapper</code>+1）且 <code>_sw_isr_table[39].isr</code> = <code>isr4</code>+1；<code>_irq_vector_table[42]</code> = <code>0x219</code>（<code>isr1</code>+1）且 <code>_sw_isr_table[42]</code> = spurious' })
 

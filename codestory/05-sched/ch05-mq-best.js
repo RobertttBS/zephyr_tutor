@@ -27,11 +27,25 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   })
   .p(`迴圈走過 bitmask 的每一個字。${r('b-chk', '這個字不是 0')}，就用 ${r('b-ctz', '<code>TRAILING_ZEROS</code>')} 找出最低的 1，加上前面字的位元數。` +
      `<code>B7</code> 只有一個字，所以迴圈只跑一次，結果就是 ctz。全部都是 0 時回傳 ${r('b-none', '31')}，也就是 idle 優先級那一格。`)
+  .p('方向很容易弄反，先看一張尺。左邊是第 31 位，<b>越靠右，格號越小，越重要</b>，所以要找的是最靠右的那個 1：')
+  .fig({
+    type: 'memory', id: 'ruler', title: 'bitmask = 0x810000 的 32 個位元（左邊是第 31 位）',
+    regions: [
+      { id: 'u-31', label: '第 31 位', sub: '0（idle 那格）', w: 5, cls: 'free' },
+      { id: 'u-h', label: '第 30–24 位', sub: '0', w: 5, cls: 'free' },
+      { id: 'u-23', label: '第 23 位', sub: '1（thread_a、b）', w: 6, cls: 'data' },
+      { id: 'u-m', label: '第 22–17 位', sub: '0', w: 5, cls: 'free' },
+      { id: 'u-16', label: '第 16 位', sub: '1（main）', w: 5, cls: 'hot' },
+      { id: 'u-lo', label: '第 15–0 位', sub: '16 個 0', w: 8, cls: 'ok' },
+    ],
+    spans: [ { id: 'u-ctz', label: 'ctz = 16', from: 'u-lo', to: 'u-lo', side: 'bottom' } ],
+    caption: '最靠右的 1 是第 16 位，它右邊有 16 個 0，所以 ctz = 16，就是 main 的格號。寬度只是示意。',
+  })
   .fig({
     type: 'table', id: 'ex', title: 'B7 的三個 bitmask 值',
     cols: ['bitmask', '二進位（第 31 位 … 第 0 位）', '最低的 1', '回傳的格號'],
     rows: [
-      { id: 'b-ctz', cells: ['<code>0x810000</code>', '…<b>1</b>000 0000 <b>1</b>000 0000 0000 0000', '第 16 位', '<b>16</b>（main）'] },
+      { id: 'b-ctz', cells: ['<code>0x810000</code>', '…<b>1</b>000 000<b>1</b> 0000 0000 0000 0000', '第 16 位', '<b>16</b>（main）'] },
       { id: 'b-chk', cells: ['<code>0x800000</code>', '…<b>1</b>000 0000 0000 0000 0000 0000', '第 23 位', '<b>23</b>（thread_a、thread_b）'], cls: 'hot' },
       { id: 'b-none', cells: ['<code>0x0</code>', '全 0', '沒有', '<b>31</b>（空格，交給 idle）'] },
     ],
@@ -62,7 +76,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { id: 'i-clz', cells: ['<code>clz r3, r3</code>', '<code>0x100</code> → 23', '<code>__builtin_ctz</code>'], cls: 'hot' },
       { id: 'i-str', cells: ['<code>str.w r3, [r0, #284]</code>', '寫進 <code>cached_queue_index</code>', '<code>pq-&gt;cached_queue_index = …</code>'] },
     ],
-    caption: '<code>x == 0</code> 的檢查和迴圈的檢查是同一件事，編譯器只留下一條 cbz（原始碼註解預告過這件事）。offset 284 是 <code>cached_queue_index</code> 在 <code>_kernel</code> 裡的位置。',
+    caption: '<code>x == 0</code> 的檢查和迴圈的檢查是同一件事，編譯器只留下一條 cbz（原始碼註解預告過這件事）。<code>bic.w</code> 只改暫存器；它和 <code>cbz</code> 之間還有一條 <code>str r3, [r2, #24]</code>，把新的 bitmask 寫回記憶體，表裡省略。offset 284 是 <code>cached_queue_index</code> 在 <code>_kernel</code> 裡的位置。',
   })
   .p('用 main 結束時的 <code>0x800000</code> 走一次：它只有第 23 位是 1，後面有 23 個 0。<code>rbit</code> 把第 k 位搬到第 31−k 位，那個 1 移到第 8 位，原本後面的 23 個 0 變成前面的 23 個 0；<code>clz</code> 數到的就是 23。')
   .fig({
@@ -73,7 +87,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
         { id: 'f-one', label: '第 23 位', sub: '1', w: 3, cls: 'hot' },
         { id: 'f-lo', label: '第 22–0 位', sub: '23 個 0', w: 23, cls: 'ok' },
       ], spans: [ { id: 'f-want', label: 'ctz = 後面 23 個 0', from: 'f-lo', to: 'f-lo', side: 'bottom' } ] },
-      { name: 'rbit 後：0x100', note: '顛倒後，原本後面的 23 個 0 跑到最前面，clz 從第 31 位往下數，數到 23。', regions: [
+      { name: 'rbit 後：0x100', note: '顛倒後，原本在右邊的 23 個 0 跑到最左邊，clz 從第 31 位往下數，數到 23。', regions: [
         { id: 'f-lo', label: '第 31–9 位', sub: '23 個 0', w: 23, cls: 'ok' },
         { id: 'f-one', label: '第 8 位', sub: '1', w: 3, cls: 'hot' },
         { id: 'f-hi', label: '第 7–0 位', sub: '8 個 0', w: 8, cls: 'data' },
@@ -101,7 +115,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     note: '單核的 <code>B7</code> 沒有定義 <code>CONFIG_SMP</code>，所以編譯 <code>#else</code> 那一行，直接讀 <code>cached_queue_index</code>。<code>#ifdef CONFIG_SMP</code> 那一行每次重算，不編譯。',
   })
   .p(`單核時（<code>B7</code> 沒有 <code>CONFIG_SMP</code>）直接讀 ${r('c-ci', '<code>cached_queue_index</code>')}，取那一格的 ${r('c-head', '串列頭')}。` +
-     `串列頭是嵌在 <code>struct k_thread</code> 裡的 <code>qnode_dlist</code>，用 ${r('c-ret', '<code>CONTAINER_OF</code>')} 減掉它在結構裡的位置，就回到執行緒本身。SMP 時沒有快取，每次都呼叫 <code>z_priq_mq_best_queue_index</code>。`)
+     `串列頭是嵌在 <code>struct k_thread</code> 裡的 <code>qnode_dlist</code>，用 ${r('c-ret', '<code>CONTAINER_OF</code>')} 減掉它在結構裡的位置，就回到執行緒本身。多核（SMP）時沒有快取，每次都呼叫 <code>z_priq_mq_best_queue_index</code>。`)
   .fig({
     type: 'struct', id: 'pick', name: 'thread_b 入口時 next_up 走的三步（GDB）',
     fields: [
@@ -133,14 +147,15 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .fig({
     type: 'memory', id: 'empty', title: 'idle 入口時的 ready queue（GDB）',
     regions: [
+      { id: 'e-idle', label: 'ready_q.cache', sub: 'idle', w: 6, cls: 'hot' },
       { id: 'e-q16', label: 'queues[16]', sub: '空', w: 5, cls: 'free' },
       { id: 'e-q23', label: 'queues[23]', sub: '空', w: 5, cls: 'free' },
       { id: 'e-q31', label: 'queues[31]', sub: '空（指回自己）', w: 8, cls: 'free' },
       { id: 'e-bm', label: 'bitmask', sub: '0x0', w: 4, cls: 'meta' },
       { id: 'e-ci', label: 'cached_queue_index', sub: '31', w: 6, cls: 'info' },
     ],
-    ptrs: [ { id: 'e-idle', label: 'cache = idle', at: 'e-q31' } ],
-    caption: 'thread_a 在睡（state 0x04），thread_b 在等信號量（0x02），兩個都不在 ready queue。',
+    ptrs: [ { id: 'e-head', label: '取這一格的排頭 → NULL', at: 'e-q31' } ],
+    caption: '第 31 格是空的，idle 不在裡面；cache 裡的 idle 是 next_up 最後一行補上的。thread_a 在睡（state 0x04），thread_b 在等 semaphore（0x02），兩個都不在 ready queue。',
   })
   .conclude('bitmask 全 0 時格號是永遠空著的 31，z_priq_mq_best 回傳 NULL，next_up 換成 idle；B7 兩個應用執行緒都停下時 cache 是 idle。',
     { proof: '停在 <code>idle</code>：<code>bitmask</code> = <code>0x0</code>、<code>cached_queue_index</code> = 31、<code>queues[31]</code> head = <code>0x200004ec</code>（自己）、<code>_kernel.ready_q.cache</code> = <code>0x200001b0 &lt;z_idle_threads&gt;</code>；thread_a state <code>0x4</code>、thread_b <code>0x2</code>' })

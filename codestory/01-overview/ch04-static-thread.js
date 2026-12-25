@@ -61,7 +61,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   // ── 2 ────────────────────────────────────────────────
   .section('把建立執行緒需要的參數全部寫進 flash', {
     goal: '_k_thread_data_thread_b 在 flash 裡記著 thread_b 的物件位址、堆疊、入口函式、優先級和延遲，而且被排進一個核心找得到的清單。',
-    problem: '開機時，核心要替 thread_b 做的事，跟執行期呼叫 <code>k_thread_create(…)</code> 一樣，需要同一組參數。這組參數在編譯期就知道，而且之後不會變，放在 RAM 是浪費。' +
+    problem: '開機時，核心要替 thread_b 做的事，跟執行期呼叫 <code>k_thread_create(…)</code> 一樣，需要同一組參數。這組參數在燒錄前就固定，而且之後不會變，放在 RAM 是浪費。' +
       '核心還得能找到「所有用 <code>K_THREAD_DEFINE</code> 定義的執行緒」，但它不可能知道使用者取了什麼名字。所以參數要放進一張<b>核心知道頭尾的清單</b>，而且這張清單只放在 flash。' })
   .code({
     file: K, fn: '#define Z_THREAD_INITIALIZER(thread, stack, stack_size,', end: '	}',
@@ -74,8 +74,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       dl: { has: 'Z_THREAD_INIT_DELAY_INITIALIZER(delay)', refs: ['d-dl'] },
     },
   })
-  .p(`每個欄位對應 <code>k_thread_create</code> 的一個參數。${r('d-th', '<code>init_thread</code>')} 指回上一節的 <code>_k_thread_obj_thread_b</code>，${r('d-st', '<code>init_stack</code>')} 指回堆疊，${r('d-dl', '<code>init_delay</code>')} 是延遲（0 ms 換算成 0 個 <b>tick</b>，tick 是系統時鐘的最小計時單位，像節拍器的一拍）。` +
-     `${r('d-nm', '<code>init_name</code>')} 用 <code>STRINGIFY</code> 把巨集參數 <code>thread_b</code> 變成字串 <code>"thread_b"</code>。注意 ${r('d-en', '<code>init_entry</code>')} 的值 <code>0x161</code> 是奇數：Cortex-M 只跑 Thumb 指令集，硬體規定函式指標最低位元必須設成 1 當作 <b>Thumb 標記</b>，真正的指令起點在偶數位址 <code>0x160</code>（Ch3 第 4 回會再遇到）。`)
+  .p(`除了 <code>init_name</code>，每個欄位都對應 <code>k_thread_create</code> 的一個參數。${r('d-th', '<code>init_thread</code>')} 指回上一節的 <code>_k_thread_obj_thread_b</code>，${r('d-st', '<code>init_stack</code>')} 指回堆疊，${r('d-dl', '<code>init_delay</code>')} 是延遲（0 ms 換算成 0 個 <b>tick</b>，tick 是核心計時的最小單位，<code>B7</code> 的 1 tick = 10 ms）。` +
+     `${r('d-nm', '<code>init_name</code>')} 用 <code>STRINGIFY</code> 把巨集參數 <code>thread_b</code> 變成字串 <code>"thread_b"</code>；<code>k_thread_create</code> 沒有名字參數，所以第 5 節的 thread_a 要另外呼叫 <code>k_thread_name_set</code>。注意 ${r('d-en', '<code>init_entry</code>')} 的值 <code>0x161</code> 是奇數：Cortex-M 只跑 Thumb 指令集，硬體規定函式指標最低位元必須設成 1 當作 <b>Thumb 標記</b>，真正的指令起點在偶數位址 <code>0x160</code>（Ch3 第 4 回會再遇到）。`,
+     { cite: [K, '__syscall k_tid_t k_thread_create(struct k_thread *new_thread,'] })
   .p('因為變數宣告是 <code>const</code>，它在 flash 裡。存放它的輸出區段用的是 <code>ITERABLE_SECTION_ROM</code>，展開後只有 <code>&gt; FLASH</code>，沒有 <code>AT</code>，也就是只有一個位址，不需要開機時複製。而且它用 <code>Z_LINK_ITERABLE</code>，外面包了 <code>KEEP</code>：',
      { cite: [ROMLD, 'ITERABLE_SECTION_ROM(_static_thread_data, Z_LINK_ITERABLE_SUBALIGN)'] })
   .code({
@@ -97,7 +98,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       { id: 'd-nm', name: 'init_name', type: 'const char *', val: '"thread_b"' },
       { id: 'd-dl', name: 'init_delay', type: 'k_timeout_t', val: '{ticks = 0}', cls: 'meta' },
     ],
-    caption: '整筆資料都是編譯期常數。B7 的清單只有這一筆，頭尾符號剛好相差 48 B。',
+    caption: '整筆資料在燒錄前就固定：大小、優先級、延遲由編譯器填，4 個位址（執行緒結構、堆疊、入口、名字）由連結器填。B7 的清單只有這一筆，頭尾符號剛好相差 48 B。',
   })
   .p(`把前兩回的 <code>K_SEM_DEFINE</code> 和這裡的 <code>K_THREAD_DEFINE</code> 擺在一起比，就能看懂為什麼兩者用 iterable section 的方式不同：`)
   .fig({

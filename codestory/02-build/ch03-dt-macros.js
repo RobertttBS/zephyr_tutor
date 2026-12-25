@@ -53,7 +53,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 
   // ── 2 ────────────────────────────────────────────────
   .section('把每個值寫成一行定義', {
-    goal: 'UART0 的位址、大小、中斷號、鮑率，各自是一個 <code>#define</code>，值就是那個數字。',
+    goal: 'UART0 的位址、大小、中斷號、鮑率（每秒送幾個位元），各自是一個 <code>#define</code>，值就是那個數字。',
     problem: '有了名字，接著要決定「一個值」怎麼對應「一個巨集」。<code>reg</code> 可以有好幾段，每段有位址和大小；屬性有整數、字串、陣列。' +
       '規則必須機械化：<b>名字 = 節點識別字 + 這個值在節點裡的位置</b>，例如「第 0 段 reg 的位址」。這樣 C 那邊只要用同一套規則拼名字，就能找到值。' })
   .p('<code>main()</code> 依 <code>dep_ordinal</code> 的順序，對每個節點呼叫一串 <code>write_*</code>。看處理 <code>reg</code> 的那一個：')
@@ -127,7 +127,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
       { id: 'a-al', cells: ['<code>DT_N_ALIAS_uart_0</code>', '<code>DT_N_S_soc_S_uart_4000c000</code>', '不變'] },
       { id: 'a-num', cells: ['<code>DT_FOREACH_OKAY_INST_ti_stellaris_uart(fn)</code>', '<code>fn(0) fn(1) fn(2)</code>', '<code>fn(0) fn(1)</code>'], cls: 'meta' },
     ],
-    caption: '第三欄是 scratchpad 實驗：加一個把 <code>&amp;uart0</code> 設成 <code>status = "disabled"</code> 的 overlay（疊在板子 <code>.dts</code> 後面的補丁檔）重跑設定。instance 編號依「okay 在前、disabled 在後」重排，所以會位移：UART0 被排到 2 號。<code>FOREACH</code> 只列 okay 的 0、1，驅動不會為 UART0 建裝置。標籤和 alias 跟著節點走，不會位移。',
+    caption: '第三欄是另開一個 build 目錄做的實驗（只設定、不編譯；做法見第 4 回第 2 節，把參數換成 <code>-DEXTRA_DTC_OVERLAY_FILE=</code>）：加一個把 <code>&amp;uart0</code> 設成 <code>status = "disabled"</code> 的 overlay（疊在板子 <code>.dts</code> 後面的補丁檔）重跑設定。instance 編號依「okay 在前、disabled 在後」重排，所以會位移：UART0 被排到 2 號。<code>FOREACH</code> 只列 okay 的 0、1，驅動不會為 UART0 建裝置。標籤和 alias 跟著節點走，不會位移。',
   })
   .aside('實務原則：<code>DT_INST_*</code> 是給驅動用的，驅動要走過「所有同型號的裝置」。應用程式要指定某一個硬體時，應該用 <code>DT_NODELABEL</code>、<code>DT_ALIAS</code> 或 <code>DT_CHOSEN</code>。這三種別名跟著節點走，overlay 開關別的節點時不會位移。', { kind: 'note' })
   .conclude('gen_defines.py 為每個節點寫出 alias、標籤、instance 三種別名；instance 編號讓 okay 的節點排在前面、disabled 的排在後面，B1 的 DT_N_INST_0_ti_stellaris_uart 指向 UART0。',
@@ -186,7 +186,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
      `${r('x-4', '<code>DT_CAT4</code>')} 把節點識別字、<code>_REG_IDX_</code>、<code>0</code>、<code>_VAL_ADDRESS</code> 黏成第 2 節的那個巨集名，前處理器再把它換成 ${r('x-5', '數字')}。整個過程只在前處理器裡發生，編譯器看到的只是一個整數常數。`,
      { cite: [DTH, '#define DT_INST(inst, compat) UTIL_CAT(DT_N_INST, DT_DASH(inst, compat))'] })
   .aside('<code>DT_U32_C(_v)</code> 在一般情況下是 <code>UINT32_C(_v)</code>，所以結果帶 <code>U</code> 後綴，型別是無號 32 位元。<code>DT_DASH(0, ti_stellaris_uart)</code> 在每個參數前面加一個底線，得到 <code>_0_ti_stellaris_uart</code>，再和 <code>DT_N_INST</code> 黏起來。' +
-     '<br>一個 C 巨集展開中不能遞迴展開自己，所以 <code>devicetree.h</code> 準備了 <code>DT_CAT</code>、<code>DT_CAT3</code> 到 <code>DT_CAT7</code> 幾個不同參數數目的拼接巨集，而不是用一個萬用的。這是推論，原始碼沒有註解說明。',
+     '<br><code>devicetree.h</code> 另外有 <code>DT_CAT</code>、<code>DT_CAT3</code> 到 <code>DT_CAT8</code>，差別只在參數個數。',
      { kind: 'deep' })
   .conclude('DT_INST_REG_ADDR(0) 經過 instance 別名找到 UART0 的節點識別字，再用 DT_CAT4 拼出 _REG_IDX_0_VAL_ADDRESS，最後只剩 1073790976U。',
     { proof: '取 <code>compile_commands.json</code> 裡 <code>uart_stellaris.c</code> 的編譯指令，把 <code>-c</code> 換成 <code>-E -P</code>：<code>static const struct uart_stellaris_config uart_stellaris_dev_cfg_0 = { .uart = (volatile struct _uart *)1073790976U, .sys_clk_freq = 12000000, };</code>、<code>uart_stellaris_dev_data_0 = { .baud_rate = 115200, };</code>' })
@@ -196,7 +196,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     goal: '執行期沒有任何程式去查 devicetree：UART0 的位址和時脈頻率已經是 flash 裡的常數。',
     problem: 'Linux 在開機時把 devicetree 的二進位檔交給核心，核心在執行期解析它、建一棵樹、再讓驅動查表。這需要解析器的程式碼、存樹的記憶體，以及開機時間。' +
       '<code>B1</code> 的 RAM 只有 64 KB。前一節已經看到，展開後的驅動原始碼裡只剩整數常數。所以猜得到：<b>編譯器會把這些常數直接寫進 flash 裡的 <code>const</code> 結構，執行期不需要任何查表</b>。' })
-  .p('上一節的展開結果，<code>DT_INST_FOREACH_STATUS_OKAY</code> 為 3 個 okay 的 UART 各產生一份 <code>uart_stellaris_dev_cfg_&lt;n&gt;</code>，它們是 <code>static const</code>，連結器放在 flash 的 <code>rodata</code>。直接讀 <code>zephyr.elf</code>：')
+  .p('上一節的展開結果，<code>DT_INST_FOREACH_STATUS_OKAY</code> 為 3 個 okay 的 UART 各產生一份 <code>uart_stellaris_dev_cfg_&lt;n&gt;</code>，它們是 <code>static const</code>，連結器放在 flash 的 <code>rodata</code>（唯讀資料的區段）。直接讀 <code>zephyr.elf</code>：')
   .fig({
     type: 'memory', id: 'cfg', title: 'zephyr.elf 的 rodata，從 0x22b0 開始（每格 4 B；ARM 是小端序，低位元組在前，這裡已換回數值）',
     regions: [

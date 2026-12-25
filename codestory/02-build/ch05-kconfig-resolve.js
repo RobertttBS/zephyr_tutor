@@ -10,6 +10,7 @@ const KDTS = 'zephyr/dts/Kconfig';
 const SER = 'zephyr/drivers/serial/Kconfig';
 const STL = 'zephyr/drivers/serial/Kconfig.stellaris';
 const KL = 'zephyr/scripts/kconfig/kconfiglib.py';
+const KP = 'zephyr/scripts/kconfig/kconfig.py';
 const KF = 'zephyr/scripts/kconfig/kconfigfunctions.py';
 const GK = 'zephyr/scripts/dts/gen_driver_kconfig_dts.py';
 const KC = 'zephyr/cmake/modules/kconfig.cmake';
@@ -165,24 +166,36 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: 'UART_CONSOLE 依賴 SERIAL 和 SERIAL_HAS_DRIVER（SERIAL 那條線省略未畫）。上一回的實驗把 SERIAL 關掉，整條鏈都斷了，UART_CONSOLE 雖然被指派 y，結果仍是 n。',
   })
-  .p('到這裡，決定一個 bool 符號值的五種力量都出現過了。先用一個<b>三層心智模型</b>記住它們的角色：' +
-     '第一層是<b>天花板</b>（<code>depends on</code> 與可見度 <code>vis</code>），天花板為 0 時，使用者寫 <code>=y</code> 或 <code>default y</code> 都會被壓回 <code>n</code>；' +
+  .p('到這裡可以整理了：決定一個 bool 符號值的力量一共有五種。先用一個<b>三層心智模型</b>記住它們的角色：' +
+     '第一層是<b>天花板</b>（<code>depends on</code>）：不成立時，使用者的 <code>=y</code> 和 <code>default y</code> 都沒用，結果是 <code>n</code>。使用者值還要多過一道門：符號要<b>有提示文字</b>才看得見（可見度 <code>vis</code> 不為 0），片段才能設它。這道門<b>只擋使用者值</b>：沒有提示文字的符號 <code>vis</code> 永遠是 0，但 <code>default</code> 仍然有效，第 4 節的 <code>DT_HAS_*</code> 就是這樣變成 y 的；' +
      '第二層是<b>基本盤</b>（使用者指派優先，沒指派才看第一個條件成立的 <code>default</code>）；' +
-     '第三層是<b>別人往上拉</b>（<code>imply</code> 是尊重天花板的建議，<code>select</code> 則是無視天花板直接拉成 <code>y</code>）。<code>tri_value</code> 實際套用的順序如下表：')
+     '第三層是<b>別人往上拉</b>（<code>imply</code> 是尊重天花板的建議，<code>select</code> 則是無視天花板直接拉成 <code>y</code>，但 Zephyr 發現依賴沒成立時會中止設定）。<code>tri_value</code> 實際套用的順序如下表：',
+     { cite: [[KL, 'self.kconfig._warn(msg)', 5081], [KP, 'err("Aborting due to Kconfig warnings")']] })
   .fig({
     type: 'table', id: 'prio',
     title: 'Kconfig 求值順序（n=0、m=1、y=2）',
     cols: ['順序', '力量', '怎麼併進 val', '受 depends on 壓制？'],
     rows: [
-      { cells: ['0', '可見度 <code>vis</code>（天花板）', '提示文字的條件 <code>&amp;&amp;</code> <code>depends on</code>；只當上限，不直接給值', '它本身就是 depends on'], cls: 'meta' },
+      { cells: ['0', '可見度 <code>vis</code>（只管使用者值的上限）', '提示文字的條件 <code>&amp;&amp;</code> <code>depends on</code>；不直接給值，也不影響 2、3、4', '是：<code>vis</code> 包含 depends on'], cls: 'meta' },
       { cells: ['1', '使用者值（片段裡的 <code>CONFIG_X=…</code>）', '只有 <code>vis</code> &gt; 0 才採用：<code>min(user_value, vis)</code>。採用了就跳過 2、3', '是：<code>vis</code>=0 時整個不看'] },
       { cells: ['2', '第一個條件成立的 <code>default</code>', '<code>min(default, cond)</code>', '是：depends on 已 AND 進 cond'] },
       { cells: ['3', '<code>imply</code>（<code>weak_rev_dep</code>，弱建議）', '<code>depends on</code> 成立才用：<code>max(imply, val)</code>', '是'] },
-      { cells: ['4', '<code>select</code>（<code>rev_dep</code>，強制拉起）', '最後套、一定套：<code>max(rev_dep, val)</code>', '<b>否</b>：只發警告'], cls: 'hot' },
+      { cells: ['4', '<code>select</code>（<code>rev_dep</code>，強制拉起）', '最後套、一定套：<code>max(rev_dep, val)</code>', '<b>否</b>：值照樣是 y，但 kconfiglib 會記一個警告，<code>kconfig.py</code> 看到就中止設定（第 4 回第 3 節）'], cls: 'hot' },
     ],
     caption: '兩個例子對照：上一回關掉 <code>SERIAL</code> 後，<code>UART_CONSOLE</code> 的 <code>vis</code> 變成 0，defconfig 的 <code>y</code> 在第 1 步就不被採用，第 2 步的條件也不成立，結果是 n。<code>SERIAL_HAS_DRIVER</code> 則在第 4 步被 <code>select</code> 拉成 y，不看自己的 depends on。最後 bool 符號若算出 m，會升成 y。',
   })
-  .aside('<code>select</code> 會無視被選符號自己的 <code>depends on</code>：rev_dep 成立就是 y。依賴沒滿足時 kconfiglib 會發一個警告（<code>_warn_select_unsatisfied_deps</code>），但值照樣是 y。<code>SERIAL_HAS_DRIVER</code> 自己的依賴只有外層的 <code>if SERIAL</code>，<code>B1</code> 滿足，所以沒有警告。<br>' +
+  .fig({
+    type: 'table', id: 'three',
+    title: '3 個 vis 都是 0 的符號，結果不一樣',
+    cols: ['符號', '可見度 <code>vis</code>', '<code>depends on</code>', '<code>default</code>', '<code>select</code>', '結果'],
+    rows: [
+      { cells: ['<code>UART_CONSOLE</code>（關掉 <code>SERIAL</code> 的實驗）', '0：有提示文字，但依賴不成立', '不成立', '沒有', '沒有成立的', '<b>n</b>：defconfig 的 y 不被採用'], cls: 'bad' },
+      { cells: ['<code>DT_HAS_TI_STELLARIS_UART_ENABLED</code>', '0：沒有提示文字', '沒有寫', 'y', '沒有', '<b>y</b>：靠 <code>default</code>'], cls: 'ok' },
+      { cells: ['<code>SERIAL_HAS_DRIVER</code>', '0：沒有提示文字', '成立（<code>SERIAL</code>=y）', '沒有', '<code>UART_STELLARIS</code> 拉它', '<b>y</b>：靠 <code>select</code>'], cls: 'ok' },
+    ],
+    caption: '<code>vis</code> 是 0 只代表「片段設不了它」，不代表結果是 n。要看 <code>default</code> 和 <code>select</code> 有沒有給值。',
+  })
+  .aside('<code>select</code> 會無視被選符號自己的 <code>depends on</code>：rev_dep 成立就是 y。依賴沒滿足時，kconfiglib 仍把值算成 y，同時在 <code>kconf.warnings</code> 記一個警告（<code>_warn_select_unsatisfied_deps</code>）；<code>kconfig.py</code> 因此以 <code>Aborting due to Kconfig warnings</code> 中止，不會寫出 <code>.config</code>。用一個只有 3 個符號的 Kconfig 檔跑 <code>kconfig.py</code>，結果就是這樣。所以寫 <code>select</code> 的人，要自己保證被選符號的依賴成立。<code>SERIAL_HAS_DRIVER</code> 自己的依賴只有外層的 <code>if SERIAL</code>，<code>B1</code> 滿足，所以沒有警告。<br>' +
      '另有弱反向依賴 <code>imply</code>：它把預設值拉成 y，但使用者可以手動關掉，而且不會無視被選符號的 <code>depends on</code>。驗收裡的 <code>imply</code> 3 就是這種。',
      { kind: 'deep' })
   .conclude('select 把 UART_STELLARIS 記進 SERIAL_HAS_DRIVER 的 rev_dep，rev_dep 優先於 default，所以 SERIAL_HAS_DRIVER 被拉成 y；UART_CONSOLE 的兩個依賴因此都成立。',
@@ -239,7 +252,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     { proof: '<code>grep -c "^config DT_HAS" build/Kconfig/Kconfig.dts</code> → 4160；<code>grep -c "^CONFIG_DT_HAS.*=y" .config</code> → 11；trace：<code>[\'CONFIG_DT_HAS_TI_STELLARIS_UART_ENABLED\', \'n\', \'bool\', \'y\', \'default\', [\'…/build/Kconfig/Kconfig.dts\', 18393]]</code>、<code>[\'CONFIG_SRAM_SIZE\', \'y\', \'int\', \'64\', \'default\', [\'…/zephyr/arch/Kconfig\', 326]]</code>' })
 
   .verify('讀 <code>build/zephyr/.config-trace.json</code>（706 筆，每筆記錄值和它的來源）：<ol>' +
-    '<li>來源分布：<code>assign</code> 4、<code>default</code> 210、<code>select</code> 66、<code>imply</code> 3、<code>unset</code> 423。284 個有值的符號裡只有 4 個是片段指派的。前 4 項加起來是 283，比 284 少 1：<code>CONFIG_COMPILER_OPT</code> 是空字串，<code>.config</code> 寫成 <code>=""</code>，trace 卻記成 <code>unset</code>；所以 <code>unset</code> 也比 422 個 <code>is not set</code> 多 1。<br>這是全新設定（<code>west build -p always</code>）的分布。第 1 回重跑過 <code>--cmake-only</code> 的 build 目錄，<code>kconfig.cmake</code> 改讀 <code>.config</code> 自己（第 4 回），每個寫在 <code>.config</code> 的值都算指派，<code>assign</code> 會變成 506。</li>' +
+    '<li>來源分布：<code>assign</code> 4、<code>default</code> 210、<code>select</code> 66、<code>imply</code> 3、<code>unset</code> 423。284 個有值的符號裡只有 4 個是片段指派的。前 4 項加起來是 283，比 284 少 1：<code>CONFIG_COMPILER_OPT</code> 是空字串，<code>.config</code> 寫成 <code>=""</code>，trace 卻記成 <code>unset</code>；所以 <code>unset</code> 也比 422 個 <code>is not set</code> 多 1。<br>這是全新設定（<code>west build -p always</code>）的分布。第 1 回重跑過 <code>--cmake-only</code> 的 build 目錄，<code>kconfig.cmake</code> 改讀 <code>.config</code> 自己（第 4 回第 2 節的進階說明）。<code>.config</code> 裡有提示文字的符號大多因此算成指派，寫 <code>is not set</code> 的也算，<code>assign</code> 會變成 506。<br>這些總數會隨你的 workspace 裝了哪些 module 而不同；要對的是關係，例如 trace 的筆數 = 設值行數 + <code>is not set</code> 行數。</li>' +
     '<li><code>UART_STELLARIS</code>：<code>default</code>，<code>Kconfig.stellaris:5</code>。沒人指派，靠預設值和依賴算出 y。</li>' +
     '<li><code>SERIAL_HAS_DRIVER</code>：<code>select</code>，條件 <code>UART_STELLARIS &amp;&amp; DT_HAS_TI_STELLARIS_UART_ENABLED &amp;&amp; SERIAL</code>。被驅動拉起來。</li>' +
     '<li><code>DT_HAS_TI_STELLARIS_UART_ENABLED</code>：<code>default</code>，<code>build/Kconfig/Kconfig.dts:18393</code>；<code>SRAM_SIZE</code>=64：<code>default</code>，<code>arch/Kconfig:326</code>。值來自 devicetree。</li>' +

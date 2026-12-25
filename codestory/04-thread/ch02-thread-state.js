@@ -75,7 +75,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     regions: bits([0, 1, 2, 3, 4]),
     caption: '亮起的 5 格是阻擋位元。剩下的 QUEUED、SUSPENDING、ABORTING 不會讓執行緒「不能跑」，它們只是記錄。',
   })
-  .p('另外 3 個位元在 <code>B1</code> 用得很少，各用一句話交代：',
+  .p('8 個位元裡，DUMMY、ABORTING、SUSPENDING 在 <code>B1</code> 用得很少，各用一句話交代：',
      { cite: [[TH, 'z_current_thread_set(dummy_thread);'], ['zephyr/kernel/smp/sched_smp.c', ': _THREAD_SUSPENDING);']] })
   .fig({
     type: 'table', id: 'rare', title: '不在主線上的 3 個位元',
@@ -138,7 +138,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .p('最後一步在 <code>main()</code> 返回之後。main 執行緒呼叫 <code>k_thread_abort</code> 結束自己，一路走到 <code>halt_thread</code>：')
   .code({
     file: SCH, fn: 'static void halt_thread(struct k_thread *thread, uint8_t new_state, k_spinlock_key_t *key)', near: 606,
-    to: 'unpend_thread_no_timeout(thread);',
+    to: 'dequeue_thread(thread);',
     title: 'halt_thread（節錄）',
     focus: {
       set: { has: 'thread->base.thread_state |= new_state;', refs: ['x-3'], state: 'life:dead' },

@@ -206,10 +206,11 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
       { from: 'n-bg', to: 'n-mn', kind: 'call' },
       { from: 'n-mn', to: 'n-id', kind: 'back', label: 'return' },
     ],
-    caption: '點方框可以跳到講它的那一回。上兩列在「沒有執行緒」的世界裡跑，第三列以後在 main 執行緒裡跑。',
+    caption: '點方框可以跳到講它的那一回。上兩列和 switch_to_main_thread 在「沒有執行緒」的世界裡跑；bg_thread_main 和 main() 在 main 執行緒裡跑；最後的 idle 是另一個執行緒。',
   })
-  .p(`整條路可以分成兩個世界。${r('n-rs', '上面兩列')}沒有任何真正的執行緒：中斷被 BASEPRI 擋著，C 程式借用中斷堆疊在 PSP 上跑，<code>_current</code> 先是 NULL、後來是 dummy。` +
-     `從 ${r('n-sw', 'switch_to_main_thread')} 跳進 <code>z_thread_entry</code> 之後，${r('n-bg', '第三列')}都在 main 執行緒裡：中斷打開，堆疊各歸其位。`)
+  .p(`整條路可以分成兩個世界。${r('n-rs', '上面兩列')}加上 ${r('n-sw', '<code>switch_to_main_thread</code>')}，還沒有任何真正的執行緒在跑：一般中斷進不來，C 程式借用中斷堆疊在 PSP 上跑，<code>_current</code> 先是 NULL、後來是 dummy。` +
+     `它最後用 <code>bx</code> 跳進 <code>z_thread_entry</code>，之後的 ${r('n-bg', '<code>bg_thread_main</code>')} 和 ${r('n-mn', '<code>main()</code>')} 都在 main 執行緒裡：中斷打開，堆疊各歸其位。` +
+     `最後的 ${r('n-id', 'idle')} 是另一個執行緒，main 執行緒結束後才接手。`)
   .fig({
     type: 'table', id: 'stk', title: '兩塊堆疊在開機過程中換了幾次主人',
     cols: ['時間點', 'z_main_stack', 'z_interrupt_stacks', '回'],
@@ -222,7 +223,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: '兩塊記憶體在開機過程中交換了角色：z_main_stack 從 MSP 變成 PSP，z_interrupt_stacks 從 PSP 變成 MSP。',
   })
-  .p('最後回頭看系列一開始的問題：「從 Reset Vector 到 <code>main()</code> 依序執行了哪些步驟？」在 <code>B1</code> 上，答案是上面那張圖到 <code>main()</code> 為止的 9 個方框。' +
+  .p('最後回頭看本章要回答的問題：「從 Reset Vector 到 <code>main()</code> 依序執行了哪些步驟？」在 <code>B1</code> 上，答案是上面那張圖到 <code>main()</code> 為止的 9 個方框。' +
      '你加一個驅動或一個 <code>SYS_INIT</code>，<b>改變的是第 3 回那個陣列多了一格</b>；呼叫它的 <code>z_sys_init_run_level</code> 和前後的核心路徑都不用改。')
   .conclude('B1 的開機路徑是：向量表 → z_arm_reset → z_prep_c → z_cstart（EARLY、arch_kernel_init、PRE_KERNEL_1/2）→ 建立 main 與 idle → 直接切進 main 執行緒 → POST_KERNEL、APPLICATION → main()，main 返回後由 idle 接手。',
     { proof: '<code>west build -d build -t run</code> 依序印出 banner 與 <code>Hello World! qemu_cortex_m3/ti_lm3s6965</code>；各方框的數值都是前四回與本回 GDB 讀到的' })

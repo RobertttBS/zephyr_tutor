@@ -26,7 +26,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .section('準備好 32 條空串列', {
     goal: '開機時 ready queue 的 32 條串列都是空的，快取的格號指向最後一格。',
     problem: '<code>_kernel</code> 在 <code>.bss</code>，開機清成 0。但雙向串列的「空」不是全 0：Zephyr 的 <code>sys_dlist_t</code> 空的時候，head 和 tail 都指向串列自己。' +
-      '另外 <code>cached_queue_index</code> 是 0 的話，會指向優先級 -16 那一格，而那一格沒有人。' })
+      '另外 <code>cached_queue_index</code> 也不能是 0：放進執行緒時，只有格號比它小才會更新它（第 3 節）。0 已經是最小的，放進 main（第 16 格）也不會更新，選人就會一直看空的第 0 格。' })
   .code({
     file: PQ, fn: 'static ALWAYS_INLINE void z_priq_mq_init(struct _priq_mq *q)',
     focus: {
@@ -55,23 +55,23 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .code({
     file: PQ, fn: 'static ALWAYS_INLINE struct prio_info get_prio_info(int8_t old_prio)',
     focus: {
-      off: { has: 'ret.offset_prio = old_prio - K_HIGHEST_THREAD_PRIO;', refs: ['g-off'] },
-      idx: { has: 'ret.idx = ret.offset_prio / NBITS;', refs: ['g-idx'] },
-      bit: { has: 'ret.bit = ret.offset_prio % NBITS;', refs: ['g-bit'] },
+      off: { has: 'ret.offset_prio = old_prio - K_HIGHEST_THREAD_PRIO;', refs: ['g-main'] },
+      idx: { has: 'ret.idx = ret.offset_prio / NBITS;', refs: ['g-main'] },
+      bit: { has: 'ret.bit = ret.offset_prio % NBITS;', refs: ['g-main'] },
     },
   })
-  .p(`${r('g-off', '格號')}是優先級減去最高優先級 -16，也就是加 16。<code>NBITS</code> 在 32 位元機器是 32，所以${r('g-idx', '字的編號')}是格號除以 32、${r('g-bit', '位元')}是餘數。<code>B7</code> 只有一個字，字的編號永遠是 0，位元就等於格號。` +
+  .p(`${r('g-main', '格號')}（<code>offset_prio</code>）是優先級減去最高優先級 -16，也就是加 16。<code>NBITS</code> 在 32 位元機器是 32，所以${r('g-main', '字的編號')}（<code>idx</code>）是格號除以 32、${r('g-main', '位元')}（<code>bit</code>）是餘數。<code>B7</code> 只有一個字，字的編號永遠是 0，位元就等於格號。` +
      '這一步也做好了關鍵對應：<b>優先級數字越小越重要 → 加 16 後格號越小越重要 → 對應到 bitmask 越靠右邊的低位元</b>，為下一回「找最低位的 1」鋪好路。',
      { cite: [PQ, '#define NBITS          32'] })
   .fig({
     type: 'table', id: 'calc', title: 'B7 四個執行緒的 prio_info',
     cols: ['執行緒', 'prio', 'offset_prio（格號）', 'idx', 'bit'],
     rows: [
-      { id: 'g-off', cells: ['main', '0', '0 + 16 = <b>16</b>', '0', '16'], cls: 'hot' },
-      { id: 'g-idx', cells: ['thread_a、thread_b', '7', '7 + 16 = <b>23</b>', '0', '23'] },
-      { id: 'g-bit', cells: ['idle（不進佇列）', '15', '15 + 16 = 31', '0', '31'] },
+      { id: 'g-main', cells: ['main', '0', '0 + 16 = <b>16</b>', '0', '16'], cls: 'hot' },
+      { id: 'g-ab', cells: ['thread_a、thread_b', '7', '7 + 16 = <b>23</b>', '0', '23'] },
+      { id: 'g-idle', cells: ['idle（不進佇列）', '15', '15 + 16 = 31', '0', '31'] },
     ],
-    caption: 'idle 永遠不會被 add，但它的優先級正好對到最後一格 31，這就是 cached_queue_index 預設是 31 的原因（第 5 回）。',
+    caption: '開機建立 idle 之後，沒有人把它放進佇列（Ch4 第 2 回），所以它的優先級對到的第 31 格一直是空的。cached_queue_index 從最大的格號 31 開始，放進任何一個執行緒，格號都比它小，就會更新。',
   })
   .conclude('get_prio_info 把優先級加 16 得到格號，除以 32 和取餘數得到字和位元；main 是第 16 格，thread_a、thread_b 是第 23 格。',
     { proof: 'GDB 停在 <code>main</code>：<code>queues[16]</code> head = <code>&amp;z_main_thread</code>（<code>0x20000250</code>）、<code>queues[23]</code> head = <code>&amp;_k_thread_obj_thread_b</code>（<code>0x20000060</code>）' })
@@ -87,7 +87,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
       bit: { has: 'pq->bitmask[pos.idx] |= BIT(pos.bit);', refs: ['bm'] },
       ci:  { has: 'pq->cached_queue_index = pos.offset_prio;', refs: ['ci'] },
     },
-    note: '<code>!defined(CONFIG_SMP)</code> 在單核的 <code>B7</code> 成立（<code>.config</code> 未出現 <code>CONFIG_SMP</code>），最後的快取格號更新會編進去。',
+    note: '<code>#ifndef CONFIG_SMP</code> 在單核的 <code>B7</code> 成立（<code>.config</code> 未出現 <code>CONFIG_SMP</code>），最後的快取格號更新會編進去。',
   })
   .p(`${r('q23', '接到尾端')}用的是 <code>base.qnode_dlist</code>：Ch4 第 1 回看過，排隊用的節點嵌在執行緒自己身上，所以不必配置記憶體。${r('bm', '<code>|= BIT(bit)</code>')} 把那一位設 1；` +
      `新格號比 ${r('ci', '<code>cached_queue_index</code>')} 小（更重要）才更新它。`)
@@ -105,7 +105,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   .aside('呼叫 <code>z_priq_mq_add</code> 的是 <code>run_q.h</code> 的 <code>queue_thread</code>：它先設 QUEUED 位元（Ch4 第 2 回），單核時再呼叫 <code>runq_add</code> → <code>_priq_run_add</code>。idle 不走這條路：開機時 <code>kernel/init.c</code> 的 <code>init_idle_thread</code> 只建立它，沒有呼叫 <code>z_ready_thread</code> 把它放進佇列。<code>runq_add</code> 裡也有檢查 idle 的 <code>__ASSERT_NO_MSG</code>，但 <code>B7</code> 沒開 <code>CONFIG_ASSERT</code>，這個檢查不會執行。',
      { kind: 'deep', title: '進階（可跳過）：誰呼叫 z_priq_mq_add' })
   .conclude('z_priq_mq_add 把執行緒接到那一格的尾端、點亮位元、必要時更新快取格號；三個執行緒放進後 bitmask 是 0x810000，queues[23] 是 thread_b → thread_a，格號 16。',
-    { proof: '<code>bg_thread_main</code> 入口：<code>bitmask</code> = <code>0x10000</code>、格號 16；<code>main</code> 入口：<code>0x810000</code>、16；<code>main.c</code> 的 <code>return 0;</code>：<code>queues[23]</code> head = thread_b、tail = thread_a（<code>0x20000100</code>）' })
+    { proof: '<code>bg_thread_main</code> 入口：<code>bitmask</code> = <code>0x10000</code>、格號 16；<code>main</code> 入口：<code>0x810000</code>、16；<code>main.c</code> 的 <code>return 0;</code>：<code>queues[23]</code> head = thread_b、tail = thread_a（<code>0x20000100</code>）',
+      cite: [RQ, '__ASSERT_NO_MSG(!z_is_idle_thread_object(thread));', 53] })
 
   // ── 4 ────────────────────────────────────────────────
   .section('拿掉時，那一格空了才熄燈', {
@@ -122,27 +123,27 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     },
   })
   .p(`${r('q16', '拆掉節點')}之後，只有那一格變空才 ${r('bm', '清掉位元')}，並 ${r('ci', '重新算最好的格號')}（<code>z_priq_mq_best_queue_index</code>，第 5 回的主角）。格子還有人就什麼都不用改。<code>unlikely</code> 只是告訴編譯器這個條件很少成立，讓常見的路徑排在前面，不改變結果。`)
-  .p('<code>B7</code> 依序發生兩次拿掉：main 返回後結束（Ch4 看過 <code>halt_thread</code> 移出佇列），第 16 格變空；thread_b 去等 <code>thread_b_sem</code>（信號量，即 Ch1 的 semaphore / 號誌；<code>add_to_waitq_locked</code> 先呼叫 <code>unready_thread</code>），第 23 格還有 thread_a。',
+  .p('<code>B7</code> 依序發生兩次拿掉：main 返回後結束（Ch4 看過 <code>halt_thread</code> 移出佇列），第 16 格變空；thread_b 去等 <code>thread_b_sem</code>（Ch1 看過的 semaphore；<code>add_to_waitq_locked</code> 先呼叫 <code>unready_thread</code>），第 23 格還有 thread_a。',
      { cite: ['zephyr/kernel/sched.c', 'unready_thread(thread);', 268] })
   .fig({
     type: 'memory', id: 'rm', title: '兩次拿掉（GDB 實測）',
     states: [
       { name: '拿掉前', note: 'main.c 的 return 0;', regions: Q('main', 'thread_b → thread_a', '0x810000', '16') },
       { name: 'main 結束後', note: 'thread_b 入口：第 16 格空了，位元 16 清掉，格號重算成 23。', regions: Q('空', 'thread_b → thread_a', '0x800000', '23') },
-      { name: 'thread_b 去等信號量後', note: 'thread_a 入口：第 23 格還有 thread_a，位元保持 1，格號不變。', regions: Q('空', 'thread_a', '0x800000', '23') },
+      { name: 'thread_b 去等 semaphore 後', note: 'thread_a 入口：第 23 格還有 thread_a，位元保持 1，格號不變。', regions: Q('空', 'thread_a', '0x800000', '23') },
     ],
     caption: '點上方按鈕切換三個時間點：只有某個優先級的最後一個人離開時，對應的 bitmask 位元才會清 0 並觸發格號重算。',
   })
   .p('thread_b 離開 ready queue 之後，它的 <code>qnode_dlist</code> 改掛到 <code>thread_b_sem</code> 的等待佇列上：同一個節點，不同時間放在不同串列（<code>thread.h</code> 裡 <code>qnode_dlist</code> 和 <code>qnode_rb</code> 共用一個 union）。',
      { cite: [TH, 'sys_dnode_t qnode_dlist;'] })
-  .conclude('z_priq_mq_remove 只在那一格變空時清位元並重算格號：main 結束後 bitmask 0x810000 → 0x800000、格號 16 → 23；thread_b 去等信號量後第 23 格還有 thread_a，bitmask 不變。',
+  .conclude('z_priq_mq_remove 只在那一格變空時清位元並重算格號：main 結束後 bitmask 0x810000 → 0x800000、格號 16 → 23；thread_b 去等 semaphore 後第 23 格還有 thread_a，bitmask 不變。',
     { proof: 'thread_b 入口：<code>bitmask</code> = <code>0x800000</code>、<code>cached_queue_index</code> = 23、<code>queues[16]</code> 指回自己；thread_a 入口：<code>0x800000</code>、23、<code>queues[23]</code> = {thread_a}、thread_b <code>pended_on</code> = <code>0x20000050</code>' })
 
   .verify('從開機到 thread_a 開始跑，ready queue 的每一次變化都在 GDB 量到：' +
     '<ol><li>格號：main 16、thread_a 和 thread_b 23（優先級加 16）。</li>' +
     '<li>放進：bitmask <code>0x0</code> → <code>0x10000</code> → <code>0x810000</code>；thread_a 加入時第 23 位已亮，不變；queues[23] 是 thread_b → thread_a。</li>' +
     '<li>拿掉：main 結束 → <code>0x800000</code>；thread_b 去等 → 仍是 <code>0x800000</code>。</li>' +
-    '<li><code>cached_queue_index</code>：31 → 16 → 16 → 23 → 23。</li></ol>',
+    '<li><code>cached_queue_index</code>：31 → 16 → 16 → 16 → 23 → 23。</li></ol>',
     { fig: {
       type: 'table', id: 'vt', title: 'bitmask 與快取格號（B7，GDB）',
       cols: ['停在哪裡', 'bitmask', 'cached_queue_index', '發生了什麼'],

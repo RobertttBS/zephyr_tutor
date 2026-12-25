@@ -16,6 +16,17 @@ const YC = 'zephyr/dts/bindings/serial/uart-controller.yaml';
 const NV = 'zephyr/dts/bindings/interrupt-controller/arm,v7m-nvic.yaml';
 const GE = 'zephyr/scripts/dts/gen_edt.py';
 
+// 驗收用的完整指令（已對 B1 的 edt.pickle 執行過）
+const PEEK = `cd ~/zephyrproject
+PYTHONPATH=zephyr/scripts/dts/python-devicetree/src .venv/bin/python -c "
+import pickle
+edt = pickle.load(open('build/zephyr/edt.pickle', 'rb'))
+n = edt.get_node('/soc/uart@4000c000')
+print(n.status, n.labels, n.compats, n.binding_path)
+print([(hex(r.addr), hex(r.size)) for r in n.regs], n.interrupts[0].data)
+print({k: (n.props[k].type, n.props[k].val) for k in ('current-speed', 'parity')})
+print(n.dep_ordinal, len(edt.nodes))"`;
+
 P.chapter({ series: __dirname + '/series.json', n: 2 })
   .recall('上回說到，west 把命令列翻成一條 <code>cmake -B build -GNinja -DBOARD=qemu_cortex_m3 -S hello_world</code>；hello_world 的 <code>find_package(Zephyr)</code> 依一份固定清單 include 模組，<code>dts</code> 排在 <code>kconfig</code> 前面。' +
     '這一回進入 <code>dts</code> 模組。它的輸入是板子的 <code>qemu_cortex_m3.dts</code>，輸出是兩個檔案：<code>zephyr.dts</code> 和 <code>edt.pickle</code>。')
@@ -24,6 +35,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .section('把板子和晶片的描述拼成一個檔案', {
     goal: '板子的 <code>.dts</code>、晶片的 <code>.dtsi</code> 和它們引用的標頭檔，被展開成一個沒有 <code>#include</code> 的檔案 <code>zephyr.dts.pre</code>。',
     problem: '<b>Devicetree（DTS）</b>是一種描述硬體的文字格式：一棵由節點組成的樹，每個節點有屬性，例如「UART0 在位址 <code>0x4000c000</code>、用第 5 號中斷」。它不是程式，不會被執行，只被工具讀。' +
+      '（<b>UART</b>（序列埠）是晶片上一次送一個字元的週邊，<code>printk</code> 的字就從它出去。<code>0x4000c000</code> 後面不是記憶體，是 UART0 的暫存器：CPU 把字元寫進去，硬體就把它送出去。）' +
       '同一顆晶片 LM3S6965 可以裝在很多塊板子上，所以晶片有哪些週邊寫在晶片自己的 <code>lm3s6965.dtsi</code>（<code>.dtsi</code> 的 i 是 include，角色像 C 的 <code>.h</code>；板子的 <code>.dts</code> 像 <code>.c</code>），板子只寫「我打開了哪些、接了什麼」。' +
       '板子檔用 <code>#include</code> 引用晶片檔，晶片檔還用 <code>DT_FREQ_M(12)</code> 這種巨集。DTS 解析器不懂 <code>#include</code> 和巨集，所以猜得到：<b>先用 C 前處理器把所有東西展開成一個檔案</b>。' })
   .p('先看板子檔的開頭和它對 UART0 寫了什麼：')
@@ -52,7 +64,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     },
   })
   .p('<code>-E</code> 讓 GCC 只做前處理、不編譯。板子檔不是直接當輸入，而是用 <code>-include</code> 塞進一個空的 <code>empty_file.c</code>；' +
-     '<code>-isystem</code> 給出 17 個搜尋目錄（其中 <code>zephyr/dts/arm</code> 讓 <code>&lt;ti/lm3s6965.dtsi&gt;</code> 找得到）。<code>-x assembler-with-cpp</code> 叫 GCC 用組語的規則處理，它對 <code>#</code> 開頭的行比較寬容。結果寫到 <code>build/zephyr/zephyr.dts.pre</code>。')
+     '<code>-isystem</code> 給出 17 個搜尋目錄（數目隨 module 而不同；其中 <code>zephyr/dts/arm</code> 讓 <code>&lt;ti/lm3s6965.dtsi&gt;</code> 找得到）。<code>-x assembler-with-cpp</code> 叫 GCC 用組語的規則處理，它對 <code>#</code> 開頭的行比較寬容。結果寫到 <code>build/zephyr/zephyr.dts.pre</code>。')
   .fig({
     type: 'memory', id: 'pre', title: 'build/zephyr/zephyr.dts.pre（266 行，由上往下）',
     regions: [
@@ -95,31 +107,31 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     file: DTL, fn: "    def _get_prop(self, name: str) -> 'Property':", end: '        return prop',
     focus: {
       pop: { has: 'prop = self.props.pop(name, None)', refs: ['n-st'] },
-      put: { has: 'self.props[name] = prop', refs: ['n-st'], state: 'props:after' },
+      put: { has: 'self.props[name] = prop', refs: ['n-st'], state: 'props:板子蓋過後' },
     },
   })
   .code({
     file: DTL, fn: '    def _parse_assignment(self, prop):', end: 'prop._signed_cell_offsets = set()',
-    focus: { clr: { has: 'prop.value = b""', refs: ['n-st'], state: 'props:after' } },
+    focus: { clr: { has: 'prop.value = b""', refs: ['n-st'], state: 'props:板子蓋過後' } },
   })
   .p(`<code>_get_prop</code> 拿出已存在的 ${r('n-st', '<code>status</code>')}，把它<b>移到屬性清單最後面</b>；<code>_parse_assignment</code> 第一件事就是把舊值清成空的，再填新值 <code>"okay"</code>。所以同一個屬性永遠只有一份，最後寫的贏。` +
-     '<code>current-speed</code> 原本不存在，<code>_get_prop</code> 就新建一個放在最後。')
+     '<code>current-speed</code>（鮑率：每秒送幾個位元）原本不存在，<code>_get_prop</code> 就新建一個放在最後。')
   .fig({
     type: 'memory', id: 'props', title: 'uart0 節點的屬性清單（dtlib 的 node.props，依序）',
     states: [
-      { name: 'before', note: '讀完晶片段（.pre 第 110–116 行）', regions: [
+      { name: '板子蓋過前', note: '讀完晶片段（.pre 第 110–116 行）', regions: [
         { id: 'n-c', label: 'compatible', w: 3, cls: 'meta' }, { id: 'n-r', label: 'reg', w: 2, cls: 'meta' },
         { id: 'n-k', label: 'clocks', w: 2, cls: 'meta' }, { id: 'n-i', label: 'interrupts', w: 3, cls: 'meta' },
         { id: 'n-st', label: 'status', sub: '"disabled"', w: 3, cls: 'bad' } ],
         spans: [ { id: 'n-node', label: '/soc/uart@4000c000', from: 'n-c', to: 'n-st', side: 'bottom' } ] },
-      { name: 'after', note: '讀完 &uart0（.pre 第 214–217 行）：status 被移到最後並改值，current-speed 是新加的', regions: [
+      { name: '板子蓋過後', note: '讀完 &uart0（.pre 第 214–217 行）：status 被移到最後並改值，current-speed 是新加的', regions: [
         { id: 'n-c', label: 'compatible', w: 3, cls: 'meta' }, { id: 'n-r', label: 'reg', w: 2, cls: 'meta' },
         { id: 'n-k', label: 'clocks', w: 2, cls: 'meta' }, { id: 'n-i', label: 'interrupts', w: 3, cls: 'meta' },
         { id: 'n-cs', label: 'current-speed', sub: '115200', w: 3, cls: 'data' },
         { id: 'n-st', label: 'status', sub: '"okay"', w: 3, cls: 'hot' } ],
         spans: [ { id: 'n-node', label: '/soc/uart@4000c000', from: 'n-c', to: 'n-st', side: 'bottom' } ] },
     ],
-    caption: '切換 before / after 按鈕：同名屬性 status 不會存兩份，而是被移到清單尾巴、清掉舊值再寫進 "okay"。',
+    caption: '切換「板子蓋過前」「板子蓋過後」兩個按鈕：同名屬性 status 不會存兩份，而是被移到清單尾巴、清掉舊值再寫進 "okay"。',
   })
   .aside('「找到已有的節點」同樣適用於直接寫路徑的情況：板子檔裡寫 <code>/ { chosen { … }; };</code>，<code>_parse_node</code> 先用 <code>node.nodes.get(名字)</code> 看子節點是否已存在，存在就接著往裡面寫，所以晶片檔和板子檔的 <code>/</code> 是同一個根節點。<code>/delete-node/</code>、<code>/delete-property/</code> 是另外兩種覆蓋方式，<code>B1</code> 沒用到。',
      { kind: 'deep' })
@@ -178,7 +190,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
      '<br>為了加速，<code>_init_compat2binding</code> 會先用正規表示式看 YAML 的內容有沒有出現這棵樹用到的任何 <code>compatible</code>，沒有就連 YAML 都不解析。<code>B1</code> 的樹只用到 14 種 <code>compatible</code>。',
      { kind: 'deep' })
   .conclude('edtlib 用 compatible 找到 ti,stellaris-uart.yaml，只為 binding 宣告的屬性建型別化的值；current-speed 是 int 115200，沒寫的 parity 補成 "none"。',
-    { proof: '用 <code>.venv/bin/python</code> 載入 <code>build/zephyr/edt.pickle</code>：<code>n.binding_path</code> → <code>…/dts/bindings/serial/ti,stellaris-uart.yaml</code>；<code>n.props[\'current-speed\']</code> → <code>(\'int\', 115200)</code>；<code>n.props[\'parity\']</code> → <code>(\'string\', \'none\')</code>' })
+    { proof: '用 <code>.venv/bin/python</code> 載入 <code>build/zephyr/edt.pickle</code>，<code>n</code> 是 UART0 的節點（完整指令在本回驗收）：<code>n.binding_path</code> → <code>…/dts/bindings/serial/ti,stellaris-uart.yaml</code>；<code>n.props[\'current-speed\']</code> → <code>(\'int\', 115200)</code>；<code>n.props[\'parity\']</code> → <code>(\'string\', \'none\')</code>' })
 
   // ── 4 ────────────────────────────────────────────────
   .section('把 reg 和 interrupts 拆成有名字的欄位', {
@@ -239,7 +251,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       pk: { has: 'write_pickled_edt(edt, args.edt_pickle_out)', refs: ['o-pk'] },
     },
   })
-  .p(`${r('o-edt', '<code>edtlib.EDT(…)</code>')} 一口氣做完前兩節和這一節之前的所有事：dtlib 解析、binding 配對、屬性型別、<code>reg</code> 和中斷，再加上一張依賴圖（子節點依賴父節點、用 <b>phandle</b> 跨節點引用別人的依賴被引用者；phandle 是 DTS 裡指向另一個節點的參考編號，例如 <code>clocks = &lt;&amp;sysclk&gt;</code>），依它替每個節點排一個序號 <code>dep_ordinal</code>。` +
+  .p(`${r('o-edt', '<code>edtlib.EDT(…)</code>')} 一口氣做完第 2、3、4 節的所有事：dtlib 解析、binding 配對、屬性型別、<code>reg</code> 和中斷，再加上一張依賴圖（子節點依賴父節點、用 <b>phandle</b> 跨節點引用別人的依賴被引用者；phandle 是 DTS 裡指向另一個節點的參考編號，例如 <code>clocks = &lt;&amp;sysclk&gt;</code>），依它替每個節點排一個序號 <code>dep_ordinal</code>。` +
      `然後 ${r('o-dts', '<code>zephyr.dts</code>')} 寫出合併後的樹，每個屬性後面附上「來自哪個檔案第幾行」；${r('o-pk', '<code>edt.pickle</code>')} 用 Python 內建的 <b>pickle</b>（把記憶體裡的 Python 物件原封不動存成二進位檔、下次直接載回的機制）把整個 EDT 物件存起來。`,
      { cite: [EDT, '            # A Node always depends on its parent.'] })
   .fig({
@@ -256,7 +268,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       { from: 'o-pre', to: 'o-edt', kind: 'data' },
       { from: 'o-edt', to: 'o-dts', kind: 'data' },
       { from: 'o-edt', to: 'o-pk', kind: 'data', route: 'vh' },
-      { from: 'o-pk', to: 'o-gd', kind: 'data', route: 'vh' },
+      { from: 'o-pk', to: 'o-gd', kind: 'data' },
       { from: 'o-pk', to: 'o-kc', kind: 'data' },
     ],
     caption: 'zephyr.dts 主要給人除錯時看（原始碼註解：as a debugging aid）。電腦裡有裝 dtc 這個 DTS 檢查工具時，CMake 也會讓它讀 zephyr.dts，但只為了印出警告和錯誤。圖下方的兩個步驟讀的都是 edt.pickle。',
@@ -267,7 +279,9 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     { proof: '設定階段 log：<code>-- Generated zephyr.dts: …/build/zephyr/zephyr.dts</code>、<code>-- Generated pickled edt: …/build/zephyr/edt.pickle</code>；pickle 裡 <code>len(edt.nodes)</code> → 24、<code>n.dep_ordinal</code> → 18',
       cite: [[DC, 'file(COPY_FILE ${EDT_PICKLE}.new ${EDT_PICKLE} ONLY_IF_DIFFERENT)'], [DC, '# This is just to generate warnings and errors; we discard the output.']] })
 
-  .verify('用 <code>.venv/bin/python</code>（<code>PYTHONPATH=zephyr/scripts/dts/python-devicetree/src</code>）載入 <code>build/zephyr/edt.pickle</code>，取 <code>/soc/uart@4000c000</code>：<ol>' +
+  .verify('<p>用 Python 載入 <code>edt.pickle</code>，把 UART0 的節點取出來叫做 <code>n</code>：</p>' +
+    '<div class="code"><pre style="padding:8px 14px">' + PEEK + '</pre></div>' +
+    '<p>印出來的值依序對應這 5 項：</p><ol>' +
     '<li><code>n.status</code> → <code>okay</code>：板子檔的 <code>&amp;uart0</code> 蓋過了晶片檔的 <code>disabled</code>。</li>' +
     '<li><code>n.labels</code> → <code>[\'uart0\']</code>；<code>n.compats</code> → <code>[\'ti,stellaris-uart\']</code>；<code>n.binding_path</code> 結尾 <code>serial/ti,stellaris-uart.yaml</code>：節點找到了 binding。</li>' +
     '<li><code>n.regs</code> → addr <code>0x4000c000</code>、size <code>0x4c</code>；<code>n.interrupts[0].data</code> → <code>{\'irq\': 5, \'priority\': 3}</code>：數字已拆成有名字的欄位。</li>' +

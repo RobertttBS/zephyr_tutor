@@ -153,7 +153,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   // ── 5 ────────────────────────────────────────────────
   .section('只留下這個 build 用得到的欄位', {
     goal: '結構只包含 B1 開啟的功能需要的欄位，大小在編譯期就固定。',
-    problem: '<code>struct k_thread</code> 要支援 userspace、SMP、FPU、執行緒名稱這些功能，全部欄位加起來很大。' +
+    problem: '<code>struct k_thread</code> 要支援 userspace、SMP（多核：一顆晶片有好幾個 CPU 同時跑同一個核心）、FPU、執行緒名稱這些功能，全部欄位加起來很大。' +
       '但 <code>B1</code> 只是 hello_world，大部分功能沒開。每個執行緒都帶著用不到的欄位，記憶體就浪費了。' })
   .p('看 <code>struct k_thread</code> 本體。每個可選功能都包在 <code>#if</code> 裡，<code>B1</code> 沒開的功能段落已略過：')
   .code({
@@ -161,7 +161,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     skip: [['#if defined(CONFIG_USERSPACE)', '#endif /* CONFIG_EVENTS */'],
            ['#if defined(CONFIG_THREAD_MONITOR)', '#endif /* CONFIG_USE_SWITCH */'],
            ['#ifdef CONFIG_DEMAND_PAGING_THREAD_STATS', '#endif /* CONFIG_SMP */'],
-           ['* True when the priority-inheritance fields below and in struct k_mutex', '#define Z_MUTEX_PI_ENABLED'],
+           ['* True when the priority-inheritance fields below and in struct k_mutex', '* this header is included first.'],
            ['* List of all mutexes currently held by this thread.', '* and to propagate priority boosts through the ownership chain.']],
     focus: {
       base: { has: 'struct _thread_base base;', refs: ['k-base'] },
@@ -171,11 +171,11 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       arch: { has: 'struct _thread_arch arch;', refs: ['k-arch'] },
     },
   })
-  .p('略過的大段落全部是 <code>B1</code> 沒開的功能，例如 userspace、SMP、<code>USE_SWITCH</code>；完整清單在進階說明。另外 3 段小的略過是註解。真正留下來的有：')
+  .p('略過的大段落全部是 <code>B1</code> 沒開的功能，例如 userspace、SMP、<code>USE_SWITCH</code>；完整清單在進階說明。另外 2 段小的略過是註解。真正留下來的有：')
   .p(`${r('k-base', '<code>base</code>')}（第 1、2 節）、${r('k-cs', '<code>callee_saved</code>')}（第 3 節）、<code>init_data</code>、<code>join_queue</code>、<code>resource_pool</code>、` +
      `${r('k-tls', '<code>tls</code>')}（指向這個執行緒的 TLS 區，第 3 回看它在堆疊上的位置）、` +
      `${r('k-pi', 'mutex 優先級繼承的三個欄位')}，以及 ${r('k-arch', '<code>arch</code>')}（第 4 節）。`)
-  .aside('被略過的 <code>#if</code> 段落與 <code>B1</code> 的設定：<code>CONFIG_USERSPACE</code>、<code>CONFIG_POLL</code>、<code>CONFIG_WAITQ_SCALABLE</code>、<code>CONFIG_EVENTS</code>、<code>CONFIG_THREAD_MONITOR</code>、<code>CONFIG_THREAD_NAME</code>、<code>CONFIG_THREAD_CUSTOM_DATA</code>、<code>CONFIG_THREAD_STACK_INFO</code>、<code>CONFIG_USE_SWITCH</code>、<code>CONFIG_DEMAND_PAGING_THREAD_STATS</code>、<code>CONFIG_OBJ_CORE_THREAD</code>、<code>CONFIG_SMP</code> 都沒開。' +
+  .aside('被略過的 <code>#if</code> 段落與 <code>B1</code> 的設定：<code>CONFIG_USERSPACE</code>、<code>CONFIG_POLL</code>、<code>CONFIG_WAITQ_SCALABLE</code>、<code>CONFIG_EVENTS</code>、<code>CONFIG_THREAD_MONITOR</code>、<code>CONFIG_THREAD_NAME</code>、<code>CONFIG_THREAD_CUSTOM_DATA</code>、<code>CONFIG_THREAD_USERSPACE_LOCAL_DATA</code>、<code>CONFIG_THREAD_STACK_INFO</code>、<code>CONFIG_USE_SWITCH</code>、<code>CONFIG_DEMAND_PAGING_THREAD_STATS</code>、<code>CONFIG_OBJ_CORE_THREAD</code>、<code>CONFIG_SMP</code> 都沒開。' +
      '<code>errno_var</code> 也不存在：<code>B1</code> 有 <code>CONFIG_LIBC_ERRNO=y</code>，條件 <code>!defined(CONFIG_LIBC_ERRNO)</code> 不成立。' +
      '<code>Z_MUTEX_PI_ENABLED</code> 是 <code>CONFIG_PRIORITY_CEILING &lt; CONFIG_NUM_PREEMPT_PRIORITIES</code>，<code>B1</code> 是 -128 &lt; 15，所以成立。', { kind: 'deep' })
   .fig({

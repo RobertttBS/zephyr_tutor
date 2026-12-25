@@ -9,7 +9,7 @@ const SCH = 'zephyr/kernel/sched.c';
 const SEM = 'zephyr/kernel/sem.c';
 const KSH = 'zephyr/kernel/include/ksched.h';
 const TQ = 'zephyr/kernel/include/timeout_q.h';
-const K = 'zephyr/include/zephyr/kernel.h';
+const TO = 'zephyr/kernel/timeout.c';
 
 P.chapter({ series: __dirname + '/series.json', n: 6 })
   .recall('上回說到，執行緒帶著鎖排進 wait queue，換人的那一刻才打開中斷，所以叫醒不會落空。睡著之前，<code>arch_swap</code> 已經把回傳值寫成 <code>-EAGAIN</code>。現在輪到叫醒的一方。')
@@ -52,7 +52,8 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       r: { has: 'z_sched_ready_locked(thread);', refs: ['w-rq'] },
     },
   })
-  .p(`三個動作：${r('w-q', '取出排頭')}（順便取消它的逾時計時）、${r('w-ret', '寫好回傳值')}、${r('w-rq', '放回 ready queue')}。`)
+  .p(`三個動作：${r('w-q', '取出排頭')}（順便取消它的逾時計時）、${r('w-ret', '寫好回傳值')}、${r('w-rq', '放回 ready queue')}。`,
+     { cite: [KSH, '(void)z_try_abort_thread_timeout(thread);', 337] })
   .p('回傳值寫在執行緒結構的 <code>arch.swap_return_value</code>，也就是上一回 <code>arch_swap</code> 預先寫入 <code>-EAGAIN</code>（-11）的那個欄位。high 醒來時，從 <code>arch_swap</code> 的最後一行繼續執行，讀到的就是現在寫的 0。這個值一路往上傳，成為 <code>k_sem_take</code> 的回傳值。')
   .fig({
     type: 'struct', id: 'wake', title: '第一次 give 的 z_sched_wake 前後（GDB，B10）',
@@ -88,8 +89,8 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       u: { has: 'k_spin_unlock(lock, key);', refs: ['n-main'] },
     },
   })
-  .p('要同時符合兩個條件才換人：<code>resched</code> 確認解鎖後中斷會是開的，而且現在不在 ISR；<code>need_swap</code> 比較 <code>ready_q.cache</code> 和目前的執行緒，不同才需要換。',
-     { cite: [SCH, 'return new_thread != _current;'] })
+  .p('條件和 Ch6 第 5 回看過的一樣，三個都成立才換人。前兩個由 <code>resched</code> 確認：解鎖後中斷會是開的，而且現在不在 ISR。第三個由 <code>need_swap</code> 確認：<code>ready_q.cache</code> 和目前的執行緒不同。（這裡的 <code>resched</code> 是函式，和第 1 節 <code>k_sem_give</code> 裡的同名變數無關。）',
+     { cite: [[SCH, 'return arch_irq_unlocked(key) && !arch_is_in_isr();'], [SCH, 'return new_thread != _current;']] })
   .fig({
     type: 'table', id: 'need', title: '同樣叫醒 high（優先級 5），誰會先跑',
     cols: ['呼叫 give 的人', 'cache 是誰', '結果'],
@@ -113,13 +114,21 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     focus: { t: { has: 'timeout_ret = k_sem_take(&lab_sem, K_MSEC(20));', refs: ['o-1'] } },
   })
   .p('答案在上一回的 <code>pend_locked</code>：排進 wait queue 之後，它還呼叫了 <code>z_add_thread_timeout</code>，把執行緒也登記到計時器的清單，並附上時間到時要呼叫的函式 <code>z_thread_timeout</code>。用 <code>K_FOREVER</code> 等待時不會登記。',
-     { cite: [TQ, 'return z_add_timeout(&thread->base.timeout, z_thread_timeout, ticks);'] })
+     { cite: [[SCH, 'z_add_thread_timeout(thread, timeout);'], [TQ, 'return z_add_timeout(&thread->base.timeout, z_thread_timeout, ticks);'], [TO, 'if (K_TIMEOUT_EQ(timeout, K_FOREVER)) {', 180]] })
   .code({
     file: SCH, fn: 'void z_thread_timeout(struct _timeout *timeout)',
     skip: [['/* A concurrent waker', '*/']],
     focus: { w: { has: 'z_sched_wake_thread_locked(thread);', refs: ['o-3'] } },
   })
-  .p('<code>z_sched_wake_thread_locked</code> 做的事和第 2 節幾乎一樣：離開 wait queue、放回 ready queue。只<b>少了一件</b>：沒有寫回傳值。')
+  .p('真正叫醒的是它呼叫的 <code>z_sched_wake_thread_locked</code>：')
+  .code({
+    file: SCH, fn: 'void z_sched_wake_thread_locked(struct k_thread *thread)',
+    focus: {
+      u: { has: 'unpend_thread_no_timeout(thread);', refs: ['o-3'] },
+      r: { has: 'ready_thread(thread);', refs: ['o-3'] },
+    },
+  })
+  .p('做的事和第 2 節幾乎一樣：離開 wait queue、放回 ready queue。但從頭到尾<b>少了一件</b>：沒有任何一行寫回傳值。')
   .fig({
     type: 'table', id: 'to', title: 'main 等 20 ms 直到逾時（GDB，B10）',
     cols: ['時間點', 'main 的狀態', '在 lab_sem 的隊伍裡', 'swap_return_value'],
@@ -130,7 +139,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     ],
     caption: '輸出 wait_timeout: ret=-11。睡著時的 -11 是依 arch_swap 的程式碼寫出，第二列是 GDB 讀到的值。',
   })
-  .p('這就回答了上一回的問題。「失敗」是預設答案，只有真的被叫醒，才會有人把它改成 0。這樣逾時的路徑不必多寫一行程式，也不可能忘記寫。')
+  .p('所以 Ch4 第 6 回的規則在這裡用上了：「失敗」是預設答案，只有真的被叫醒，才會有人把它改成 0。這樣逾時的路徑不必多寫一行程式，也不可能忘記寫。')
   .conclude('逾時由計時器中斷呼叫 z_thread_timeout：把執行緒移回 ready queue，但不改回傳值，所以 k_sem_take 回傳預先寫好的 -11（-EAGAIN）。',
     { proof: 'GDB 停在 <code>z_thread_timeout</code>：<code>ipsr=15 main state=0x2 on lab_sem=1 swap_ret=-11</code>；完成後 <code>state=0x80 on lab_sem=0</code>；序列埠 <code>wait_timeout: ret=-11</code>' })
 
@@ -153,7 +162,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
       { from: 'f-lk', to: 'f-pd', kind: 'call' },
       { from: 'f-pd', to: 'f-wq', kind: 'data' },
       { from: 'f-wq', to: 'f-wk', kind: 'pass' },
-      { from: 'f-wq', to: 'f-to', kind: 'pass' },
+      { from: 'f-wq', to: 'f-to', kind: 'drop' },
       { from: 'f-wk', to: 'f-rq', kind: 'data' },
       { from: 'f-to', to: 'f-rq', kind: 'data' },
       { from: 'f-rq', to: 'f-rt', kind: 'pass' },
@@ -161,7 +170,9 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     caption: '兩條路都回到 ready queue，差別只有回傳值。',
   })
   .p(`${r('f-lk', '鎖')} 保證檢查和${r('f-pd', '排隊')}之間沒有空檔，${r('f-wq', '隊伍')}決定先叫醒誰，最後由${r('f-wk', '別人')}或${r('f-to', '計時器')}送回 ${r('f-rq', 'ready queue')}。`)
-  .p('這套機制不只給 semaphore 用。mutex、message queue 的等待也呼叫 <code>z_pend_curr</code>，差別只在各自檢查什麼條件、叫醒時交出什麼東西。這就是 Ch8 的內容。')
+  .p('這套機制不只給 semaphore 用。mutex、message queue 的等待也呼叫 <code>z_pend_curr</code>，差別只在各自檢查什麼條件、叫醒時交出什麼東西。這就是 Ch8 的內容。',
+     { cite: [['zephyr/kernel/mutex.c', 'int got_mutex = z_pend_curr(&mutex_lock, key, &mutex->wait_q, timeout);'], ['zephyr/kernel/msg_q.c', 'result = z_pend_curr(&msgq->lock, key, &msgq->wait_q, timeout);', 250]] })
+  .aside('照初學者順序（Ch1 → Ch3 → … → Ch7）讀到這裡的人，還沒讀的是 Ch2：它講設定檔怎麼變成 C 巨集。照章號順序讀的人，接著讀 Ch8。', { kind: 'note', title: '接下來讀哪一章' })
   .conclude('等待的共用流程是：上鎖檢查、排進 wait queue、換人，再由 z_sched_wake 或 z_thread_timeout 放回 ready queue；回傳值說明是哪一種結局。',
     { proof: '同一次執行的兩種結局：<code>wait_queue: order=HL ret=0,0</code> 和 <code>wait_timeout: ret=-11</code>（<code>verify/serial.sh</code>）' })
 

@@ -7,7 +7,7 @@ const LAYOUT = require('./layout');
 const T = trace({
   kind: 'intro',
   title: 'Ch5 選人入門：優先級、隊伍和一排燈',
-  gist: '每個優先級一條隊伍，一排燈記住哪幾條有人，選人就是找最前面那盞亮燈的隊伍排頭。',
+  gist: '每個優先級一條隊伍，一排燈記住哪幾條有人，選人就是找格號最小的那盞亮燈，取那條隊伍的排頭。',
   variant: 'B7：qemu_cortex_m3 / samples/synchronization，Zephyr 4.5.99（commit f6d6c71e94a）',
   scale: '概念頁：方框上的值只用來說明角色，實際數值見總覽頁與細看頁。',
   notes: ['本頁不引用原始碼行；每個角色在總覽頁都有對應的程式行。'],
@@ -26,7 +26,7 @@ function st(text, o) {
   });
 }
 
-st('左上是 <code>B7</code> 的四個執行緒，左欄是 <code>prio</code>。數字<b>越小越重要</b>：main 是 0，thread_a 和 thread_b 是 7，idle 是 15。負數是 cooperative（不會被搶），0 以上是 preemptible。', {
+st('左下是 <code>B7</code> 的四個執行緒，左欄是 <code>prio</code>。數字<b>越小越重要</b>：main 是 0，thread_a 和 thread_b 是 7，idle 是 15。負數是 cooperative（不會被搶），0 以上是 preemptible。', {
   short: '優先級', simple: '每個執行緒有一個數字，數字越小越重要。',
   focus: ['thr'], add: { prio: '-16～15，越小越重要', cooperative: '負數；自己不讓出就不換人', preemptible: '0 以上；更重要的人一來就換' },
 });
@@ -51,8 +51,8 @@ st('中間是程式。<code>z_priq_mq_add</code> 把執行緒接到那一格的�
   short: '放進與拿掉', simple: '有人變成能跑就排隊點燈，離開時隊伍空了才熄燈。',
   focus: ['add', 'rem'], active: ['a-q', 'r-bm'],
 });
-st('重算最好的一格就是「找最低位的 1」。Cortex-M3 用兩條指令：<code>rbit</code> 把 32 個位元前後顛倒，<code>clz</code> 數最前面有幾個 0。', {
-  short: 'rbit + clz', simple: '找最前面那盞亮燈，處理器兩條指令就能做到。',
+st('重算最好的一格就是「找最低位的 1」。Cortex-M3 用兩條指令：<code>rbit</code> 把 32 個位元前後顛倒，<code>clz</code> 從第 31 位往下數，數到第一個 1 之前有幾個 0。', {
+  short: 'rbit + clz', simple: '找格號最小的那盞亮燈，處理器兩條指令就能做到。',
   focus: ['ctz'], active: ['r-ctz', 'c-ci'], add: { ctz: '從最低位往上數有幾個 0', rbit: '位元前後顛倒', clz: '從最高位往下數有幾個 0' },
 });
 st('<code>next_up</code> 選人：讀最好的格號、取那一格的排頭；全空時換成 idle。<code>update_cache</code> 再看目前的執行緒能不能被搶，決定 cache 寫誰。', {

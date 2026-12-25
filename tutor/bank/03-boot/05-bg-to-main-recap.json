@@ -179,7 +179,7 @@
           { "text": "從開機程式切進 main 執行緒的時候", "level": "solid", "reply": "對，就切在這裡。往下看這條線的兩邊有哪些不同，中斷和堆疊都值得比一比。" },
           { "text": "不確定", "level": "unsure", "reply": "先回想第 4 回：核心什麼時候第一次把 CPU 交給一個真正的執行緒？" }
         ],
-        "evidence": ["從 switch_to_main_thread 跳進 z_thread_entry 之後，第三列都在 main 執行緒裡"]
+        "evidence": ["它最後用 bx 跳進 z_thread_entry，之後的 bg_thread_main 和 main() 都在 main 執行緒裡"]
       },
       "confirm": [
         {
@@ -191,7 +191,7 @@
             { "text": "APPLICATION 的某個初始化函式", "misconception": "以為每一級初始化都在同樣的環境裡跑", "why": "這一級由 `bg_thread_main` 呼叫，已經在 main 執行緒裡。那時 `_current` 不會是 dummy。" },
             { "text": "使用者的 `main()` 第一行", "misconception": "以為到 `main()` 之前都還沒有真正的執行緒", "why": "`main()` 是在 main 執行緒裡跑的，`_current` 早就換成 main 執行緒了。" }
           ],
-          "evidence": ["中斷被 BASEPRI 擋著，C 程式借用中斷堆疊在 PSP 上跑，_current 先是 NULL、後來是 dummy"]
+          "evidence": ["一般中斷進不來，C 程式借用中斷堆疊在 PSP 上跑，_current 先是 NULL、後來是 dummy"]
         },
         {
           "id": "s5-c2",

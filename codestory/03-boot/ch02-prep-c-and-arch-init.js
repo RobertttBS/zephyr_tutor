@@ -47,7 +47,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       cst:   { has: 'z_cstart();', refs: ['c-cstart'] },
     },
   })
-  .p(`標色的行之外，其他 <code>#if</code> 區塊在 <code>B1</code> 都沒有編譯進去。${r('c-hook', '<code>soc_prep_hook()</code>')} 在 <code>B1</code> 是空巨集，所以實際的工作依序是四件事：${r('c-vtor', '設 VTOR')}、${r('c-bss', '清零 <code>.bss</code>')}、${r('c-data', '複製 <code>.data</code>')}、${r('c-nvic', '降 NVIC 優先級')}，最後單向進入 ${r('c-cstart', '<code>z_cstart()</code>')}：`)
+  .p(`標色的行之外，其他 <code>#if</code> 區塊在 <code>B1</code> 都沒有編譯進去。${r('c-hook', '<code>soc_prep_hook()</code>')} 在 <code>B1</code> 是空巨集，所以實際的工作依序是四件事：${r('c-vtor', '設 VTOR')}、${r('c-bss', '清零 <code>.bss</code>')}、${r('c-data', '複製 <code>.data</code>')}、${r('c-nvic', '改 NVIC 優先級')}，最後單向進入 ${r('c-cstart', '<code>z_cstart()</code>')}：`)
   .fig({
     type: 'chain', id: 'prep', title: 'z_prep_c 在 B1 實際做的事',
     items: [
@@ -156,14 +156,34 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   .section('讓 BASEPRI 真的鎖得住中斷', {
     goal: '讓上一回的 BASEPRI=0x20 真的擋得住所有 IRQ。',
     problem: '上一回寫 BASEPRI=0x20 只是架好「門檻」，但 NVIC 復位後所有 IRQ 優先級都是 0（比 0x20 更優先），會直接穿過去。' })
-  .p('上一回我們寫 <code>BASEPRI=0x20</code> 擋中斷，但 Cortex-M 的規則是<b>數字越小越優先</b>，<code>BASEPRI</code> 只擋「優先級數值 ≥ 它」的中斷。' +
-     'NVIC 復位後，每個 IRQ 的優先級都是 <b>0</b>，比 0x20 還高，會直接穿過門檻。' +
-     '<code>z_arm_interrupt_init</code> 就是把所有 IRQ 的優先級壓到門檻以下：')
+  .p('上一回我們寫 <code>BASEPRI=0x20</code> 擋中斷，但規則是<b>數值越小越優先</b>，<code>BASEPRI</code> 只擋「優先級數值 ≥ 它」的中斷。' +
+     'NVIC 復位後，每個 IRQ 的優先級都是 <b>0</b>，比 0x20 更優先，會直接穿過門檻。把它畫成一條數線（切換按鈕看前後）：')
+  .fig({
+    type: 'memory', id: 'prio', title: '中斷優先級的數線：越左邊數值越小、越優先（寬度示意）',
+    states: [
+      { name: '復位值', note: '可以設定的優先級，復位後全是 0。IRQ 都在門檻左邊，BASEPRI=0x20 擋不住它們。',
+        regions: [
+          { id: 'u-0', label: '0x00', sub: 'fault、SVC、全部 IRQ', w: 6, cls: 'bad' },
+          { id: 'u-20', label: '0x20', sub: '空的', w: 4, cls: 'free' },
+          { id: 'u-hi', label: '0x40 … 0xe0', sub: '空的', w: 5, cls: 'free' } ],
+        ptrs: [ { id: 'u-bp', label: 'BASEPRI=0x20', at: 'u-20' } ],
+        spans: [ { id: 'u-cut', label: '從門檻往右全部擋住', from: 'u-20', to: 'u-hi', side: 'bottom' } ] },
+      { name: 'z_arm_interrupt_init 之後', note: '43 個 IRQ 移到 0x20，落在擋得住的範圍。fault 和 SVC 留在 0x00，仍然進得來。',
+        regions: [
+          { id: 'u-0', label: '0x00', sub: 'fault、SVC', w: 6, cls: 'info' },
+          { id: 'u-20', label: '0x20', sub: '43 個 IRQ', w: 4, cls: 'ok' },
+          { id: 'u-hi', label: '0x40 … 0xe0', sub: 'PendSV 會放在 0xe0（第 6 節）', w: 5, cls: 'free' } ],
+        ptrs: [ { id: 'u-bp', label: 'BASEPRI=0x20', at: 'u-20' } ],
+        spans: [ { id: 'u-cut', label: '從門檻往右全部擋住', from: 'u-20', to: 'u-hi', side: 'bottom' } ] },
+    ],
+    caption: '門檻沒有動，動的是 IRQ。lm3s6965 只有 3 個優先級位元，所以數值只有 0x00、0x20、0x40 … 0xe0 共 8 級。',
+  })
+  .p('<code>z_arm_interrupt_init</code> 就是把所有 IRQ 的優先級數值改成 0x20，移到門檻擋得住的範圍：')
   .code({
     file: IRQ, fn: 'void z_arm_interrupt_init(void)', title: 'z_arm_interrupt_init（節錄）',
     focus: {
       loop: { has: 'for (; irq < CONFIG_NUM_IRQS; irq++) {', refs: ['n-all'] },
-      set:  { has: 'NVIC_SetPriority((IRQn_Type)irq, _IRQ_PRIO_OFFSET);', refs: ['n-after'] },
+      set:  { has: 'NVIC_SetPriority((IRQn_Type)irq, _IRQ_PRIO_OFFSET);', refs: ['n-after', 'u-20'], state: 'prio:z_arm_interrupt_init 之後' },
     },
   })
   .p(`迴圈從 0 跑到 <code>CONFIG_NUM_IRQS</code>，<code>B1</code> 是 ${r('n-all', '43 個')}。每個都設成 <code>_IRQ_PRIO_OFFSET</code>，也就是 1。` +
@@ -182,11 +202,11 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   })
   .p('你可能會問：此時 NVIC 根本還沒打開任何中斷（實測到切進 main 之前，負責開關中斷的 ISER 暫存器都是 0），現在不會觸發中斷，為什麼要急著改優先級？' +
      '因為這是在為接下來的兩件事鋪路：第一，後面驅動初始化打開某個 IRQ 的 ISER 時，系統還在開機鎖中斷期間，如果優先級仍停在 0，該中斷會立刻衝進來；' +
-     '第二，系統跑起來之後，Zephyr 在 Cortex-M3 用 <code>__set_BASEPRI_MAX(_EXC_IRQ_DEFAULT_PRIO)</code> 實作 <code>irq_lock()</code>，所有 IRQ 必須先降到 0x20 以上，核心保護臨界區時才鎖得住。',
+     '第二，系統跑起來之後，Zephyr 在 Cortex-M3 用 <code>__set_BASEPRI_MAX(_EXC_IRQ_DEFAULT_PRIO)</code> 實作 <code>irq_lock()</code>，所有 IRQ 的優先級數值必須先改成 0x20 以上，核心要保護一小段不能被打斷的程式（臨界區，Ch7 細講）時才鎖得住。',
      { cite: ['zephyr/include/zephyr/arch/arm/asm_inline_gcc.h', '__set_BASEPRI_MAX(_EXC_IRQ_DEFAULT_PRIO);'] })
-  .aside('為什麼不直接把門檻設成 <code>BASEPRI=0</code>？因為 Cortex-M 硬體規定 <code>BASEPRI=0</code> 是「關閉遮罩（全部放行）」——Zephyr 解鎖中斷時就是把 0 寫回 BASEPRI；最小能設的非零門檻就是 <code>0x20</code>。' +
-     '同時 Zephyr 也刻意把優先級 0 留給 fault 與 SVC，所以解法是把所有一般 IRQ 降到 <code>0x20</code>，而不是去擋優先級 0。' +
-     '上一回的 BASEPRI 和這一回的 NVIC 設定是同一套鎖的兩半：只架門檻不降優先級，鎖中斷就不成立。', { kind: 'think', title: '想一想' })
+  .aside('為什麼不直接把門檻設成 <code>BASEPRI=0</code>？因為 Cortex-M 硬體規定 <code>BASEPRI=0</code> 是「關閉遮罩（全部放行）」——第 4 回切進 main 時，就是把 0 寫進 BASEPRI 來打開中斷；最小能設的非零門檻就是 <code>0x20</code>。' +
+     '同時 Zephyr 也刻意把優先級 0 留給 fault 與 SVC，所以解法是把所有一般 IRQ 改成 <code>0x20</code>，而不是去擋優先級 0。' +
+     '上一回的 BASEPRI 和這一回的 NVIC 設定是同一套鎖的兩半：只架門檻、不改 IRQ 的優先級，鎖中斷就不成立。', { kind: 'think', title: '想一想' })
   .conclude('z_arm_interrupt_init 把 43 個 IRQ 的優先級從復位值 0 改成 1（暫存器值 0x20），讓 BASEPRI=0x20 真的能擋住它們。',
     { proof: '<code>x/8bx 0xE000E400</code>：<code>z_prep_c</code> 剛進來時全是 <code>0x00</code>，<code>z_cstart</code> 剛進來時全是 <code>0x20</code>' })
 
@@ -218,6 +238,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       clr:  { has: 'z_arm_clear_faults();' },
     },
   })
+  .aside('反灰的 <code>CONFIG_ARM_MPU</code> 那段設定記憶體保護單元（MPU）。Zephyr 的 lm3s6965 設定沒有宣告 MPU，所以 <code>B1</code> 沒有啟用，這段沒有編譯。', { kind: 'deep' })
   .p(`第一行 ${st('msp:arch_kernel_init 之後', '<code>z_arm_interrupt_stack_setup()</code>')} 就是第 1 回埋下的伏筆。它的內容很短：`)
   .code({
     file: STK, fn: 'static ALWAYS_INLINE void z_arm_interrupt_stack_setup(void)',
@@ -228,7 +249,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
       set:  { has: '__set_MSP(msp);', refs: ['q-msp'], state: 'msp:arch_kernel_init 之後' },
     },
   })
-  .p(`算出 <code>z_interrupt_stacks[0]</code> 的頂端，寫進 ${r('q-msp', 'MSP')}（這時開機 C 程式的 ${r('q-psp', 'PSP')} 也在同一塊堆疊裡；另外 <code>kernel_arch_func.h</code> 裡的 <code>CONFIG_MPU_STACK_GUARD</code> 在 <code>B1</code> 沒開，不編譯那段保護設定）。註解說：在 Cortex-M 上，中斷堆疊就是登記在 MSP 裡，例外發生時硬體自動切過去。` +
+  .p(`算出 <code>z_interrupt_stacks[0]</code> 的頂端，寫進 ${r('q-msp', 'MSP')}（這時開機 C 程式的 ${r('q-psp', 'PSP')} 也在同一塊堆疊裡）。註解說：在 Cortex-M 上，中斷堆疊就是登記在 MSP 裡，例外發生時硬體自動切過去。` +
      '從這一刻起，任何例外進來都會用 <code>z_interrupt_stacks</code>。',
      { cite: [STK, '* On Cortex-M, the interrupt stack is registered in the MSP (main stack'] })
   .fig({
@@ -269,7 +290,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   })
   .p(`${r('x-pendsv', '<b>PendSV</b>')}（Pendable Service Call，可懸置的系統服務例外，Zephyr 用它做執行緒切換）設成 <code>_EXC_PENDSV_PRIO</code>（0xff），也就是最低優先級。註解說：不管用不用，PendSV 一律設成最低。` +
      `${r('x-svc', '<b>SVCall</b>')}（Supervisor Call，<code>svc</code> 指令觸發的系統呼叫例外）設成 <code>_EXC_SVC_PRIO</code>，在 <code>B1</code> 是 0。` +
-     `三種 ${r('x-fault', 'fault')} 都設成 <code>_EXC_FAULT_PRIO</code>，也是 0（這些系統例外的優先級存放在 SCB 的 <b>SHPR1–SHPR3</b> 暫存器）。`,
+     `三種 ${r('x-fault', 'fault')} 是 MemManage（存取了不允許的記憶體）、BusFault（讀寫匯流排時出錯，例如那個位址沒有東西）和 UsageFault（指令執行出錯，例如未定義的指令），都設成 <code>_EXC_FAULT_PRIO</code>，也是 0（這些系統例外的優先級存放在 SCB 的 <b>SHPR1–SHPR3</b> 暫存器）。`,
      { cite: [[EXC, '#define _EXC_PENDSV_PRIO      0xff'],
               ['modules/hal/cmsis_6/CMSIS/Core/Include/core_cm3.h', 'SCB->SHPR[(((uint32_t)IRQn) & 0xFUL)-4UL] = (uint8_t)((priority << (8U - __NVIC_PRIO_BITS)) & (uint32_t)0xFFUL);']] })
   .p(`最後一行把 SCB 的 <b>SHCSR</b>（系統處理常式控制與狀態暫存器）裡三個 enable 位元打開，註解寫的是「Enable Usage, Mem, &amp; Bus Faults」。GDB 看到 ${r('x-shcsr', 'SHCSR')} 的這三個位元從 0 變成 1。`)
@@ -291,7 +312,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     ],
     caption: '第三欄（切到 main 之前）是在 arch_switch_to_main_thread 讀的，中間還跑過 PRE_KERNEL 的初始化。SysTick 的 0x20 是計時器驅動設的，不是 z_arm_exc_setup。',
   })
-  .p('表裡的 SysTick 值要小心解讀。<code>B1</code> 開了 <code>CORTEX_M_SYSTICK</code>，所以 <code>z_arm_exc_setup</code> 裡設定 SysTick 的那段 <code>#if</code> 不成立；' +
+  .p('表裡的 SysTick 值要小心解讀。SysTick 是 Cortex-M 內建的計時器，時間到會送出中斷，Zephyr 在 <code>B1</code> 用它計時。<code>B1</code> 開了 <code>CORTEX_M_SYSTICK</code>，所以 <code>z_arm_exc_setup</code> 裡設定 SysTick 的那段 <code>#if</code> 不成立；' +
      'SHPR3 的 SysTick 位元組是 PRE_KERNEL_2 的 <code>sys_clock_driver_init</code> 設的。',
      { cite: ['zephyr/drivers/timer/cortex_m_systick.c', 'NVIC_SetPriority(SysTick_IRQn, SYSTICK_IRQ_PRIO);', 574] })
   .aside('PendSV 是 Zephyr 在 Cortex-M 上切換執行緒的地方（<code>B1</code> 沒開 <code>USE_SWITCH</code>）。' +

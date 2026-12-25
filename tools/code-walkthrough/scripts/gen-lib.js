@@ -360,8 +360,10 @@ function project(cfg) {
       if (n in FLAGS) { const v = Number(FLAGS[n]); return Number.isFinite(v) ? String(v) : u(n); }
       return UNDEF.has(n) ? '0' : u(n);   // an undefined identifier is 0 in #if
     });
+    // "unknown <op> number" is one unknown truth value, so `0 && (offset > 124)` is still known to be 0
+    e = e.replace(/(?<![!+\-*]\s*)@\d+\s*(?:[=!]=|[<>]=?)\s*\d+/g, m => u('cmp ' + m));
     if (/[^0-9@\s()&|!=<>+\-*]/.test(e) || unk.length > 6) return null;
-    if (unk.length && /[=<>+\-*]/.test(e)) return null; // unknown names in arithmetic or comparison: do not guess
+    if (unk.length && /[=<>+\-*]|(?<!&)&(?!&)|(?<!\|)\|(?!\|)/.test(e)) return null; // unknown names in arithmetic or comparison: do not guess
     // known only if every assignment of the unknown names gives the same answer
     let res = null;
     for (let m = 0; m < (1 << unk.length); m++) {
@@ -378,10 +380,18 @@ function project(cfg) {
     const off = new Array(lines.length + 2).fill(false);
     const st = []; // {parentDead, state:'on'|'off'|'unk', taken:bool|null}
     const dead = () => st.some(s => s.parentDead || s.state === 'off');
+    let cont = -1; // last continuation line of the current directive
     lines.forEach((ln, i) => {
+      if (i <= cont) { off[i + 1] = off[i]; return; } // shown like the directive it belongs to
       const m = ln.match(/^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)$/);
       if (!m) { off[i + 1] = dead(); return; }
-      const [, d, rest] = m;
+      const d = m[1];
+      let rest = m[2];
+      for (let k = i; /\\\s*$/.test(rest) && k + 1 < lines.length;) { // directive continued with a trailing backslash
+        rest = rest.replace(/\\\s*$/, ' ') + lines[++k];
+        cont = k;
+      }
+      const outer = st[st.length - 1];
       if (d === 'if' || d === 'ifdef' || d === 'ifndef') {
         // #ifdef/#ifndef: a name is known defined (flags/.config) or known undefined (.config "not set"); else unknown
         let v = d === 'if' ? ppEval(rest) : isDefined(rest.trim().split(/\s/)[0]);
@@ -394,7 +404,8 @@ function project(cfg) {
         else { const v = d === 'else' ? 1 : ppEval(rest); s.state = v === null ? 'unk' : v ? 'on' : 'off'; s.taken = v === null ? null : !!v; }
       } else st.pop();
       off[i + 1] = false; // directive lines themselves stay visible
-      if (st.length && st[st.length - 1].parentDead) off[i + 1] = true;
+      const own = d === 'endif' ? outer : st[st.length - 1]; // #endif belongs to the block it closes
+      if (own && own.parentDead) off[i + 1] = true;
     });
     return off;
   }

@@ -39,7 +39,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .p(`最後還是第 2 回的 <code>Z_ISR_DECLARE</code>：在 <code>.intList</code> 放一筆 <code>struct _isr_list</code>。差別只有兩欄：${r('a-flag', '<code>flags</code> 多了 <code>ISR_FLAG_DIRECT</code>（值為 1）')}，<code>param</code> 固定是 <code>NULL</code>。` +
      '腳本看到 flags 是 1，就把 <code>func</code> 的位址寫進向量表那一格，<code>_sw_isr_table</code> 那一格留給預設的 <code>z_irq_spurious</code>。優先級的設定和一般 ISR 一樣，執行時才寫進 NVIC。')
   .fig({
-    type: 'table', id: 'il', title: 'zephyr_pre0.elf 的 .intList 後兩筆，和最後向量表的對應格（B8）',
+    type: 'table', id: 'il', title: 'zephyr_pre0.elf 的 .intList 的 3 筆，和最後向量表的對應格（B8）',
     cols: ['irq', 'flags', 'func', 'param', '向量表那一格（IRQ n 在第 16 + n 格）'],
     rows: [
       { cells: ['39', '0', '<code>0x125</code>（isr4）', '<code>0xca55e77e</code>', '第 55 格 = <code>0x10dd</code>（<code>_isr_wrapper</code>）'], cls: 'dim' },
@@ -54,8 +54,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   // ── 2 ────────────────────────────────────────────────
   .section('讓 ISR 函式本身能被硬體直接呼叫', {
     goal: 'isr1 被 CPU 直接呼叫時，堆疊對齊和返回都正確，呼叫堆疊上沒有 _isr_wrapper。',
-    problem: '<code>_isr_wrapper</code> 原本替 ISR 做了一些事。現在 CPU 直接跳進 <code>isr1</code>，這些事得由 <code>isr1</code> 自己做。' +
-      '其中一件是堆疊對齊：ARM 的呼叫慣例要求呼叫函式時 SP 是 8 的倍數。<code>isr1</code> 裡還要呼叫 <code>printk</code>，所以進入 <code>isr1</code> 時 SP 必須是 8 的倍數。' })
+    problem: '<code>isr4</code> 是被 <code>_isr_wrapper</code> 這個 C 函式呼叫的；<code>isr1</code> 是被硬體直接呼叫的，兩者不一樣。ARM 的呼叫慣例要求呼叫函式時 SP 是 8 的倍數，所以普通 C 函式假設進來時 SP 已經對齊。' +
+      '<code>isr1</code> 前面沒有呼叫它的 C 函式，GCC 不能直接用這個假設；它自己又要呼叫 <code>printk</code>。所以要告訴 GCC：這是一個中斷函式。另外，<code>_isr_wrapper</code> 收尾時會跳到 <code>z_arm_exc_exit</code>，direct ISR 沒有這一步，也要自己補（下一節）。' })
   .code({
     file: AIRQ, fn: '#define ARCH_ISR_DIRECT_DECLARE(name) \\', end: '#if defined(CONFIG_DYNAMIC_DIRECT_INTERRUPTS)', to: 'static inline int name##_body(void)', toNear: 252,
     focus: {
@@ -66,8 +66,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     },
   })
   .p(`<code>ISR_DIRECT_DECLARE(isr1)</code> 展開後產生兩個函式。巨集的最後一行是 ${r('b-body', '<code>static inline int isr1_body(void)</code>')}，後面沒有分號，所以使用者接著寫的大括號就成了 <code>isr1_body</code> 的函式本體，回傳一個 int；真正放進向量表的 <code>isr1</code> 包在外面，前後是 header 和 footer。` +
-     `${r('b-al', '<code>__attribute__((interrupt("IRQ")))</code>')} 告訴 GCC 這個函式會被硬體直接呼叫，GCC 會在開頭補上對齊 SP 的指令。<code>B8</code> 開了 <code>CONFIG_STACK_ALIGN_DOUBLE_WORD</code>，開機時 <code>z_arm_interrupt_stack_setup</code> 已設定 <code>CCR.STKALIGN</code>，Cortex-M3 硬體進入例外時本來就會把 SP 對齊到 8 B；GCC 處理 <code>interrupt("IRQ")</code> 屬性時仍依通用 ARM 呼叫慣例在開頭產生對齊指令，下表看得到。測試裡的 <code>isr1</code>：`,
-     { cite: ['zephyr/arch/arm/include/cortex_m/stack.h', 'SCB->CCR |= SCB_CCR_STKALIGN_Msk;'] })
+     `${r('b-al', '<code>__attribute__((interrupt("IRQ")))</code>')} 告訴 GCC 這個函式會被硬體直接呼叫，GCC 會在開頭補上對齊 SP 的指令，等一下在機器碼裡看得到。測試裡的 <code>isr1</code>：`)
   .code({
     file: TEST, fn: 'ISR_DIRECT_DECLARE(isr1)', end: '}',
     focus: { r0: { has: 'return 0;', near: 175, refs: ['b-ret'] } },
@@ -83,6 +82,9 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     ],
     caption: 'isr1_body 回傳 0，編譯器展開時直接省掉 z_arm_int_exit 呼叫，跑完主體還原 SP 就立刻 bx lr 返回。',
   })
+  .aside('在 <code>B8</code> 上，就算 GCC 不補這幾條指令，SP 也已經對齊了：硬體自己會做。<code>CCR</code>（Configuration and Control Register，CPU 的行為設定暫存器）裡有一個 <code>STKALIGN</code> 位元，設成 1 之後，硬體進入例外時會自動把堆疊對齊到 8 B。' +
+    '<code>B8</code> 開了 <code>CONFIG_STACK_ALIGN_DOUBLE_WORD</code>，開機時 <code>z_arm_interrupt_stack_setup</code>（<code>arch/arm/include/cortex_m/stack.h</code>）就把這個位元設成 1。所以走 <code>_isr_wrapper</code> 的 ISR 不需要、也沒有另外做對齊。',
+    { kind: 'deep', title: '進階（可跳過）：硬體自己也會對齊堆疊' })
   .conclude('ISR_DIRECT_DECLARE 用 interrupt 屬性讓 GCC 補上 SP 對齊，再把使用者的函式本體包在 header 和 footer 之間；CPU 直接跳進 isr1，IPSR = 58，呼叫堆疊上沒有 _isr_wrapper。',
     { proof: '<code>isr1</code> 斷點：<code>p/x $xpsr &amp; 0x1ff</code> → <code>0x3a</code>（58）、<code>$lr</code> = <code>0xfffffffd</code>；<code>bt</code>：<code>#0 isr1</code>、<code>#1 &lt;signal handler called&gt;</code>、<code>#2 test_irq</code>' })
 
@@ -90,7 +92,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .section('由 ISR 自己決定要不要檢查換人', {
     goal: 'isr2 回傳 1，結束前呼叫 z_arm_int_exit 檢查要不要換人；isr1 回傳 0，不檢查。',
     problem: '上回 <code>_isr_wrapper</code> 每次都跳到 <code>z_arm_exc_exit</code> 比較 <code>ready_q.cache</code> 和 <code>current</code>。direct ISR 沒有 wrapper，這一步誰來做？' +
-      '如果 ISR 根本沒有喚醒任何執行緒，這一步就是白做。所以 Zephyr 把決定權交給 ISR：它最清楚自己有沒有喚醒別人。' })
+      '如果 ISR 根本沒有叫醒任何執行緒，這一步就是白做。所以 Zephyr 把決定權交給 ISR：它最清楚自己有沒有叫醒別人。' })
   .code({
     file: AIRQ, fn: 'static inline void arch_isr_direct_footer(int maybe_swap)',
     note: '<code>B8</code> 沒開 <code>CONFIG_TRACING</code>，所以 <code>CONFIG_TRACING_ISR</code> 沒有定義，兩段 <code>sys_trace_isr_*</code> 都不編譯，上面顯示成灰色。',
@@ -105,7 +107,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     file: TEST, fn: 'ISR_DIRECT_DECLARE(isr2)', end: '#ifdef ISR3_OFFSET', to: '}',
     focus: { r1: { has: 'return 1;', refs: ['c-ret'] } },
   })
-  .p('<code>isr2</code> 沒有喚醒任何執行緒，這裡回傳 1 只是為了測試這條路。對照兩個函式的機器碼，<code>isr2</code> 在還原 SP 之前多了一條 <code>bl z_arm_exc_exit</code>，<code>isr1</code> 沒有。' +
+  .p('<code>isr2</code> 沒有叫醒任何執行緒，這裡回傳 1 只是為了測試這條路。對照兩個函式的機器碼，<code>isr2</code> 在還原 SP 之前多了一條 <code>bl z_arm_exc_exit</code>，<code>isr1</code> 沒有。' +
      'TRACING 沒開，所以 header 和 tracing 的那兩行都是空的。')
   .fig({
     type: 'struct', id: 'x2', name: 'isr2 呼叫的 z_arm_int_exit 停下時（GDB，IRQ 41）',
@@ -119,7 +121,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     caption: 'isr2_body 回傳 1，結束前多走一趟 z_arm_int_exit；但因 cache 仍等於 current，檢查後同樣不發動 PendSV。',
   })
   .conclude('footer 只在 _body 回傳非 0 時呼叫 z_arm_int_exit；isr2 回傳 1，在 IPSR 57 時進入 z_arm_int_exit，但 cache = current，所以不設 PendSV。',
-    { proof: '<code>z_arm_exc_exit</code> 斷點第一次停在 <code>isr2</code> 裡：IPSR <code>0x39</code>、<code>cache</code> = <code>current</code> = <code>0x20000250</code>、<code>ICSR</code> = <code>0x0400f839</code>；objdump：<code>isr1</code> 裡沒有 <code>bl z_arm_exc_exit</code>' })
+    { proof: '先停在 <code>isr2</code>，再設 <code>z_arm_exc_exit</code> 斷點，下一次停下時仍在 <code>isr2</code> 裡：IPSR <code>0x39</code>、<code>cache</code> = <code>current</code> = <code>0x20000250</code>、<code>ICSR</code> = <code>0x0400f839</code>；objdump：<code>isr1</code> 裡沒有 <code>bl z_arm_exc_exit</code>' })
 
   // ── 4 ────────────────────────────────────────────────
   .section('ISR 裡不能等待', {
@@ -149,9 +151,9 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   .p(`${r('d-pend', '<code>k_panic()</code>')} 直接讓系統進入致命錯誤，因為這種錯誤沒有安全的退路。第三個地方相反，它不是擋錯，而是讓 ISR 裡合法的 API 不要當場換人：`)
   .code({ file: SCHED, fn: 'static inline bool resched(uint32_t key)',
     focus: { rs: { has: 'return arch_irq_unlocked(key) && !arch_is_in_isr();' } } })
-  .p(`ISR 裡 <code>k_sem_give</code> 喚醒了更重要的執行緒時，<code>z_reschedule</code> 會問 <code>resched</code>：在 ISR 裡就回傳 false，不呼叫 <code>z_swap</code>。` +
+  .p(`<code>z_reschedule</code> 要三個條件都成立才呼叫 <code>z_swap</code> 當場換人：中斷沒鎖、不在 ISR 裡（這兩個就是 <code>resched</code>），而且 <code>cache</code> ≠ <code>current</code>（Ch5 第 2 回看過的比較）。所以 ISR 裡用 <code>k_sem_give</code> 叫醒了更重要的執行緒時，<code>resched</code> 回傳 false，不當場換人。` +
      '換人的事留給 ISR 結束時的 <code>z_arm_exc_exit</code>（或 direct ISR 回傳 1 時的 <code>z_arm_int_exit</code>）設 PendSV。這就是上一節回傳值的真正用途。',
-     { cite: [SCHED, 'if (resched(key.key) && need_swap()) {'] })
+     { cite: [[SCHED, 'if (resched(key.key) && need_swap()) {'], [SCHED, 'return new_thread != _current;']] })
   .fig({
     type: 'struct', id: 'in', name: '在 isr2 裡量到的狀態（GDB，IRQ 41）',
     fields: [
