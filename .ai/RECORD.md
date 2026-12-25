@@ -15,6 +15,7 @@ Current blocking issue: 無
 - 2026-12-26：`fix/voice-latency`（減少語音上課的停頓）和 `tutor-claude-voice`（repo 搬家紀錄）合併到 `main`，全部頁面已重建，163 項測試通過。
 - 2026-12-26：使用者決定不再保留閱讀用副本，`AGENTS.md`、`SPEC.md` 已移除它的路徑。閱讀和引用都用 `~/zephyrproject/zephyr`（實測在 `f6d6c71e94a`）。
 - 2026-12-26：「開始學習」改為直接互動（已合併到 `main`；真的語音通話結果未記錄）。
+- 2026-12-26：「開始學習」會先讀下課筆記並給建議（已合併到 `main`；真的語音通話結果未記錄）。
 
 ## Active goals
 
@@ -100,6 +101,19 @@ Current blocking issue: 無
   Evidence: 2026-12-25 `codestory/14-smp/measurements.md`。
 
 ## Architecture and decisions
+
+### 2026-12-26: 「開始學習」先讀下課筆記，再給 2 個選擇
+
+Status: Accepted（使用者：「照建議」）。2026-12-26 合併到 `main`
+Decision:
+- 擴充 `tutor-voice`，不另做 skill。`node tutor/claude.js progress` 從 `NOTES_DIR` 的下課筆記還原進度（`tutor/lib/progress.js`），印出最多 2 個建議，等使用者選才開課。
+- 不新增進度檔。沒下課存筆記的課、網頁上自己做的選擇題都不算。
+- 使用者手改的筆記以現在的內容為準：TODO 打勾就算補完。通過過的節不會因為後來跳過而退回。
+- `.agents/skills.json` 指到 `.claude/skills`，讓 Antigravity 直接找到 skill，不複製檔案。
+- 上課時不用讀、也不用更新本檔。
+- `tutor/lib/note.js` 的筆記格式改變時，`progress.js` 要一起改；測試用真的 `saveNote` 產生筆記，會抓到不一致。
+Verification: 169 項測試通過；用使用者現有的 2 份筆記跑過 `progress`；`agy -p` 列出 3 個 skill 和正確路徑，並說「開始學習」會先讀 `tutor-voice`。
+Limit: 真的語音通話未驗證。「接著上」照章號順序，不照 `README.md` 建議的「Ch2 最後讀」。
 
 ### 2026-12-26: 「開始學習」一律走直接互動，不走 API key 版
 
@@ -274,7 +288,7 @@ Known gap: 390 寬時面板會蓋住高亮的程式碼行。
 
 ## Open TODOs
 
-- TODO: 在 Antigravity 和 Claude 桌面版各開一個新對話，開語音說「開始學習」，確認先問要上哪一回，而且第一個打開的頁面標題是「語音上課」。
+- TODO: 在 Antigravity 和 Claude 桌面版各開一個新對話，開語音說「開始學習」，確認先說出上次進度和 2 個選擇，而且第一個打開的頁面標題是「語音上課」。
   Priority: 1
   Next action: 使用者試用後回報結果。
 
@@ -360,6 +374,7 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
 ## Handoff summary
 
+- 2026-12-26：`feat/progress` 加上 `progress` 指令和 `.agents/skills.json`，已合併到 `main`。
 - 2026-12-26：`fix/direct-voice-start` 讓「開始學習」在 Claude Code 和 Antigravity 都走直接互動，已合併到 `main`。
 - 2026-12-25：工作位置改為 `~/orca/projects/zephyr_tutor`。build 目錄仍在 `~/zephyrproject`。下次跑 `verify/run.sh` 時，若位址和 `measurements.md` 不同，先確認是否因路徑改變。
 - 2026-12-25：15 章全部完成。修缺陷開 `fix/<主題>` branch，合併到 `main` 前先問（本次 Ch8–Ch15 製作期間使用者授權直接 push `main`）。下文提到 `tutor` branch 的舊決策只是紀錄。

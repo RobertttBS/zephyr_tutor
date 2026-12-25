@@ -13,10 +13,11 @@
 - 結束一個回合前：更新 `.ai/RECORD.md` 的 `Current state`、`Open TODOs`、`Handoff summary`，以及這次新增的決策。
 
 ### 使用者說「開始學習」「開始上課」或「上第 N 章第 M 回」時
-適用於 Claude Code 和 Antigravity，打字或語音都一樣。
+適用於 Claude Code 和 Antigravity，打字或語音都一樣。上課不是開發工作：不用讀，也不用更新 `.ai/RECORD.md`。
 1. 先讀 `.claude/skills/tutor-voice/SKILL.md`，照它上課。由你直接和使用者對話，不需要 API key。
-2. 用 `node tutor/claude.js start <章>-<回>` 開課，只打開它印出的網址（結尾是 `?tutor=claude`）。
-3. 不要打開首頁 `http://localhost:4173/`，也不要打開結尾只有 `?tutor` 的網址。那是 API key 版，使用者明確要求時才用。
+2. 使用者沒有指定哪一回時，先執行 `node tutor/claude.js progress`，說出上次進度和它建議的選項，等使用者選。
+3. 用 `node tutor/claude.js start <章>-<回>` 開課，只打開它印出的網址（結尾是 `?tutor=claude`）。
+4. 不要打開首頁 `http://localhost:4173/`，也不要打開結尾只有 `?tutor` 的網址。那是 API key 版，使用者明確要求時才用。
 
 ### 使用者說「開始製作」或「繼續」時
 1. 讀 `.ai/RECORD.md` 的 `Handoff summary` 和 `Open TODOs`，找出優先順序最高的待辦。

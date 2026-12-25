@@ -49,7 +49,7 @@ async function rig(t, ids) {
   t.after(() => { server.closeAllConnections(); server.close(); });
   const { port } = server.address(), base = `http://127.0.0.1:${port}`;
   const cli = (...args) => new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(repo, 'tutor', 'claude.js'), ...args], { env: { ...process.env, TUTOR_PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [path.join(repo, 'tutor', 'claude.js'), ...args], { env: { ...process.env, TUTOR_PORT: String(port), NOTES_DIR: notesDir }, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '', stderr = '';
     child.stdout.setEncoding('utf8').on('data', d => { stdout += d; });
     child.stderr.setEncoding('utf8').on('data', d => { stderr += d; });
