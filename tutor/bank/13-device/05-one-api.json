@@ -72,7 +72,7 @@
         },
         {
           "id": "s2-c2",
-          "q": "裝置甲和裝置乙用不同的 driver，硬體也不同。有人定義乙時寫錯，讓乙的 `api` 指向甲的函式表。程式對乙呼叫 `uart_poll_out`，會發生什麼事？",
+          "q": "裝置甲和裝置乙都是 UART，但用不同的 driver，硬體也不同。有人定義乙時寫錯，讓乙的 `api` 指向甲的函式表。程式對乙呼叫 `uart_poll_out`，會發生什麼事？",
           "options": [
             { "text": "跳到甲 driver 的函式，傳入乙的 `dev`", "correct": true, "why": "跳去哪裡只看 `dev->api` 指向的表，這裡是甲的表。傳進去的仍是呼叫端給的 `dev`，也就是乙。" },
             { "text": "跳到乙 driver 的函式，傳入乙的 `dev`", "misconception": "以為裝置會自己記得該用哪個 driver", "why": "傳入的 `dev` 對了。但函式是從 `api` 指向的表查到的，乙的 `api` 現在指向甲的表。" },
