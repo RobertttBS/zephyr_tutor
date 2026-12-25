@@ -5,7 +5,7 @@
 - 2026-12-25：Ch1–Ch15 都做完了。Ch8–Ch15 由一章一個 subagent 製作，各經一次 `SPEC.md` §6 審查，P1 全部修掉。`tools/build-all.sh` 回傳 0，`verify/run.sh` 59 組全部 ok（含 `ch14-run.sh`）。Ch8–Ch15 每頁在 1100 與 500 寬看過截圖；圖解頁在最後一輪只看第 1、中、末步，淺色模式、收合區塊和互動沒有全部走過。
 Status: 全部頁面做完並走查過；2026-12-25 push 到 `main`
 Current blocking issue: 無
-蘇格拉底家教原型（`tutor/`，只有 Ch5 第 5 回）已在 2026-12-25 合併到 `main`（使用者決定未試用就公開），仍待試用。
+蘇格拉底家教原型（`tutor/`，只有 Ch5 第 5 回）已在 2026-12-25 合併到 `main`（使用者決定未試用就公開），仍待試用。Claude 語音版在 `tutor-claude-voice` branch，2026-12-25 上過 2 堂，停頓已修改，待下一堂驗證。
 
 ## Active goals
 
@@ -91,6 +91,16 @@ Current blocking issue: 無
   Evidence: 2026-12-25 `codestory/14-smp/measurements.md`。
 
 ## Architecture and decisions
+
+### 2026-12-25: 語音上課的停頓：由指令當場提醒 Claude
+
+Status: Accepted。真的語音通話未驗證
+Observed（對話紀錄時間戳，課堂 `2fed706b`）:
+- 停頓 1：收到要求後約 13 秒題目已出好，但 Claude 在前景執行 `wait`，這一輪卡住 2 分鐘。期間語音端一直回答「伺服器還在啟動」。當時磁碟上的 skill 已寫明要在背景執行，Claude 照的是對話裡較早載入的舊版。
+- 停頓 2：作答到通知不到 1 秒，`wait` 沒有延遲。Claude 收到通知後 6.2 秒才回話，其中約 3 秒花在先更新工作清單。
+Decision: `ask` 印出「背景執行 `wait`，立刻結束這一輪」；`wait` 的作答結果加上 `next_step`，要求直接回話。skill 加上重讀本檔、先回話再更新清單。頁面作答後已顯示「已收到，等 Claude 接話」，不改。
+Verification: `node --test tutor/test/*.test.js` 51 項通過，`tutor/check.js` 通過。
+Limit: Claude 讀結果和產生回覆仍要幾秒，無法歸零。
 
 ### 2026-12-25: Claude 語音上課改用背景等待、同課跳節和標號
 
@@ -248,9 +258,10 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 
 - TODO: 2026-12-25 使用者需求（2026-12-25 提出）：下載這個專案的讀者打開來用時，可以標記哪些內容學過、哪些沒學過。範圍（回／小節、手動標或上課後自動標、存在哪裡）還沒決定，做之前先跟使用者確認。建議：以小節為單位，用現有確認題的結果自動標，另可手動改，存在瀏覽器 localStorage。
 - DONE: 2026-12-25 `tutor-voice` 的 6 個操作卡點，以及同一堂課記下的代送作答、換節空等、下課紀錄，都已修改（見同日決策）。
-- TODO: 在真的語音通話驗證 `tutor-voice` 的修改：標號 1、2、3 是否跟得上講解；背景 `wait` 結束後 Claude 是否接話，而且不和使用者交錯。
+- DONE: 2026-12-25 語音上課的 2 次停頓已查出原因並修改（見同日決策「停頓」）。效果要在下一項的語音課驗證。
+- TODO: 在真的語音通話驗證 `tutor-voice` 的修改：標號 1、2、3 是否跟得上講解；背景 `wait` 結束後 Claude 是否接話，而且不和使用者交錯；出題後是否馬上唸題、點選後幾秒開口。
   Priority: 1
-  Next action: 使用者重啟 `node tutor/server.js` 後上 1 節課。
+  Next action: 上 1 節課，再用對話紀錄的時間戳比對。
 
 - TODO: 使用者 2026-12-25 回報語音家教「目前語音是不錯」，但想改用 Claude 自己的聲音。家教原型其餘試用（`tutor/README.md`），並決定 `tutor/SPEC.md` §9 的 6 個問題。
   Priority: 2
@@ -303,6 +314,6 @@ T1–T6 已在 2026-12-22 全部完成。push `main` 必須另外問使用者。
 - Ch8 起各章有自己的 app（`apps/<名稱>`），build ID 見 `SPEC.md` §2。A53 的量測用 `verify/ch14-run.sh`。
 
 Read first: `AGENTS.md`、`SPEC.md`，然後是本檔的 Open TODOs。
-Current priority: 使用者重啟 `node tutor/server.js`，在 `tutor-claude-voice` branch 再試一次 Claude 語音上課（`tutor/README.md`），看標號是否跟得上講解、作答後的回應是否還會交錯。結果決定合併或丟掉。實驗版只在本機 commit，未 push。`fix/local-paths` 已於 2026-12-25 合併並 push。
+Current priority: 在 `tutor-claude-voice` branch 再試一次 Claude 語音上課（`tutor/README.md`），看標號是否跟得上講解、作答後的回應是否還會交錯。結果決定合併或丟掉。實驗版只在本機 commit，未 push。`fix/local-paths` 已於 2026-12-25 合併並 push。
 Do not repeat: 不要重新討論 source root 的選擇，也不要重新核對 OUTLINE 的路徑（2026-12-04 已完成）。
 寫作時注意：cite 和 focus 的子字串不要含 tab；`skip` 的結尾取起點之後第一個符合的行；同一段裡重複的行（`#else`、`}`）用 `toNear` 或 skip 的第 3、4 個元素指定行號；flow 圖不要用 `hook` 這個 kind（會畫出 eBPF 徽章）；圖解產生器讀原始碼的預設編碼是 `utf8`；`.config` 沒列出的 `CONFIG_*` 一律視為沒定義，會反灰，不能當 focus。

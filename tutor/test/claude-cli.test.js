@@ -100,6 +100,7 @@ test('claude.js 全流程：start/接續/--new、wait 等點選、goto 取消 wa
   // 2. ask probe + wait 等到點選才結束
   const ask1 = await runCli(r.port, ['ask', 'probe']);
   assert.equal(ask1.code, 0, ask1.stderr);
+  assert.match(ask1.stdout, /run_in_background/);
   const q1id = ask1.stdout.match(/\[probe\] (\S+)/)[1];
 
   const waiter1 = startCli(r.port, ['wait']);
@@ -111,6 +112,10 @@ test('claude.js 全流程：start/接續/--new、wait 等點選、goto 取消 wa
   assert.equal(w1Json.choice, 'B');
   assert.equal(w1Json.source, 'click');
   assert.equal(w1Json.already_delivered, undefined);
+  assert.match(w1Json.next_step, /直接回話/);
+  const again = await runCli(r.port, ['wait']);
+  assert.equal(JSON.parse(again.stdout).already_delivered, true);
+  assert.equal(JSON.parse(again.stdout).next_step, undefined);
 
   // 3. ask confirm + answer 片段不符不送出、對得上才送出
   const askC1 = await runCli(r.port, ['ask', 'confirm']);

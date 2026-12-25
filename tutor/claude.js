@@ -14,6 +14,9 @@ const STATUS_LABEL = { open: '未完成', passed: '通過', review: '待複習',
 const CIRCLED = ['①', '②', '③'];
 const TYPE_LABEL = { p: '段落', code: '程式碼', fig: '圖表', aside: '補充', conclude: '結果' };
 const WAIT_LIMIT_MS = 15 * 60 * 1000;
+// 代理記得的 skill 可能是舊版，所以關鍵步驟由指令當場提醒
+const ASK_NEXT = '（給 Claude，不要唸）下一步：在背景執行 node tutor/claude.js wait（run_in_background），然後立刻結束這一輪，把題目唸給使用者。在前景等會讓使用者聽不到任何話。';
+const ANSWER_NEXT = '使用者正在等你開口。最多先跑一次 point，就直接回話。';
 const KNOWN_CMDS = new Set(['start', 'point', 'ask', 'wait', 'answer', 'next', 'goto', 'end', 'defer', 'status']);
 
 function die(msg) {
@@ -244,6 +247,7 @@ async function main([cmd, ...args]) {
       const { result } = await post('tool', { id: lesson.id, name: 'show_question', args: toolArgs });
       if (result?.error) die(result.error);
       printQuestion(result);
+      console.log(ASK_NEXT);
       break;
     }
     case 'wait': {
@@ -262,7 +266,8 @@ async function main([cmd, ...args]) {
         const timeout_ms = Math.min(90000, Math.max(1, remain));
         const result = await post('wait', { id: lesson.id, question_id: qid, timeout_ms });
         if (!result.waiting) {
-          console.log(JSON.stringify(result, null, 2));
+          const silent = result.cancelled || result.already_delivered;
+          console.log(JSON.stringify(silent ? result : { ...result, next_step: ANSWER_NEXT }, null, 2));
           break;
         }
       }
