@@ -164,7 +164,7 @@
       "confirm": [
         {
           "id": "s2-c1",
-          "q": "做個假設：把 `ready_thread` 裡的 `flag_ipi` 那一行拿掉，其他都照這一回的場景。waker 呼叫 `k_sem_give` 之後，在 CPU0 因為別的原因重新挑人之前，會是什麼情況？",
+          "q": "做個假設：拿掉 `ready_thread` 裡的 `flag_ipi` 那一行，其他都照這一回的場景。這段時間 CPU0 沒有收到任何中斷。waker 的 `k_sem_give` 剛返回時，會是什麼情況？",
           "options": [
             {
               "text": "high 還在 `wake_sem` 的隊伍，CPU0 跑 low",
@@ -309,7 +309,7 @@
             {
               "text": "2",
               "misconception": "把 `pending_ipi` 當成叫醒了幾個人",
-              "why": "它記的是要通知哪些 CPU，一個 CPU 一個位元，不是在數叫醒了幾次。"
+              "why": "2 是二進位 10，只表示 CPU1 一個。`pending_ipi` 記的是要通知哪些 CPU，不是叫醒了幾次，也不是誰叫醒的。這裡四個 CPU 都要記。"
             },
             {
               "text": "30",
