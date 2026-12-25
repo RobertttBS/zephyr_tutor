@@ -1,0 +1,212 @@
+{
+  "page": "codestory/03-boot/05-bg-to-main-recap.html",
+  "title": "從 bg_thread_main 進入 main() 與開機全景大完結",
+  "vocab": ["Zephyr", "bg_thread_main", "z_sys_post_kernel", "PRE_KERNEL", "POST_KERNEL", "APPLICATION", "SYS_INIT", "malloc_prepare", "heap", "SRAM", "boot_banner", "printk", "K_THREAD_DEFINE", "K_ESSENTIAL", "z_thread_entry", "k_thread_abort", "ready queue", "next_up", "idle", "dummy", "BASEPRI", "PSP", "執行緒", "堆疊", "初始化"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "跑完 POST_KERNEL 初始化",
+      "probe": {
+        "id": "s1-probe",
+        "q": "有個驅動在初始化時，要請核心幫忙安排一件稍後才做的工作。你覺得它的初始化函式該在什麼時候跑？",
+        "options": [
+          { "text": "越早越好，硬體都要先準備好", "level": "misconception", "reply": "有些硬體確實要很早準備。但想一下：這個驅動要找核心幫忙，太早去找，核心準備好了嗎？" },
+          { "text": "等核心的服務可以用之後", "level": "solid", "reply": "方向對了。往下看程式碼時留意每一行的先後：核心用什麼方式告訴別人「可以用了」？" },
+          { "text": "等使用者的 `main()` 開始之後", "level": "partial", "reply": "那時核心確實準備好了。但 `main()` 可能一開始就要用這個驅動，有沒有更早一點的時機？" },
+          { "text": "不確定", "level": "unsure", "reply": "先想一個問題：你要請櫃檯幫忙辦事，櫃檯卻還沒開門，會怎樣？" }
+        ],
+        "evidence": ["有些初始化要等核心完整（可排程、可用核心服務）才能做"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "假設 PRE_KERNEL_2、`k_kernel_init_post_entry`、POST_KERNEL 各有一個函式，都會讀 `z_sys_post_kernel`。它們依序讀到什麼？",
+          "options": [
+            { "text": "true、true、true", "misconception": "以為這個旗標從開機起就是 true", "why": "PRE_KERNEL_2 在切進 main 執行緒之前就跑完了，那時還沒有人執行設定旗標的那一行。" },
+            { "text": "false、true、true", "correct": true, "why": "PRE_KERNEL_2 跑的時候，`bg_thread_main` 還沒開始。`bg_thread_main` 先把旗標設成 true，後兩個函式才跑。" },
+            { "text": "false、false、true", "misconception": "以為輪到 POST_KERNEL 等級時，旗標才會改變", "why": "看程式碼的順序：設定旗標的那一行，在走訪 `k_kernel_init_post_entry` 的迴圈之前。" },
+            { "text": "false、false、false", "misconception": "以為 POST_KERNEL 全部跑完，旗標才會改變", "why": "旗標表示「已經進入這個階段」，不是「這個階段做完了」。所以它在這一級的項目開始之前就設好。" }
+          ],
+          "evidence": ["z_sys_post_kernel = true;", "bg_thread_main 先設定 z_sys_post_kernel、跑 post-init hooks（B1 為空），再跑 POST_KERNEL 等級"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "子系統甲靠 `k_kernel_init_post_entry` 那個迴圈做準備。POST_KERNEL 的驅動乙，初始化時要用到甲。如果把迴圈移到 POST_KERNEL 等級的後面，會怎樣？",
+          "options": [
+            { "text": "沒有影響，旗標已經是 true 了", "misconception": "以為旗標是 true，每個子系統就都準備好了", "why": "旗標只是一個變數，它不會替甲做準備。甲的準備函式有沒有跑過，要看程式碼的順序。" },
+            { "text": "沒有影響，核心會先補跑甲的準備", "misconception": "以為核心會自動找出誰依賴誰", "why": "`bg_thread_main` 只是一行一行往下執行。它不知道乙要用甲，也不會調整順序。" },
+            { "text": "乙會被延後，等甲準備好才初始化", "misconception": "以為初始化項目會自動等待它依賴的東西", "why": "走訪項目的 for 迴圈不會等人。輪到乙時就直接呼叫它，不檢查甲的狀態。" },
+            { "text": "乙初始化時，用到還沒準備好的甲", "correct": true, "why": "移動之後，乙先跑，甲的準備函式後跑。所以原本的程式碼把那個迴圈放在 POST_KERNEL 等級之前。" }
+          ],
+          "evidence": ["它們在 POST_KERNEL 裝置初始化之前跑，讓那些驅動可以使用它們"]
+        }
+      ],
+      "reteach": "把 `bg_thread_main` 想成一張早班清單，做事的人從第一行往下做，做完一行才做下一行。「今天開始營業」的牌子，是清單上的第一件事。想知道某一刻牌子翻了沒有，就看那一刻做到清單的哪裡。更早的 PRE_KERNEL 等級寫在前一張清單上，做的時候這張還沒開始。比喻到這裡為止：真正的牌子是一個變數 `z_sys_post_kernel`，別的程式要自己去讀它，才知道核心走到哪個階段。",
+      "deeper": { "q": "PRE_KERNEL_2 的項目和 POST_KERNEL 的項目，執行時用的是同一塊堆疊嗎？", "a": "不是。PRE_KERNEL_2 由開機程式執行，借用 `z_interrupt_stacks`。POST_KERNEL 在 main 執行緒裡執行，用的是 main 執行緒的堆疊 `z_main_stack`。" }
+    },
+    {
+      "n": 2,
+      "title": "準備 malloc 要用的 heap",
+      "probe": {
+        "id": "s2-probe",
+        "q": "`malloc` 需要一塊可以分配的記憶體。B1 沒有替它預留固定大小的陣列。你覺得這塊記憶體從哪裡來？",
+        "options": [
+          { "text": "從 main 執行緒的堆疊切一塊出來", "level": "partial", "reply": "堆疊也在 RAM 裡，這一半是對的。但堆疊是 main 執行緒自己要用的，RAM 裡還有哪些地方可以考慮？" },
+          { "text": "程式要多少，再跟作業系統拿多少", "level": "misconception", "reply": "電腦上的感覺確實像這樣。但這塊板子的 RAM 就那麼多，核心也得先決定拿哪一塊出來分。" },
+          { "text": "用 RAM 裡還沒有人用到的部分", "level": "solid", "reply": "方向對了。往下看圖時留意：這一塊從哪裡開始，到哪裡結束，各由什麼決定？" },
+          { "text": "不確定", "level": "unsure", "reply": "先想一個問題：全域變數和堆疊都放好之後，RAM 裡還剩下什麼？" }
+        ],
+        "evidence": ["把 RAM 裡沒用到的部分當成 heap"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "B1 的 malloc heap 大約 60 KB。你在程式裡加了一個 10 KB 的全域陣列，也真的有用到它，其他設定不變。重新建置後，heap 大約多大？",
+          "options": [
+            { "text": "50 KB", "correct": true, "why": "heap 用的是 RAM 剩下的部分。全域陣列多占了 10 KB，剩下的就少 10 KB。" },
+            { "text": "60 KB", "misconception": "以為 heap 的大小是固定的設定值", "why": "B1 的設定值是 -1，意思正是不預先固定大小。heap 有多大，要看 RAM 剩下多少。" },
+            { "text": "70 KB", "misconception": "以為全域陣列會算進 heap 的空間", "why": "全域陣列放在 `.data` 或 `.bss`，不是從 heap 拿的。它會占掉 RAM，不會讓 heap 變大。" },
+            { "text": "10 KB", "misconception": "把新加的陣列當成 malloc 要用的 heap", "why": "這個陣列是你的程式自己用的。malloc 用的是所有固定內容都放好之後，剩下的 RAM。" }
+          ],
+          "evidence": ["意思是不預先配置固定大小的陣列，而是把 RAM 裡沒用到的部分當成 heap", "_end 起 · 約 60 KB"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "看這一節的 SRAM 圖。把 main 執行緒的堆疊從 1024 位元組加大到 3072 位元組，其他都不變。重新建置後，malloc heap 的起點和結尾會怎麼變？",
+          "options": [
+            { "text": "起點不變，結尾往低位址移 2048", "misconception": "以為 RAM 被多用掉時，heap 是從尾端縮短", "why": "heap 會變小，這點對了。但堆疊排在 heap 的前面，堆疊變大會推動起點，不會碰到結尾。" },
+            { "text": "起點和結尾都往高位址移 2048", "misconception": "以為整塊 heap 會原封不動往後搬", "why": "起點確實會移。但結尾就是 SRAM 的結尾，再往後已經沒有 RAM 可以用。" },
+            { "text": "起點往高位址移 2048，結尾不變", "correct": true, "why": "heap 從已用 RAM 的結尾開始。main 的堆疊多了 2048，起點就往後移 2048。結尾仍然是 SRAM 的結尾。" },
+            { "text": "起點和結尾都不變", "misconception": "以為堆疊加大時，用的是原本就預留的空間", "why": "堆疊變大就要多占 RAM。B1 的 heap 緊接在 main 的堆疊之後，起點會跟著移動。" }
+          ],
+          "evidence": ["heap 從 z_main_stack 的頂端之後開始，一直到 SRAM 結尾"]
+        }
+      ],
+      "reteach": "想像你搬進一間儲藏室。先把一定要放的家具擺好，剩下的空地才拿來放臨時的紙箱。你沒有先說「紙箱區要幾坪」，只說「剩下的都給紙箱」。家具是全域變數和堆疊，紙箱區是 malloc 的 heap。比喻到這裡為止：真正的家具在建置時就擺好了，開機後不會再搬動。`malloc_prepare` 只負責量出空地，並把它整理成可以分配的 heap。",
+      "deeper": { "q": "GDB 讀到 heap 從 `0x20001058` 開始，結尾是 `0x20010000`。這塊 heap 有多大？", "a": "兩個位址相減是 `0xefa8`，也就是 61352 位元組，大約 59.9 KB。這就是圖上寫的「約 60 KB」。" }
+    },
+    {
+      "n": 3,
+      "title": "跑 APPLICATION 等級",
+      "probe": {
+        "id": "s3-probe",
+        "q": "序列埠在 Hello World 之前，會先印出一行 Booting Zephyr OS build。你覺得這一行是誰印的？",
+        "options": [
+          { "text": "開機途中的某個初始化函式", "level": "solid", "reply": "方向對了。往下找找看：這個函式是怎麼被呼叫到的？和你自己寫的初始化函式有什麼不同？" },
+          { "text": "使用者 `main()` 的第一行", "level": "misconception", "reply": "可以打開 hello_world 的 `main.c` 看看，裡面有這一行嗎？如果沒有，會是誰先印的？" },
+          { "text": "`bg_thread_main` 裡直接寫的一行 `printk`", "level": "partial", "reply": "時間點很接近。往下看 `bg_thread_main` 的程式碼時，找找看有沒有 `printk`，還是它又呼叫了別人。" },
+          { "text": "不確定", "level": "unsure", "reply": "先回想第 3 回：開機時有一整排函式會被核心依序呼叫。這一行文字可能和它們有關嗎？" }
+        ],
+        "evidence": ["開機 banner 是一個普通的 SYS_INIT 項目"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "你在 B1 的 hello_world 加上 `SYS_INIT(my_init, APPLICATION, 10)`，`my_init` 會用 `printk` 印出「準備好了」。序列埠會依什麼順序印出？",
+          "options": [
+            { "text": "準備好了、開機 banner、Hello World", "misconception": "以為自己加的初始化函式會排在核心的項目前面", "why": "兩者都在 APPLICATION 等級。banner 的優先級是 0，`my_init` 是 10，數字小的先跑。" },
+            { "text": "開機 banner、Hello World、準備好了", "misconception": "以為 APPLICATION 等級要等 `main()` 跑過才執行", "why": "APPLICATION 等級雖然叫這個名字，卻是在 `main()` 之前跑的最後一級。" },
+            { "text": "開機 banner、Hello World，沒有第三行", "misconception": "以為要自己在 `main()` 裡呼叫 `my_init`", "why": "`SYS_INIT` 會把函式放進初始化陣列。核心走到這一級時會呼叫它，不用你動手。" },
+            { "text": "開機 banner、準備好了、Hello World", "correct": true, "why": "banner 和 `my_init` 在同一級，優先級 0 排在 10 前面。這一級跑完之後，才輪到 `main()`。" }
+          ],
+          "evidence": ["檔案最後一行是 SYS_INIT(boot_banner, APPLICATION, 0)", "APPLICATION 是進入使用者 main() 之前的最後一級初始化"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "換一種加法：`func_x` 登記在 POST_KERNEL、優先級 90，`func_y` 登記在 APPLICATION、優先級 5。兩個都會印出自己的名字。B1 依什麼順序印出？",
+          "options": [
+            { "text": "banner、`func_y`、`func_x`", "misconception": "以為只要比優先級的數字，不用看等級", "why": "0、5、90 是數字的順序。但優先級只在同一個等級裡比較，`func_x` 的等級比另外兩個早。" },
+            { "text": "`func_x`、banner、`func_y`", "correct": true, "why": "POST_KERNEL 整級跑完，才跑 APPLICATION。進到 APPLICATION 之後，優先級 0 的 banner 排在 5 的前面。" },
+            { "text": "banner、`func_x`、`func_y`", "misconception": "以為開機 banner 會比每個初始化函式都早印出", "why": "banner 叫「開機訊息」，但它在最後一級才跑。更早等級的函式，會在它之前印出文字。" },
+            { "text": "`func_x`、`func_y`、banner", "misconception": "以為 banner 會等其他初始化都做完才印出", "why": "`func_x` 先跑是對的。但 banner 和 `func_y` 同一級，banner 的優先級是 0，會排在 5 前面。" }
+          ],
+          "evidence": ["跑完 POST_KERNEL，bg_thread_main 接著跑 APPLICATION 等級", "檔案最後一行是 SYS_INIT(boot_banner, APPLICATION, 0)"]
+        }
+      ],
+      "reteach": "把開機想成一場表演，節目單早就印好了。你用 `SYS_INIT` 報名，就會出現在節目單上，主持人照著唱名，你不用自己走上台。開機 banner 也是用同一張報名表報名的，沒有特別待遇。`main()` 是壓軸，等節目單上的人都表演完才上場。比喻到這裡為止：排節目單的是 linker，建置時就排好了；開機時核心只是照著走。",
+      "deeper": { "q": "如果你用 `K_THREAD_DEFINE` 宣告一個靜態執行緒，核心啟動它的時候，開機 banner 印出來了嗎？", "a": "已經印出來了。`bg_thread_main` 先跑完 APPLICATION 等級，banner 就在這一級。接著才呼叫 `z_init_static_threads` 啟動靜態執行緒。" }
+    },
+    {
+      "n": 4,
+      "title": "執行使用者的主程式並交給 idle",
+      "probe": {
+        "id": "s4-probe",
+        "q": "`bg_thread_main` 用一般的函式呼叫執行 `main()`。`main()` 執行 `return 0` 之後，你覺得 CPU 接下來先執行哪裡的程式？",
+        "options": [
+          { "text": "跳回開機的第一步，重新來過", "level": "misconception", "reply": "有些小系統會這樣設計。但這裡的 `main()` 是被另一個函式呼叫的，C 函式 return 時會回到哪裡？" },
+          { "text": "`bg_thread_main` 裡，呼叫 `main()` 的後面", "level": "solid", "reply": "對，這就是一般的 C 函式返回。往下看後面還剩哪些事要做，做完之後它又回到哪裡。" },
+          { "text": "`z_thread_entry` 裡，結束執行緒的那一行", "level": "partial", "reply": "你記得最外面那一層，之後確實會走到那裡。但 `main()` 是誰直接呼叫的？中間還隔著一個函式。" },
+          { "text": "不確定", "level": "unsure", "reply": "先想一般的 C 程式：函式甲呼叫函式乙，乙 return 之後，會從哪裡繼續？" }
+        ],
+        "evidence": ["看 bg_thread_main 怎麼接", "然後 bg_thread_main 返回，回到第 4 回的 z_thread_entry"]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "在單核的 B1 上，`main()` 建立了執行緒甲，然後返回。甲已經排進 ready queue，只是優先級比 main 低，還沒跑過。系統沒有其他你建立的執行緒。main 執行緒結束後，CPU 交給誰？",
+          "options": [
+            { "text": "idle，它專門接在 main 後面", "misconception": "以為 main 結束後固定由 idle 接手", "why": "hello_world 會換成 idle，是因為當時 ready queue 是空的。這一題的 ready queue 裡有甲。" },
+            { "text": "沒有人，甲也跟著 main 結束", "misconception": "以為 main 結束時，它建立的執行緒也會結束", "why": "`k_thread_abort` 結束的是 main 執行緒自己。甲是另一個執行緒，還排在 ready queue 裡。" },
+            { "text": "甲，它正在 ready queue 裡", "correct": true, "why": "main 執行緒結束後，排程器用 `next_up` 選下一個人。ready queue 裡選得到甲，就換甲跑。" },
+            { "text": "main，它會再執行一次 `main()`", "misconception": "以為 `main()` 像迴圈一樣會重新執行", "why": "`bg_thread_main` 只呼叫 `main()` 一次。返回之後 main 執行緒就被 abort，不會再被選到。" }
+          ],
+          "evidence": ["main 執行緒被 abort 之後，ready queue 是空的。排程器的 next_up 選不到人，就回傳 idle", "它呼叫 k_thread_abort 結束自己"]
+        },
+        {
+          "id": "s4-c2",
+          "q": "同樣在單核的 B1 上，`main()` 返回時，你建立的執行緒只剩乙。乙正在睡，第 100 ms 才會醒來並排進 ready queue。main 執行緒結束後，CPU 依序交給誰？",
+          "options": [
+            { "text": "先交給 idle，乙醒來後換乙", "correct": true, "why": "乙還在睡，不在 ready queue，`next_up` 選不到人，就回傳 idle。乙醒來排進去之後，就選得到乙。" },
+            { "text": "直接交給乙，乙提早醒來", "misconception": "以為沒有別人能跑時，核心會提早叫醒睡著的執行緒", "why": "CPU 有空不會改變乙的睡眠時間。睡著的執行緒不在 ready queue，`next_up` 看不到它。" },
+            { "text": "先交給 idle，之後都是 idle", "misconception": "以為 CPU 交給 idle 之後就不會再換人", "why": "前半段對了。但 idle 只在 ready queue 是空的時候才被選到，乙排進去之後就輪到乙。" },
+            { "text": "先留在 main，乙醒來後換乙", "misconception": "以為沒有人接手時，main 執行緒會先留著等", "why": "main 執行緒已經被 abort，狀態是 DEAD，不能再跑。沒有人可選時，有另一個執行緒負責接手。" }
+          ],
+          "evidence": ["排程器的 next_up 選不到人，就回傳 idle", "從此 CPU 在 idle 的迴圈裡等中斷"]
+        }
+      ],
+      "reteach": "把 CPU 想成店裡唯一的櫃檯。main 是第一個站櫃檯的人。它做完事、拿掉「必要」的標記之後，就跟別人一樣下班。下班的人不能指定誰接手。排班的人會看當下的名單，再決定叫誰來。名單就是 ready queue，排班的人就是 `next_up`。比喻到這裡為止：main 執行緒「下班」是真的結束了，它的狀態變成 DEAD，不會隔天再來。",
+      "deeper": { "q": "如果拿掉 `z_thread_essential_clear` 那一行，`main()` 返回之後會發生什麼事？", "a": "main 執行緒還帶著 `K_ESSENTIAL`，表示它是必要的執行緒。它 abort 自己時，排程器會檢查這個標記，發現還在就呼叫 `k_panic()`。第 4 回第 6 節提過這個檢查。" }
+    },
+    {
+      "n": 5,
+      "title": "把整條開機路徑串起來",
+      "probe": {
+        "id": "s5-probe",
+        "q": "把開機路徑切成兩段：前一段沒有真正的執行緒在跑，後一段有。回想前面幾回，你會切在哪裡？",
+        "options": [
+          { "text": "建立 main 執行緒的時候", "level": "partial", "reply": "很接近了。但建立好的執行緒，就已經在 CPU 上跑了嗎？想一下建立之後還差哪一步。" },
+          { "text": "使用者的 `main()` 開始的時候", "level": "misconception", "reply": "`main()` 是被 `bg_thread_main` 呼叫的。那 `bg_thread_main` 自己，又是在誰的身分裡跑？" },
+          { "text": "從開機程式切進 main 執行緒的時候", "level": "solid", "reply": "對，就切在這裡。往下看這條線的兩邊有哪些不同，中斷和堆疊都值得比一比。" },
+          { "text": "不確定", "level": "unsure", "reply": "先回想第 4 回：核心什麼時候第一次把 CPU 交給一個真正的執行緒？" }
+        ],
+        "evidence": ["從 switch_to_main_thread 跳進 z_thread_entry 之後，第三列都在 main 執行緒裡"]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "你用 GDB 在 B1 開機途中停下來。一般中斷還被擋著，PSP 指在 `z_interrupt_stacks` 裡，`_current` 是 dummy。CPU 正在執行下面哪一段？",
+          "options": [
+            { "text": "`z_prep_c` 正在清零 `.bss`", "misconception": "以為 dummy 從一開機就是目前執行緒", "why": "中斷和 PSP 都符合。但 dummy 是後面的 `z_cstart` 才設定的，這時還沒有替身。" },
+            { "text": "PRE_KERNEL_2 的某個初始化函式", "correct": true, "why": "三個條件都符合：還沒切進 main 執行緒，程式借用中斷堆疊，而 `z_cstart` 已經把 dummy 設好了。" },
+            { "text": "APPLICATION 的某個初始化函式", "misconception": "以為每一級初始化都在同樣的環境裡跑", "why": "這一級由 `bg_thread_main` 呼叫，已經在 main 執行緒裡。那時 `_current` 不會是 dummy。" },
+            { "text": "使用者的 `main()` 第一行", "misconception": "以為到 `main()` 之前都還沒有真正的執行緒", "why": "`main()` 是在 main 執行緒裡跑的，`_current` 早就換成 main 執行緒了。" }
+          ],
+          "evidence": ["中斷被 BASEPRI 擋著，C 程式借用中斷堆疊在 PSP 上跑，_current 先是 NULL、後來是 dummy"]
+        },
+        {
+          "id": "s5-c2",
+          "q": "換一次停下的位置。這次中斷已經打開，PSP 指在 `z_main_stack` 裡，但序列埠還沒印出開機 banner。在 B1 上，CPU 正在執行下面哪一段？",
+          "options": [
+            { "text": "PRE_KERNEL_1 的 UART 初始化", "misconception": "以為還沒印出文字，就是還在最早的初始化階段", "why": "PRE_KERNEL_1 跑的時候，中斷還被擋著，PSP 也還指在 `z_interrupt_stacks` 裡。" },
+            { "text": "`prepare_multithreading` 建立 idle", "misconception": "以為開始建立執行緒時，堆疊就已經換好了", "why": "建立執行緒時還是開機程式在跑。要等後面的 `switch_to_main_thread`，才會換堆疊和打開中斷。" },
+            { "text": "`main()` 正要印出 Hello World", "misconception": "以為 banner 是在 `main()` 之後才印出", "why": "中斷和堆疊都符合。但 banner 在 APPLICATION 等級就印了，走到 `main()` 時應該已經看得到。" },
+            { "text": "POST_KERNEL 的 `malloc_prepare`", "correct": true, "why": "它在 main 執行緒裡跑，所以中斷已經打開，堆疊也換好了。而印 banner 的 APPLICATION 等級排在它後面。" }
+          ],
+          "evidence": ["switch_to_main_thread（PSP 換堆疊 · BASEPRI=0）", "bg_thread_main（POST_KERNEL · APPLICATION）", "中斷打開，堆疊各歸其位"]
+        }
+      ],
+      "reteach": "把開機想成一家店的開幕日。開門之前，鐵門拉著，客人進不來。店員還沒有自己的座位，先借用別人的位子做事，值班表上寫的是「暫代」。開門之後，鐵門拉起，每個人坐自己的位子，值班表換成真名。鐵門是 BASEPRI，位子是堆疊，值班表是 `_current`。三項放在一起看，才能推測店開了沒有。比喻到這裡為止：開店以後，核心需要時還會短暫拉下鐵門。鐵門也只擋一般中斷，優先級 0 的 fault 仍然進得來。",
+      "deeper": { "q": "main 執行緒結束後，它的堆疊 `z_main_stack` 會變成 malloc heap 的一部分嗎？", "a": "不會。heap 從 `z_main_stack` 的頂端之後才開始，範圍在 `malloc_prepare` 時就定好了。main 結束後，這塊堆疊只是沒有人用，heap 還是它上方的那一段 RAM。" }
+    }
+  ]
+}
