@@ -5,10 +5,12 @@ const { loadConfig } = require('./lib/config');
 const { loadBank, lessonNo, listLessons, resolveLesson, nextLesson, lessonCode, lessonName } = require('./lib/bank');
 const { loadPage, sectionText, pointTarget } = require('./lib/page');
 
-const { port } = loadConfig();
+const { readProgress, suggest, leftText } = require('./lib/progress');
+
+const { port, notesDir } = loadConfig();
 const BASE = `http://127.0.0.1:${port}`;
 const OLD_SERVER_MSG = '目前的本機服務是舊版（不支援新版遠端上課，需要 remote >= 4）。請重新啟動 node tutor/server.js';
-const USAGE = '用法：node tutor/claude.js <list [章] | start [<章>-<回> [節]] [--new] | point <區塊>[:起始行[-結束行]]… | ask probe|confirm [--skip-probe] [--wait] | wait | answer <A-D> <選項內容片段> | answer unsure | next [--skip] | goto <節> | end [--summary 文字] [--takeaway 文字]… | defer <話題> <理由> [--user] | status>';
+const USAGE = '用法：node tutor/claude.js <progress | list [章] | start [<章>-<回> [節]] [--new] | point <區塊>[:起始行[-結束行]]… | ask probe|confirm [--skip-probe] [--wait] | wait | answer <A-D> <選項內容片段> | answer unsure | next [--skip] | goto <節> | end [--summary 文字] [--takeaway 文字]… | defer <話題> <理由> [--user] | status>';
 const POINT_USAGE = '用法：node tutor/claude.js point <區塊>[:起始行[-結束行]] …（1 到 3 處，例如：point 3:65-70 5）';
 const STATUS_LABEL = { open: '未完成', passed: '通過', review: '待複習', skipped: '跳過' };
 const CIRCLED = ['①', '②', '③'];
@@ -19,7 +21,7 @@ const ASK_NEXT = '（給家教，不要唸）下一步：在背景執行 node tu
 const ANSWER_NEXT = '使用者正在等你開口。最多先跑一次 point，就直接回話。';
 const POINTED_NEXT = '使用者正在等你開口。不要跑任何指令，直接講這幾處。';
 const UPCOMING_NOTE = '（給家教）這一節的下一題。出題時才唸；在那之前不要說出題目，也不要暗示答案。';
-const KNOWN_CMDS = new Set(['list', 'start', 'point', 'ask', 'wait', 'answer', 'next', 'goto', 'end', 'defer', 'status']);
+const KNOWN_CMDS = new Set(['progress', 'list', 'start', 'point', 'ask', 'wait', 'answer', 'next', 'goto', 'end', 'defer', 'status']);
 
 function die(msg) {
   console.error(msg);
@@ -196,6 +198,25 @@ function printUpcoming(lesson) {
   printQuestion(lesson.upcoming);
 }
 
+/** 開場用：上次上到哪裡，接下來可以上什麼。服務沒開也能用 */
+async function printProgress() {
+  const up = await fetch(`${BASE}/api/tutor/status`).then(r => r.ok, () => false);
+  if (up) await checkServer();
+  const replay = up ? await readReplay() : null;
+  const active = replay && !replay.ended ? { bank: replay.bank, section: replay.section.n } : null;
+  const progress = readProgress({ dir: notesDir });
+  if (!progress.length) console.log('還沒有下課筆記，這是第一次上課，或之前沒有下課存筆記。');
+  else {
+    console.log(`上過 ${progress.length} 回，其中 ${progress.filter(p => !p.left.length).length} 回全部完成。最近的在前：`);
+    for (const p of progress.slice(0, 5)) console.log(`  ${p.at.slice(0, 10)}  ${lessonName(p.lesson)}：${p.left.length ? leftText(p.left) : '全部完成'}`);
+  }
+  const options = suggest(progress, active);
+  if (!options.length) return console.log('每一回都完成了。問使用者想複習哪一回。');
+  console.log('建議：');
+  options.forEach((o, i) => console.log(`  ${i + 1}. ${o.text} → node tutor/claude.js start ${o.args}`));
+  console.log('（給家教，不要唸）用一句話說上次的進度，再問使用者要選哪一個。等他回答才執行 start。');
+}
+
 async function main([cmd, ...args]) {
   if (!KNOWN_CMDS.has(cmd)) die(USAGE);
   if (cmd === 'list') {
@@ -205,6 +226,10 @@ async function main([cmd, ...args]) {
     const { chapter, error } = resolveLesson(args[0]);
     if (chapter == null) die(error || '用法：node tutor/claude.js list [章]，例如 list 5');
     return printLessons(chapter);
+  }
+  if (cmd === 'progress') {
+    if (args.length) die('用法：node tutor/claude.js progress');
+    return printProgress();
   }
   await checkServer();
 
