@@ -1,0 +1,2 @@
+ch14 before: global_lock=1 count=1 cpu0 is holder=1
+ch14 after: global_lock=0 count=0 cpu0 is holder=1 irq masked=1

@@ -125,8 +125,9 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     focus: { r: { has: 'z_reschedule_irqlock(arch_irq_lock());', refs: ['r-b'] } },
     note: '它用的是 <code>arch_irq_lock</code>，只關自己的中斷，沒有去拿 <code>global_lock</code>。',
   })
-  .p('拿著 <code>irq_lock</code> 的執行緒自己呼叫時，中斷本來就關著，所以不會換人。但是 <code>z_reschedule_irqlock</code> 不換人時會呼叫 <code>irq_unlock</code>，層數因此少 1。如果它只上了一層鎖，層數就回到 0，<code>global_lock</code> 被清成 0。它還沒執行到自己的解鎖那一行，鎖就先沒了。',
-    { cite: [['zephyr/kernel/sched.c', 'return arch_irq_unlocked(key) && !arch_is_in_isr();'], ['zephyr/kernel/sched.c', 'irq_unlock(key);', 480], [SMP, '(void)atomic_clear(&global_lock);', 81]] })
+  .p('拿著 <code>irq_lock</code> 的執行緒自己呼叫時，中斷本來就關著，所以不會換人。但是 <code>z_reschedule_irqlock</code> 不換人時會呼叫 <code>irq_unlock</code>，層數因此少 1。如果它只上了一層鎖，層數就回到 0，<code>global_lock</code> 被清成 0。它還沒執行到自己的解鎖那一行，鎖就先沒了。用 GDB 讓拿著鎖的 <code>holder</code> 呼叫一次，<code>global_lock</code> 從 1 變成 0，在 CPU0 執行的仍是 <code>holder</code>（重跑：<code>verify/ch14-run.sh ch14-selfprio</code>）。' +
+     '沒拿鎖的執行緒走到同一行時，它的層數本來就是 0，所以不會動這把鎖。',
+    { cite: [['zephyr/kernel/sched.c', 'return arch_irq_unlocked(key) && !arch_is_in_isr();'], ['zephyr/kernel/sched.c', 'irq_unlock(key);', 480], [SMP, 'if (_current->base.global_lock_count != 0U) {'], [SMP, '(void)atomic_clear(&global_lock);', 81]] })
   .p('另一個執行緒呼叫，也可能清掉這把鎖。只要它因此換人，而且換上來的執行緒沒拿全域鎖，<code>global_lock</code> 就被清成 0。原本的持有者可能正在臨界區裡執行，它不會收到任何通知，也不會重新搶鎖。',
     { cite: [['zephyr/kernel/thread.c', 'z_reschedule_unlocked();'], [SMP, '(void)atomic_clear(&global_lock);', 90]] })
   .p('<code>B17</code> 量一次。<code>holder</code> 在 CPU0 拿著 <code>irq_lock</code> 忙 50 ms。CPU1 的 <code>changer</code> 把自己的優先級降低，讓 CPU1 換成 <code>intruder</code>：')

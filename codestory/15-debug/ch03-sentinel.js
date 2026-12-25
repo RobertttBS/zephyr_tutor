@@ -90,6 +90,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   .p(`只有堆疊檢查失敗時${r('k-abort', '才返回')}；其他原因一律停住。這是範例的選擇，產品要自己決定。`)
   .p('<code>z_fatal_error</code> 在呼叫處理函式前後做的事完整版在第 5 回。這裡只需要知道：處理函式返回，就代表「這個執行緒不要了，其他照舊」。')
   .p('出事的如果是中斷處理程式，處理函式就不該返回。中斷處理程式不屬於任何執行緒，核心還是會對目前的執行緒呼叫 <code>k_thread_abort</code>，結束的是剛好被打斷的那一個。這個 build 要打開 <code>CONFIG_ASSERT</code>，核心才會先擋下來。', { cite: [[FAT, '"Attempted to recover from a fatal error in ISR"'], [FAT, 'k_thread_abort(thread);']] })
+  .p('有一個例外：第 2 節說過，中斷返回前也會檢查記號。這時 CPU 還在處理中斷，但寫爆堆疊的是<b>被打斷的執行緒</b>，不是中斷處理程式。所以處理函式可以返回，讓核心結束那個執行緒。',
+     { cite: [[FAT, '* There is one exception to this policy: a stack sentinel'], [FAT, 'if (reason != K_ERR_STACK_CHK_FAIL) {', 179]] })
   .fig({ type: 'flow', id: 'fork', title: '處理函式的兩種結局',
     nodes: [
       { id: 'k-halt', label: '不返回', sub: '停住整個系統', kind: 'bad', col: 0, row: 0 },

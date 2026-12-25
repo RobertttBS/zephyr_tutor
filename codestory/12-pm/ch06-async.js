@@ -2,7 +2,7 @@
 const { P, series, r, DR, PM, APP, IDLE } = require('./common.js');
 
 P.chapter({ series, n: 6 })
-  .recall('上回說到，裝置的開關由使用計數決定：0 變 1 時恢復，回到 0 時暫停。')
+  .recall('上回說到，裝置的開關由使用計數決定：裝置暫停時，第一個 get 恢復它；計數回到 0 時暫停。')
   // ── 1 ──
   .section('放手時只預約暫停', {
     goal: 'put 立刻返回，真正的暫停延到一段時間之後。',

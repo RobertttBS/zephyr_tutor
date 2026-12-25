@@ -400,7 +400,7 @@
             {
               "text": "成功，因為改優先級會清掉全域鎖",
               "misconception": "以為呼叫 `k_thread_priority_set` 本身就會清鎖",
-              "why": "清鎖的是換人前的準備函式。丙改完優先級後沒有換人，沒走到那裡，`global_lock` 還是 1。"
+              "why": "改優先級之後，要嘛換人，要嘛走 `irq_unlock`。丙沒有換人；它也沒拿鎖，層數是 0，`irq_unlock` 不會動 `global_lock`。鎖還是 1。"
             },
             {
               "text": "成功，因為 holder 在另一個 CPU",
@@ -415,11 +415,12 @@
             {
               "text": "等待，直到 holder 把鎖放開",
               "correct": true,
-              "why": "這次沒有換人，所以沒有走到清鎖的地方。`global_lock` 還是 1，丙要重試到 holder 解鎖。"
+              "why": "丙沒有換人，自己的層數也是 0，兩條清鎖的路都不會動到這把鎖。`global_lock` 還是 1，丙要重試到 holder 解鎖。"
             }
           ],
           "evidence": [
-            "只要它因此換人，而且換上來的執行緒沒拿全域鎖，global_lock 就被清成 0"
+            "只要它因此換人，而且換上來的執行緒沒拿全域鎖，global_lock 就被清成 0",
+            "它的層數本來就是 0，所以不會動這把鎖"
           ]
         }
       ],
